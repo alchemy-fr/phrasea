@@ -4,7 +4,13 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {I18nextProvider} from 'react-i18next';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {createI18n} from '@/i18n';
-import {AttributeType, Facets, FacetType} from '@/types/api';
+import {
+    AttributeType,
+    Facets,
+    FacetType,
+    RecentSearch,
+    SearchSuggestion,
+} from '@/types/api';
 import {seedDefinitions} from '@/features/attributes/definitionsStore';
 import {useAssetStore} from '@/features/assets/assetStore';
 import {SearchBar} from './SearchBar';
@@ -20,12 +26,21 @@ const search = vi.hoisted(() => ({
     upsertCondition: vi.fn(),
     selectCollection: vi.fn(),
     selectWorkspace: vi.fn(),
+    restoreSearch: vi.fn(),
 }));
 const api = vi.hoisted(() => ({
     getSearchSuggestions: vi.fn(async () => ({items: []})),
+    getPopularTerms: vi.fn(async (): Promise<SearchSuggestion[]> => []),
     getAttributeDefinitionsPage: vi.fn(async () => ({items: [], total: 0})),
     getAsset: vi.fn(),
 }));
+const recentApi = vi.hoisted(() => ({
+    getRecentSearches: vi.fn(async (): Promise<RecentSearch[]> => []),
+    postRecentSearch: vi.fn(),
+    deleteRecentSearch: vi.fn(async () => undefined),
+    clearRecentSearches: vi.fn(async () => undefined),
+}));
+const auth = vi.hoisted(() => ({isAuthenticated: true}));
 const collectionsApi = vi.hoisted(() => ({
     getCollection: vi.fn(),
     getWorkspace: vi.fn(),
@@ -41,6 +56,8 @@ vi.mock('./ResultProvider', () => ({
     useResults: () => ({loading: false, facets: results.facets}),
 }));
 vi.mock('@/lib/api/assets', () => api);
+vi.mock('@/lib/api/recentSearches', () => recentApi);
+vi.mock('@/lib/auth/AuthProvider', () => ({useAuth: () => auth}));
 vi.mock('@/lib/api/collections', async importOriginal => ({
     ...(await importOriginal<typeof import('@/lib/api/collections')>()),
     ...collectionsApi,
@@ -443,5 +460,196 @@ describe('SearchBar pasted UUID', () => {
 
         expect(openAsset).not.toHaveBeenCalled();
         expect(input.value).toBe(`${uuid} chat`);
+    });
+});
+
+describe('SearchBar menu', () => {
+    const recentSearches: RecentSearch[] = [
+        {
+            id: 'r1',
+            data: {
+                query: 'Chats roux',
+                conditions: [{id: 'c1', query: '@isStory IS true'}],
+                sortBy: [{a: 'title', w: 0, g: false}],
+            },
+            usedAt: '2026-11-27T10:00:00+00:00',
+        },
+        {
+            id: 'r2',
+            data: {
+                query: '',
+                conditions: [
+                    {id: 'c1', query: '@isStory IS false'},
+                    {id: 'c2', query: 'title = "x"', disabled: true},
+                ],
+                sortBy: [],
+            },
+            usedAt: '2026-11-27T09:00:00+00:00',
+        },
+    ];
+    const popularTerms: SearchSuggestion[] = [
+        {id: 'p1', name: 'Sea', hl: 'Sea', t: 'd1', tName: 'Keywords'},
+    ];
+
+    beforeEach(() => {
+        auth.isAuthenticated = true;
+        search.query = '';
+        search.conditions = [];
+        search.setQuery.mockReset();
+        search.restoreSearch.mockReset();
+        recentApi.getRecentSearches
+            .mockReset()
+            .mockResolvedValue(recentSearches);
+        recentApi.deleteRecentSearch.mockReset().mockResolvedValue(undefined);
+        recentApi.clearRecentSearches.mockReset().mockResolvedValue(undefined);
+        api.getPopularTerms.mockReset().mockResolvedValue(popularTerms);
+        api.getSearchSuggestions.mockReset().mockResolvedValue({items: []});
+    });
+
+    function focus(input: HTMLInputElement) {
+        act(() => {
+            fireEvent.focus(input);
+        });
+    }
+
+    function texts(testId: string): string[] {
+        return screen
+            .queryAllByTestId(testId)
+            .map(
+                o =>
+                    (o.querySelector('span > span') as HTMLElement)
+                        .textContent ?? ''
+            );
+    }
+
+    it('shows the recent searches and the popular terms on focus', async () => {
+        const input = renderBar();
+        expect(screen.queryByTestId('search-menu')).toBeNull();
+        focus(input);
+
+        await waitFor(() =>
+            expect(texts('search-recent-item')).toEqual([
+                'Chats roux',
+                'Filters only',
+            ])
+        );
+        await waitFor(() =>
+            expect(texts('search-popular-item')).toEqual(['Sea'])
+        );
+        expect(input.getAttribute('aria-expanded')).toBe('true');
+        expect(input.getAttribute('aria-controls')).toBe(
+            screen.getByTestId('search-menu').id
+        );
+    });
+
+    it('does not open on the focus given on mount', async () => {
+        renderBar();
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(screen.queryByTestId('search-menu')).toBeNull();
+        expect(recentApi.getRecentSearches).not.toHaveBeenCalled();
+    });
+
+    it('filters the recent searches with the text typed, accents ignored', async () => {
+        const input = renderBar();
+        focus(input);
+        await waitFor(() =>
+            expect(texts('search-recent-item')).toHaveLength(2)
+        );
+
+        type(input, 'chäts');
+        expect(texts('search-recent-item')).toEqual(['Chats roux']);
+        expect(screen.queryByTestId('search-popular')).toBeNull();
+    });
+
+    it('replays a recent search', async () => {
+        const input = renderBar();
+        focus(input);
+        await waitFor(() =>
+            expect(texts('search-recent-item')).toHaveLength(2)
+        );
+
+        act(() => {
+            fireEvent.click(screen.getAllByTestId('search-recent-item')[0]);
+        });
+        expect(search.restoreSearch).toHaveBeenCalledWith(
+            recentSearches[0].data
+        );
+        expect(input.value).toBe('Chats roux');
+        expect(screen.queryByTestId('search-menu')).toBeNull();
+    });
+
+    it('navigates from the recent searches to the popular terms with the keyboard', async () => {
+        const input = renderBar();
+        focus(input);
+        await waitFor(() =>
+            expect(texts('search-popular-item')).toEqual(['Sea'])
+        );
+        await waitFor(() =>
+            expect(texts('search-recent-item')).toHaveLength(2)
+        );
+
+        for (let i = 0; i < 3; i++) {
+            act(() => {
+                fireEvent.keyDown(input, {key: 'ArrowDown'});
+            });
+        }
+        const popular = screen.getByTestId('search-popular-item');
+        expect(popular.getAttribute('aria-selected')).toBe('true');
+        expect(input.getAttribute('aria-activedescendant')).toBe(popular.id);
+
+        act(() => {
+            fireEvent.keyDown(input, {key: 'Enter'});
+        });
+        expect(search.setQuery).toHaveBeenCalledWith('"Sea"');
+        expect(search.restoreSearch).not.toHaveBeenCalled();
+    });
+
+    it('removes a recent search and clears the history', async () => {
+        const input = renderBar();
+        focus(input);
+        await waitFor(() =>
+            expect(texts('search-recent-item')).toHaveLength(2)
+        );
+
+        act(() => {
+            fireEvent.click(screen.getAllByTestId('search-recent-remove')[1]);
+        });
+        await waitFor(() =>
+            expect(recentApi.deleteRecentSearch).toHaveBeenCalledWith('r2')
+        );
+        expect(search.restoreSearch).not.toHaveBeenCalled();
+
+        act(() => {
+            fireEvent.click(screen.getByTestId('search-recent-clear'));
+        });
+        await waitFor(() =>
+            expect(recentApi.clearRecentSearches).toHaveBeenCalled()
+        );
+    });
+
+    it('has no recent searches without a session', async () => {
+        auth.isAuthenticated = false;
+        const input = renderBar();
+        focus(input);
+
+        await waitFor(() =>
+            expect(texts('search-popular-item')).toEqual(['Sea'])
+        );
+        expect(screen.queryByTestId('search-recent')).toBeNull();
+        expect(recentApi.getRecentSearches).not.toHaveBeenCalled();
+    });
+
+    it('only lists the values of a field being typed', async () => {
+        const input = renderBar();
+        focus(input);
+        await waitFor(() =>
+            expect(texts('search-recent-item')).toHaveLength(2)
+        );
+
+        type(input, '@isStory:');
+        expect(options()).toEqual(['Yes', 'No']);
+        expect(screen.queryByTestId('search-recent')).toBeNull();
     });
 });

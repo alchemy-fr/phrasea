@@ -136,6 +136,7 @@ export enum EntityName {
     Collection = 'collections',
     Workspace = 'workspaces',
     SavedSearch = 'saved-searches',
+    RecentSearch = 'recent-searches',
     SavedSearchAutomation = 'saved-search-automations',
     AutomationRun = 'automation-runs',
     AttributeDefinition = 'attribute-definitions',
@@ -702,6 +703,13 @@ export type SavedSearchData = {
     query?: string;
     conditions: AQLQuery[];
     sortBy: SortBy[];
+};
+
+/** A search run by the user, kept to be replayed from the search bar */
+export type RecentSearch = {
+    id: string;
+    data: SavedSearchData;
+    usedAt: string;
 };
 
 export enum SavedSearchPrivacy {

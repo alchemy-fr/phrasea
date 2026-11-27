@@ -170,6 +170,38 @@ describe('Search', () => {
         cy.contains('[data-testid=saved-search-item]', name).should('not.exist');
     });
 
+    it('replays a recent search from the search menu and removes it from the history', () => {
+        cy.intercept('POST', '**/recent-searches').as('recordSearch');
+        visitWorkspace(ctx.workspace.id);
+        waitForResults(4);
+        search('Bravo');
+        waitForResults(1);
+        cy.wait('@recordSearch');
+
+        // The empty input opens the menu on focus
+        visitAssets();
+        cy.getBySel('search-input').click();
+        cy.getBySel('search-menu').should('be.visible');
+        cy.getBySel('search-recent').should('be.visible');
+
+        cy.getBySel('search-input').type('Bravo');
+        cy.getBySel('search-recent-item').contains('Bravo').click();
+        cy.getBySel('search-input').should('have.value', 'Bravo');
+        cy.url().should('include', 'q=Bravo').and('include', 'f=');
+        waitForResults(1);
+        assetItem('Bravo').should('exist');
+
+        // Previous runs may have recorded other "Bravo" searches
+        const bravoItems = '[data-testid=search-recent-item]:contains("Bravo")';
+        cy.getBySel('search-input').click();
+        cy.get(bravoItems)
+            .its('length')
+            .then(count => {
+                cy.get(bravoItems).first().find('[data-testid=search-recent-remove]').click();
+                cy.get(bravoItems).should('have.length', count - 1);
+            });
+    });
+
     it('clears the whole search from the "More" menu', () => {
         visitWorkspace(ctx.workspace.id, {q: 'something'});
         cy.getBySel('search-more').click();

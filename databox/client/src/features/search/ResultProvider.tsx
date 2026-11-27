@@ -19,6 +19,9 @@ import {appendPage} from './resultPages';
 import {useAssetStore} from '@/features/assets/assetStore';
 import {useRenditionUpdate} from '@/lib/realtime/renditionUpdates';
 import {trackSiteSearch} from '@alchemy/core/analytics/matomo';
+import {useQueryClient} from '@tanstack/react-query';
+import {useAuth} from '@/lib/auth/AuthProvider';
+import {recordRecentSearch} from './recent/useRecentSearches';
 
 export type ResultContextValue = {
     pages: Asset[][];
@@ -78,6 +81,10 @@ export function ResultProvider({
     const searchRef = useRef(search);
     searchRef.current = search;
     const trackedChecksum = useRef<string | undefined>(undefined);
+    const queryClient = useQueryClient();
+    const {isAuthenticated} = useAuth();
+    const isAuthenticatedRef = useRef(isAuthenticated);
+    isAuthenticatedRef.current = isAuthenticated;
     const storeAssets = useAssetStore(s => s.setAssets);
     const reloadAsset = useAssetStore(s => s.reloadAsset);
 
@@ -155,6 +162,9 @@ export function ResultProvider({
                             : undefined,
                         result.total
                     );
+                    if (isAuthenticatedRef.current) {
+                        recordRecentSearch(queryClient, current.userState);
+                    }
                 }
                 setState(prev => ({
                     pages: nextUrl
@@ -186,7 +196,7 @@ export function ResultProvider({
                 }));
             }
         },
-        [search.checksum, searchOptions, storeAssets]
+        [search.checksum, searchOptions, storeAssets, queryClient]
     );
 
     useEffect(() => {

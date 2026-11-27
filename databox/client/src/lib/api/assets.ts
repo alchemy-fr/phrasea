@@ -227,6 +227,21 @@ export async function getSearchSuggestions(
     return {...toPage(res), debug: res['debug:es']?.query};
 }
 
+/**
+ * The most frequent attribute values (of the definitions with suggestions
+ * enabled) among the assets the user can see
+ */
+export async function getPopularTerms(
+    signal?: AbortSignal
+): Promise<SearchSuggestion[]> {
+    const res = await api.get<HydraCollection<SearchSuggestion>>(
+        `/${EntityName.Asset}/popular-terms`,
+        {signal}
+    );
+
+    return res.member;
+}
+
 /** A resolved entity, or `{notAllowed: true}` when the user may not read users */
 export type ResolvedEntityValue = Record<string, unknown> & {
     notAllowed?: boolean;
