@@ -55,6 +55,26 @@ supporting suggestions (text, keyword, entity, IP) and values up to 300 characte
 
 The highlight of each value comes from a `top_hits` sub-aggregation.
 
+## Search menu: recent searches and popular terms
+
+On focus, the search bar opens a panel in columns: the recent searches of the user, then the popular
+terms while the input is empty, or the suggestions above for the text typed (the recent searches
+being filtered by that text). While a `field:` filter is typed, only the values of that field are
+listed.
+
+- **Recent searches** (`/recent-searches`, signed-in users only) are stored in the database, so
+  that they follow the user from one device to another. The client records each search it runs
+  (`POST /recent-searches`: text, conditions and sort) when it has a text or an active condition.
+  The same text with the same conditions (in the same order, inversion and activation included,
+  whatever the sort) is one entry, moved to the top when searched again. Only the 50 most recent
+  entries of a user are kept. A user only reads and deletes their own entries
+  (`DELETE /recent-searches/{id}`, `POST /recent-searches/clear`). Picking an entry replays the
+  whole search: text, conditions and sort.
+- **Popular terms** (`GET /assets/popular-terms`) are the most frequent values of the attributes
+  with suggestions enabled, among the assets the user can see: the attribute values aggregation
+  above without a query, with the same permissions (ACL, asset policies, readable definitions).
+  Nothing is logged to compute them. Picking one searches it as a quoted text.
+
 ## Caveats
 
 - Changing the `enabledLocales` or `localeFallbacks` of a workspace requires re-populating its assets

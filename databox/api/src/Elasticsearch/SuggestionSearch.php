@@ -44,6 +44,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * Scoped to attribute definitions (the "definition" option, comma-separated IDs), only their values
  * are suggested, whatever their "suggest" flag, and an empty query lists them: the search bar uses
  * it to offer the values of a field being filtered (the same attribute across workspaces).
+ *
+ * popular() lists the most frequent values of the suggested definitions among the assets the user
+ * can see (no query, no collection name): the "popular terms" of the search bar.
  */
 class SuggestionSearch extends AbstractSearch
 {
@@ -57,6 +60,7 @@ class SuggestionSearch extends AbstractSearch
      */
     private const int MAX_ATTRIBUTE_VALUES = 10;
     private const int MAX_SCOPED_VALUES = 15;
+    private const int MAX_POPULAR = 10;
     private const string VALUES_AGG_PREFIX = 'values_';
     private const array HIGHLIGHT_TAGS = [
         'pre_tags' => ['[hl]'],
@@ -138,6 +142,41 @@ class SuggestionSearch extends AbstractSearch
         }
 
         return [new Pagerfanta(new ArrayAdapter($items)), $esQuery, $searchTime];
+    }
+
+    /**
+     * The most frequent values of the suggested definitions on the assets the user can see.
+     *
+     * @return array{0: Pagerfanta, 1: array, 2: float}
+     *
+     * @throws NoWorkspaceAllowedException
+     */
+    public function popular(
+        ?string $userId,
+        array $groupIds,
+        array $options = [],
+    ): array {
+        $definitions = $this->getSuggestedDefinitions($userId, $groupIds);
+        if (empty($definitions)) {
+            return [new Pagerfanta(new ArrayAdapter([])), [], 0.0];
+        }
+
+        $valuesQuery = $this->createAttributeValuesQuery(
+            $userId,
+            $groupIds,
+            $options,
+            '',
+            $definitions,
+            self::MAX_POPULAR,
+        );
+
+        $start = microtime(true);
+        $resultSet = $this->executeSearch(fn (): ResultSet => $this->assetIndex->search($valuesQuery));
+        $searchTime = microtime(true) - $start;
+
+        $items = $this->createAttributeValueItems($resultSet, $definitions, self::MAX_POPULAR);
+
+        return [new Pagerfanta(new ArrayAdapter($items)), ['values' => $valuesQuery->toArray()], $searchTime];
     }
 
     /**
