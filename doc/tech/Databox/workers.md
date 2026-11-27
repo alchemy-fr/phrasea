@@ -156,6 +156,11 @@ than adding programs that skip `p1`.
 Every process has its own `PHP_MEMORY_LIMIT`; the container shares
 `DATABOX_WORKER_MEMORY_LIMIT` between them. Raise it with the number of processes.
 
+Before starting supervisor, a worker container (databox, expose and uploader) waits for RabbitMQ
+to accept a connection to its vhost (`RABBITMQ_VHOST`): on a fresh install the vhost only exists
+once the configurator has run. `WORKER_RABBITMQ_WAIT_TIMEOUT` bounds the wait, in seconds (300 by
+default): past it, the container exits in failure and is restarted. `0` starts without waiting.
+
 ### Temporary files
 
 The files the workers download or build (sources, renditions, transcripts, export archives, clips,

@@ -107,6 +107,10 @@ ENV SUPERVISOR_START_SECS=0 \
     SUPERVISOR_START_RETRIES=10 \
     SUPERVISOR_STOP_WAIT_SECS=20
 
+# Seconds a worker waits at startup for RabbitMQ to accept its vhost before failing
+# (entrypoint.d/02-worker-wait-rabbitmq.sh), 0 to start without waiting.
+ENV WORKER_RABBITMQ_WAIT_TIMEOUT=300
+
 # FPM pool (rendered by entrypoint.d/01-fpm-pool.sh). Every busy worker holds a request: once
 # max_children are busy, the next ones wait in the listen queue until a gateway or client timeout.
 # Size it so that max_children x PHP_MEMORY_LIMIT, plus the opcache shared by all the workers
