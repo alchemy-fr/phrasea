@@ -128,7 +128,7 @@ header. The other sources come from the environment
 (`src/lib/security/csp.ts`): the API, the realtime server (`SOCKUDO_HOST`), Mapbox when `MAPBOX_TOKEN` is set, the dashboard (services menu), Keycloak, the buckets
 (`CONFIGURATOR_S3_ENDPOINT`, `CLOUD_FRONT_URL`), Matomo and
 `CSP_EXTRA_SOURCES` (space separated, for any other host serving files to the
-pages). Styles stay allowed inline.
+pages). Styles stay allowed inline, and as `data:` (the theme of the photo editor).
 
 The policy is only reported (`Content-Security-Policy-Report-Only`) unless
 `CSP_REPORT_ONLY` is false. Any site may embed the pages (share pages). The violations show in the browser

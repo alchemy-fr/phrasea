@@ -26,6 +26,7 @@ export type CspSources = {
      */
     scriptSrc?: (string | undefined)[];
     connectSrc?: (string | undefined)[];
+    styleSrc?: (string | undefined)[];
     imgSrc?: (string | undefined)[];
     mediaSrc?: (string | undefined)[];
     fontSrc?: (string | undefined)[];
@@ -109,6 +110,7 @@ export function buildCsp({
     report,
     scriptSrc,
     connectSrc,
+    styleSrc,
     imgSrc,
     mediaSrc,
     fontSrc,
@@ -130,7 +132,7 @@ export function buildCsp({
                 dev ? "'unsafe-eval'" : undefined
             ),
         ],
-        ['style-src', sourceList(self, "'unsafe-inline'")],
+        ['style-src', sourceList(self, "'unsafe-inline'", ...(styleSrc ?? []))],
         ['img-src', sourceList(self, 'data:', 'blob:', ...(imgSrc ?? []))],
         ['media-src', sourceList(self, 'data:', 'blob:', ...(mediaSrc ?? []))],
         ['font-src', sourceList(self, 'data:', ...(fontSrc ?? []))],

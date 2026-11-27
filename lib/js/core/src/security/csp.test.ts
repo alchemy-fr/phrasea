@@ -89,6 +89,7 @@ describe('buildCsp', () => {
             dev: true,
             scriptSrc: ['https://matomo.test'],
             connectSrc: ['https://api.test', undefined, 'wss://ws.test'],
+            styleSrc: ['data:'],
             imgSrc: ['https://s3.test'],
             mediaSrc: ['https://s3.test'],
             fontSrc: ['https://fonts.test'],
@@ -102,7 +103,7 @@ describe('buildCsp', () => {
         expect(policy.split('; ')).toEqual([
             "default-src 'self'",
             "script-src 'self' 'nonce-abc' 'strict-dynamic' https://matomo.test 'unsafe-eval'",
-            "style-src 'self' 'unsafe-inline'",
+            "style-src 'self' 'unsafe-inline' data:",
             "img-src 'self' data: blob: https://s3.test",
             "media-src 'self' data: blob: https://s3.test",
             "font-src 'self' data: https://fonts.test",
