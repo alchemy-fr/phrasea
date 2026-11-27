@@ -1,5 +1,6 @@
 import {api} from './http';
 import {toPage} from './hydra';
+import {UUID_RE} from '@/lib/uuid';
 import {
     AssetDataTemplate,
     AssetTypeFilter,
@@ -291,9 +292,6 @@ export async function getAttributeEntities(options: {
 export function getAttributeEntity(id: string): Promise<AttributeEntity> {
     return api.get<AttributeEntity>(`/${EntityName.AttributeEntity}/${id}`);
 }
-
-const UUID_RE =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const attributeEntityBatch = createBatchLoader<AttributeEntity>({
     load: async ids => {
