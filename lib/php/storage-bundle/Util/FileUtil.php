@@ -60,7 +60,7 @@ final class FileUtil
         }
 
         $extension = pathinfo($path, PATHINFO_EXTENSION) ?? '';
-        if (!preg_match('#^[a-z0-9]{2,5}$#i', $extension)) {
+        if (!preg_match('#^[a-z0-9]{2,6}$#i', $extension)) {
             return null;
         }
 
