@@ -84,6 +84,7 @@ class AttributeDefinitionOutputMapper implements OutputMapperInterface
             $output->minLength = $data->getMinLength();
             $output->maxLength = $data->getMaxLength();
             $output->editableInGui = $data->isEditableInGui();
+            $output->aiPrompt = $data->getAiPrompt();
             if ($this->isGranted(AbstractVoter::EDIT, $data)) {
                 $output->lastErrors = $data->getLastErrors();
             }

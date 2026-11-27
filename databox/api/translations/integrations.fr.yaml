@@ -1,4 +1,6 @@
 # Integration descriptions, keyed by the integration name (IntegrationInterface::getDescription())
+'ai.describer':
+    description: 'Décrit les assets avec un grand modèle de langage (OpenAI, Anthropic Claude, Ollama, Mistral, Gemini…) : remplit les attributs ayant un prompt IA. L''image et les valeurs de contexte de l''asset sont envoyées au fournisseur choisi.'
 'aws.rekognition':
     description: 'Détecte les objets, textes et visages dans les images avec Amazon Rekognition.'
 'aws.transcribe':

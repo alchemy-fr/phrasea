@@ -1,0 +1,528 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional\Integration\Ai\Describer;
+
+use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
+use Alchemy\StorageBundle\Storage\FileStorageManager;
+use Alchemy\Workflow\Executor\EnvContainer;
+use Alchemy\Workflow\Executor\JobExecutionContext;
+use Alchemy\Workflow\Executor\RunContext;
+use Alchemy\Workflow\Model\OnEvent;
+use Alchemy\Workflow\Model\Workflow;
+use Alchemy\Workflow\State\Inputs;
+use Alchemy\Workflow\State\JobState;
+use Alchemy\Workflow\State\Outputs;
+use App\Attribute\Type\DateAttributeType;
+use App\Attribute\Type\EntityAttributeType;
+use App\Attribute\Type\KeywordAttributeType;
+use App\Attribute\Type\NumberAttributeType;
+use App\Attribute\Type\TextareaAttributeType;
+use App\Consumer\WorkerQueue;
+use App\Entity\Core\Asset;
+use App\Entity\Core\Attribute;
+use App\Entity\Core\AttributeDefinition;
+use App\Entity\Core\AttributeEntity;
+use App\Entity\Core\File;
+use App\Entity\Core\Workspace;
+use App\Entity\Integration\IntegrationData;
+use App\Entity\Integration\WorkspaceIntegration;
+use App\Integration\Ai\Describer\AiDescribeAction;
+use App\Integration\Ai\Describer\AiDescriberIntegration;
+use App\Integration\Ai\Describer\AssetDescriber;
+use App\Integration\Ai\Describer\DescriptionWriter;
+use App\Integration\Ai\Describer\Llm\LlmException;
+use App\Integration\Ai\Describer\Llm\LlmRefusalException;
+use App\Integration\IntegrationManager;
+use App\Service\Workflow\Event\AssetIngestWorkflowEvent;
+use App\Tests\Functional\AbstractDataboxTestCase;
+use App\Tests\Functional\Api\Attribute\AttributeApiTestTrait;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\Console\Output\NullOutput;
+
+class AiDescriberIntegrationTest extends AbstractDataboxTestCase
+{
+    use AttributeApiTestTrait;
+
+    private Workspace $workspace;
+
+    public function testConfigurationIsValidated(): void
+    {
+        $this->setUpScene();
+        $integrationManager = self::getService(IntegrationManager::class);
+
+        foreach ([
+            [],
+            ['provider' => 'anthropic', 'model' => 'claude-opus-5-5'],
+            ['provider' => 'ollama', 'apiKey' => null, 'model' => 'llava'],
+            ['provider' => 'openai_compatible', 'apiKey' => null, 'baseUrl' => 'http://vllm:8000/v1'],
+            ['attributes' => ['description'], 'contextAttributes' => ['content']],
+            ['language' => 'fr'],
+            ['overwrite' => 'all'],
+        ] as $valid) {
+            $integrationManager->validateIntegration($this->createIntegration($valid));
+            $this->addToAssertionCount(1);
+        }
+
+        foreach ([
+            ['provider' => 'bedrock'],
+            ['model' => ''],
+            ['apiKey' => null],
+            ['provider' => 'anthropic', 'baseUrl' => 'https://proxy.example.com'],
+            ['provider' => 'openai_compatible', 'apiKey' => null],
+            ['baseUrl' => 'ftp://example.com/v1'],
+            ['attributes' => ['nope']],
+            ['contextAttributes' => ['nope']],
+            ['language' => 'ja'],
+            ['overwrite' => 'never'],
+            ['rendition' => 'nope'],
+            ['maxTokens' => 10],
+        ] as $invalid) {
+            try {
+                $integrationManager->validateIntegration($this->createIntegration($invalid));
+                $this->fail('Expected an invalid configuration for '.json_encode($invalid));
+            } catch (InvalidConfigurationException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function testTheJobRunsOnAssetIngestWhenIncomingAssetsAreProcessed(): void
+    {
+        $this->setUpScene();
+        $ingest = new Workflow('ingest');
+        $ingest->getOn()->offsetSet(AssetIngestWorkflowEvent::EVENT, new OnEvent(AssetIngestWorkflowEvent::EVENT));
+        $other = new Workflow('attributes_update');
+        $other->getOn()->offsetSet('attributes_update', new OnEvent('attributes_update'));
+
+        $config = self::getService(IntegrationManager::class)->getIntegrationConfiguration($this->createIntegration());
+        $this->assertSame([], iterator_to_array($config->getIntegration()->getWorkflowJobDefinitions($config, $ingest), false), 'processIncoming is off by default');
+
+        $config = self::getService(IntegrationManager::class)->getIntegrationConfiguration($this->createIntegration(['processIncoming' => true]));
+        $integration = $config->getIntegration();
+        $jobs = iterator_to_array($integration->getWorkflowJobDefinitions($config, $ingest), false);
+        $this->assertCount(1, $jobs);
+        $this->assertSame(WorkerQueue::HEAVY_LOW, $jobs[0]->getQueue());
+        $this->assertSame(AiDescribeAction::class.'::evaluateIf', $jobs[0]->getIf());
+        $this->assertSame([], iterator_to_array($integration->getWorkflowJobDefinitions($config, $other), false));
+    }
+
+    public function testTheValuesAreWrittenAsMachineValues(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration();
+        $asset = $this->createAssetWithSource();
+        $this->getLlm()->answer([
+            'description__fr' => 'Un chat sur un canapé',
+            'description__en' => 'A cat on a sofa',
+            'description__de' => null,
+            'date' => '1950-06-01',
+            'keywords' => ['cat', 'sofa', 'cat', ''],
+            'people' => '2',
+        ]);
+
+        $this->runAction($asset, $integration);
+
+        $requests = $this->getLlm()->getRequests();
+        $this->assertCount(1, $requests);
+        $request = $requests[0]['request'];
+        $this->assertSame('openai', $requests[0]['settings']->provider);
+        $this->assertSame('gpt-test', $requests[0]['settings']->model);
+        $this->assertFalse($request->hasImage());
+        $this->assertSame(AiDescriberIntegration::DEFAULT_MAX_TOKENS, $request->maxTokens);
+        $this->assertStringContainsString(AiDescriberIntegration::DEFAULT_SYSTEM_PROMPT, $request->systemPrompt);
+        $this->assertStringContainsString('Annual report of the cat club', $request->userText, 'The context values are sent');
+        $this->assertStringContainsString('report.txt', $request->userText);
+        $this->assertStringContainsString('<asset_data>', $request->userText);
+        $this->assertStringContainsString('Describe the picture in two or three sentences', $request->userText);
+        $this->assertSame(
+            ['date', 'description__fr', 'description__en', 'description__de', 'keywords', 'people'],
+            $request->schema['required'],
+        );
+
+        $description = $this->getValues($asset, 'description');
+        $this->assertSame(['en' => 'A cat on a sofa', 'fr' => 'Un chat sur un canapé'], self::byLocale($description));
+        foreach ($description as $value) {
+            $this->assertSame(Attribute::ORIGIN_MACHINE, $value->getOrigin());
+            $this->assertSame(AiDescriberIntegration::NAME, $value->getOriginVendor());
+            $this->assertSame('openai:gpt-test', $value->getOriginVendorContext());
+        }
+        $this->assertSame(['1950-06-01T00:00:00+00:00'], self::values($this->getValues($asset, 'date')));
+        $this->assertSame(['cat', 'sofa'], self::values($this->getValues($asset, 'keywords')));
+        $this->assertSame(['2'], self::values($this->getValues($asset, 'people')));
+
+        /** @var IntegrationData $data */
+        $data = self::getEntityManager()->getRepository(IntegrationData::class)->findOneBy([
+            'integration' => $integration->getId(),
+            'name' => AssetDescriber::DATA_RESULT,
+        ]);
+        $this->assertNotNull($data);
+        $this->assertEquals([
+            'description__fr' => 'Un chat sur un canapé',
+            'description__en' => 'A cat on a sofa',
+            'date' => '1950-06-01',
+            'keywords' => ['cat', 'sofa'],
+            'people' => 2,
+        ], json_decode((string) $data->getValue(), true));
+    }
+
+    public function testInvalidValuesAreIgnoredAndTheOthersWritten(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration();
+        $asset = $this->createAssetWithSource();
+        $this->getLlm()->answer([
+            'description__en' => ['not', 'a', 'string'],
+            'date' => '1950-13-45',
+            'keywords' => ['cat'],
+            'people' => 'a few',
+        ]);
+
+        $this->runAction($asset, $integration);
+
+        $this->assertSame([], $this->getValues($asset, 'description'));
+        $this->assertSame([], $this->getValues($asset, 'date'));
+        $this->assertSame([], $this->getValues($asset, 'people'));
+        $this->assertSame(['cat'], self::values($this->getValues($asset, 'keywords')));
+    }
+
+    public function testTheMachinePolicyKeepsTheOtherValuesAndReplacesItsOwn(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration();
+        $asset = $this->createAssetWithSource();
+        $this->addValue($asset, 'description', 'Written by a human', 'en', Attribute::ORIGIN_HUMAN);
+        $this->addValue($asset, 'description', 'Ancienne description', 'fr', Attribute::ORIGIN_MACHINE, AiDescriberIntegration::NAME);
+        $this->addValue($asset, 'keywords', 'label', null, Attribute::ORIGIN_MACHINE, 'aws.rekognition');
+        $this->addValue($asset, 'date', '1900-01-01', null, Attribute::ORIGIN_MACHINE, AiDescriberIntegration::NAME);
+        $this->answerEverything();
+
+        $this->runAction($asset, $integration);
+
+        $this->assertSame(['en' => 'Written by a human', 'fr' => 'Un chat'], self::byLocale($this->getValues($asset, 'description')));
+        $this->assertSame(['label'], self::values($this->getValues($asset, 'keywords')), 'A value of another integration is kept');
+        $this->assertSame(['1950-06-01T00:00:00+00:00'], self::values($this->getValues($asset, 'date')));
+    }
+
+    public function testTheEmptyPolicyOnlyFillsTheEmptyValues(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration(['overwrite' => DescriptionWriter::OVERWRITE_EMPTY]);
+        $asset = $this->createAssetWithSource();
+        $this->addValue($asset, 'description', 'Written by a human', 'en', Attribute::ORIGIN_HUMAN);
+        $this->addValue($asset, 'date', '1900-01-01', null, Attribute::ORIGIN_MACHINE, AiDescriberIntegration::NAME);
+        $this->answerEverything();
+
+        $this->runAction($asset, $integration);
+
+        $this->assertSame(['en' => 'Written by a human', 'fr' => 'Un chat'], self::byLocale($this->getValues($asset, 'description')));
+        $this->assertSame(['1900-01-01'], self::values($this->getValues($asset, 'date')));
+        $this->assertSame(['cat'], self::values($this->getValues($asset, 'keywords')));
+    }
+
+    public function testTheAllPolicyReplacesAnyValue(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration(['overwrite' => DescriptionWriter::OVERWRITE_ALL]);
+        $asset = $this->createAssetWithSource();
+        $this->addValue($asset, 'description', 'Written by a human', 'en', Attribute::ORIGIN_HUMAN);
+        $this->addValue($asset, 'keywords', 'label', null, Attribute::ORIGIN_MACHINE, 'aws.rekognition');
+        $this->answerEverything();
+
+        $this->runAction($asset, $integration);
+
+        $description = $this->getValues($asset, 'description');
+        $this->assertSame(['en' => 'A cat', 'fr' => 'Un chat'], self::byLocale($description));
+        foreach ($description as $value) {
+            $this->assertSame(Attribute::ORIGIN_MACHINE, $value->getOrigin());
+            $this->assertSame(AiDescriberIntegration::NAME, $value->getOriginVendor());
+        }
+        $this->assertSame(['cat'], self::values($this->getValues($asset, 'keywords')));
+    }
+
+    public function testTheTermsOfAnEntityListAreMatchedOrCreated(): void
+    {
+        $this->setUpScene();
+        $list = $this->createEntityList(['name' => 'Subjects', 'workspace' => $this->workspace, 'allowNewValues' => true, 'approveNewValues' => false]);
+        $animal = $this->createEntity($list, 'Animal', ['translations' => ['fr' => 'Animal'], 'synonyms' => ['en' => ['Pet']]]);
+        $this->createAiDefinition('subjects', EntityAttributeType::NAME, 'Subjects of the picture', multiple: true, list: $list);
+        $asset = $this->createAssetWithSource();
+        $this->getLlm()->answer(['subjects' => ['pet', 'Interior']]);
+
+        $this->runAction($asset, $this->createIntegration(['createEntities' => true]));
+
+        $created = self::getEntityManager()->getRepository(AttributeEntity::class)->findOneBy(['list' => $list->getId(), 'value' => 'Interior']);
+        $this->assertNotNull($created);
+        $this->assertSame(AttributeEntity::STATUS_PENDING, $created->getStatus());
+        $values = self::values($this->getValues($asset, 'subjects'));
+        sort($values);
+        $expected = [$animal->getId(), $created->getId()];
+        sort($expected);
+        $this->assertSame($expected, $values);
+
+        $schema = $this->getLlm()->getRequests()[0]['request']->schema;
+        $this->assertSame([['type' => 'array', 'items' => ['type' => 'string']], ['type' => 'null']], $schema['properties']['subjects']['anyOf']);
+    }
+
+    public function testAnEntityListIsAnEnumWhenNoTermMayBeCreated(): void
+    {
+        $this->setUpScene();
+        $list = $this->createEntityList(['name' => 'Subjects', 'workspace' => $this->workspace, 'allowNewValues' => true]);
+        $this->createEntity($list, 'Animal');
+        $this->createAiDefinition('subjects', EntityAttributeType::NAME, 'Subjects of the picture', multiple: true, list: $list);
+        $asset = $this->createAssetWithSource();
+        $this->getLlm()->answer(['subjects' => ['Animal', 'Interior']]);
+
+        $this->runAction($asset, $this->createIntegration());
+
+        $this->assertSame(1, self::getEntityManager()->getRepository(AttributeEntity::class)->count(['list' => $list->getId()]));
+        $this->assertCount(1, $this->getValues($asset, 'subjects'));
+        $schema = $this->getLlm()->getRequests()[0]['request']->schema;
+        $this->assertSame(['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['Animal']]], $schema['properties']['subjects']['anyOf'][0]);
+    }
+
+    public function testTheImageIsSent(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration(['sendImage' => true, 'contextAttributes' => []]);
+        $asset = $this->createAssetWithSource('photo.png', 'image/png', self::createPng());
+        $this->answerEverything();
+
+        $this->runAction($asset, $integration);
+
+        $request = $this->getLlm()->getRequests()[0]['request'];
+        $this->assertTrue($request->hasImage());
+        $this->assertSame('image/png', $request->imageType);
+        $this->assertNotEmpty($this->getValues($asset, 'date'));
+    }
+
+    public function testNothingIsSentWithoutImageNorContext(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration(['contextAttributes' => []]);
+        $asset = $this->createAssetWithSource();
+
+        $this->runAction($asset, $integration);
+
+        $this->assertSame([], $this->getLlm()->getRequests());
+    }
+
+    public function testARefusalWritesNothing(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration();
+        $asset = $this->createAssetWithSource();
+        $this->getLlm()->fail(new LlmRefusalException('Declined'));
+
+        $this->runAction($asset, $integration);
+
+        $this->assertSame([], $this->getValues($asset, 'date'));
+        $this->assertNull(self::getEntityManager()->getRepository(IntegrationData::class)->findOneBy(['integration' => $integration->getId()]));
+    }
+
+    public function testAProviderFailureFailsTheJob(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration();
+        $asset = $this->createAssetWithSource();
+        $this->getLlm()->fail(new LlmException('HTTP 503'));
+
+        $this->expectException(LlmException::class);
+        $this->runAction($asset, $integration);
+    }
+
+    public function testAssetsWithoutAttributeToDescribeAreSkipped(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration(['attributes' => ['content']]);
+
+        $context = $this->createMock(JobExecutionContext::class);
+        $context->method('getInputs')->willReturn($this->createInputs($this->createAssetWithSource(), $integration));
+        $context->expects($this->once())->method('setSkipReason')->with($this->stringContains('No attribute to describe'));
+
+        $this->assertFalse(self::getService(AiDescribeAction::class)->evaluateIf($context));
+    }
+
+    private function setUpScene(): void
+    {
+        $this->workspace = $this->getOrCreateDefaultWorkspace(['ownerId' => KeycloakClientTestMock::ADMIN_UID]);
+        $this->createAiDefinition('description', TextareaAttributeType::NAME, 'Describe the picture in two or three sentences', translatable: true);
+        $this->createAiDefinition('date', DateAttributeType::NAME, 'Try to guess the approximate date of the document');
+        $this->createAiDefinition('keywords', KeywordAttributeType::NAME, 'Five keywords', multiple: true);
+        $this->createAiDefinition('people', NumberAttributeType::NAME, 'Number of people');
+        $this->createAiDefinition('content', TextareaAttributeType::NAME, null);
+    }
+
+    private function createAiDefinition(string $slug, string $type, ?string $prompt, bool $multiple = false, bool $translatable = false, mixed $list = null): AttributeDefinition
+    {
+        $definition = $this->createAttributeDefinition([
+            'workspace' => $this->workspace,
+            'name' => ucfirst($slug),
+            'slug' => $slug,
+            'type' => $type,
+            'multiple' => $multiple,
+            'translatable' => $translatable,
+            'list' => $list,
+            'no_flush' => true,
+        ]);
+        $definition->setAiPrompt($prompt);
+        self::getEntityManager()->flush();
+
+        return $definition;
+    }
+
+    private function answerEverything(): void
+    {
+        $this->getLlm()->answer([
+            'description__fr' => 'Un chat',
+            'description__en' => 'A cat',
+            'description__de' => null,
+            'date' => '1950-06-01',
+            'keywords' => ['cat'],
+            'people' => null,
+        ]);
+    }
+
+    private function getLlm(): FakeLlmClientFactory
+    {
+        return self::getService(FakeLlmClientFactory::class);
+    }
+
+    private function createIntegration(array $config = []): WorkspaceIntegration
+    {
+        $em = self::getEntityManager();
+
+        $integration = new WorkspaceIntegration();
+        $integration->setPublic(true);
+        $integration->setWorkspace($this->workspace);
+        $integration->setName('AI '.uniqid());
+        $integration->setIntegration(AiDescriberIntegration::getName());
+        $integration->setConfig(array_merge([
+            'provider' => 'openai',
+            'apiKey' => 'test-key',
+            'model' => 'gpt-test',
+            'language' => 'en',
+            'sendImage' => false,
+            'contextAttributes' => ['content'],
+        ], $config));
+        $integration->setOwnerId('custom_owner');
+        $em->persist($integration);
+        $em->flush();
+
+        return $integration;
+    }
+
+    private function createAssetWithSource(string $name = 'report.txt', string $type = 'text/plain', ?string $content = null): Asset
+    {
+        $em = self::getEntityManager();
+        $extension = pathinfo($name, PATHINFO_EXTENSION);
+        $path = sprintf('test/%s.%s', uniqid(), $extension);
+        $content ??= 'content of '.$name;
+        self::getService(FileStorageManager::class)->store($path, $content);
+
+        $file = new File();
+        $file->setWorkspace($this->workspace);
+        $file->setStorage(File::STORAGE_S3_MAIN);
+        $file->setPath($path);
+        $file->setType($type);
+        $file->setOriginalName($name);
+        $file->setExtension($extension);
+        $file->setSize(strlen($content));
+        $em->persist($file);
+
+        $asset = $this->createAsset(['workspace' => $this->workspace, 'no_flush' => true]);
+        $asset->setSource($file);
+        $em->flush();
+
+        $this->addValue($asset, 'content', 'Annual report of the cat club', null, Attribute::ORIGIN_MACHINE, 'core.text_extraction');
+
+        return $asset;
+    }
+
+    private function addValue(Asset $asset, string $slug, string $value, ?string $locale, int $origin, ?string $vendor = null): void
+    {
+        $em = self::getEntityManager();
+        $definition = $em->getRepository(AttributeDefinition::class)->findOneBy(['workspace' => $this->workspace->getId(), 'slug' => $slug]);
+
+        $attribute = new Attribute();
+        $attribute->setAsset($em->find(Asset::class, $asset->getId()));
+        $attribute->setDefinition($definition);
+        $attribute->setValue($value);
+        $attribute->setLocale($locale);
+        $attribute->setOrigin($origin);
+        $attribute->setOriginVendor($vendor);
+        $em->persist($attribute);
+        $em->flush();
+    }
+
+    private static function createPng(): string
+    {
+        $image = imagecreatetruecolor(32, 24);
+        imagefill($image, 0, 0, (int) imagecolorallocate($image, 200, 80, 20));
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
+    }
+
+    private function runAction(Asset $asset, WorkspaceIntegration $integration): void
+    {
+        self::getService(AiDescribeAction::class)->handle(new RunContext(
+            new JobState('workflow-id', 'job-id', JobState::STATUS_RUNNING),
+            new NullOutput(),
+            $this->createInputs($asset, $integration),
+            new EnvContainer(),
+            new Outputs(),
+        ));
+    }
+
+    private function createInputs(Asset $asset, WorkspaceIntegration $integration): Inputs
+    {
+        return new Inputs([
+            'assetId' => $asset->getId(),
+            'integrationId' => $integration->getId(),
+        ]);
+    }
+
+    /**
+     * @return Attribute[]
+     */
+    private function getValues(Asset $asset, string $slug): array
+    {
+        $em = self::getEntityManager();
+        $em->clear();
+        $definition = $em->getRepository(AttributeDefinition::class)->findOneBy(['workspace' => $this->workspace->getId(), 'slug' => $slug]);
+
+        return $em->getRepository(Attribute::class)->findBy([
+            'asset' => $asset->getId(),
+            'definition' => $definition->getId(),
+        ], ['position' => 'ASC']);
+    }
+
+    /**
+     * @param Attribute[] $attributes
+     *
+     * @return string[]
+     */
+    private static function values(array $attributes): array
+    {
+        return array_map(static fn (Attribute $attribute): string => (string) $attribute->getValue(), $attributes);
+    }
+
+    /**
+     * @param Attribute[] $attributes
+     *
+     * @return array<string, string>
+     */
+    private static function byLocale(array $attributes): array
+    {
+        $values = [];
+        foreach ($attributes as $attribute) {
+            $values[(string) $attribute->getLocale()] = (string) $attribute->getValue();
+        }
+        ksort($values);
+
+        return $values;
+    }
+}

@@ -133,6 +133,12 @@ class AttributeDefinitionOutput extends AbstractUuidOutput
     #[Groups([AttributeDefinition::GROUP_LIST])]
     public ?int $namePriority = null;
 
+    /**
+     * Instructions given to the AI describer integration to fill this attribute.
+     */
+    #[Groups([AttributeDefinition::GROUP_LIST])]
+    public ?string $aiPrompt = null;
+
     #[Groups([AttributeDefinition::GROUP_LIST])]
     public ?bool $useAsName = null;
 

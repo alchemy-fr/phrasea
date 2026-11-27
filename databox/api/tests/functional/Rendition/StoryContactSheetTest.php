@@ -20,6 +20,7 @@ use App\Integration\Core\Rendition\RenditionIntegration;
 use App\Integration\IntegrationManager;
 use App\Model\AssetTypeEnum;
 use App\Repository\Core\CollectionAssetRepository;
+use App\Service\Asset\AssetImageFileResolver;
 use App\Service\Asset\AssetManager;
 use App\Service\Asset\RenditionBuild\Exception\RenditionBuildException;
 use App\Service\Asset\RenditionBuilder;
@@ -27,7 +28,6 @@ use App\Service\Asset\RenditionBuildHashManager;
 use App\Service\Asset\StoryContactSheetInputResolver;
 use App\Service\Asset\StoryContactSheetScheduler;
 use App\Service\Storage\RenditionManager;
-use App\Service\Vector\AssetEmbeddingManager;
 use App\Service\Workspace\WorkspaceDefaults;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\Api\Rendition\RenditionTestTrait;
@@ -211,7 +211,7 @@ final class StoryContactSheetTest extends AbstractDataboxTestCase
         $this->assertFalse($jobs[$defaults->renditionDefinitions['thumbnail']->getId()]->isContinueOnSkip());
         $this->assertNotContains(
             $defaults->renditionDefinitions['storyContactSheet']->getId(),
-            self::getService(AssetEmbeddingManager::class)->getFallbackRenditionDefinitionIds($workspace->getId()),
+            self::getService(AssetImageFileResolver::class)->getFallbackRenditionDefinitionIds($workspace->getId()),
             'The similarity of an asset is not computed from a story sheet',
         );
     }

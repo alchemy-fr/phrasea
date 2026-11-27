@@ -369,6 +369,25 @@ class AttributeDefinitionRepository extends ServiceEntityRepository
             ->getResult();
     }
 
+    /**
+     * The enabled definitions filled by the AI describer integration.
+     *
+     * @return AttributeDefinition[]
+     */
+    public function getWorkspaceAiPromptDefinitions(string $workspaceId): array
+    {
+        return $this
+            ->createQueryBuilder('d')
+            ->andWhere('d.workspace = :workspace')
+            ->andWhere('d.aiPrompt IS NOT NULL')
+            ->andWhere('d.enabled = true')
+            ->setParameter('workspace', $workspaceId)
+            ->addOrderBy('d.position', 'ASC')
+            ->addOrderBy('d.name', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
     public function countWorkspaceDefinitions(string $workspaceId): int
     {
         return (int) $this
