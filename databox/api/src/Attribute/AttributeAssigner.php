@@ -56,11 +56,10 @@ final readonly class AttributeAssigner
             }
 
             if ($data->status) {
-                if (false !== $k = array_search($data->status, Attribute::STATUS_LABELS, true)) {
-                    $attribute->setStatus($k);
-                } else {
-                    throw new BadRequestHttpException(sprintf('Invalid status value "%s", allowed ones are: %s', $data->status, implode(', ', Attribute::STATUS_LABELS)));
-                }
+                $attribute->setStatus(self::getStatus($data->status));
+            } elseif (Attribute::ORIGIN_HUMAN === $attribute->getOrigin()) {
+                // A value written by a user is a value of the asset, not a suggestion
+                $attribute->setStatus(Attribute::STATUS_VALID);
             }
             // Editing an existing value only changes what the input provides (merge patch semantics)
             $isNew = null === $attribute->getCreatedAt();
@@ -100,6 +99,18 @@ final readonly class AttributeAssigner
         $attribute->setPosition($data->position ?? 0);
     }
 
+    /**
+     * @param string $status a label of Attribute::STATUS_LABELS
+     */
+    public static function getStatus(string $status): int
+    {
+        if (false !== $k = array_search($status, Attribute::STATUS_LABELS, true)) {
+            return $k;
+        }
+
+        throw new BadRequestHttpException(sprintf('Invalid status value "%s", allowed ones are: %s', $status, implode(', ', Attribute::STATUS_LABELS)));
+    }
+
     public function upsertOrRemoveAttribute(
         AttributeDefinition $attributeDefinition,
         Asset $asset,
@@ -107,8 +118,9 @@ final readonly class AttributeAssigner
         bool $persist = true,
     ): ?Attribute {
         $normalizedValue = $this->normalizeValue($attributeDefinition, $data->value);
+        $locale = $data->locale ? LocaleUtil::normalizeLocale($data->locale) : null;
         if (null === $normalizedValue) {
-            if ($persist && (null !== $attribute = $this->getAttribute($attributeDefinition, $asset))) {
+            if ($persist && (null !== $attribute = $this->getAttribute($attributeDefinition, $asset, $locale))) {
                 $this->em->remove($attribute);
             }
 
@@ -117,7 +129,7 @@ final readonly class AttributeAssigner
             return null;
         }
 
-        $attribute = $this->getOrCreateAttribute($attributeDefinition, $asset);
+        $attribute = $this->getOrCreateAttribute($attributeDefinition, $asset, $locale);
 
         $this->assignAttributeFromInput($attribute, $data, $normalizedValue);
         if ($persist) {
@@ -129,9 +141,9 @@ final readonly class AttributeAssigner
         return $attribute;
     }
 
-    private function getOrCreateAttribute(AttributeDefinition $attributeDefinition, Asset $asset): Attribute
+    private function getOrCreateAttribute(AttributeDefinition $attributeDefinition, Asset $asset, ?string $locale): Attribute
     {
-        $attribute = $this->getAttribute($attributeDefinition, $asset);
+        $attribute = $this->getAttribute($attributeDefinition, $asset, $locale);
         if ($attribute instanceof Attribute) {
             return $attribute;
         }
@@ -144,15 +156,24 @@ final readonly class AttributeAssigner
         return $attribute;
     }
 
-    private function getAttribute(AttributeDefinition $attributeDefinition, Asset $asset): ?Attribute
+    /**
+     * The value of the asset in the locale: its suggestions are left untouched.
+     */
+    private function getAttribute(AttributeDefinition $attributeDefinition, Asset $asset, ?string $locale): ?Attribute
     {
         if ($attributeDefinition->isMultiple()) {
             throw new \LogicException('Multiple attributes are not supported');
         }
 
-        return $this->attributeRepository->findOneBy([
+        $criteria = [
             'definition' => $attributeDefinition->getId(),
             'asset' => $asset->getId(),
-        ]);
+            'status' => Attribute::STATUS_VALID,
+        ];
+        if ($attributeDefinition->isTranslatable()) {
+            $criteria['locale'] = $locale;
+        }
+
+        return $this->attributeRepository->findOneBy($criteria);
     }
 }

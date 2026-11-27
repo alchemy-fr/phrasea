@@ -2175,5 +2175,16 @@
     "audit_log.object_type.tag": "Tag",
     "audit_log.object_type.workspace_env": "Workspace environment variable",
     "audit_log.object_type.workspace_integration": "Integration",
-    "audit_log.object_type.workspace_secret": "Workspace secret"
+    "audit_log.object_type.workspace_secret": "Workspace secret",
+    "attribute_suggestions.accept": "Accept",
+    "attribute_suggestions.accept_all": "Accept all",
+    "attribute_suggestions.accepted": "Suggestion accepted",
+    "attribute_suggestions.ai": "AI",
+    "attribute_suggestions.decline": "Decline",
+    "attribute_suggestions.decline_all": "Decline all",
+    "attribute_suggestions.declined": "Suggestion declined",
+    "attribute_suggestions.error": "The suggestion could not be reviewed",
+    "attribute_suggestions.title": "AI suggestions",
+    "audit_log.action.attribute_suggestion_accepted": "AI suggestion accepted",
+    "audit_log.action.attribute_suggestion_declined": "AI suggestion declined"
 }
