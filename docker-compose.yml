@@ -921,6 +921,7 @@ services:
       - ELASTICSEARCH_INDEX_PREFIX
       - SIMILARITY_EMBEDDER_URL=http://similarity-embedder:8000
       - FACE_RECOGNITION_URL=http://face-recognition:8000
+      - TIKA_URL=http://tika:9998
       - S3_PATH_PREFIX
       - S3_REQUEST_SIGNATURE_TTL=${DATABOX_REQUEST_SIGNATURE_TTL}
       - S3_BUCKET_NAME=${DATABOX_S3_BUCKET_NAME}
@@ -1189,6 +1190,21 @@ services:
     # `data` has no Internet: no version check at startup.
     environment:
       - NO_ALBUMENTATIONS_UPDATE=1
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - data
+
+  # Text extraction of the documents and OCR (official Apache Tika image, Tesseract included)
+  tika:
+    logging: *default-logging
+    profiles:
+      - tika
+    image: ${TIKA_IMAGE}
+    deploy:
+      resources:
+        limits:
+          memory: ${TIKA_MEMORY_LIMIT}
     security_opt:
       - no-new-privileges:true
     networks:
