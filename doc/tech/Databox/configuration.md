@@ -207,9 +207,9 @@ then from a `PWI_NAME` environment variable of the API container (see [Secrets](
 | `PWI_UPLOADER_API_URL`                     | `UPLOADER_API_URL`              | `baseUrl` of `phrasea.uploader`                       |
 | `PWI_DATABOX_EXPOSE_INTEGRATION_CLIENT_ID` | `DATABOX_EXPOSE_INTEGRATION_CLIENT_ID` | `clientId` of `phrasea.expose`                 |
 
-The API also receives `SIMILARITY_EMBEDDER_URL` and `FACE_RECOGNITION_URL`, set in
+The API also receives `SIMILARITY_EMBEDDER_URL`, `FACE_RECOGNITION_URL` and `TIKA_URL`, set in
 `docker-compose.yml` to the internal services (`http://similarity-embedder:8000`,
-`http://face-recognition:8000`). See [Integrations](./integration/01_integrations.md).
+`http://face-recognition:8000`, `http://tika:9998`). See [Integrations](./integration/01_integrations.md).
 
 ## API settings without a `.env` entry
 
