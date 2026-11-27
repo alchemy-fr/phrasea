@@ -37,7 +37,9 @@ readonly class InitializeAttributesAction implements ActionInterface
 
         /** @var Attribute $attribute */
         foreach ($asset->getAttributes() as $attribute) {
-            $assetAttributesExists[$attribute->getDefinition()->getId()] = true;
+            if (Attribute::STATUS_VALID === $attribute->getStatus()) {
+                $assetAttributesExists[$attribute->getDefinition()->getId()] = true;
+            }
         }
 
         /** @var Attribute $attribute */

@@ -27,7 +27,8 @@ class UniqueAttributeConstraintValidator extends ConstraintValidator
             return;
         }
 
-        if ($definition->isMultiple()) {
+        // A suggestion sits next to the value it would replace
+        if ($definition->isMultiple() || Attribute::STATUS_VALID !== $value->getStatus()) {
             return;
         }
 

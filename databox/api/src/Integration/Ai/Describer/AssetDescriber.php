@@ -92,7 +92,7 @@ class AssetDescriber
     /**
      * @param File|null $dataFile the file the result is attached to, the source by default
      *
-     * @return array<string, mixed>|null the values written by target key, null when the model was not called or refused
+     * @return array<string, mixed>|null the values (or suggestions) written by target key, null when the model was not called or refused
      */
     public function describe(Asset $asset, IntegrationConfig $config, ?File $dataFile = null): ?array
     {
@@ -103,7 +103,7 @@ class AssetDescriber
             return null;
         }
 
-        $attributes = $this->em->getRepository(Attribute::class)->findBy(['asset' => $asset->getId()]);
+        $attributes = $this->em->getRepository(Attribute::class)->findBy(['asset' => $asset->getId(), 'status' => Attribute::STATUS_VALID]);
         $context = $this->getContext($asset, $attributes, $config);
         $image = $config['sendImage'] ? $this->getImage($asset, $config) : null;
         if (null === $image && '' === $context['attributes']) {
@@ -132,21 +132,26 @@ class AssetDescriber
             return null;
         }
 
+        $applyMode = (string) ($config['applyMode'] ?? DescriptionWriter::APPLY_REVIEW);
         $written = $this->writer->write(
             $asset,
             (string) $config['overwrite'],
             $settings->getVendorContext(),
             $this->buildProposals($targets, $result),
+            $applyMode,
         );
 
         $dataFile ??= $asset->getSource();
         if (null !== $dataFile) {
+            $data = DescriptionWriter::APPLY_REVIEW === $applyMode
+                ? ['mode' => DescriptionWriter::APPLY_REVIEW, 'suggestions' => $written ?: new \stdClass()]
+                : ($written ?: new \stdClass());
             $this->integrationDataManager->storeData(
                 $config->getWorkspaceIntegration(),
                 null,
                 $dataFile,
                 self::DATA_RESULT,
-                json_encode($written ?: new \stdClass(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             );
         }
 
