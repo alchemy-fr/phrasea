@@ -1,11 +1,12 @@
 import type {ReactNode} from 'react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {I18nextProvider} from 'react-i18next';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {createI18n} from '@/i18n';
 import {AttributeType, Facets, FacetType} from '@/types/api';
 import {seedDefinitions} from '@/features/attributes/definitionsStore';
+import {useAssetStore} from '@/features/assets/assetStore';
 import {SearchBar} from './SearchBar';
 
 const search = vi.hoisted(() => ({
@@ -23,7 +24,13 @@ const search = vi.hoisted(() => ({
 const api = vi.hoisted(() => ({
     getSearchSuggestions: vi.fn(async () => ({items: []})),
     getAttributeDefinitionsPage: vi.fn(async () => ({items: [], total: 0})),
+    getAsset: vi.fn(),
 }));
+const collectionsApi = vi.hoisted(() => ({
+    getCollection: vi.fn(),
+    getWorkspace: vi.fn(),
+}));
+const openAsset = vi.hoisted(() => vi.fn());
 
 const results = vi.hoisted(() => ({
     facets: undefined as Facets | undefined,
@@ -34,6 +41,13 @@ vi.mock('./ResultProvider', () => ({
     useResults: () => ({loading: false, facets: results.facets}),
 }));
 vi.mock('@/lib/api/assets', () => api);
+vi.mock('@/lib/api/collections', async importOriginal => ({
+    ...(await importOriginal<typeof import('@/lib/api/collections')>()),
+    ...collectionsApi,
+}));
+vi.mock('@/features/assets/useAssetOpener', () => ({
+    useAssetOpener: () => openAsset,
+}));
 vi.mock('@/lib/api/metadata', async importOriginal => ({
     ...(await importOriginal<typeof import('@/lib/api/metadata')>()),
     getAttributeDefinitionsPage: api.getAttributeDefinitionsPage,
@@ -270,5 +284,164 @@ describe('SearchBar filter suggestions', () => {
         const input = renderBar();
         type(input, '@isStory:');
         expect(api.getSearchSuggestions).not.toHaveBeenCalled();
+    });
+});
+
+describe('SearchBar pasted UUID', () => {
+    const uuid = '0f2c5a3e-8b1d-4c7a-9e6f-2d4b8a1c3e5f';
+    const notFound = () => Promise.reject(new Error('Not found'));
+
+    beforeEach(() => {
+        search.conditions = [];
+        search.setQuery.mockReset();
+        search.selectCollection.mockReset();
+        search.selectWorkspace.mockReset();
+        search.upsertCondition.mockReset();
+        openAsset.mockReset();
+        api.getAsset.mockReset().mockImplementation(notFound);
+        collectionsApi.getCollection.mockReset().mockImplementation(notFound);
+        collectionsApi.getWorkspace.mockReset().mockImplementation(notFound);
+    });
+
+    function paste(input: HTMLInputElement, text: string) {
+        act(() => {
+            fireEvent.focus(input);
+            fireEvent.paste(input, {clipboardData: {getData: () => text}});
+            fireEvent.change(input, {
+                target: {
+                    value:
+                        input.value.slice(0, input.selectionStart ?? 0) +
+                        text +
+                        input.value.slice(input.selectionEnd ?? 0),
+                },
+            });
+        });
+    }
+
+    /** Lets the mocked lookups settle */
+    async function settle() {
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+    }
+
+    it('opens the asset of a pasted UUID', async () => {
+        const asset = {id: uuid};
+        api.getAsset.mockResolvedValue(asset);
+        const input = renderBar();
+        paste(input, uuid);
+
+        await waitFor(() =>
+            expect(openAsset).toHaveBeenCalledWith(asset, {siblings: [uuid]})
+        );
+        expect(useAssetStore.getState().assets[uuid]).toBe(asset);
+        expect(search.setQuery).not.toHaveBeenCalled();
+        expect(search.selectCollection).not.toHaveBeenCalled();
+        expect(input.value).toBe('');
+    });
+
+    it('filters on the collection of a pasted UUID', async () => {
+        const collection = {id: uuid, title: 'Holidays'};
+        collectionsApi.getCollection.mockResolvedValue(collection);
+        const input = renderBar();
+        paste(input, ` ${uuid.toUpperCase()} `);
+
+        await waitFor(() =>
+            expect(search.selectCollection).toHaveBeenCalledWith(
+                uuid,
+                collection
+            )
+        );
+        expect(api.getAsset).toHaveBeenCalledWith(uuid.toUpperCase());
+        expect(input.value).toBe('');
+        expect(openAsset).not.toHaveBeenCalled();
+    });
+
+    it('filters on the workspace of a pasted UUID', async () => {
+        const workspace = {id: uuid, name: 'Main'};
+        collectionsApi.getWorkspace.mockResolvedValue(workspace);
+        const input = renderBar();
+        paste(input, uuid);
+
+        await waitFor(() =>
+            expect(search.selectWorkspace).toHaveBeenCalledWith(uuid, workspace)
+        );
+        expect(input.value).toBe('');
+    });
+
+    it('leaves an unknown pasted UUID in the input', async () => {
+        const input = renderBar();
+        paste(input, uuid);
+        await waitFor(() =>
+            expect(collectionsApi.getWorkspace).toHaveBeenCalledWith(uuid)
+        );
+        await settle();
+
+        expect(openAsset).not.toHaveBeenCalled();
+        expect(search.selectCollection).not.toHaveBeenCalled();
+        expect(search.selectWorkspace).not.toHaveBeenCalled();
+        expect(search.setQuery).not.toHaveBeenCalled();
+        expect(input.value).toBe(uuid);
+    });
+
+    it('searches an unknown UUID as text on Enter', async () => {
+        const input = renderBar();
+        type(input, uuid);
+        act(() => {
+            fireEvent.submit(screen.getByRole('search'));
+        });
+
+        await waitFor(() => expect(search.setQuery).toHaveBeenCalledWith(uuid));
+        expect(api.getAsset).toHaveBeenCalledWith(uuid);
+    });
+
+    it('filters on the collection of a typed UUID on Enter', async () => {
+        const collection = {id: uuid, title: 'Holidays'};
+        collectionsApi.getCollection.mockResolvedValue(collection);
+        const input = renderBar();
+        type(input, uuid);
+        act(() => {
+            fireEvent.submit(screen.getByRole('search'));
+        });
+
+        await waitFor(() =>
+            expect(search.selectCollection).toHaveBeenCalledWith(
+                uuid,
+                collection
+            )
+        );
+        expect(search.setQuery).not.toHaveBeenCalled();
+    });
+
+    it('ignores a UUID pasted into a longer text', async () => {
+        api.getAsset.mockResolvedValue({id: uuid});
+        const input = renderBar();
+        type(input, 'chat ');
+        paste(input, uuid);
+        await settle();
+
+        expect(input.value).toContain(uuid);
+        expect(input.value).not.toBe(uuid);
+        expect(api.getAsset).not.toHaveBeenCalled();
+        expect(openAsset).not.toHaveBeenCalled();
+    });
+
+    it('drops the result once the input changed', async () => {
+        let resolve: (asset: {id: string}) => void = () => {};
+        api.getAsset.mockReturnValue(
+            new Promise(r => {
+                resolve = r;
+            })
+        );
+        const input = renderBar();
+        paste(input, uuid);
+        type(input, `${uuid} chat`);
+        await act(async () => {
+            resolve({id: uuid});
+        });
+        await settle();
+
+        expect(openAsset).not.toHaveBeenCalled();
+        expect(input.value).toBe(`${uuid} chat`);
     });
 });
