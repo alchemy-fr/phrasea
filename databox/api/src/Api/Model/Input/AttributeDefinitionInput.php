@@ -52,6 +52,12 @@ class AttributeDefinitionInput
     public ?int $namePriority = null;
 
     /**
+     * Instructions given to the AI describer integration to fill this attribute. Empty to remove them.
+     */
+    #[Assert\Length(max: 4000)]
+    public ?string $aiPrompt = null;
+
+    /**
      * Whether the attribute gives the asset its name (title): enabling it without a namePriority sets the priority to 0,
      * disabling it clears the priority.
      */
