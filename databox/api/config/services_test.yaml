@@ -8,6 +8,11 @@ services:
     App\Integration\Core\FaceRecognition\FaceRecognitionClient: '@App\Tests\Functional\Face\FaceRecognitionClientMock'
     App\Tests\Functional\Similarity\EmbedderClientMock: ~
     App\Service\Vector\EmbedderClient: '@App\Tests\Functional\Similarity\EmbedderClientMock'
+    App\Tests\Functional\Integration\Core\TextExtraction\TikaHttpClientMock: ~
+    App\Integration\Core\TextExtraction\TikaClient:
+        autowire: true
+        arguments:
+            $tikaClient: '@App\Tests\Functional\Integration\Core\TextExtraction\TikaHttpClientMock'
     App\Tests\Functional\Integration\Expose\ExposeHttpClientMock:
         arguments: ['@http_client']
     # The fake Expose of the tests (FakeExposeApi) stands for the Expose of the instance: its host

@@ -18,7 +18,7 @@ while it still gets every idle process.
 | `p1`             | Real time: indexing (`ESIndex`), live updates (Pusher), `AttributeChanged`, ACL and search updates, `Notify*Topic`, `AssetMove`…                                                                               |
 | `p2`             | Standard: the light workflow jobs (default routing of `JobConsumer`), webhooks, notifications, e-mails, `DeployConfig`, `BasketUpdate`, `SyncBasket`, file deletions…                                          |
 | `heavy`          | Computation, file transfers and slow external APIs: the jobs of the renditions built first, watermark, metadata reading, file analysis, blurhash, source downloads; heavy messages                             |
-| `heavy_low`      | The heavy jobs that are not urgent: the jobs of the other renditions, faces, similarity, Rekognition, Remove.bg, Happyscribe, Transcribe                                                                       |
+| `heavy_low`      | The heavy jobs that are not urgent: the jobs of the other renditions, faces, similarity, text extraction, Rekognition, Remove.bg, Happyscribe, Transcribe                                                      |
 | `bulk`           | The light jobs of the workflows started by a bulk processing, the start of each workflow of a workspace ingestion (`IngestWorkspaceAsset`), the asset creation of each asset import entry (`ImportAssetEntry`) |
 | `bulk_heavy`     | The heavy jobs (`queue: heavy`) of the workflows started by a bulk processing                                                                                                                                  |
 | `bulk_heavy_low` | The non urgent heavy jobs (`queue: heavy_low`) of the workflows started by a bulk processing                                                                                                                   |
@@ -75,8 +75,8 @@ are built before the others, whatever the number of assets being ingested:
   (their parents, up to the source), go to `heavy`; the other renditions (animated thumbnails,
   custom renditions…) go to `heavy_low`. With 1000 assets dropped at once, the 1000 thumbnails
   are built before the first animated thumbnail;
-- the jobs of the AI integrations (similarity, face recognition, Rekognition, Remove.bg,
-  Happyscribe, Transcribe) go to `heavy_low`;
+- the jobs of the AI integrations (similarity, face recognition, text extraction, Rekognition,
+  Remove.bg, Happyscribe, Transcribe) go to `heavy_low`;
 - the source import, the metadata reading, the file analysis, blurhash and the watermark stay
   on `heavy`: the other jobs need them.
 

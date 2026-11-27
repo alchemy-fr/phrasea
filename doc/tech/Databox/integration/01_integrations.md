@@ -379,6 +379,40 @@ Configuration:
 | rendition | (none: source file) | Rendition to compute the BlurHash from |
 | attribute | blurhash | Slug of the attribute receiving the BlurHash |
 
+## Text extraction integration (core.text_extraction)
+
+Display name: Text extraction (OCR)
+
+This workflow integration extracts the text of the documents and of the images into a text attribute, so that the full text search finds the assets by the words they contain. It relies on a self-hosted [Apache Tika](https://tika.apache.org/) server (no data leaves the platform): the text embedded in the PDF and Office files, and the OCR (Tesseract) of the scanned PDF pages and of the images.
+
+Main behavior:
+
+- Adds a job to the asset ingest workflow only (`heavy_low` queue), skipped when the asset has no source file, when its source cannot be fetched (private path), when its type has no text to extract, and for an image when `ocrImages` is disabled.
+- Supported types: PDF, Word, Excel and PowerPoint (legacy, OOXML and macro-enabled), OpenDocument, RTF, plain text, CSV, HTML, and the images (OCR, SVG excepted).
+- Sends the source file to Tika (`PUT /rmeta/text`): the text of the document itself, without its attachments (`maxEmbeddedResources: 0`), cut at `maxLength` characters (`writeLimit`). A PDF with more than `maxPages` pages is first cut to its first `maxPages` pages with Ghostscript.
+- Writes the text, trimmed (spaces at the end of the lines removed, two empty lines at most between paragraphs), as a machine value of `attribute` (`originVendor` `core.text_extraction`, `originVendorContext` `v1.0`), in `locale` when the attribute is translatable. The previous value written by the integration is removed first: an empty text leaves the attribute without value from it.
+- A file Tika cannot read (unsupported, encrypted, corrupted: HTTP 415 or 422, or a parse exception without text) leaves the attribute as it is and does not fail the job. A Tika server unreachable or answering an error fails the job, without disabling the integration.
+
+Configuration:
+
+| Key | Default | Description |
+| --- | --- | --- |
+| attribute | (required) | Slug of a single-valued attribute of type `textarea` (or `text`) receiving the text; the configuration form offers the `textarea` attributes |
+| locale | (none) | Locale of the value, required when the attribute is translatable |
+| languages | `[eng]` | Tesseract codes of the languages of the text (joined by `+`); the image provides `eng`, `fra`, `deu`, `ita` and `spa` |
+| ocrImages | true | Recognize the text of the image files too |
+| pdfOcrStrategy | auto | OCR of the PDF pages: `auto` (pages without text), `no_ocr`, `ocr_only` (OCR without the embedded text) or `ocr_and_text` |
+| maxPages | 50 | Pages of a PDF processed |
+| maxLength | 500000 | Characters extracted at most |
+| ocrTimeout | 300 | Seconds the OCR of an image or of a page may take (`X-Tika-OCRtimeoutSeconds`) |
+
+Operational notes:
+
+- Requires the `tika` service: the official image `TIKA_IMAGE` (`apache/tika:<version>-full`, about 1 GB, pulled from Docker Hub), on the `data` network only, memory limited by `TIKA_MEMORY_LIMIT`. It is not started by default: add `tika` to `COMPOSE_PROFILES`. Databox reaches it through `TIKA_URL` (`http://tika:9998`). In development, it listens on `127.0.0.1:${DEV_TIKA_PORT}`.
+- Other OCR languages require an image of your own, built from the upstream image with the Tesseract language packs added.
+- The Tika server bounds the parsing of a document on its own (`taskTimeoutMillis`, 5 minutes by default): the OCR of a long scanned PDF may exceed it and fail, lower `maxPages` or raise it with a Tika configuration file mounted in the container.
+- Only the assets ingested once the integration is enabled are processed: there is no backfill command.
+
 ## AWS Rekognition integration (aws.rekognition)
 
 Display name: AWS Rekognition
@@ -704,9 +738,10 @@ The table below is the exhaustive integration list currently available in the Da
 | phraseanet.renditions | Phraseanet Renditions | Rendition generation by a Phraseanet instance | Yes |
 | core.similarity | Similarity | Embeddings for the visual similarity search | No |
 | core.face_recognition | Face Recognition | Face detection and recognition (asset view and workflow) | No |
+| core.text_extraction | Text extraction (OCR) | Text of the documents and OCR of the scans and images, stored in an attribute | No |
 | test.asset_operation | Test asset operation | Development and test workflow integration | No |
 
-Note: for integrations marked Yes in the External service column, some assets, metadata, or derived content will necessarily be submitted to these external services for processing. The self-hosted services of Similarity and Face Recognition run on the platform: no data leaves it.
+Note: for integrations marked Yes in the External service column, some assets, metadata, or derived content will necessarily be submitted to these external services for processing. The self-hosted services of Similarity, Face Recognition and Text extraction run on the platform: no data leaves it.
 
 ## Summary
 
@@ -720,6 +755,7 @@ In practice:
 - phrasea.expose publishes baskets and saved search results to Expose.
 - tui.photo-editor saves and deletes the files edited in the asset view, and remove.bg removes the background of images.
 - core.watermark stamps an attribute value on renditions, and blurhash stores a BlurHash placeholder.
+- core.text_extraction extracts the text of the documents and recognizes the text of the scans and images (OCR) with a self-hosted Apache Tika server, into a searchable attribute.
 - aws.rekognition detects labels, texts and faces; core.face_recognition detects and recognizes the faces with a self-hosted service; core.similarity computes the embeddings of the similarity search.
 - aws.transcribe and happyscribe transcribe audio and video files, and aws.translate translates attribute values.
 - core.webhook calls an external URL from the workflows, and test.asset_operation writes a test value for the development and the tests.

@@ -21,6 +21,8 @@
     description: 'Generates the renditions (thumbnails, previews…) defined in the workspace.'
 'core.similarity':
     description: 'Computes image embeddings so that visually similar assets can be searched.'
+'core.text_extraction':
+    description: 'Extracts the text of the documents (PDF, Office) and of the scanned pages and images (OCR) into a searchable attribute, with a self-hosted Apache Tika server.'
 'core.watermark':
     description: 'Stamps the value of an attribute as a watermark on the renditions.'
 'core.webhook':
