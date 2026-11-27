@@ -13,6 +13,17 @@ export type PhotoEditorInstance = {
 };
 
 /**
+ * The default theme shows the Toast UI logo, loaded from `uicdn.toast.com`,
+ * which the Content Security Policy does not allow: an empty source loads
+ * nothing, and a zero size hides the empty image.
+ */
+export const NO_BRAND_THEME = {
+    'common.bi.image': '',
+    'common.bisize.width': '0px',
+    'common.bisize.height': '0px',
+};
+
+/**
  * Downloads the image into a same-origin `blob:` URL, or returns undefined
  * when the URL is already local (`data:`, `blob:`).
  *
@@ -100,6 +111,7 @@ export function PhotoEditor({
                         initMenu: 'filter',
                         menuBarPosition: 'bottom',
                         uiSize: {width: '100%', height: '100%'},
+                        theme: NO_BRAND_THEME,
                     },
                     selectionStyle: {
                         cornerSize: 20,
