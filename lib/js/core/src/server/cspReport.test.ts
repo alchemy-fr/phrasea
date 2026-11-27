@@ -89,6 +89,7 @@ describe('createCspReportHandler', () => {
         const response = await handler({environment: 'prod'})(
             post(REPORT, {
                 'content-type': 'application/csp-report; charset=utf-8',
+                'user-agent': 'facebookexternalhit/1.1',
             })
         );
 
@@ -101,6 +102,7 @@ describe('createCspReportHandler', () => {
         expect(init?.headers).toEqual({
             'Content-Type': 'application/csp-report',
             'X-Forwarded-For': '10.0.0.1',
+            'User-Agent': 'facebookexternalhit/1.1',
         });
         expect(new TextDecoder().decode(init?.body as Uint8Array)).toBe(REPORT);
     });
