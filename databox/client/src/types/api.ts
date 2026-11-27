@@ -379,6 +379,8 @@ export interface AttributeDefinition
     fillFromName: boolean;
     useAsName: boolean;
     namePriority?: number | null;
+    /** Instructions of the AI describer integration to fill the attribute */
+    aiPrompt?: string | null;
     canEdit: boolean;
     searchBoost: number;
     fallback: Record<string, string>;

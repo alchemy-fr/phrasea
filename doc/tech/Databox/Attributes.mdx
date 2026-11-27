@@ -7,3 +7,9 @@ import MyMarkdown from '../../_databox/_initial_attribute_values.md'
 # Attribute initial values
 
 <MyMarkdown />
+
+# AI prompt
+
+The **AI prompt** of an attribute definition (`aiPrompt`, up to 4000 characters) holds the instructions given to the AI describer integration (`ai.describer`, see [Databox integrations](integration/01_integrations.md)) to fill this attribute, e.g. _"Describe the picture in two or three sentences"_ on a description, or _"Try to guess the approximate date of the document"_ on a date. The integration only fills the attributes having an AI prompt.
+
+It is offered for the types the integration can fill: `text`, `textarea`, `html`, `keyword`, `number`, `boolean`, `date`, `date_time` and `entity` (the terms of the entity list). An empty prompt removes it. It is kept when the definition is duplicated and in the workspace templates.
