@@ -119,6 +119,8 @@ final readonly class AttributeChangeAuditor
     }
 
     /**
+     * The values of the assets: a suggestion is not one.
+     *
      * @return array<string, array<string, array{definitionId: string, locale: ?string, values: string[]}>> asset ID => definition|locale => values
      */
     private function snapshot(array $assetIds): array
@@ -129,7 +131,9 @@ final readonly class AttributeChangeAuditor
                 ->select('IDENTITY(a.asset) AS assetId', 'IDENTITY(a.definition) AS definitionId', 'a.locale AS locale', 'a.value AS value')
                 ->from(Attribute::class, 'a')
                 ->andWhere('a.asset IN (:ids)')
+                ->andWhere('a.status = :status')
                 ->setParameter('ids', $chunk)
+                ->setParameter('status', Attribute::STATUS_VALID)
                 ->getQuery()
                 ->getScalarResult();
 
