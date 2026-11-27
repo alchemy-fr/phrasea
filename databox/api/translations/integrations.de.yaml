@@ -21,6 +21,8 @@
     description: 'Erzeugt die im Workspace definierten Renditions (Miniaturen, Vorschauen…).'
 'core.similarity':
     description: 'Berechnet Bild-Embeddings, um visuell ähnliche Assets zu suchen.'
+'core.text_extraction':
+    description: 'Extrahiert den Text von Dokumenten (PDF, Office) sowie von gescannten Seiten und Bildern (OCR) in ein durchsuchbares Attribut, mit einem selbst gehosteten Apache-Tika-Server.'
 'core.watermark':
     description: 'Setzt den Wert eines Attributs als Wasserzeichen auf die Renditions.'
 'core.webhook':

@@ -25,6 +25,9 @@ framework:
                 base_uri: '%env(SIMILARITY_EMBEDDER_URL)%'
             face_recognition.client:
                 base_uri: '%env(FACE_RECOGNITION_URL)%'
+            # The timeouts of the text extraction depend on the document: given per request
+            tika.client:
+                base_uri: '%env(TIKA_URL)%'
 
 when@test:
     framework:
