@@ -36,6 +36,7 @@ class FileUtilTest extends TestCase
             ['video/mp4', 'mp4'],
             ['image/vnd.adobe.photoshop', 'psb'],
             ['audio/x-ms-wma', 'wma'],
+            ['application/vnd.adobe.premiere-project', 'prproj'],
             [null, 'unknownext'],
             [null, null],
         ];
@@ -68,6 +69,8 @@ class FileUtilTest extends TestCase
         return [
             ['jpg', 'foo.jpg'],
             ['jpeg', '/path/to/foo.jpeg'],
+            ['prproj', 'foo.prproj'],
+            [null, 'foo.toolong'],
             ['jpg', 'https://foo.bar/baz.jpg?token=secret.value'],
             [null, 'foo'],
             [null, '/path/to/foo'],

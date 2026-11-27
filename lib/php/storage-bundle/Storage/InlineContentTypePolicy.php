@@ -27,6 +27,7 @@ final class InlineContentTypePolicy
 
     private const array NEVER_INLINE_TYPES = [
         'image/svg+xml',
+        'image/svg+xml-compressed',
     ];
 
     /**

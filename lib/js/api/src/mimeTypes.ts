@@ -2077,10 +2077,27 @@ function getExtensionFromFilename(filename: string): string | undefined {
 }
 
 /**
- * The usual type of an extension for which the map lists another type first.
+ * The usual type of an extension for which the map lists another type first,
+ * or none (same as the default PREFERRED_FILE_TYPES of the APIs).
  */
 const preferredMimeTypes: Record<Extension, MimeType> = {
     wmv: 'video/x-ms-wmv',
+    mp4: 'video/mp4',
+    psb: 'image/vnd.adobe.photoshop',
+    psdt: 'image/vnd.adobe.photoshop',
+    indd: 'application/x-indesign',
+    indt: 'application/x-indesign',
+    ait: 'application/illustrator',
+    aep: 'application/vnd.adobe.aftereffects.project',
+    idml: 'application/vnd.adobe.indesign-idml-package',
+    idms: 'application/vnd.adobe.indesign-idms',
+    icml: 'application/vnd.adobe.incopy-icml',
+    prproj: 'application/vnd.adobe.premiere-project',
+    ppa: 'application/vnd.ms-powerpoint',
+    pot: 'application/vnd.ms-powerpoint',
+    pps: 'application/vnd.ms-powerpoint',
+    xlt: 'application/vnd.ms-excel',
+    xlw: 'application/vnd.ms-excel',
 };
 
 export function getMIMETypeFromExtension(
