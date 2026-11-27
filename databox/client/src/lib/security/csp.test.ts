@@ -11,6 +11,7 @@ describe('contentSecuritySources', () => {
         const p = policy({});
 
         expect(p).toContain("connect-src 'self';");
+        expect(p).toContain("style-src 'self' 'unsafe-inline' data:;");
         expect(p).toContain("frame-src 'self';");
         expect(p).not.toContain('frame-ancestors');
     });
