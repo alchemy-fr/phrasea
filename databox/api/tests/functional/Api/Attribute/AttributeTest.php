@@ -259,7 +259,7 @@ final class AttributeTest extends AbstractDataboxTestCase
         $this->assertSame('v1', $data['originVendorContext']);
         $this->assertSame(2, $data['position']);
 
-        $this->assertSame(['Hello'], $this->listValues(self::USER));
+        $this->assertSame([], $this->listValues(self::USER), 'A suggestion is not a value of the asset');
     }
 
     public function testCreateDefaultsToAMachineOriginAndAValidStatus(): void

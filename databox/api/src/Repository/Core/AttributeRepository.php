@@ -29,7 +29,10 @@ class AttributeRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return string[]
+     * The other valid values of the attribute (in its locale when translatable): a suggestion is
+     * not a value of the asset.
+     *
+     * @return Attribute[]
      */
     public function getDuplicates(Attribute $attribute): array
     {
@@ -41,9 +44,11 @@ class AttributeRepository extends ServiceEntityRepository
             ->andWhere('a.definition = :definition')
             ->andWhere('a.asset = :asset')
             ->andWhere('a.id != :id')
+            ->andWhere('a.status = :status')
             ->setParameter('definition', $definition->getId())
             ->setParameter('asset', $attribute->getAsset()->getId())
-            ->setParameter('id', $attribute->getId());
+            ->setParameter('id', $attribute->getId())
+            ->setParameter('status', Attribute::STATUS_VALID);
 
         if ($definition->isTranslatable()) {
             $queryBuilder
@@ -67,12 +72,45 @@ class AttributeRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    private function createAssetAttributesQueryBuilder(): QueryBuilder
+    /**
+     * The suggestions of an asset (values waiting for a review, or declined), of the enabled
+     * definitions, in the order of the asset values.
+     *
+     * @param int[] $statuses
+     *
+     * @return Attribute[]
+     */
+    public function getAssetAttributeSuggestions(string $assetId, array $statuses = [Attribute::STATUS_REVIEW_PENDING]): array
+    {
+        if ([] === $statuses) {
+            return [];
+        }
+
+        /** @var Attribute[] $attributes */
+        $attributes = $this
+            ->createAssetAttributesQueryBuilder($statuses)
+            ->andWhere('a.asset = :asset')
+            ->setParameter('asset', $assetId)
+            ->getQuery()
+            ->getResult();
+
+        return array_values(array_filter($attributes, static fn (Attribute $attribute): bool => $attribute->isValidValue()));
+    }
+
+    /**
+     * Only the valid values by default: the suggestions (review pending, declined) are not values
+     * of the asset, they are neither indexed, shown nor exported.
+     *
+     * @param int[] $statuses
+     */
+    private function createAssetAttributesQueryBuilder(array $statuses = [Attribute::STATUS_VALID]): QueryBuilder
     {
         return $this
             ->createQueryBuilder('a')
             ->select('a, d')
             ->andWhere('d.enabled = true')
+            ->andWhere('a.status IN (:statuses)')
+            ->setParameter('statuses', $statuses)
             ->innerJoin('a.definition', 'd')
             ->addOrderBy('d.position', 'ASC')
             ->addOrderBy('d.name', 'ASC')

@@ -2175,5 +2175,16 @@
     "audit_log.object_type.tag": "Tag",
     "audit_log.object_type.workspace_env": "Variable d'environnement de l'espace de travail",
     "audit_log.object_type.workspace_integration": "Intégration",
-    "audit_log.object_type.workspace_secret": "Secret de l'espace de travail"
+    "audit_log.object_type.workspace_secret": "Secret de l'espace de travail",
+    "attribute_suggestions.accept": "Accepter",
+    "attribute_suggestions.accept_all": "Tout accepter",
+    "attribute_suggestions.accepted": "Suggestion acceptée",
+    "attribute_suggestions.ai": "IA",
+    "attribute_suggestions.decline": "Refuser",
+    "attribute_suggestions.decline_all": "Tout refuser",
+    "attribute_suggestions.declined": "Suggestion refusée",
+    "attribute_suggestions.error": "La suggestion n'a pas pu être traitée",
+    "attribute_suggestions.title": "Suggestions IA",
+    "audit_log.action.attribute_suggestion_accepted": "Suggestion IA acceptée",
+    "audit_log.action.attribute_suggestion_declined": "Suggestion IA refusée"
 }

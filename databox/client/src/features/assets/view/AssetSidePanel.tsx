@@ -10,6 +10,7 @@ import {
     AccordionTrigger,
 } from '@alchemy/ui/ui/misc';
 import {AttributeList} from '@/features/attributes/AttributeList';
+import {AttributeSuggestions} from '@/features/attributes/suggestions/AttributeSuggestions';
 import {AssetInfoList} from './AssetInfoList';
 import {CollectionChip} from '@/components/chips';
 import {useOptionalSearch} from '@/features/search/SearchProvider';
@@ -28,7 +29,7 @@ export function AssetSidePanel({asset}: {asset: Asset}) {
     const stories = asset.collections?.filter(c => !!c.storyAsset) ?? [];
 
     return (
-        <Accordion type="multiple" defaultValue={['attributes']}>
+        <Accordion type="multiple" defaultValue={['attributes', 'suggestions']}>
             <AccordionItem value="attributes">
                 <AccordionTrigger>
                     {t('asset.view.attributes', 'Attributes')}
@@ -37,6 +38,7 @@ export function AssetSidePanel({asset}: {asset: Asset}) {
                     <AttributeList asset={asset} controls />
                 </AccordionContent>
             </AccordionItem>
+            <AttributeSuggestions asset={asset} />
             <AccordionItem value="info">
                 <AccordionTrigger>
                     {t('asset.view.information', 'Information')}

@@ -301,7 +301,7 @@ final class AuditLogListener
                 $basketChanges[spl_object_id($entity->getBasket())]['added'][] = $entity->getAsset()->getId();
             } elseif ($entity instanceof ProfileItem) {
                 $this->addProfileChange($profileChanges, $entity, 'add');
-            } elseif ($entity instanceof Attribute && self::$trackAttributes) {
+            } elseif ($entity instanceof Attribute && self::$trackAttributes && Attribute::STATUS_VALID === $entity->getStatus()) {
                 $this->addAttributeChange($attributeChanges, $entity, [], [$entity->getValue()], $entity->getLocale());
             }
         }
@@ -311,12 +311,15 @@ final class AuditLogListener
                 $this->addProfileChange($profileChanges, $entity, 'update');
             } elseif ($entity instanceof Attribute && self::$trackAttributes) {
                 $changeSet = $uow->getEntityChangeSet($entity);
-                if (isset($changeSet['value']) || isset($changeSet['locale'])) {
+                // A suggestion is not a value of the asset: accepting one adds a value
+                $wasValid = Attribute::STATUS_VALID === ($changeSet['status'][0] ?? $entity->getStatus());
+                $isValid = Attribute::STATUS_VALID === $entity->getStatus();
+                if (($wasValid || $isValid) && ($wasValid !== $isValid || isset($changeSet['value']) || isset($changeSet['locale']))) {
                     $this->addAttributeChange(
                         $attributeChanges,
                         $entity,
-                        [$changeSet['value'][0] ?? $entity->getValue()],
-                        [$entity->getValue()],
+                        $wasValid ? [$changeSet['value'][0] ?? $entity->getValue()] : [],
+                        $isValid ? [$entity->getValue()] : [],
                         $entity->getLocale(),
                     );
                 }
@@ -343,7 +346,7 @@ final class AuditLogListener
             } elseif ($entity instanceof ProfileItem) {
                 $this->addProfileChange($profileChanges, $entity, 'delete');
             } elseif ($entity instanceof Attribute && self::$trackAttributes) {
-                if (!$isGone($entity->getAsset())) {
+                if (!$isGone($entity->getAsset()) && Attribute::STATUS_VALID === ($uow->getOriginalEntityData($entity)['status'] ?? $entity->getStatus())) {
                     $this->addAttributeChange($attributeChanges, $entity, [$entity->getValue()], [], $entity->getLocale());
                 }
             } elseif ($entity instanceof AssetRendition) {

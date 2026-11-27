@@ -323,13 +323,46 @@ export function deleteAssetFileVersion(id: string): Promise<void> {
     return api.delete(`/asset-file-versions/${id}`);
 }
 
+/** The suggestions of an asset waiting for a review (for the editors of its attributes) */
+export async function getAttributeSuggestions(
+    assetId: string
+): Promise<Attribute[]> {
+    const res = await api.get<HydraCollection<Attribute>>('/attributes', {
+        params: {assetId, status: 'review_pending'},
+    });
+
+    return toPage(res).items;
+}
+
+export type AttributeReviewDecision = 'accept' | 'decline';
+
+/**
+ * Accepts a suggestion (it becomes a value of the asset) or declines it (it
+ * is not suggested again)
+ */
+export function reviewAttribute(
+    id: string,
+    decision: AttributeReviewDecision
+): Promise<Attribute | null> {
+    return api.post<Attribute | null>(`/attributes/${id}/review`, {decision});
+}
+
+/** Reviews every suggestion of the asset, or the given ones */
+export async function reviewAssetSuggestions(
+    assetId: string,
+    decision: AttributeReviewDecision,
+    ids?: string[]
+): Promise<void> {
+    await api.post('/attributes/review', {decision, assetId, ids});
+}
+
 function normalizeActions(
     actions: AttributeBatchAction[]
 ): AttributeBatchAction[] {
     return actions.map(a =>
         a.action === AttributeBatchActionEnum.Delete
             ? {...a, value: undefined}
-            : {...a, origin: 'human' as const}
+            : {...a, origin: 'human' as const, status: 'valid' as const}
     );
 }
 

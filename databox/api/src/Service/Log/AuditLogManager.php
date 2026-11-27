@@ -8,6 +8,7 @@ use Alchemy\CoreBundle\Mapping\ObjectMapping;
 use Alchemy\TrackBundle\AlchemyTrackBundle;
 use App\Audit\AuditContext;
 use App\Entity\Core\Asset;
+use App\Entity\Core\Attribute;
 use App\Entity\Core\Workspace;
 use App\Entity\Log\AuditLog;
 use App\Model\AuditActorTypeEnum;
@@ -253,6 +254,9 @@ final class AuditLogManager
         $title = null;
         $priority = null;
         foreach ($attributes as $attribute) {
+            if (Attribute::STATUS_VALID !== $attribute->getStatus()) {
+                continue;
+            }
             $namePriority = $attribute->getDefinition()?->getNamePriority();
             if (null !== $namePriority && (null === $priority || $namePriority > $priority) && is_string($attribute->getValue())) {
                 $title = $attribute->getValue();

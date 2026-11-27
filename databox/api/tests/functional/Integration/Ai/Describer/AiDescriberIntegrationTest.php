@@ -60,6 +60,7 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
             ['attributes' => ['description'], 'contextAttributes' => ['content']],
             ['language' => 'fr'],
             ['overwrite' => 'all'],
+            ['applyMode' => 'review'],
         ] as $valid) {
             $integrationManager->validateIntegration($this->createIntegration($valid));
             $this->addToAssertionCount(1);
@@ -76,6 +77,7 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
             ['contextAttributes' => ['nope']],
             ['language' => 'ja'],
             ['overwrite' => 'never'],
+            ['applyMode' => 'later'],
             ['rendition' => 'nope'],
             ['maxTokens' => 10],
         ] as $invalid) {
@@ -239,6 +241,102 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
             $this->assertSame(AiDescriberIntegration::NAME, $value->getOriginVendor());
         }
         $this->assertSame(['cat'], self::values($this->getValues($asset, 'keywords')));
+    }
+
+    public function testTheReviewModeIsTheDefault(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration();
+        $integration->setConfig(array_diff_key($integration->getConfig(), ['applyMode' => true]));
+        self::getEntityManager()->flush();
+        $config = self::getService(IntegrationManager::class)->getIntegrationConfiguration($integration);
+
+        $this->assertSame(DescriptionWriter::APPLY_REVIEW, $config['applyMode']);
+    }
+
+    public function testTheReviewModeWritesSuggestionsAndLeavesTheValuesUntouched(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration(['applyMode' => DescriptionWriter::APPLY_REVIEW, 'overwrite' => DescriptionWriter::OVERWRITE_ALL]);
+        $asset = $this->createAssetWithSource();
+        $this->addValue($asset, 'description', 'Ancienne description', 'fr', Attribute::ORIGIN_MACHINE, AiDescriberIntegration::NAME);
+        $this->addValue($asset, 'keywords', 'cat', null, Attribute::ORIGIN_HUMAN);
+        $this->getLlm()->answer([
+            'description__fr' => 'Un chat',
+            'description__en' => 'A cat',
+            'description__de' => null,
+            'date' => '1950-06-01',
+            'keywords' => ['Cat', 'sofa'],
+            'people' => null,
+        ]);
+
+        $this->runAction($asset, $integration);
+
+        $description = $this->getValues($asset, 'description');
+        $this->assertSame(['fr' => 'Ancienne description'], self::byLocale(self::withStatus($description, Attribute::STATUS_VALID)), 'The value is only replaced once the suggestion is accepted');
+        $this->assertSame(['en' => 'A cat', 'fr' => 'Un chat'], self::byLocale(self::withStatus($description, Attribute::STATUS_REVIEW_PENDING)));
+        foreach (self::withStatus($description, Attribute::STATUS_REVIEW_PENDING) as $suggestion) {
+            $this->assertSame(Attribute::ORIGIN_MACHINE, $suggestion->getOrigin());
+            $this->assertSame(AiDescriberIntegration::NAME, $suggestion->getOriginVendor());
+            $this->assertSame('openai:gpt-test', $suggestion->getOriginVendorContext());
+        }
+        $keywords = $this->getValues($asset, 'keywords');
+        $this->assertSame(['cat'], self::values(self::withStatus($keywords, Attribute::STATUS_VALID)));
+        $this->assertSame(['sofa'], self::values(self::withStatus($keywords, Attribute::STATUS_REVIEW_PENDING)), 'A value of the asset is not suggested');
+        $this->assertSame(['1950-06-01T00:00:00+00:00'], self::values(self::withStatus($this->getValues($asset, 'date'), Attribute::STATUS_REVIEW_PENDING)));
+
+        /** @var IntegrationData $data */
+        $data = self::getEntityManager()->getRepository(IntegrationData::class)->findOneBy([
+            'integration' => $integration->getId(),
+            'name' => AssetDescriber::DATA_RESULT,
+        ]);
+        $result = json_decode((string) $data->getValue(), true);
+        $this->assertSame(DescriptionWriter::APPLY_REVIEW, $result['mode']);
+        $this->assertSame(['sofa'], $result['suggestions']['keywords']);
+    }
+
+    public function testTheReviewModeReplacesItsSuggestionsAndForgetsTheDeclinedValues(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration(['applyMode' => DescriptionWriter::APPLY_REVIEW]);
+        $asset = $this->createAssetWithSource();
+        $this->addValue($asset, 'date', '1900-01-01', null, Attribute::ORIGIN_MACHINE, AiDescriberIntegration::NAME, Attribute::STATUS_REVIEW_PENDING);
+        $this->addValue($asset, 'keywords', 'dog', null, Attribute::ORIGIN_MACHINE, AiDescriberIntegration::NAME, Attribute::STATUS_REVIEW_PENDING);
+        $this->addValue($asset, 'keywords', 'sofa', null, Attribute::ORIGIN_MACHINE, AiDescriberIntegration::NAME, Attribute::STATUS_DECLINED);
+        $this->addValue($asset, 'description', 'A  CAT', 'en', Attribute::ORIGIN_MACHINE, AiDescriberIntegration::NAME, Attribute::STATUS_DECLINED);
+        $this->getLlm()->answer([
+            'description__fr' => null,
+            'description__en' => 'A cat',
+            'description__de' => null,
+            'date' => '1950-06-01',
+            'keywords' => ['cat', 'sofa'],
+            'people' => null,
+        ]);
+
+        $this->runAction($asset, $integration);
+
+        $date = $this->getValues($asset, 'date');
+        $this->assertSame(['1950-06-01T00:00:00+00:00'], self::values($date), 'The previous suggestion is replaced');
+        $this->assertSame(Attribute::STATUS_REVIEW_PENDING, $date[0]->getStatus());
+        $keywords = $this->getValues($asset, 'keywords');
+        $this->assertSame(['cat'], self::values(self::withStatus($keywords, Attribute::STATUS_REVIEW_PENDING)));
+        $this->assertSame(['sofa'], self::values(self::withStatus($keywords, Attribute::STATUS_DECLINED)), 'A declined value is kept and not suggested again');
+        $this->assertSame([], self::withStatus($this->getValues($asset, 'description'), Attribute::STATUS_REVIEW_PENDING));
+    }
+
+    public function testTheReviewModeHonoursTheOverwritePolicy(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration(['applyMode' => DescriptionWriter::APPLY_REVIEW]);
+        $asset = $this->createAssetWithSource();
+        $this->addValue($asset, 'description', 'Written by a human', 'en', Attribute::ORIGIN_HUMAN);
+        $this->answerEverything();
+
+        $this->runAction($asset, $integration);
+
+        $description = $this->getValues($asset, 'description');
+        $this->assertSame(['en' => 'Written by a human'], self::byLocale(self::withStatus($description, Attribute::STATUS_VALID)));
+        $this->assertSame(['fr' => 'Un chat'], self::byLocale(self::withStatus($description, Attribute::STATUS_REVIEW_PENDING)), 'No suggestion over a human value with the "machine" policy');
     }
 
     public function testTheTermsOfAnEntityListAreMatchedOrCreated(): void
@@ -405,6 +503,7 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
             'language' => 'en',
             'sendImage' => false,
             'contextAttributes' => ['content'],
+            'applyMode' => DescriptionWriter::APPLY_DIRECT,
         ], $config));
         $integration->setOwnerId('custom_owner');
         $em->persist($integration);
@@ -440,7 +539,7 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
         return $asset;
     }
 
-    private function addValue(Asset $asset, string $slug, string $value, ?string $locale, int $origin, ?string $vendor = null): void
+    private function addValue(Asset $asset, string $slug, string $value, ?string $locale, int $origin, ?string $vendor = null, int $status = Attribute::STATUS_VALID): void
     {
         $em = self::getEntityManager();
         $definition = $em->getRepository(AttributeDefinition::class)->findOneBy(['workspace' => $this->workspace->getId(), 'slug' => $slug]);
@@ -452,6 +551,7 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
         $attribute->setLocale($locale);
         $attribute->setOrigin($origin);
         $attribute->setOriginVendor($vendor);
+        $attribute->setStatus($status);
         $em->persist($attribute);
         $em->flush();
     }
@@ -508,6 +608,16 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
     private static function values(array $attributes): array
     {
         return array_map(static fn (Attribute $attribute): string => (string) $attribute->getValue(), $attributes);
+    }
+
+    /**
+     * @param Attribute[] $attributes
+     *
+     * @return Attribute[]
+     */
+    private static function withStatus(array $attributes, int $status): array
+    {
+        return array_values(array_filter($attributes, static fn (Attribute $attribute): bool => $status === $attribute->getStatus()));
     }
 
     /**

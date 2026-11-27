@@ -8,6 +8,7 @@ use App\Api\Model\Input\Attribute\AttributeInput;
 use App\Attribute\AttributeAssigner;
 use App\Attribute\AttributeValidator;
 use App\Entity\Core\Asset;
+use App\Entity\Core\Attribute;
 use App\Model\AssetTypeEnum;
 use App\Repository\Core\AttributeDefinitionRepository;
 use Psr\Log\LoggerInterface;
@@ -38,7 +39,7 @@ final readonly class AssetNameFiller
         $filledNameAttributes = [];
         foreach ($asset->getAttributes() as $attribute) {
             $definition = $attribute->getDefinition();
-            if ($definition->isFillFromName()) {
+            if ($definition->isFillFromName() && Attribute::STATUS_VALID === $attribute->getStatus()) {
                 $filledNameAttributes[$definition->getId()] = true;
             }
         }

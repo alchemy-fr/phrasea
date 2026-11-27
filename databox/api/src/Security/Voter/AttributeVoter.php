@@ -29,6 +29,11 @@ class AttributeVoter extends AbstractVoter
     {
         $attributeDefinition = $subject->getDefinition();
 
+        // A suggestion is only shown to the users who may accept or decline it
+        if (self::READ === $attribute && Attribute::STATUS_VALID !== $subject->getStatus()) {
+            $attribute = self::EDIT;
+        }
+
         return match ($attribute) {
             self::READ => $this->security->isGranted(self::READ, $subject->getAsset())
                 && (

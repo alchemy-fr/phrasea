@@ -36,6 +36,7 @@ It is stored in the `audit_log` table, one row per action.
 | `automation_triggered`                                    | an automation is run on demand                                                                | `runId`, `dryRun`                                                                    |
 | `workspace_terms_signed`                                  | a user accepts the Terms & Conditions of a workspace                                          | `termsVersionId`, `version`                                                          |
 | `share_password_failed`                                   | a wrong password is given for a [share](./shares.md#password) (not once the attempts are limited) | `remainingAttempts`                                                              |
+| `attribute_suggestion_accepted` / `attribute_suggestion_declined` | suggestions of an asset are accepted / declined (see [Attributes](./Attributes.mdx#status-of-a-value)), one entry per asset and per request | `suggestions`: `[{attributeId, definitionId, definitionName, locale, value, originVendor, originVendorContext}]`, plus `replaced` (the values replaced) when accepted |
 
 The auditable objects are the entities implementing `App\Audit\AuditableInterface`:
 assets, collections, workspaces, baskets, shares, saved searches and their automations,

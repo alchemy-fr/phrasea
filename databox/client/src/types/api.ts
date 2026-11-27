@@ -182,6 +182,8 @@ export type AttributeBatchAction = {
     locale?: string;
     position?: number;
     origin?: 'human' | 'machine';
+    /** Status of the written value, and of the values the action targets ("valid" by default) */
+    status?: AttributeStatus;
     /** Shapes drawn over the asset for the value; null keeps the stored ones */
     annotations?: AssetAnnotation[] | null;
 };
@@ -408,6 +410,12 @@ export interface AttributePolicy extends HydraObject, Entity {
 
 export type AttributeOrigin = 'human' | 'machine' | 'fallback' | 'initial';
 
+/**
+ * `valid`: a value of the asset; `review_pending`: a suggestion (of an
+ * integration) waiting for a review; `declined`: a declined suggestion
+ */
+export type AttributeStatus = 'valid' | 'review_pending' | 'declined';
+
 export interface Attribute extends Partial<HydraObject>, Entity {
     definition: AttributeDefinition;
     /** The asset, as an IRI or an object, on the collections of a definition */
@@ -417,6 +425,9 @@ export interface Attribute extends Partial<HydraObject>, Entity {
     multiple: boolean;
     invalid?: boolean;
     originVendor?: string;
+    /** e.g. `<provider>:<model>` of an AI integration */
+    originVendorContext?: string;
+    status?: AttributeStatus;
     locale?: string;
     originUserId?: string;
     value: any;

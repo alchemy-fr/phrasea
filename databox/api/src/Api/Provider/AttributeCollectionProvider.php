@@ -12,11 +12,15 @@ use App\Elasticsearch\AttributeValueSearch;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
 use App\Security\Voter\AbstractVoter;
+use App\Security\Voter\AssetVoter;
 use App\Security\Voter\AttributeDefinitionVoter;
 use App\Service\Asset\AssetPolicy\AssetPolicyManager;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
- * The attribute values of an asset (every value the user may see, unpaginated), or, with one or
+ * The attribute values of an asset (every value the user may see, unpaginated; its suggestions
+ * with a "status" other than "valid", for the editors of its attributes), or, with one or
  * more "definition", the values of these definitions across the assets the user can read
  * (found in Elasticsearch, paginated by asset, newest assets first: a page holds every matching
  * value of its assets and the total counts the assets).
@@ -34,18 +38,40 @@ class AttributeCollectionProvider extends AbstractAssetFilteredCollectionProvide
 
     protected function provideCollection(Operation $operation, array $uriVariables = [], array $context = []): array|object
     {
+        $status = self::getParameterValue($operation, 'status');
+        // The parameter schema already rejects unknown labels (422)
+        $status = \is_string($status) && '' !== $status ? array_search($status, Attribute::STATUS_LABELS, true) : Attribute::STATUS_VALID;
+        if (false === $status) {
+            $status = Attribute::STATUS_VALID;
+        }
+
         $definitionIds = self::getParameterIds($operation, 'definition');
         if (!empty($definitionIds)) {
+            if (Attribute::STATUS_VALID !== $status) {
+                throw new BadRequestHttpException('Only the valid values can be listed by "definition"');
+            }
+
             return $this->provideByDefinitions($operation, $definitionIds);
         }
 
         $asset = $this->getAsset($operation);
+        $repository = $this->em->getRepository(Attribute::class);
 
-        $attributes = $this->em->getRepository(Attribute::class)
-            ->getCachedAssetAttributes($asset->getId())
-        ;
+        if (Attribute::STATUS_VALID === $status) {
+            return array_values(array_filter($repository->getCachedAssetAttributes($asset->getId()), $this->createVisibilityPredicate()));
+        }
 
-        return array_values(array_filter($attributes, $this->createVisibilityPredicate()));
+        // The suggestions are reviewed by the editors of the attributes
+        if (!$this->security->isGranted(AssetVoter::EDIT_ATTRIBUTES, $asset)) {
+            throw new AccessDeniedHttpException('Cannot edit the attributes of the asset');
+        }
+
+        $isVisible = $this->createVisibilityPredicate();
+
+        return array_values(array_filter(
+            $repository->getAssetAttributeSuggestions($asset->getId(), [$status]),
+            fn (Attribute $attribute): bool => $isVisible($attribute) && $this->security->isGranted(AbstractVoter::EDIT, $attribute),
+        ));
     }
 
     /**
@@ -110,7 +136,9 @@ class AttributeCollectionProvider extends AbstractAssetFilteredCollectionProvide
             ->innerJoin('a.asset', 'asset')
             ->innerJoin('a.definition', 'd')
             ->andWhere('a.id IN (:ids)')
+            ->andWhere('a.status = :status')
             ->setParameter('ids', $ids)
+            ->setParameter('status', Attribute::STATUS_VALID)
             ->getQuery()
             ->getResult();
 
