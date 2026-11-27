@@ -6,6 +6,7 @@ import {useQuery} from '@tanstack/react-query';
 import {
     CheckIcon,
     CheckCheckIcon,
+    LayoutTemplateIcon,
     LockIcon,
     MinusIcon,
     PlusIcon,
@@ -16,7 +17,7 @@ import {
     ZoomInIcon,
 } from 'lucide-react';
 import {toast} from 'sonner';
-import type {Asset, AttributeDefinition} from '@/types/api';
+import type {Asset, AssetDataTemplate, AttributeDefinition} from '@/types/api';
 import {AttributeBatchActionEnum, AttributeType} from '@/types/api';
 import {
     attributeBatchUpdate,
@@ -27,7 +28,12 @@ import {useAttributeDefinitionList} from '@/features/attributes/useAttributeDefi
 import {useInfiniteScroll} from '@alchemy/ui/hooks/useInfiniteScroll';
 import {useCloseRoute} from '@/components/modals/RouteDialog';
 import {Button} from '@alchemy/ui/ui/button';
-import {Tooltip} from '@alchemy/ui/ui/overlays';
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+    Tooltip,
+} from '@alchemy/ui/ui/overlays';
 import {FullPageLoader, Spinner} from '@alchemy/ui/ui/loader';
 import {
     Badge,
@@ -62,19 +68,15 @@ import {iri} from '@/lib/utils/iri';
 import {Slider} from '@alchemy/ui/ui/controls';
 import {thumbSizeRange, useBatchEditorLayout} from './useBatchEditorLayout';
 import {AssetEvent, EventCategory, track} from '@/lib/analytics/events';
-
-/** per asset, per definition, per locale => values */
-type ValueMap = Record<string, Record<string, Record<string, unknown[]>>>;
+import {getAssetDataTemplates} from '@/lib/api/metadata';
+import {AssetDataTemplateCombobox} from '@/features/upload/AssetDataTemplateCombobox';
+import {applyTemplateValues, keyOf, type ValueMap} from './applyTemplate';
 
 type EditorState = {
     values: ValueMap;
     subSelection: string[];
     currentDefinition: string | undefined;
 };
-
-function keyOf(v: unknown): string {
-    return typeof v === 'object' ? JSON.stringify(v) : String(v);
-}
 
 type ValueFormatter = (
     definition: {type: AttributeType | string},
@@ -490,6 +492,73 @@ function AttributeBatchEditor() {
     const dirty = !deepEquals(state.values, remote);
     useUnsavedChangesPrompt(dirty);
 
+    // The templates of a collection are only offered when all the assets are in it
+    const templateCollectionId = useMemo(() => {
+        const collections = new Set(assets.map(a => a.referenceCollection?.id));
+
+        return collections.size === 1 ? [...collections][0] : undefined;
+    }, [assets]);
+    // Whether there is any template to offer
+    const templates = useQuery({
+        queryKey: [
+            'asset-data-templates',
+            workspaceId,
+            templateCollectionId,
+            'any',
+        ],
+        queryFn: () =>
+            getAssetDataTemplates({
+                workspace: workspaceId!,
+                collection: templateCollectionId,
+                limit: 1,
+            }),
+        enabled: !!workspaceId,
+    });
+    const [templateOpen, setTemplateOpen] = useState(false);
+    const [pendingTemplate, setPendingTemplate] = useState<AssetDataTemplate>();
+    const {loadAll: loadAllDefinitions, error: definitionsError} =
+        definitionList;
+    const applyTemplate = (template: AssetDataTemplate) => {
+        setPendingTemplate(template);
+        // A template may target a definition not loaded by the scroll yet
+        if (moreDefinitions) {
+            void loadAllDefinitions();
+        }
+    };
+    useEffect(() => {
+        if (!pendingTemplate || (moreDefinitions && !definitionsError)) {
+            return;
+        }
+        setPendingTemplate(undefined);
+        const result = applyTemplateValues(
+            state.values,
+            pendingTemplate.attributes ?? [],
+            {definitions, assets, targetIds: state.subSelection}
+        );
+        if (result.applied > 0) {
+            commit({values: result.values});
+            toast.success(
+                t(
+                    'batch_edit.template_applied',
+                    'Template “{{name}}” applied to {{count}} assets',
+                    {name: pendingTemplate.name, count: result.assets}
+                )
+            );
+        } else {
+            toast.info(t('batch_edit.template_nothing', 'Nothing to apply'));
+        }
+    }, [
+        pendingTemplate,
+        moreDefinitions,
+        definitionsError,
+        state.values,
+        state.subSelection,
+        definitions,
+        assets,
+        commit,
+        t,
+    ]);
+
     /** Diff => batch actions per asset */
     const computeActions = () => {
         const actions: {
@@ -703,6 +772,40 @@ function AttributeBatchEditor() {
                         {count: assets.length}
                     )}
                 </h1>
+                {workspaceId && templates.data?.items.length ? (
+                    <Popover open={templateOpen} onOpenChange={setTemplateOpen}>
+                        <PopoverTrigger asChild>
+                            <Button
+                                data-testid="batch-apply-template"
+                                variant="ghost"
+                                size="sm"
+                                disabled={
+                                    state.subSelection.length === 0 ||
+                                    !!pendingTemplate
+                                }
+                            >
+                                {pendingTemplate ? (
+                                    <Spinner />
+                                ) : (
+                                    <LayoutTemplateIcon />
+                                )}
+                                {t(
+                                    'batch_edit.apply_template',
+                                    'Apply a template'
+                                )}
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" className="w-80 p-2">
+                            <AssetDataTemplateCombobox
+                                workspaceId={workspaceId}
+                                collectionId={templateCollectionId}
+                                onSelect={() => setTemplateOpen(false)}
+                                onApply={applyTemplate}
+                                className="w-full"
+                            />
+                        </PopoverContent>
+                    </Popover>
+                ) : null}
                 <Tooltip content={t('common.undo', 'Undo')}>
                     <Button
                         variant="ghost"
