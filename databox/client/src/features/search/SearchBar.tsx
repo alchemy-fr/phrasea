@@ -1,6 +1,13 @@
 'use client';
 
-import {FormEvent, ReactNode, useEffect, useRef, useState} from 'react';
+import {
+    ClipboardEvent,
+    FormEvent,
+    ReactNode,
+    useEffect,
+    useRef,
+    useState,
+} from 'react';
 import {useTranslation} from 'react-i18next';
 import {
     CornerDownLeftIcon,
@@ -34,6 +41,9 @@ import {
     SuggestionItem,
     ValueSuggestion,
 } from './suggest/filterSuggestions';
+import {isUuid, resolveEntityId} from './resolvePastedId';
+import {useAssetOpener} from '@/features/assets/useAssetOpener';
+import {useAssetStore} from '@/features/assets/assetStore';
 
 export function SearchBar() {
     const {t} = useTranslation();
@@ -44,6 +54,13 @@ export function SearchBar() {
     const [activeIndex, setActiveIndex] = useState(-1);
     const inputRef = useRef<HTMLInputElement>(null);
     const {requestLocation, loading: locating} = useBrowserLocation();
+    const openAsset = useAssetOpener();
+    const valueRef = useRef(value);
+    const idResolution = useRef(0);
+
+    useEffect(() => {
+        valueRef.current = value;
+    }, [value]);
 
     useEffect(() => {
         setValue(search.query);
@@ -57,17 +74,79 @@ export function SearchBar() {
     });
     const showSuggestions = focused && items.length > 0;
 
-    const submit = (e?: FormEvent) => {
-        e?.preventDefault();
-        search.setQuery(value);
-        setFocused(false);
-        inputRef.current?.blur();
-    };
-
     const setInput = (next: string) => {
         setValue(next);
         search.setInputQuery(next);
         setActiveIndex(-1);
+    };
+
+    /**
+     * Opens the asset, or filters on the collection / workspace, a bare UUID
+     * belongs to. The result is dropped when the input changed meanwhile, or
+     * when a later resolution started.
+     */
+    const applyId = async (id: string, fallbackQuery?: string) => {
+        const request = ++idResolution.current;
+        const resolved = await resolveEntityId(id);
+        if (
+            request !== idResolution.current ||
+            valueRef.current.trim() !== id
+        ) {
+            return;
+        }
+
+        switch (resolved?.type) {
+            case 'asset':
+                setInput(search.query);
+                useAssetStore.getState().setAssets([resolved.asset]);
+                openAsset(resolved.asset, {siblings: [resolved.asset.id]});
+                break;
+            case 'collection':
+                setInput('');
+                search.selectCollection(
+                    resolved.collection.id,
+                    resolved.collection
+                );
+                break;
+            case 'workspace':
+                setInput('');
+                search.selectWorkspace(
+                    resolved.workspace.id,
+                    resolved.workspace
+                );
+                break;
+            default:
+                if (fallbackQuery === undefined) {
+                    return;
+                }
+                search.setQuery(fallbackQuery);
+        }
+        setFocused(false);
+    };
+
+    const submit = (e?: FormEvent) => {
+        e?.preventDefault();
+        if (isUuid(value)) {
+            applyId(value.trim(), value);
+        } else {
+            search.setQuery(value);
+        }
+        setFocused(false);
+        inputRef.current?.blur();
+    };
+
+    const onPaste = (e: ClipboardEvent<HTMLInputElement>) => {
+        const input = e.currentTarget;
+        const start = input.selectionStart ?? value.length;
+        const end = input.selectionEnd ?? start;
+        const next =
+            value.slice(0, start) +
+            e.clipboardData.getData('text') +
+            value.slice(end);
+        // The paste itself goes on: the input shows the UUID until resolved
+        if (isUuid(next)) {
+            applyId(next.trim());
+        }
     };
 
     const applyTextSuggestion = (s: SearchSuggestion) => {
@@ -127,6 +206,7 @@ export function SearchBar() {
                     placeholder={t('search.placeholder', 'Search assets…')}
                     className="h-10 w-full rounded-lg border bg-card pr-9 pl-9 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/60 [&::-webkit-search-cancel-button]:hidden"
                     onChange={e => setInput(e.target.value)}
+                    onPaste={onPaste}
                     onFocus={() => setFocused(true)}
                     onBlur={() => setTimeout(() => setFocused(false), 150)}
                     onKeyDown={e => {
