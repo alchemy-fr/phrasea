@@ -16,6 +16,7 @@ import {
     type Collection,
     EntityName,
     type SavedSearch,
+    type SavedSearchData,
     type SortBy,
     type Workspace,
 } from '@/types/api';
@@ -53,6 +54,11 @@ export type SearchContextValue = SearchState & {
     url: string;
     reloadInc: number;
     hasSearch: boolean;
+    /**
+     * The search of the user as its URL carries it, without the defaults of
+     * the pinned filters
+     */
+    userState: SearchState;
     /** ids of collections / workspaces currently filtered */
     collections: string[];
     /** Story asset ids selected through `@story` conditions */
@@ -80,6 +86,8 @@ export type SearchContextValue = SearchState & {
      */
     selectCollection: (id: string | undefined, collection?: Collection) => void;
     loadSavedSearch: (savedSearch: SavedSearch) => void;
+    /** Replays a search: its text, conditions and sort */
+    restoreSearch: (data: SavedSearchData) => void;
     setSearchId: (id: string | undefined) => void;
     reset: () => void;
     reload: () => void;
@@ -290,6 +298,7 @@ export function SearchProvider({
             url: searchUrl(basePath, state),
             reloadInc,
             hasSearch,
+            userState: state,
             collections: idsOf(BuiltInAttribute.Collection),
             stories: idsOf(BuiltInAttribute.Story),
             workspaces: idsOf(BuiltInAttribute.Workspace),
@@ -393,6 +402,17 @@ export function SearchProvider({
                     query: saved.data.query ?? '',
                     conditions: saved.data.conditions ?? [],
                     sortBy: saved.data.sortBy ?? [],
+                    geolocation: state.geolocation,
+                });
+            },
+            restoreSearch: data => {
+                trackSearch('restoreRecentSearch');
+                inputQuery.current = data.query ?? '';
+                commit({
+                    searchId: undefined,
+                    query: data.query ?? '',
+                    conditions: data.conditions ?? [],
+                    sortBy: data.sortBy ?? [],
                     geolocation: state.geolocation,
                 });
             },

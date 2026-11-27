@@ -401,6 +401,112 @@ class SuggestionSearchTest extends AbstractSearchTestCase
         )));
     }
 
+    public function testPopularTermsAreTheMostFrequentVisibleValues(): void
+    {
+        $workspace = $this->createWorkspace([
+            'public' => true,
+            'no_flush' => true,
+        ]);
+        $keywords = $this->createSuggestedDefinition($workspace, 'Keywords', ['multiple' => true]);
+        $city = $this->createSuggestedDefinition($workspace, 'City');
+        $notSuggested = $this->createAttributeDefinition([
+            'workspace' => $workspace,
+            'name' => 'Comment',
+            'no_flush' => true,
+        ]);
+        $this->getEntityManager()->flush();
+
+        foreach ([
+            ['Sea', 'Lyon', 'Nice'],
+            ['Sea', 'Sun', 'Nice'],
+            ['Sea', 'Sun', 'Nice'],
+        ] as $i => [$keyword1, $keyword2, $cityValue]) {
+            $this->createAsset([
+                'workspace' => $workspace,
+                'name' => 'Asset '.$i,
+                'public' => true,
+                'attributes' => [
+                    ['definition' => $keywords, 'value' => $keyword1],
+                    ['definition' => $keywords, 'value' => $keyword2],
+                    ['definition' => $city, 'value' => $cityValue],
+                    ['definition' => $notSuggested, 'value' => 'Never'],
+                ],
+                'no_flush' => true,
+            ]);
+        }
+        // Not visible to anonymous users
+        foreach (range(1, 4) as $i) {
+            $this->createAsset([
+                'workspace' => $workspace,
+                'name' => 'Private '.$i,
+                'attributes' => [
+                    ['definition' => $keywords, 'value' => 'Secret'],
+                ],
+                'no_flush' => true,
+            ]);
+        }
+        $this->createCollection([
+            'workspace' => $workspace,
+            'name' => 'Sea',
+            'public' => true,
+            'no_flush' => true,
+        ]);
+        $this->getEntityManager()->flush();
+        self::releaseIndex();
+
+        $popular = $this->popularTerms();
+        $items = array_map(fn (array $suggestion): array => [$suggestion['t'], $suggestion['name']], $popular);
+
+        // The values held by the most assets first; no collection name
+        $this->assertSame(self::sorted([
+            [$keywords->getId(), 'Sea'],
+            [$city->getId(), 'Nice'],
+        ]), self::sorted(array_slice($items, 0, 2)));
+        $this->assertSame([[$keywords->getId(), 'Sun'], [$keywords->getId(), 'Lyon']], array_slice($items, 2));
+        $this->assertSame('Keywords', $popular[2]['tName']);
+
+        $this->assertContains(
+            [$keywords->getId(), 'Secret'],
+            array_map(fn (array $suggestion): array => [$suggestion['t'], $suggestion['name']], $this->popularTerms([
+                'Authorization' => 'Bearer '.KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::ADMIN_UID),
+            ])),
+        );
+    }
+
+    public function testNoPopularTermsWithoutSuggestedDefinition(): void
+    {
+        $workspace = $this->createWorkspace([
+            'public' => true,
+            'no_flush' => true,
+        ]);
+        $comment = $this->createAttributeDefinition([
+            'workspace' => $workspace,
+            'name' => 'Comment',
+            'no_flush' => true,
+        ]);
+        $this->getEntityManager()->flush();
+        $this->createAsset([
+            'workspace' => $workspace,
+            'name' => 'Asset',
+            'public' => true,
+            'attributes' => [
+                ['definition' => $comment, 'value' => 'Never'],
+            ],
+        ]);
+        self::releaseIndex();
+
+        $this->assertSame([], $this->popularTerms());
+    }
+
+    private function popularTerms(array $headers = []): array
+    {
+        $response = self::createClient()->request('GET', '/assets/popular-terms', [
+            'headers' => $headers,
+        ]);
+
+        return $this->getDataFromResponse($response, 200)['member'];
+    }
+
     private function createSuggestedDefinition(Workspace $workspace, string $name, array $options = []): AttributeDefinition
     {
         $definition = $this->createAttributeDefinition(array_merge([
