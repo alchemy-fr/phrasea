@@ -76,6 +76,7 @@ use App\Api\Provider\AssetDuplicatesProvider;
 use App\Api\Provider\AssetGeoClusterProvider;
 use App\Api\Provider\AssetMetricsProvider;
 use App\Api\Provider\ItemElasticsearchDocumentProvider;
+use App\Api\Provider\PopularTermsCollectionProvider;
 use App\Api\Provider\SearchSuggestionCollectionProvider;
 use App\Api\Provider\SimilarAssetCollectionProvider;
 use App\Api\Provider\StoryThumbnailsProvider;
@@ -126,6 +127,21 @@ use Symfony\Component\Validator\Constraints as Assert;
                     description: 'Attribute definition ID(s), comma-separated: suggest the values of these attributes only',
                     castToArray: false,
                 ),
+                'workspaces' => new QueryParameter(
+                    schema: ['type' => 'array<string>'],
+                    description: 'Workspaces ID',
+                ),
+            ],
+        ),
+        new GetCollection(
+            uriTemplate: '/assets/popular-terms',
+            normalizationContext: [
+                'groups' => [self::GROUP_LIST],
+            ],
+            description: 'The most frequent attribute values (of the definitions with suggestions enabled) among the assets the user can see',
+            name: 'popular_terms',
+            provider: PopularTermsCollectionProvider::class,
+            parameters: [
                 'workspaces' => new QueryParameter(
                     schema: ['type' => 'array<string>'],
                     description: 'Workspaces ID',
