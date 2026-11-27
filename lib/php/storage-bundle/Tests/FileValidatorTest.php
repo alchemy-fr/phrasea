@@ -20,6 +20,10 @@ class FileValidatorTest extends TestCase
      * The ASF Header Object GUID, all libmagic needs to name the container.
      */
     private const string ASF = "\x30\x26\xB2\x75\x8E\x66\xCF\x11\xA6\xD9\x00\xAA\x00\x62\xCE\x6C\xEE\x01\x00\x00\x00\x00\x00\x00\x05\x00\x00\x00\x01\x02";
+    /**
+     * ALLOWED_FILE_TYPES of the .env file at the root of the repository.
+     */
+    private const string DEFAULT_ALLOWED_TYPES = 'image/*(.jpg,.jpeg,.jpe,.jfif,.bmp,.tif,.tiff,.gif,.png,.apng,.heic,.webp,.svg,.svgz,.psd,.psb,.psdt,.dng,.emf,.wmf,.eps,.epsf,.epsi),application/*(.pdf,.doc,.docx,.docm,.dot,.dotx,.dotm,.xls,.xlsx,.xlsm,.xlsb,.xlt,.xltx,.xltm,.xlam,.xlw,.ppt,.pptx,.pptm,.pot,.potx,.potm,.pps,.ppsx,.ppsm,.ppa,.ppam,.odt,.ods,.rtf,.wps,.csv,.xml,.psd,.psb,.psdt,.ai,.ait,.eps,.epsf,.epsi,.ps,.emf,.wmf,.mht,.mhtml,.idml,.idms,.icml,.aep,.prproj,.ogg),text/*(.txt,.csv,.htm,.html,.xml,.rtf),video/*(.mpg,.mpeg,.mov,.avi,.mp2,.mp4,.m4v,.mkv,.hevc,.wmv,.webm,.ogv,.ogg),audio/*(.aac,.aiff,.wav,.mp3,.mp2,.m4a,.wma,.ogg,.oga),application/x-indesign(.indd,.indt)';
     private const string ALLOWED_TYPES = 'image/*(.jpg,.jpeg,.png,.svg),application/*(.pdf,.doc),video/*(.mp4,.mov),audio/*(.mp3,.wav),application/x-indesign(.indd),text/csv';
 
     #[DataProvider('getAcceptedFiles')]
@@ -191,9 +195,9 @@ class FileValidatorTest extends TestCase
     public function testExtensionUnknownToTheMimeDatabaseIsNamedInTheRefusal(): void
     {
         $this->expectException(BadRequestHttpException::class);
-        $this->expectExceptionMessage('File type "application/vnd.adobe.indesign-idml-package" with extension "idml" is not allowed. The configuration lists ".idml" under image/* only, which does not match the type of this file (application/vnd.adobe.indesign-idml-package). Allowed types are image/* (.jpg, .idml)');
+        $this->expectExceptionMessage('File type "application/x-indesign" with extension "indb" is not allowed. The configuration lists ".indb" under image/* only, which does not match the type of this file (application/x-indesign). Allowed types are image/* (.jpg, .indb)');
 
-        (new FileValidator('image/*(.jpg,.idml)'))->validateFile('file1.idml', 'application/vnd.adobe.indesign-idml-package');
+        (new FileValidator('image/*(.jpg,.indb)'))->validateFile('book.indb', 'application/x-indesign');
     }
 
     public function testRefusalOfAWellPlacedExtensionHasNoDiagnostic(): void
@@ -262,8 +266,106 @@ class FileValidatorTest extends TestCase
         return [
             'default test configuration' => [self::ALLOWED_TYPES],
             'octet-stream lists any extension' => ['application/octet-stream(.ai)'],
-            'extension unknown to the MIME database' => ['image/*(.jpg,.prproj,.idml)'],
+            'extension unknown to the MIME database' => ['image/*(.jpg,.indb,.inx)'],
             'type libmagic gives to some files of the family' => ['application/*(.epsf,.ogg)'],
+            'default configuration' => [self::DEFAULT_ALLOWED_TYPES],
+        ];
+    }
+
+    /**
+     * The extensions of the default configuration, with the type browsers give
+     * them, or the one the clients give when the browser gives none.
+     */
+    #[DataProvider('getDefaultExtensions')]
+    public function testDefaultConfigurationAcceptsItsExtensions(string $extension, ?string $type): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        (new FileValidator(self::DEFAULT_ALLOWED_TYPES))->validateFile('file.'.$extension, $type);
+    }
+
+    public static function getDefaultExtensions(): iterable
+    {
+        $types = [
+            'aac' => 'audio/aac', 'aep' => 'application/vnd.adobe.aftereffects.project', 'ai' => 'application/illustrator',
+            'ait' => 'application/illustrator', 'bmp' => 'image/bmp', 'csv' => 'text/csv', 'dng' => 'image/x-adobe-dng',
+            'doc' => 'application/msword', 'docm' => 'application/vnd.ms-word.document.macroEnabled.12',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'dot' => 'application/msword',
+            'dotm' => 'application/vnd.ms-word.template.macroEnabled.12',
+            'dotx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.template', 'emf' => 'image/emf',
+            'eps' => 'application/postscript', 'epsf' => 'image/x-eps', 'epsi' => 'image/x-eps', 'gif' => 'image/gif',
+            'heic' => 'image/heic', 'htm' => 'text/html', 'html' => 'text/html', 'icml' => 'application/vnd.adobe.incopy-icml',
+            'idml' => 'application/vnd.adobe.indesign-idml-package', 'idms' => 'application/vnd.adobe.indesign-idms',
+            'indd' => 'application/x-indesign', 'indt' => 'application/x-indesign', 'jfif' => 'image/jpeg', 'jpe' => 'image/jpeg',
+            'jpeg' => 'image/jpeg', 'jpg' => 'image/jpeg', 'm4a' => 'audio/x-m4a', 'mht' => 'application/x-mimearchive',
+            'mhtml' => 'application/x-mimearchive', 'mov' => 'video/quicktime', 'mp3' => 'audio/mpeg', 'mp4' => 'video/mp4',
+            'ods' => 'application/vnd.oasis.opendocument.spreadsheet', 'odt' => 'application/vnd.oasis.opendocument.text',
+            'pdf' => 'application/pdf', 'png' => 'image/png', 'pot' => 'application/vnd.ms-powerpoint',
+            'potm' => 'application/vnd.ms-powerpoint.template.macroEnabled.12',
+            'potx' => 'application/vnd.openxmlformats-officedocument.presentationml.template', 'ppa' => 'application/vnd.ms-powerpoint',
+            'ppam' => 'application/vnd.ms-powerpoint.addin.macroEnabled.12', 'pps' => 'application/vnd.ms-powerpoint',
+            'ppsm' => 'application/vnd.ms-powerpoint.slideshow.macroEnabled.12',
+            'ppsx' => 'application/vnd.openxmlformats-officedocument.presentationml.slideshow', 'ppt' => 'application/vnd.ms-powerpoint',
+            'pptm' => 'application/vnd.ms-powerpoint.presentation.macroEnabled.12',
+            'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            'prproj' => 'application/vnd.adobe.premiere-project', 'ps' => 'application/postscript',
+            'psb' => 'image/vnd.adobe.photoshop', 'psd' => 'image/vnd.adobe.photoshop', 'psdt' => 'image/vnd.adobe.photoshop',
+            'rtf' => 'application/rtf', 'svg' => 'image/svg+xml', 'svgz' => 'image/svg+xml', 'tif' => 'image/tiff',
+            'tiff' => 'image/tiff', 'txt' => 'text/plain', 'wav' => 'audio/wav', 'webp' => 'image/webp', 'wmf' => 'image/wmf',
+            'wmv' => 'video/x-ms-wmv', 'wps' => 'application/vnd.ms-works', 'xlam' => 'application/vnd.ms-excel.addin.macroEnabled.12',
+            'xls' => 'application/vnd.ms-excel', 'xlsb' => 'application/vnd.ms-excel.sheet.binary.macroEnabled.12',
+            'xlsm' => 'application/vnd.ms-excel.sheet.macroEnabled.12',
+            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlt' => 'application/vnd.ms-excel',
+            'xltm' => 'application/vnd.ms-excel.template.macroEnabled.12',
+            'xltx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.template', 'xlw' => 'application/vnd.ms-excel',
+            'xml' => 'application/xml',
+        ];
+
+        foreach ($types as $extension => $type) {
+            yield $extension.' as '.$type => [$extension, $type];
+            yield $extension.' without type' => [$extension, null];
+        }
+    }
+
+    /**
+     * The type of the content of the files of the default configuration, when it
+     * is not the type they are sent with.
+     */
+    #[DataProvider('getDefaultContents')]
+    public function testDefaultConfigurationAcceptsTheContentOfItsFormats(string $head, string $filename, ?string $declaredType, string $expectedType): void
+    {
+        $this->assertSame($expectedType, (new FileValidator(self::DEFAULT_ALLOWED_TYPES))->validateHead($head, $filename, $declaredType)->type);
+    }
+
+    public static function getDefaultContents(): array
+    {
+        return [
+            'docm' => [FormatSamples::ooxml('word'), 'a.docm', 'application/vnd.ms-word.document.macroEnabled.12', 'application/vnd.ms-word.document.macroenabled.12'],
+            'xlsb without type' => [FormatSamples::ooxml('xl'), 'a.xlsb', null, 'application/vnd.ms-excel.sheet.binary.macroenabled.12'],
+            'ppsx' => [FormatSamples::ooxml('ppt'), 'a.ppsx', 'application/vnd.openxmlformats-officedocument.presentationml.slideshow', 'application/vnd.openxmlformats-officedocument.presentationml.slideshow'],
+            'idml' => [FormatSamples::mimetypePackage('application/vnd.adobe.indesign-idml-package'), 'a.idml', 'application/vnd.adobe.indesign-idml-package', 'application/vnd.adobe.indesign-idml-package'],
+            'icml' => [FormatSamples::INCOPY, 'a.icml', 'application/vnd.adobe.incopy-icml', 'application/vnd.adobe.incopy-icml'],
+            'idms without type' => [FormatSamples::INDESIGN_SNIPPET, 'a.idms', null, 'application/vnd.adobe.indesign-idms'],
+            'indd without type' => [FormatSamples::INDESIGN, 'a.indd', null, 'application/x-indesign'],
+            'prproj' => [FormatSamples::premiereProject(), 'a.prproj', 'application/vnd.adobe.premiere-project', 'application/vnd.adobe.premiere-project'],
+            'aep' => [FormatSamples::AFTER_EFFECTS, 'a.aep', 'application/vnd.adobe.aftereffects.project', 'application/vnd.adobe.aftereffects.project'],
+            'svgz' => [FormatSamples::svgz(), 'a.svgz', 'image/svg+xml', 'image/svg+xml'],
+            'mht as a message' => [FormatSamples::MHT, 'a.mht', 'message/rfc822', 'application/x-mimearchive'],
+            'emf' => [FormatSamples::EMF, 'a.emf', 'image/x-emf', 'image/x-emf'],
+            'wmf without type' => [FormatSamples::WMF, 'a.wmf', null, 'application/wmf'],
+            'eps' => [FormatSamples::EPS, 'a.eps', 'application/postscript', 'application/postscript'],
+            'eps with a preview' => [FormatSamples::EPS_DOS, 'a.eps', 'application/postscript', 'image/x-eps'],
+            'epsf' => [FormatSamples::EPS, 'a.epsf', 'image/x-eps', 'application/postscript'],
+            'ai' => [FormatSamples::PDF, 'a.ai', 'application/illustrator', 'application/illustrator'],
+            'ai older than CS' => [FormatSamples::ILLUSTRATOR_PS, 'a.ai', 'application/postscript', 'application/postscript'],
+            'jfif' => [FormatSamples::JPEG, 'a.jfif', 'image/jpeg', 'image/jpeg'],
+            'tiff' => [FormatSamples::TIFF, 'a.tiff', 'image/tiff', 'image/tiff'],
+            'psdt' => [FormatSamples::PSD, 'a.psdt', null, 'image/vnd.adobe.photoshop'],
+            'html' => [FormatSamples::HTML, 'a.html', 'text/html', 'text/html'],
+            'xml' => [FormatSamples::XML, 'a.xml', 'application/xml', 'text/xml'],
+            'rtf' => [FormatSamples::RTF, 'a.rtf', 'application/rtf', 'text/rtf'],
+            'csv opened by Excel' => [FormatSamples::CSV, 'a.csv', 'application/vnd.ms-excel', 'text/csv'],
+            'txt' => [FormatSamples::TEXT, 'a.txt', 'text/plain', 'text/plain'],
         ];
     }
 }

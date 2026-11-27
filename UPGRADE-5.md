@@ -1069,20 +1069,36 @@ See `doc/tech/Storage/03_file_types.md`.
   new value of the chart, or list these extensions under their own types
   (`application/*`, `text/*`, `audio/*`). The default `.env` value no longer lists `.mp3`
   and `.m4a` under `video/*` (they stay under `audio/*`).
+- New `ALLOWED_FILE_TYPES` variable in the `.env` of the stack, shared by
+  Databox, Uploader and Expose. `DATABOX_ALLOWED_FILE_TYPES`,
+  `UPLOADER_ALLOWED_FILE_TYPES` and `EXPOSE_ALLOWED_FILE_TYPES` are now empty by
+  default and only override it for one application: a value you set on them in
+  `.env.local` still applies, and keeps that application out of the new
+  default. Its default adds the Office templates, macro-enabled, add-in and
+  binary formats (`.docm`, `.dotx`, `.xlsb`, `.ppsx`…), `.ods`, `.rtf`, `.wps`,
+  `.csv`, `.txt`, `.htm`/`.html`, `.xml`, `.mht`/`.mhtml`, `.tiff`, `.jfif`,
+  `.jpe`, `.svgz`, `.psdt`, `.dng`, `.emf`, `.wmf`, the PostScript formats
+  (`.eps`, `.epsf`, `.epsi`, `.ps`) and the Adobe ones (`.ai`, `.ait`, `.indt`,
+  `.idml`, `.idms`, `.icml`, `.aep`, `.prproj`), and the three applications
+  accept the same types: Uploader now accepts the InDesign files and the
+  output formats of the renditions, and Databox the latter too. To keep a
+  narrower list for one application, set its variable.
 - New `PREFERRED_FILE_TYPES` variable (shared by every API and worker, same
   format): the usual type of the extensions for which the Symfony MIME database
   gives another type first, or none. Its default,
-  `video/x-ms-wmv(.wmv),video/mp4(.mp4),image/vnd.adobe.photoshop(.psb),application/x-indesign(.indd,.indt)`,
+  `video/x-ms-wmv(.wmv),video/mp4(.mp4),image/vnd.adobe.photoshop(.psb,.psdt),application/x-indesign(.indd,.indt),application/illustrator(.ait),application/vnd.adobe.aftereffects.project(.aep),application/vnd.adobe.indesign-idml-package(.idml),application/vnd.adobe.indesign-idms(.idms),application/vnd.adobe.incopy-icml(.icml),application/vnd.adobe.premiere-project(.prproj),application/vnd.ms-powerpoint(.ppa,.pot,.pps),application/vnd.ms-excel(.xlt,.xlw)`,
   makes a `.indd` or `.indt` sent without type an `application/x-indesign`
-  file. If you override the variable, add `application/x-indesign(.indd,.indt)`
-  to your value.
+  file, and gives the other Adobe formats their own type. If you override the
+  variable, start from this value.
 - The expose `file` and `upload` modes (asset and sub-definition creation) and
   every presigned `PUT` URL are checked too.
 - The list now applies to the Databox and Expose APIs, and to every way a file
   enters them (files sent in the request, URLs and imports, uploader, Phraseanet).
   `docker-compose.yml` passes `DATABOX_ALLOWED_FILE_TYPES` to `databox-api-php`
   (and its workers), and the new `EXPOSE_ALLOWED_FILE_TYPES` to
-  `expose-api-php`: the Databox types plus the output formats of the renditions.
+  `expose-api-php`, each falling back to `ALLOWED_FILE_TYPES` (see above); the
+  Expose types must cover the Databox ones plus the output formats of the
+  renditions.
   Helm: set `ALLOWED_FILE_TYPES` on the Expose API too (the chart only sets it
   on the Databox API).
 - The content of the files is checked against their declared type (libmagic, on

@@ -37,6 +37,7 @@ final readonly class ContentTypeDetector
     private const array IMAGE_TYPES = [
         'application/postscript',
         'application/illustrator',
+        'application/vnd.adobe.illustrator',
         'application/x-photoshop',
         'application/photoshop',
         'application/psd',
@@ -63,6 +64,7 @@ final readonly class ContentTypeDetector
         'application/x-msexcel',
         'application/vnd.ms-powerpoint',
         'application/vnd.ms-office',
+        'application/vnd.ms-works',
         'application/csv',
         'text/plain',
         'text/rtf',
@@ -74,6 +76,10 @@ final readonly class ContentTypeDetector
     private const array DOCUMENT_TYPE_PREFIXES = [
         'application/vnd.openxmlformats-officedocument.',
         'application/vnd.oasis.opendocument.',
+        // OOXML documents with macros, add-ins and binary workbooks
+        'application/vnd.ms-word.',
+        'application/vnd.ms-excel.',
+        'application/vnd.ms-powerpoint.',
     ];
 
     /**
@@ -82,16 +88,31 @@ final readonly class ContentTypeDetector
      * declared one, the content is still what was declared.
      */
     private const array CONTAINER_TYPES = [
-        '#^application/vnd\.(openxmlformats-officedocument|oasis\.opendocument)\.#' => [
+        '#^application/vnd\.(openxmlformats-officedocument\.|oasis\.opendocument\.|ms-(word|excel|powerpoint)\.)#' => [
             'application/zip',
         ],
-        '#^application/(msword|vnd\.ms-word|x-msword|vnd\.ms-excel|msexcel|x-msexcel|vnd\.ms-powerpoint|vnd\.ms-office|vnd\.visio)$#' => [
+        // libmagic names every OOXML document after the main type of its application:
+        // templates, documents with macros, add-ins and binary workbooks included
+        '#^application/vnd\.(openxmlformats-officedocument\.wordprocessingml|ms-word)\.#' => [
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ],
+        '#^application/vnd\.(openxmlformats-officedocument\.spreadsheetml|ms-excel)\.#' => [
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ],
+        '#^application/vnd\.(openxmlformats-officedocument\.presentationml|ms-powerpoint)\.#' => [
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        ],
+        '#^application/(msword|vnd\.ms-word|x-msword|vnd\.ms-excel|msexcel|x-msexcel|vnd\.ms-powerpoint|vnd\.ms-office|vnd\.ms-works|vnd\.visio)$#' => [
             'application/x-ole-storage',
             'application/cdfv2',
             'application/vnd.ms-office',
         ],
         // A raw HEVC/H.264 stream has no header libmagic knows
         '#^video/(h264|h265|hevc|x-h264|x-h265|x-hevc)$#' => [
+            self::UNKNOWN_TYPE,
+        ],
+        // libmagic does not recognize Windows metafiles (EMF, WMF)
+        '#^image/(x-)?(emf|wmf)$#' => [
             self::UNKNOWN_TYPE,
         ],
         // ASF holds WMA audio as well as WMV video, libmagic only names the container
@@ -102,6 +123,11 @@ final readonly class ContentTypeDetector
         '#^image/svg\+xml$#' => [
             'text/xml',
             'application/xml',
+        ],
+        // Compressed SVG (.svgz)
+        '#^image/svg\+xml(-compressed)?$#' => [
+            'application/gzip',
+            'application/x-gzip',
         ],
         // libmagic does not always recognize CSV
         '#^(text/(csv|x-csv|x-comma-separated-values)|application/csv)$#' => [
@@ -114,12 +140,34 @@ final readonly class ContentTypeDetector
             'application/json',
         ],
         // Illustrator files are PDF files
-        '#^(application/(illustrator|postscript)|image/pdf)$#' => [
+        '#^(application/(illustrator|vnd\.adobe\.illustrator|postscript)|image/pdf)$#' => [
             'application/pdf',
+        ],
+        // Illustrator files older than CS are PostScript files
+        '#^application/(illustrator|vnd\.adobe\.illustrator)$#' => [
+            'application/postscript',
         ],
         // Camera raw formats built on TIFF: the raw type selects the embedded preview extraction
         '#^image/x-(adobe-dng|canon-cr2|nikon-nef|nikon-nrw|sony-arw|sony-sr2|sony-srf|olympus-orf|panasonic-rw2|pentax-pef|samsung-srw)$#' => [
             'image/tiff',
+        ],
+        // Web archives (.mht) are MIME messages, without their message headers when saved by Word
+        '#^(application/x-mimearchive|message/rfc822)$#' => [
+            'message/rfc822',
+            'text/plain',
+        ],
+        // InDesign packages are zip files, InDesign snippets and InCopy documents XML files
+        '#^application/vnd\.adobe\.indesign-idml-package$#' => [
+            'application/zip',
+        ],
+        '#^application/vnd\.adobe\.(indesign-idms|incopy-icml)$#' => [
+            'text/xml',
+            'application/xml',
+        ],
+        // Premiere projects are gzipped XML files
+        '#^application/vnd\.adobe\.premiere-project$#' => [
+            'application/gzip',
+            'application/x-gzip',
         ],
     ];
 
@@ -264,6 +312,14 @@ final readonly class ContentTypeDetector
         $types = FileUtil::getTypesFromExtension($extension);
         if (in_array($container, $types, true)) {
             return null;
+        }
+
+        // Content libmagic does not recognize (InDesign, After Effects…) contradicts no
+        // type outside the image, audio/video and document families: an ".indd" sent
+        // without type is "application/x-indesign". Only the usual type of the extension
+        // is taken, not an obsolete one of another family (".pot": "application/mspowerpoint").
+        if (self::UNKNOWN_TYPE === $container && !empty($types) && self::FAMILY_OTHER === self::getFamily($types[0])) {
+            return $types[0];
         }
 
         foreach ($types as $type) {

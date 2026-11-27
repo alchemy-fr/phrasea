@@ -14,8 +14,12 @@ use Symfony\Component\Mime\MimeTypesInterface;
  * before "video/x-ms-wmv" for ".wmv", "application/mp4" before "video/mp4" for
  * ".mp4", and only "application/vnd.3gpp.pic-bw-small" for ".psb" (Photoshop
  * large documents), so a ".wmv" would be guessed as audio, a ".mp4" or a ".psb"
- * as a document. Symfony knows no type for ".indd" and ".indt" (InDesign
- * documents and templates).
+ * as a document. Symfony gives ".ait" (Illustrator templates) and ".aep" (After
+ * Effects projects) the types of unrelated formats, and knows no type for the
+ * other Adobe formats (".indd", ".indt", ".idml", ".idms", ".icml", ".prproj",
+ * ".psdt") nor for ".ppa" (PowerPoint add-ins). It lists the obsolete
+ * "application/mspowerpoint" and "application/msexcel" first for ".pot", ".pps",
+ * ".xlt" and ".xlw".
  *
  * The preferences are written like the allowed types, "type(.ext1,.ext2),…".
  * A preferred type unknown to Symfony for the extension is added to its types.
@@ -25,7 +29,7 @@ use Symfony\Component\Mime\MimeTypesInterface;
  */
 final class PreferredMimeTypes implements MimeTypesInterface
 {
-    public const string DEFAULT_PREFERRED_TYPES = 'video/x-ms-wmv(.wmv),video/mp4(.mp4),image/vnd.adobe.photoshop(.psb),application/x-indesign(.indd,.indt)';
+    public const string DEFAULT_PREFERRED_TYPES = 'video/x-ms-wmv(.wmv),video/mp4(.mp4),image/vnd.adobe.photoshop(.psb,.psdt),application/x-indesign(.indd,.indt),application/illustrator(.ait),application/vnd.adobe.aftereffects.project(.aep),application/vnd.adobe.indesign-idml-package(.idml),application/vnd.adobe.indesign-idms(.idms),application/vnd.adobe.incopy-icml(.icml),application/vnd.adobe.premiere-project(.prproj),application/vnd.ms-powerpoint(.ppa,.pot,.pps),application/vnd.ms-excel(.xlt,.xlw)';
 
     private static ?self $default = null;
 

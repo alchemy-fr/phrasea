@@ -44,6 +44,124 @@ class ContentTypeDetectorTest extends TestCase
             'html' => [self::HTML, 'text/html'],
             'text' => ["Hello world\nsecond line\n", 'text/plain'],
             'empty' => ['', 'application/x-empty'],
+            'eps' => [FormatSamples::EPS, 'application/postscript'],
+            'eps with a preview' => [FormatSamples::EPS_DOS, 'image/x-eps'],
+            'tiff' => [FormatSamples::TIFF, 'image/tiff'],
+            'psd' => [FormatSamples::PSD, 'image/vnd.adobe.photoshop'],
+            'rtf' => [FormatSamples::RTF, 'text/rtf'],
+            'csv' => [FormatSamples::CSV, 'text/csv'],
+            'xml' => [FormatSamples::XML, 'text/xml'],
+            'mht' => [FormatSamples::MHT, 'message/rfc822'],
+            'mht saved by Word' => [FormatSamples::MHT_WORD, 'text/plain'],
+            'gzip (svgz, prproj)' => [FormatSamples::svgz(), 'application/gzip'],
+            'emf' => [FormatSamples::EMF, 'application/octet-stream'],
+            'wmf' => [FormatSamples::WMF, 'application/octet-stream'],
+            'indesign' => [FormatSamples::INDESIGN, 'application/octet-stream'],
+            'after effects' => [FormatSamples::AFTER_EFFECTS, 'application/octet-stream'],
+        ];
+    }
+
+    /**
+     * Each format of the default allowed types (ALLOWED_FILE_TYPES of the .env file)
+     * that libmagic names otherwise than by its usual type, sent with its usual
+     * type and without type: the content is consistent with the declared type,
+     * and the type to store is the one of the format, not of its container.
+     */
+    #[DataProvider('getFormats')]
+    public function testFormat(string $head, ?string $declaredType, string $filename, string $expectedDetectedType, string $expectedType): void
+    {
+        $detectedType = $this->detector->checkBuffer($head, $declaredType);
+
+        $this->assertSame($expectedDetectedType, $detectedType);
+        $this->assertSame($expectedType, $this->detector->resolveType($declaredType, $detectedType, $filename));
+    }
+
+    public static function getFormats(): iterable
+    {
+        $word = FormatSamples::ooxml('word');
+        $excel = FormatSamples::ooxml('xl');
+        $powerPoint = FormatSamples::ooxml('ppt');
+        $docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        $xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        $pptx = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+
+        $formats = [
+            // [head, filename, usual declared type, detected type, type to store]
+            [$word, 'a.docm', 'application/vnd.ms-word.document.macroEnabled.12', $docx, 'application/vnd.ms-word.document.macroenabled.12'],
+            [$word, 'a.dotm', 'application/vnd.ms-word.template.macroEnabled.12', $docx, 'application/vnd.ms-word.template.macroenabled.12'],
+            [$word, 'a.dotx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.template', $docx, 'application/vnd.openxmlformats-officedocument.wordprocessingml.template'],
+            [$excel, 'a.xlsm', 'application/vnd.ms-excel.sheet.macroEnabled.12', $xlsx, 'application/vnd.ms-excel.sheet.macroenabled.12'],
+            [$excel, 'a.xlsb', 'application/vnd.ms-excel.sheet.binary.macroEnabled.12', $xlsx, 'application/vnd.ms-excel.sheet.binary.macroenabled.12'],
+            [$excel, 'a.xltm', 'application/vnd.ms-excel.template.macroEnabled.12', $xlsx, 'application/vnd.ms-excel.template.macroenabled.12'],
+            [$excel, 'a.xlam', 'application/vnd.ms-excel.addin.macroEnabled.12', $xlsx, 'application/vnd.ms-excel.addin.macroenabled.12'],
+            [$excel, 'a.xltx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.template', $xlsx, 'application/vnd.openxmlformats-officedocument.spreadsheetml.template'],
+            [$powerPoint, 'a.pptm', 'application/vnd.ms-powerpoint.presentation.macroEnabled.12', $pptx, 'application/vnd.ms-powerpoint.presentation.macroenabled.12'],
+            [$powerPoint, 'a.potm', 'application/vnd.ms-powerpoint.template.macroEnabled.12', $pptx, 'application/vnd.ms-powerpoint.template.macroenabled.12'],
+            [$powerPoint, 'a.ppsm', 'application/vnd.ms-powerpoint.slideshow.macroEnabled.12', $pptx, 'application/vnd.ms-powerpoint.slideshow.macroenabled.12'],
+            [$powerPoint, 'a.ppam', 'application/vnd.ms-powerpoint.addin.macroEnabled.12', $pptx, 'application/vnd.ms-powerpoint.addin.macroenabled.12'],
+            [$powerPoint, 'a.potx', 'application/vnd.openxmlformats-officedocument.presentationml.template', $pptx, 'application/vnd.openxmlformats-officedocument.presentationml.template'],
+            [$powerPoint, 'a.ppsx', 'application/vnd.openxmlformats-officedocument.presentationml.slideshow', $pptx, 'application/vnd.openxmlformats-officedocument.presentationml.slideshow'],
+            [FormatSamples::mimetypePackage('application/vnd.oasis.opendocument.spreadsheet'), 'a.ods', 'application/vnd.oasis.opendocument.spreadsheet', 'application/vnd.oasis.opendocument.spreadsheet', 'application/vnd.oasis.opendocument.spreadsheet'],
+            [FormatSamples::mimetypePackage('application/vnd.adobe.indesign-idml-package'), 'a.idml', 'application/vnd.adobe.indesign-idml-package', 'application/zip', 'application/vnd.adobe.indesign-idml-package'],
+            [FormatSamples::INCOPY, 'a.icml', 'application/vnd.adobe.incopy-icml', 'text/xml', 'application/vnd.adobe.incopy-icml'],
+            [FormatSamples::INDESIGN_SNIPPET, 'a.idms', 'application/vnd.adobe.indesign-idms', 'text/xml', 'application/vnd.adobe.indesign-idms'],
+            [FormatSamples::INDESIGN, 'a.indd', 'application/x-indesign', 'application/octet-stream', 'application/x-indesign'],
+            [FormatSamples::INDESIGN, 'a.indt', 'application/x-indesign', 'application/octet-stream', 'application/x-indesign'],
+            [FormatSamples::premiereProject(), 'a.prproj', 'application/vnd.adobe.premiere-project', 'application/gzip', 'application/vnd.adobe.premiere-project'],
+            [FormatSamples::AFTER_EFFECTS, 'a.aep', 'application/vnd.adobe.aftereffects.project', 'application/octet-stream', 'application/vnd.adobe.aftereffects.project'],
+            [FormatSamples::PDF, 'a.ai', 'application/illustrator', 'application/pdf', 'application/illustrator'],
+            [FormatSamples::PDF, 'a.ait', 'application/illustrator', 'application/pdf', 'application/illustrator'],
+            [FormatSamples::svgz(), 'a.svgz', 'image/svg+xml', 'application/gzip', 'image/svg+xml'],
+            [FormatSamples::MHT, 'a.mht', 'application/x-mimearchive', 'message/rfc822', 'application/x-mimearchive'],
+            [FormatSamples::MHT, 'a.mhtml', 'application/x-mimearchive', 'message/rfc822', 'application/x-mimearchive'],
+            [FormatSamples::MHT_WORD, 'saved-by-word.mht', 'application/x-mimearchive', 'text/plain', 'application/x-mimearchive'],
+            [FormatSamples::EMF, 'a.emf', 'application/emf', 'application/octet-stream', 'application/emf'],
+            [FormatSamples::WMF, 'a.wmf', 'application/wmf', 'application/octet-stream', 'application/wmf'],
+            [FormatSamples::EPS, 'a.epsf', 'image/x-eps', 'application/postscript', 'application/postscript'],
+            [FormatSamples::EPS, 'a.epsi', 'image/x-eps', 'application/postscript', 'application/postscript'],
+            [FormatSamples::XML, 'a.xml', 'application/xml', 'text/xml', 'text/xml'],
+            [FormatSamples::RTF, 'a.rtf', 'application/rtf', 'text/rtf', 'text/rtf'],
+        ];
+
+        foreach ($formats as [$head, $filename, $declaredType, $detectedType, $type]) {
+            yield $filename.' as '.$declaredType => [$head, $declaredType, $filename, $detectedType, $type];
+            yield $filename.' without type' => [$head, null, $filename, $detectedType, $type];
+        }
+    }
+
+    /**
+     * @param string|null $expectedType defaults to $declaredType
+     */
+    #[DataProvider('getOtherDeclaredTypes')]
+    public function testFormatDeclaredWithAnotherType(string $head, string $declaredType, string $filename, ?string $expectedType = null): void
+    {
+        $detectedType = $this->detector->checkBuffer($head, $declaredType);
+
+        $this->assertSame($expectedType ?? $declaredType, $this->detector->resolveType($declaredType, $detectedType, $filename));
+    }
+
+    public static function getOtherDeclaredTypes(): array
+    {
+        return [
+            // Windows
+            'mht as a message' => [FormatSamples::MHT, 'message/rfc822', 'a.mht', 'application/x-mimearchive'],
+            'mht saved by Word as a message' => [FormatSamples::MHT_WORD, 'message/rfc822', 'a.mht', 'application/x-mimearchive'],
+            'emf' => [FormatSamples::EMF, 'image/x-emf', 'a.emf'],
+            'wmf' => [FormatSamples::WMF, 'image/x-wmf', 'a.wmf'],
+            'emf as an image' => [FormatSamples::EMF, 'image/emf', 'a.emf'],
+            'wmf as an image' => [FormatSamples::WMF, 'image/wmf', 'a.wmf'],
+            'emf as an application' => [FormatSamples::EMF, 'application/x-msmetafile', 'a.emf'],
+            'csv opened by Excel' => [FormatSamples::CSV, 'application/vnd.ms-excel', 'a.csv', 'text/csv'],
+            // Linux
+            'svgz' => [FormatSamples::svgz(), 'image/svg+xml-compressed', 'a.svgz'],
+            'idml sent as a zip' => [FormatSamples::mimetypePackage('application/vnd.adobe.indesign-idml-package'), 'application/zip', 'a.idml', 'application/vnd.adobe.indesign-idml-package'],
+            'icml sent as xml' => [FormatSamples::INCOPY, 'text/xml', 'a.icml', 'application/vnd.adobe.incopy-icml'],
+            'indd sent as binary' => [FormatSamples::INDESIGN, 'application/octet-stream', 'a.indd', 'application/x-indesign'],
+            'ai sent as a pdf' => [FormatSamples::PDF, 'application/pdf', 'a.ai', 'application/illustrator'],
+            'ai older than CS' => [FormatSamples::ILLUSTRATOR_PS, 'application/illustrator', 'a.ai'],
+            'ai with the IANA type' => [FormatSamples::PDF, 'application/vnd.adobe.illustrator', 'a.ai'],
+            'eps with a preview, as postscript' => [FormatSamples::EPS_DOS, 'application/postscript', 'a.eps', 'image/x-eps'],
+            'html as xhtml' => [FormatSamples::HTML, 'application/xhtml+xml', 'a.html', 'text/html'],
         ];
     }
 
@@ -175,6 +293,31 @@ class ContentTypeDetectorTest extends TestCase
         ];
     }
 
+    /**
+     * Legacy Office formats are OLE files, which libmagic names after the
+     * application when it reads it from the summary, or after the container.
+     */
+    #[DataProvider('getLegacyOfficeTypes')]
+    public function testLegacyOfficeFormatInItsOleContainer(string $filename, string $declaredType, string $detectedType): void
+    {
+        $this->assertTrue($this->detector->isConsistent($declaredType, $detectedType));
+        $this->assertSame($declaredType, $this->detector->resolveType($declaredType, $detectedType, $filename));
+        $this->assertSame($declaredType, $this->detector->resolveType(null, $detectedType, $filename));
+    }
+
+    public static function getLegacyOfficeTypes(): array
+    {
+        return [
+            ['a.dot', 'application/msword', 'application/cdfv2'],
+            ['a.xlt', 'application/vnd.ms-excel', 'application/x-ole-storage'],
+            ['a.xlw', 'application/vnd.ms-excel', 'application/vnd.ms-office'],
+            ['a.pot', 'application/vnd.ms-powerpoint', 'application/cdfv2'],
+            ['a.pps', 'application/vnd.ms-powerpoint', 'application/cdfv2'],
+            ['a.ppa', 'application/vnd.ms-powerpoint', 'application/x-ole-storage'],
+            ['a.wps', 'application/vnd.ms-works', 'application/cdfv2'],
+        ];
+    }
+
     #[DataProvider('getInconsistentTypes')]
     public function testInconsistentTypes(string $declaredType, string $detectedType): void
     {
@@ -198,6 +341,11 @@ class ContentTypeDetectorTest extends TestCase
             'zip declared as a legacy office document' => ['application/msword', 'application/zip'],
             'xml declared as an image' => ['image/png', 'text/xml'],
             'empty file declared as an image' => ['image/png', 'application/x-empty'],
+            'gzip declared as an image' => ['image/png', 'application/gzip'],
+            'zip declared as a svg' => ['image/svg+xml', 'application/zip'],
+            'unknown content declared as a tiff' => ['image/tiff', 'application/octet-stream'],
+            'unknown content declared as an Office document with macros' => ['application/vnd.ms-word.document.macroenabled.12', 'application/octet-stream'],
+            'html declared as a spreadsheet with macros' => ['application/vnd.ms-excel.sheet.macroenabled.12', 'text/html'],
             'invalid detected type' => ['image/png', 'png'],
         ];
     }
@@ -303,6 +451,10 @@ class ContentTypeDetectorTest extends TestCase
             'docx without declared type' => [null, 'application/zip', 'a.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
             'zip named .zip' => [null, 'application/zip', 'a.zip', 'application/zip'],
             'detected type more precise than the extension' => [null, 'image/png', 'photo.jpg', 'image/png'],
+            'unknown content without type, extension of a format libmagic does not know' => [null, 'application/octet-stream', 'a.indd', 'application/x-indesign'],
+            'unknown content without type, image extension' => [null, 'application/octet-stream', 'photo.jpg', 'application/octet-stream'],
+            'unknown content without type, document extension' => [null, 'application/octet-stream', 'a.pdf', 'application/octet-stream'],
+            'unknown content without type, document extension with an obsolete type' => [null, 'application/octet-stream', 'a.pot', 'application/octet-stream'],
         ];
     }
 
@@ -324,6 +476,11 @@ class ContentTypeDetectorTest extends TestCase
             ['application/pdf', ContentTypeDetector::FAMILY_DOCUMENT],
             ['text/plain; charset=utf-8', ContentTypeDetector::FAMILY_DOCUMENT],
             ['application/vnd.oasis.opendocument.text', ContentTypeDetector::FAMILY_DOCUMENT],
+            ['application/vnd.ms-word.document.macroenabled.12', ContentTypeDetector::FAMILY_DOCUMENT],
+            ['application/vnd.ms-excel.sheet.binary.macroenabled.12', ContentTypeDetector::FAMILY_DOCUMENT],
+            ['application/vnd.ms-works', ContentTypeDetector::FAMILY_DOCUMENT],
+            ['application/vnd.adobe.illustrator', ContentTypeDetector::FAMILY_IMAGE],
+            ['application/x-mimearchive', ContentTypeDetector::FAMILY_OTHER],
             ['text/html', ContentTypeDetector::FAMILY_OTHER],
             ['application/zip', ContentTypeDetector::FAMILY_OTHER],
             [null, ContentTypeDetector::FAMILY_OTHER],

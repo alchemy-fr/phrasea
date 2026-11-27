@@ -86,13 +86,14 @@ by the stack (see [S3](../Storage/01_s3.md)).
 | ---------------------------------- | ------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `DATABOX_MAX_UPLOAD_FILE_SIZE`     | `107374182400` (100 GiB) | `MAX_UPLOAD_FILE_SIZE` (API, client) | Largest file uploaded to Databox, in bytes, within `S3_MAX_OBJECT_SIZE`: `alchemy_storage.upload.max_file_size`, checked when the multipart upload is created and when it is completed (null or below 1: `S3_MAX_OBJECT_SIZE` only). The client refuses a larger file before uploading it. |
 | `DATABOX_MAX_RENDITION_BUILD_TIME` | `3600` (1 hour)          | same (API, workers)                  | Highest `timeout` a rendition definition may set on a module, in seconds (ffmpeg modules, `document_to_pdf`), and the default `timeout` of the ffmpeg modules: `alchemy_rendition_factory.max_timeout`. A definition asking for more is refused when it is saved and when it is built.     |
-| `DATABOX_ALLOWED_FILE_TYPES`       | see below                | `ALLOWED_FILE_TYPES` (API, client)   | Allowed MIME types, each with its allowed extensions: `alchemy_storage.upload.allowed_types`, the file picker of the client, and the content check of the ingestion workflow (`CheckFileContentAction`: a refused file is quarantined, see [Quarantine](./quarantine.md)).                 |
+| `DATABOX_ALLOWED_FILE_TYPES`       | empty: `ALLOWED_FILE_TYPES` (shared, see below) | `ALLOWED_FILE_TYPES` (API, client)   | Allowed MIME types, each with its allowed extensions: `alchemy_storage.upload.allowed_types`, the file picker of the client, and the content check of the ingestion workflow (`CheckFileContentAction`: a refused file is quarantined, see [Quarantine](./quarantine.md)).                 |
 
-The default of `DATABOX_ALLOWED_FILE_TYPES`, in the `mime/type(.ext1,.ext2),…` format described
-in [File types](../Storage/03_file_types.md):
+`ALLOWED_FILE_TYPES`, shared by Databox, Uploader and Expose, gives the allowed types of
+Databox when `DATABOX_ALLOWED_FILE_TYPES` is empty. Its default, in the
+`mime/type(.ext1,.ext2),…` format described in [File types](../Storage/03_file_types.md):
 
 ```dotenv
-DATABOX_ALLOWED_FILE_TYPES='image/*(.jpg,.jpeg,.bmp,.tif,.gif,.png,.heic,.webp,.svg,.psd,.psb),application/*(.pdf,.doc,.docx,.xls,.xlsx,.odt,.psd,.psb),video/*(.mpg,.mpeg,.mov,.avi,.mp2,.mp4,.m4v,.mkv,.hevc,.wmv),audio/*(.aac,.aiff,.wav,.mp3,.mp2,.m4a,.wma),application/x-indesign(.indd)'
+ALLOWED_FILE_TYPES='image/*(.jpg,.jpeg,.jpe,.jfif,.bmp,.tif,.tiff,.gif,.png,.apng,.heic,.webp,.svg,.svgz,.psd,.psb,.psdt,.dng,.emf,.wmf,.eps,.epsf,.epsi),application/*(.pdf,.doc,.docx,.docm,.dot,.dotx,.dotm,.xls,.xlsx,.xlsm,.xlsb,.xlt,.xltx,.xltm,.xlam,.xlw,.ppt,.pptx,.pptm,.pot,.potx,.potm,.pps,.ppsx,.ppsm,.ppa,.ppam,.odt,.ods,.rtf,.wps,.csv,.xml,.psd,.psb,.psdt,.ai,.ait,.eps,.epsf,.epsi,.ps,.emf,.wmf,.mht,.mhtml,.idml,.idms,.icml,.aep,.prproj,.ogg),text/*(.txt,.csv,.htm,.html,.xml,.rtf),video/*(.mpg,.mpeg,.mov,.avi,.mp2,.mp4,.m4v,.mkv,.hevc,.wmv,.webm,.ogv,.ogg),audio/*(.aac,.aiff,.wav,.mp3,.mp2,.m4a,.wma,.ogg,.oga),application/x-indesign(.indd,.indt)'
 ```
 
 `UPLOAD_MAX_FILE_SIZE` (`4G`, shared) bounds a request body in PHP and nginx, and
