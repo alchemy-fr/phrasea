@@ -1,0 +1,231 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit\Integration\Ai\Describer;
+
+use App\Attribute\Type\BooleanAttributeType;
+use App\Attribute\Type\DateAttributeType;
+use App\Attribute\Type\DateTimeAttributeType;
+use App\Attribute\Type\EntityAttributeType;
+use App\Attribute\Type\GeoPointAttributeType;
+use App\Attribute\Type\JsonAttributeType;
+use App\Attribute\Type\KeywordAttributeType;
+use App\Attribute\Type\NumberAttributeType;
+use App\Attribute\Type\TextareaAttributeType;
+use App\Entity\Core\AttributeDefinition;
+use App\Entity\Core\AttributeEntity;
+use App\Entity\Core\EntityList;
+use App\Integration\Ai\Describer\DescriptionSchemaBuilder;
+use App\Integration\Ai\Describer\DescriptionTarget;
+use App\Integration\Ai\Describer\EntityVocabulary;
+use App\Integration\Ai\Describer\EntityVocabularyProvider;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
+
+class DescriptionSchemaBuilderTest extends TestCase
+{
+    /**
+     * @var array<string, EntityVocabulary> by list name
+     */
+    private array $vocabularies = [];
+
+    public function testTheTypesAndTheNullableValues(): void
+    {
+        $builder = $this->createBuilder();
+        $targets = $builder->getTargets([
+            self::definition('description', TextareaAttributeType::NAME, 'Describe the picture in two or three sentences'),
+            self::definition('date', DateAttributeType::NAME, 'Try to guess the approximate date of the document'),
+            self::definition('shot', DateTimeAttributeType::NAME, 'When it was shot'),
+            self::definition('count', NumberAttributeType::NAME, 'Number of people'),
+            self::definition('outdoor', BooleanAttributeType::NAME, 'Taken outdoors?'),
+            self::definition('keywords', KeywordAttributeType::NAME, 'Five keywords', multiple: true),
+        ], [], ['en', 'fr'], 'en', false);
+
+        $this->assertSame(['description', 'date', 'shot', 'count', 'outdoor', 'keywords'], self::keys($targets));
+        $schema = $builder->buildSchema($targets);
+
+        $this->assertSame('object', $schema['type']);
+        $this->assertFalse($schema['additionalProperties']);
+        $this->assertSame(['description', 'date', 'shot', 'count', 'outdoor', 'keywords'], $schema['required']);
+        $this->assertSame([['type' => 'string'], ['type' => 'null']], $schema['properties']['description']['anyOf']);
+        $this->assertSame([['type' => 'string'], ['type' => 'null']], $schema['properties']['date']['anyOf']);
+        $this->assertStringContainsString('YYYY-MM-DD', $schema['properties']['date']['description']);
+        $this->assertStringContainsString('ISO 8601', $schema['properties']['shot']['description']);
+        $this->assertSame([['type' => 'number'], ['type' => 'null']], $schema['properties']['count']['anyOf']);
+        $this->assertSame([['type' => 'boolean'], ['type' => 'null']], $schema['properties']['outdoor']['anyOf']);
+        $this->assertSame([['type' => 'array', 'items' => ['type' => 'string']], ['type' => 'null']], $schema['properties']['keywords']['anyOf']);
+
+        $description = $schema['properties']['description']['description'];
+        $this->assertStringContainsString('Description', $description);
+        $this->assertStringContainsString('Describe the picture in two or three sentences', $description);
+        $this->assertStringContainsString('English', $description);
+
+        $fields = $builder->buildFieldList($targets);
+        $this->assertStringContainsString('"description": Description', $fields);
+        $this->assertStringContainsString('Try to guess the approximate date of the document', $fields);
+    }
+
+    public function testATranslatableAttributeIsAskedInEachLocale(): void
+    {
+        $builder = $this->createBuilder();
+        $targets = $builder->getTargets([
+            self::definition('description', TextareaAttributeType::NAME, 'Describe it', translatable: true),
+            self::definition('credit', TextareaAttributeType::NAME, 'Credit line'),
+        ], [], ['en', 'fr'], 'de', false);
+
+        $this->assertSame(['description__en', 'description__fr', 'credit'], self::keys($targets));
+        $this->assertSame('en', $targets[0]->locale);
+        $this->assertSame('fr', $targets[1]->locale);
+        $this->assertSame('fr', $targets[1]->language);
+        $this->assertNull($targets[2]->locale);
+        $this->assertSame('de', $targets[2]->language);
+
+        $schema = $builder->buildSchema($targets);
+        $this->assertStringContainsString('French', $schema['properties']['description__fr']['description']);
+        $this->assertStringContainsString('German', $schema['properties']['credit']['description']);
+    }
+
+    public function testTheIneligibleAttributesAreIgnored(): void
+    {
+        $disabled = self::definition('disabled', TextareaAttributeType::NAME, 'Prompt');
+        $disabled->setEnabled(false);
+        $readOnly = self::definition('readonly', TextareaAttributeType::NAME, 'Prompt');
+        $readOnly->setEditable(false);
+
+        $targets = $this->createBuilder()->getTargets([
+            self::definition('nopprompt', TextareaAttributeType::NAME, null),
+            self::definition('position', GeoPointAttributeType::NAME, 'Where it was shot'),
+            self::definition('data', JsonAttributeType::NAME, 'Some JSON'),
+            $disabled,
+            $readOnly,
+            self::definition('description', TextareaAttributeType::NAME, 'Describe it'),
+        ], [], ['en'], 'en', false);
+
+        $this->assertSame(['description'], self::keys($targets));
+    }
+
+    public function testTheAttributesCanBeRestricted(): void
+    {
+        $targets = $this->createBuilder()->getTargets([
+            self::definition('description', TextareaAttributeType::NAME, 'Describe it'),
+            self::definition('alt', TextareaAttributeType::NAME, 'Alternative text'),
+            self::definition('summary', TextareaAttributeType::NAME, 'Summary'),
+        ], ['alt', 'summary'], ['en'], 'en', false);
+
+        $this->assertSame(['alt', 'summary'], self::keys($targets));
+    }
+
+    public function testAnEntityListIsAStrictEnumWhenNewTermsAreRefused(): void
+    {
+        $this->addVocabulary('Colors', ['Red' => ['fr' => 'Rouge'], 'Green' => [], 'Blue' => []], allowNew: false);
+        $definition = self::definition('color', EntityAttributeType::NAME, 'Main color', multiple: true, list: 'Colors');
+
+        $builder = $this->createBuilder();
+        $targets = $builder->getTargets([$definition], [], ['en', 'fr'], 'fr', true);
+
+        $this->assertSame(['color'], self::keys($targets));
+        $this->assertNull($targets[0]->locale);
+        $schema = $builder->buildSchema($targets);
+        $this->assertSame([
+            ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['Rouge', 'Green', 'Blue']]],
+            ['type' => 'null'],
+        ], $schema['properties']['color']['anyOf']);
+        $this->assertStringContainsString('Allowed values only: "Rouge", "Green", "Blue"', $builder->buildFieldList($targets));
+    }
+
+    public function testAnEntityListAcceptingNewTermsIsAFreeString(): void
+    {
+        $this->addVocabulary('Subjects', ['Landscape' => [], 'Portrait' => []], allowNew: true);
+        $definition = self::definition('subject', EntityAttributeType::NAME, 'Subject', list: 'Subjects');
+
+        $builder = $this->createBuilder();
+        $targets = $builder->getTargets([$definition], [], ['en'], 'en', true);
+
+        $schema = $builder->buildSchema($targets);
+        $this->assertSame([['type' => 'string'], ['type' => 'null']], $schema['properties']['subject']['anyOf']);
+        $this->assertStringContainsString('Prefer one of the existing terms: "Landscape", "Portrait"', $builder->buildFieldList($targets));
+    }
+
+    public function testAnOverflowingEntityListIsIgnored(): void
+    {
+        $terms = [];
+        for ($i = 0; $i <= EntityVocabulary::MAX_TERMS; ++$i) {
+            $terms['Term '.$i] = [];
+        }
+        $this->addVocabulary('Huge', $terms, allowNew: false);
+
+        $targets = $this->createBuilder()->getTargets([
+            self::definition('tags', EntityAttributeType::NAME, 'Tags', multiple: true, list: 'Huge'),
+            self::definition('description', TextareaAttributeType::NAME, 'Describe it'),
+        ], [], ['en'], 'en', false);
+
+        $this->assertSame(['description'], self::keys($targets));
+    }
+
+    public function testAnEmptyEntityListRefusingNewTermsIsIgnored(): void
+    {
+        $this->addVocabulary('Empty', [], allowNew: false);
+
+        $targets = $this->createBuilder()->getTargets([
+            self::definition('tags', EntityAttributeType::NAME, 'Tags', multiple: true, list: 'Empty'),
+        ], [], ['en'], 'en', false);
+
+        $this->assertSame([], $targets);
+    }
+
+    /**
+     * @param array<string, array<string, string>> $terms value => translations
+     */
+    private function addVocabulary(string $name, array $terms, bool $allowNew): void
+    {
+        $list = new EntityList();
+        $list->setName($name);
+
+        $entities = [];
+        foreach ($terms as $value => $translations) {
+            $entity = new AttributeEntity();
+            $entity->setValue($value);
+            $entity->setTranslations($translations ?: null);
+            $entities[] = $entity;
+        }
+
+        $this->vocabularies[$name] = new EntityVocabulary($list, 'fr', $entities, [], $allowNew);
+    }
+
+    private function createBuilder(): DescriptionSchemaBuilder
+    {
+        $provider = $this->createStub(EntityVocabularyProvider::class);
+        $provider->method('load')->willReturnCallback(fn (EntityList $list): EntityVocabulary => $this->vocabularies[$list->getName()]);
+
+        return new DescriptionSchemaBuilder($provider, new NullLogger());
+    }
+
+    private static function definition(string $slug, string $type, ?string $prompt, bool $multiple = false, bool $translatable = false, ?string $list = null): AttributeDefinition
+    {
+        $definition = new AttributeDefinition();
+        $definition->setName(ucfirst($slug));
+        $definition->setSlug($slug);
+        $definition->setType($type);
+        $definition->setMultiple($multiple);
+        $definition->setTranslatable($translatable);
+        $definition->setAiPrompt($prompt);
+        if (null !== $list) {
+            $entityList = new EntityList();
+            $entityList->setName($list);
+            $definition->setEntityList($entityList);
+        }
+
+        return $definition;
+    }
+
+    /**
+     * @param DescriptionTarget[] $targets
+     *
+     * @return string[]
+     */
+    private static function keys(array $targets): array
+    {
+        return array_map(static fn (DescriptionTarget $target): string => $target->key, $targets);
+    }
+}

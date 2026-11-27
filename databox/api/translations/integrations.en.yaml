@@ -1,4 +1,6 @@
 # Integration descriptions, keyed by the integration name (IntegrationInterface::getDescription())
+'ai.describer':
+    description: 'Describes the assets with a large language model (OpenAI, Anthropic Claude, Ollama, Mistral, Gemini…): fills the attributes having an AI prompt. The image and the context values of the asset are sent to the chosen provider.'
 'aws.rekognition':
     description: 'Detects labels, texts and faces in images with Amazon Rekognition.'
 'aws.transcribe':

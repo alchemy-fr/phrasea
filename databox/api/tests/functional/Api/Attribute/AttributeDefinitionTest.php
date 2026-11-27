@@ -657,6 +657,38 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
         ]);
     }
 
+    public function testTheAiPromptIsWrittenReadAndCleared(): void
+    {
+        $this->setUpScene();
+
+        $response = $this->api('POST', '/attribute-definitions', self::USER, $this->definitionPayload([
+            'aiPrompt' => '  Describe the picture in two or three sentences ',
+        ]));
+        $this->assertResponseStatusCodeSame(201);
+        $id = $response->toArray()['id'];
+
+        $member = array_values(array_filter(
+            $this->api('GET', '/attribute-definitions', self::USER, options: [
+                'query' => ['workspaceId' => $this->workspace->getId()],
+            ])->toArray()['member'],
+            fn (array $item): bool => $item['id'] === $id,
+        ));
+        $this->assertSame('Describe the picture in two or three sentences', $member[0]['aiPrompt'] ?? null);
+
+        // Another field leaves it as it is
+        $response = $this->api('PATCH', '/attribute-definitions/'.$id, self::USER, ['searchable' => false]);
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSame('Describe the picture in two or three sentences', self::getEntityManager()->find(AttributeDefinition::class, $id)?->getAiPrompt());
+
+        $this->api('PATCH', '/attribute-definitions/'.$id, self::USER, ['aiPrompt' => '']);
+        $this->assertResponseStatusCodeSame(200);
+        self::getEntityManager()->clear();
+        $this->assertNull(self::getEntityManager()->find(AttributeDefinition::class, $id)?->getAiPrompt());
+
+        $this->api('PATCH', '/attribute-definitions/'.$id, self::USER, ['aiPrompt' => str_repeat('a', 4001)]);
+        $this->assertResponseStatusCodeSame(422);
+    }
+
     public function testTheWorkspaceOfADefinitionCannotBeChanged(): void
     {
         $this->setUpScene();
@@ -857,6 +889,7 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
         $definition->setEditable(false);
         $definition->setFillFromName(true);
         $definition->setNamePriority(2);
+        $definition->setAiPrompt('Guess the main color');
         $definition->setSearchBoost(5);
         $definition->setInitialValues(['en' => '{{ file.type }}']);
         $definition->setReadFromMetadata(['IPTC:Credit']);
@@ -905,7 +938,7 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
             'getFileType', 'getType', 'isSearchable', 'isFacetEnabled', 'isSortable', 'isTranslatable',
             'isMultiple', 'isAllowInvalid', 'isSuggest', 'isEditable', 'isEnabled', 'isFillFromName',
             'getNamePriority', 'getSearchBoost', 'getInitialValues', 'getReadFromMetadata', 'getWriteMetadata',
-            'getFallback', 'getLabels', 'getOptions', 'getTarget', 'getPosition',
+            'getFallback', 'getLabels', 'getOptions', 'getTarget', 'getPosition', 'getAiPrompt',
         ] as $getter) {
             $this->assertSame($source->$getter(), $copy->$getter(), $getter);
         }

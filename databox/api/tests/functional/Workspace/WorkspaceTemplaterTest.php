@@ -123,6 +123,7 @@ class WorkspaceTemplaterTest extends AbstractDataboxTestCase
         /** @var AttributeDefinition $newAd */
         $newAd = $em->getRepository(AttributeDefinition::class)->findOneBy(['workspace' => $target, 'name' => 'Description']);
         $this->assertSame('legacyslug', $newAd->getSlug());
+        $this->assertSame('Guess the main color', $newAd->getAiPrompt());
         $this->assertSame($newList->getId(), $newAd->getEntityList()->getId());
         $this->assertSame([$newRd->getId()], $newAd->getWriteMetadataRenditions()->map(fn (RenditionDefinition $rd) => $rd->getId())->getValues());
 
@@ -432,6 +433,7 @@ class WorkspaceTemplaterTest extends AbstractDataboxTestCase
         $ad->setWriteMetadataRenditions([$rendition]);
         $ad->setRequired(true);
         $ad->setMaxLength(42);
+        $ad->setAiPrompt('Guess the main color');
         $em->persist($ad);
 
         $green = new AttributeEntity();

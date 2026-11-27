@@ -4,15 +4,11 @@ declare(strict_types=1);
 
 namespace App\Service\Vector;
 
-use Alchemy\StorageBundle\Util\FileUtil;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetEmbedding;
-use App\Entity\Core\File;
-use App\Entity\Core\RenditionDefinition;
-use App\Model\AssetTypeEnum;
+use App\Service\Asset\AssetImageFileResolver;
 use App\Service\Asset\FileFetcher;
 use App\Service\Image\ImageDownscaler;
-use App\Service\Storage\RenditionManager;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class AssetEmbeddingManager
@@ -25,7 +21,7 @@ final readonly class AssetEmbeddingManager
 
     public function __construct(
         private EntityManagerInterface $em,
-        private RenditionManager $renditionManager,
+        private AssetImageFileResolver $assetImageFileResolver,
         private FileFetcher $fileFetcher,
         private EmbedderClient $embedderClient,
         private ImageDownscaler $imageDownscaler,
@@ -44,7 +40,7 @@ final readonly class AssetEmbeddingManager
             return false;
         }
 
-        $file = $this->getImageFile($asset, $renditionName);
+        $file = $this->assetImageFileResolver->getImageFile($asset, $renditionName);
         if (null === $file) {
             return false;
         }
@@ -68,35 +64,6 @@ final readonly class AssetEmbeddingManager
         $this->em->flush();
 
         return true;
-    }
-
-    /**
-     * @return string[] IDs of the thumbnail rendition definitions, the fallback when the configured
-     *                  rendition is not an image
-     */
-    public function getFallbackRenditionDefinitionIds(string $workspaceId): array
-    {
-        return array_values(array_map(
-            static fn (RenditionDefinition $definition): string => $definition->getId(),
-            // A story-only thumbnail (contact sheet) shows the story items, not the asset content
-            array_filter(
-                $this->renditionManager->getRenditionDefinitionsUsedAs('thumbnail', $workspaceId),
-                static fn (RenditionDefinition $definition): bool => $definition->isForTarget(AssetTypeEnum::Asset),
-            ),
-        ));
-    }
-
-    private function getImageFile(Asset $asset, string $renditionName): ?File
-    {
-        $renditions = [$renditionName, ...$this->getFallbackRenditionDefinitionIds($asset->getWorkspaceId())];
-        foreach ($renditions as $rendition) {
-            $file = $this->renditionManager->getAssetRenditionByName($asset->getId(), $rendition)?->getFile();
-            if (null !== $file && FileUtil::isImageType($file->getType())) {
-                return $file;
-            }
-        }
-
-        return null;
     }
 
     public function getAssetVector(Asset $asset): ?array

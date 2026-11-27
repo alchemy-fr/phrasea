@@ -21,7 +21,7 @@ import {
     sortAttributeDefinitions,
 } from '@/lib/api/metadata';
 import {Button} from '@alchemy/ui/ui/button';
-import {FormRow, Input} from '@alchemy/ui/ui/input';
+import {FormRow, Input, Textarea} from '@alchemy/ui/ui/input';
 import {Checkbox, LabeledControl, Switch} from '@alchemy/ui/ui/controls';
 import {SimpleSelect} from '@alchemy/ui/ui/select';
 import {Badge} from '@alchemy/ui/ui/misc';
@@ -37,6 +37,21 @@ import {useDirtyState} from '@alchemy/ui/navigation/unsavedChanges';
 import {useInfiniteList} from '@/hooks/useInfiniteList';
 import {EntityListSelect} from '@/components/form/selects';
 import {RenditionPicker} from '@/features/integrations/config/pickers/RenditionPicker';
+
+/**
+ * Types the AI describer integration can fill (DescriptionSchemaBuilder::SUPPORTED_TYPES of the API).
+ */
+export const aiPromptAttributeTypes: string[] = [
+    AttributeType.Text,
+    AttributeType.Textarea,
+    AttributeType.Html,
+    AttributeType.Keyword,
+    AttributeType.Number,
+    AttributeType.Boolean,
+    AttributeType.Date,
+    AttributeType.DateTime,
+    AttributeType.Entity,
+];
 
 export function AttributeDefinitionsTab({workspace}: WorkspaceTabProps) {
     const {t} = useTranslation();
@@ -187,6 +202,7 @@ function DefinitionForm({
         fillFromName: d?.fillFromName ?? false,
         useAsName: d?.useAsName ?? false,
         namePriority: d?.namePriority?.toString() ?? '',
+        aiPrompt: d?.aiPrompt ?? '',
         searchBoost: d?.searchBoost?.toString() ?? '1',
     });
     const [saving, setSaving] = useState(false);
@@ -233,6 +249,9 @@ function DefinitionForm({
                     form.useAsName && form.namePriority !== ''
                         ? Number(form.namePriority)
                         : null,
+                aiPrompt: aiPromptAttributeTypes.includes(form.type)
+                    ? form.aiPrompt.trim() || null
+                    : undefined,
                 searchBoost: Number(form.searchBoost) || 1,
             };
             const saved = d
@@ -474,6 +493,26 @@ function DefinitionForm({
                         value={form.namePriority}
                         onChange={e => set('namePriority', e.target.value)}
                         className="w-32"
+                    />
+                </FormRow>
+            ) : null}
+            {aiPromptAttributeTypes.includes(form.type) ? (
+                <FormRow
+                    label={t('attribute_def.ai_prompt', 'AI prompt')}
+                    help={t(
+                        'attribute_def.ai_prompt_help',
+                        'Instructions given to the AI describer integration to fill this attribute'
+                    )}
+                >
+                    <Textarea
+                        value={form.aiPrompt}
+                        onChange={e => set('aiPrompt', e.target.value)}
+                        maxLength={4000}
+                        rows={3}
+                        placeholder={t(
+                            'attribute_def.ai_prompt_placeholder',
+                            'Describe the picture in two or three sentences'
+                        )}
                     />
                 </FormRow>
             ) : null}
