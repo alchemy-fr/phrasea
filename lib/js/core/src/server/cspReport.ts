@@ -77,7 +77,8 @@ export function securityEndpoint(
  * which the pages never see (the policy reports to `CSP_REPORT_PATH`), behind
  * a per IP and a global rate limit kept in memory (per replica).
  *
- * Only the report body, its content type and the client IP are passed on.
+ * Only the report body, its content type, the client IP and the user agent
+ * are passed on.
  */
 export function createCspReportHandler({
     dsn,
@@ -143,6 +144,12 @@ export function createCspReportHandler({
         const headers: Record<string, string> = {'Content-Type': contentType};
         if (ip !== 'unknown') {
             headers['X-Forwarded-For'] = ip;
+        }
+        // Sentry tags the browser from it: without it, a crawler rendering a
+        // shared link reads like a user
+        const userAgent = request.headers.get('user-agent');
+        if (userAgent) {
+            headers['User-Agent'] = userAgent;
         }
         try {
             const response = await fetchImpl(upstreamUrl, {
