@@ -152,4 +152,14 @@ describe('PhotoEditor', () => {
         expect(createObjectURL).not.toHaveBeenCalled();
         expect(loadedPath()).toBe(dataUrl);
     });
+
+    it('does not load the Toast UI logo from its CDN', async () => {
+        renderEditor('data:image/png;base64,iVBORw0KGgo=');
+
+        await waitFor(() => expect(editor.ImageEditor).toHaveBeenCalledOnce());
+        const includeUI = editor.options[0].includeUI as {
+            theme: Record<string, string>;
+        };
+        expect(includeUI.theme['common.bi.image']).toBe('');
+    });
 });

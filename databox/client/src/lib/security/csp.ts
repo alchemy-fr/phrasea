@@ -17,7 +17,8 @@ const MAPBOX_SOURCES = [
  * the stack, the API (and the files it serves), the realtime server
  * (`SOCKUDO_HOST`), Mapbox when a token is set, and the dashboard framed as
  * the services menu. Any site may embed the pages (the share pages are made
- * to be).
+ * to be). The photo editor (Toast UI) writes its theme into a
+ * `<link rel="stylesheet" href="data:…">`, hence `data:` styles.
  */
 export function contentSecuritySources(
     env: Record<string, string | undefined>
@@ -33,6 +34,7 @@ export function contentSecuritySources(
 
     return mergeCspSources(stackCspSources(env), {
         connectSrc: [api, realtime, ...mapbox],
+        styleSrc: ['data:'],
         imgSrc: [api],
         mediaSrc: [api],
         frameSrc: [originOf(env.DASHBOARD_CLIENT_URL)],
