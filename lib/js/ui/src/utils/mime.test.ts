@@ -65,6 +65,31 @@ describe('getMimeTypeFromFile', () => {
             undefined
         );
     });
+
+    it.each([
+        ['a.indt', 'application/x-indesign'],
+        ['a.idml', 'application/vnd.adobe.indesign-idml-package'],
+        ['a.idms', 'application/vnd.adobe.indesign-idms'],
+        ['a.icml', 'application/vnd.adobe.incopy-icml'],
+        ['a.ai', 'application/illustrator'],
+        ['a.ait', 'application/illustrator'],
+        ['a.aep', 'application/vnd.adobe.aftereffects.project'],
+        ['a.prproj', 'application/vnd.adobe.premiere-project'],
+        ['a.psdt', 'image/vnd.adobe.photoshop'],
+        ['a.eps', 'application/postscript'],
+        ['a.epsf', 'application/postscript'],
+        ['a.epsi', 'application/postscript'],
+        ['a.ps', 'application/postscript'],
+        ['a.dng', 'image/x-adobe-dng'],
+        ['a.emf', 'image/emf'],
+        ['a.wmf', 'image/wmf'],
+        ['a.svgz', 'image/svg+xml'],
+        ['a.mht', 'application/x-mimearchive'],
+        ['a.mhtml', 'application/x-mimearchive'],
+        ['a.ppa', 'application/vnd.ms-powerpoint'],
+    ])('falls back to the type of %s', (name, expected) => {
+        expect(getMimeTypeFromFile(new File([''], name))).toBe(expected);
+    });
 });
 
 describe('toDropzoneAccept', () => {
