@@ -13,3 +13,20 @@ import MyMarkdown from '../../_databox/_initial_attribute_values.md'
 The **AI prompt** of an attribute definition (`aiPrompt`, up to 4000 characters) holds the instructions given to the AI describer integration (`ai.describer`, see [Databox integrations](integration/01_integrations.md)) to fill this attribute, e.g. _"Describe the picture in two or three sentences"_ on a description, or _"Try to guess the approximate date of the document"_ on a date. The integration only fills the attributes having an AI prompt.
 
 It is offered for the types the integration can fill: `text`, `textarea`, `html`, `keyword`, `number`, `boolean`, `date`, `date_time` and `entity` (the terms of the entity list). An empty prompt removes it. It is kept when the definition is duplicated and in the workspace templates.
+
+# Status of a value
+
+Each attribute value has a status (`status` of `/attributes`):
+
+- `valid`: a value of the asset. Only the valid values are indexed, searched, shown, exported, used as the title of the asset or as a fallback, and counted as the values of the asset. A value written by a user is valid.
+- `review_pending`: a **suggestion**, written by an integration (the AI describer in `review` mode) and waiting for a review. It sits next to the values of the asset without replacing them.
+- `declined`: a declined suggestion. It is kept, unindexed, so that the same value is not suggested again.
+
+The suggestions of an asset are listed by `GET /attributes?assetId=<id>&status=review_pending` (`declined` for the declined ones), and shown in the **AI suggestions** section of the asset view, to the users who may edit the attributes of the asset (the `EDIT` right on the attribute: an editable definition, the right to edit the attributes of the asset and the attribute policy). They are reviewed with the same right:
+
+- `POST /attributes/{id}/review` with `{"decision": "accept"}` or `{"decision": "decline"}`: accepting a suggestion of a single-valued attribute replaces its value (in the locale of the suggestion); accepting one of a multi-valued attribute adds it to the values, unless the asset has the value already. The accepted value keeps its origin (machine value of the integration). Only a suggestion waiting for a review can be reviewed (400 otherwise).
+- `POST /attributes/review` with `{"decision": …, "assetId": …}`: every suggestion of the asset the user may review, at once (only the ones of `"ids"` when given); `"ids"` alone reviews the given suggestions, of any asset.
+
+The decisions are logged in the [audit log](audit-log.md) (`attribute_suggestion_accepted`, `attribute_suggestion_declined`); writing a suggestion is not a change of the asset attributes.
+
+The writes of the batch updates (`POST /assets/{id}/attributes`, `/attributes/batch-update`) target the valid values: `set`, `add`, `replace` and `delete` (but by `id`/`ids`) leave the suggestions untouched, unless their `status` names another one.

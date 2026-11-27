@@ -35,7 +35,8 @@ export function buildAttributeIndex(
     });
     for (const a of attributes) {
         const def = definitions[a.definition.id];
-        if (!def) {
+        // A suggestion is not a value of the asset
+        if (!def || (a.status && a.status !== 'valid')) {
             continue;
         }
         const locale = a.locale || NO_LOCALE;
