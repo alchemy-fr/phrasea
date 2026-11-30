@@ -91,11 +91,11 @@ class OperationTask extends AbstractUuidEntity
     private ?\DateTimeImmutable $endedAt = null;
 
     #[ORM\Column(type: Types::BIGINT, nullable: true)]
-    private ?string $progress = null;
+    private ?int $progress = null;
 
     // Number of item to process
     #[ORM\Column(type: Types::BIGINT, nullable: true)]
-    private ?string $itemTotal = null;
+    private ?int $itemTotal = null;
 
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
     private ?string $estimated = null;
@@ -228,16 +228,12 @@ class OperationTask extends AbstractUuidEntity
 
     public function getProgress(): ?int
     {
-        if (null === $this->progress) {
-            return null;
-        }
-
-        return (int) $this->progress;
+        return $this->progress;
     }
 
-    public function setProgress(string|int|null $progress): void
+    public function setProgress(?int $progress): void
     {
-        $this->progress = null !== $progress ? (string) $progress : null;
+        $this->progress = $progress;
     }
 
     #[ApiProperty(
@@ -260,16 +256,12 @@ class OperationTask extends AbstractUuidEntity
 
     public function getItemTotal(): ?int
     {
-        if (null === $this->itemTotal) {
-            return null;
-        }
-
-        return (int) $this->itemTotal;
+        return $this->itemTotal;
     }
 
-    public function setItemTotal(string|int|null $itemTotal): void
+    public function setItemTotal(?int $itemTotal): void
     {
-        $this->itemTotal = null !== $itemTotal ? (string) $itemTotal : null;
+        $this->itemTotal = $itemTotal;
     }
 
     public function getOutput(): ?string

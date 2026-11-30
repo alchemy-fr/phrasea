@@ -20,10 +20,10 @@ class PopulatePass extends AbstractUuidEntity
     protected ?\DateTimeImmutable $endedAt = null;
 
     #[ORM\Column(type: Types::BIGINT, nullable: false)]
-    private string $documentCount;
+    private int $documentCount;
 
     #[ORM\Column(type: Types::BIGINT, nullable: true)]
-    private ?string $progress = null;
+    private ?int $progress = null;
 
     #[ORM\Column(type: Types::STRING, length: 255, nullable: false)]
     private string $indexName;
@@ -74,12 +74,12 @@ class PopulatePass extends AbstractUuidEntity
 
     public function getDocumentCount(): int
     {
-        return (int) $this->documentCount;
+        return $this->documentCount;
     }
 
-    public function setDocumentCount(int|string $documentCount): void
+    public function setDocumentCount(int $documentCount): void
     {
-        $this->documentCount = (string) $documentCount;
+        $this->documentCount = $documentCount;
     }
 
     public function getMapping(): array
@@ -114,16 +114,12 @@ class PopulatePass extends AbstractUuidEntity
 
     public function getProgress(): ?int
     {
-        if (null === $this->progress) {
-            return null;
-        }
-
-        return (int) $this->progress;
+        return $this->progress;
     }
 
     public function setProgress(int $progress): void
     {
-        $this->progress = (string) $progress;
+        $this->progress = $progress;
     }
 
     public function getProgressString(): ?string
