@@ -57,6 +57,22 @@ export type TicketSessionContext = {
     realm?: string;
 };
 
+/**
+ * A JIRA user the ticket can be assigned to. `id` is the `accountId` on JIRA
+ * Cloud (REST v3) and the username on Server / Data Center (REST v2).
+ */
+export type TicketAssignee = {
+    id: string;
+    displayName: string;
+    email?: string;
+};
+
+export type TicketAssigneeSearchResult = {
+    items: TicketAssignee[];
+    /** The configured default assignee, only returned for an empty search */
+    default?: TicketAssignee;
+};
+
 export type CreateTicketPayload = {
     kind: TicketKind;
     summary: string;
@@ -64,15 +80,26 @@ export type CreateTicketPayload = {
     page: TicketPageContext;
     /** Optional screenshot, as a `data:image/...;base64,` URL */
     screenshot?: string;
+    /**
+     * JIRA id of the assignee; `null` leaves the issue to the default
+     * assignment of the JIRA project, absent applies the configured default
+     * assignee.
+     */
+    assignee?: string | null;
 };
 
 export type CreateTicketResult = {
     key: string;
     url: string;
     screenshotAttached: boolean;
+    /** The JIRA reporter is the user, not the service account */
+    reporterSet: boolean;
+    assigned: boolean;
 };
 
 export const summaryMaxLength = 200;
 export const descriptionMaxLength = 10_000;
 /** Max decoded size of an attached screenshot */
 export const screenshotMaxBytes = 5 * 1024 * 1024;
+export const assigneeIdMaxLength = 128;
+export const assigneeQueryMaxLength = 100;
