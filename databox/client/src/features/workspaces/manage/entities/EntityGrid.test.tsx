@@ -3,7 +3,7 @@ import type {PropsWithChildren, ReactElement} from 'react';
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {I18nextProvider} from 'react-i18next';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
-import {ModalProvider} from '@alchemy/next-ui/modals/ModalProvider';
+import {ModalProvider} from '@alchemy/ui/modals/ModalProvider';
 import type {AttributeEntity, EntityList, Workspace} from '@/types/api';
 import {AttributeEntityStatus} from '@/types/api';
 import {createI18n} from '@/i18n';
@@ -32,7 +32,7 @@ vi.mock('@tanstack/react-virtual', () => ({
     }),
 }));
 
-vi.mock('@alchemy/next-ui/hooks/useDebouncedValue', () => ({
+vi.mock('@alchemy/ui/hooks/useDebouncedValue', () => ({
     useDebouncedValue: <T,>(v: T) => v,
 }));
 

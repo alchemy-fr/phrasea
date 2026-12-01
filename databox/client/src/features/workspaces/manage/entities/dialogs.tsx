@@ -12,13 +12,13 @@ import {
     importEntityList,
     mergeAttributeEntities,
 } from '@/lib/api/metadata';
-import {FormRow, Input, Textarea} from '@alchemy/next-ui/ui/input';
-import {SimpleSelect} from '@alchemy/next-ui/ui/select';
-import {type ModalProps} from '@alchemy/next-ui/modals/ModalProvider';
-import {FormDialog} from '@alchemy/next-ui/modals/FormDialog';
-import {Progress} from '@alchemy/next-ui/ui/misc';
-import {downloadUrl} from '@alchemy/next-ui/utils/misc';
-import {getErrorMessage} from '@alchemy/next-ui/utils/errors';
+import {FormRow, Input, Textarea} from '@alchemy/ui/ui/input';
+import {SimpleSelect} from '@alchemy/ui/ui/select';
+import {type ModalProps} from '@alchemy/ui/modals/ModalProvider';
+import {FormDialog} from '@alchemy/ui/modals/FormDialog';
+import {Progress} from '@alchemy/ui/ui/misc';
+import {downloadUrl} from '@alchemy/ui/utils/misc';
+import {getErrorMessage} from '@alchemy/ui/utils/errors';
 
 export const THESAURUS_FORMAT = 'thesaurus';
 const NO_DEFAULT_LOCALE = '__none';

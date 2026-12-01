@@ -4,7 +4,7 @@ import {fireEvent, render, screen} from '@testing-library/react';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import type {AttributeEntity, EntityList} from '@/types/api';
 import {AttributeEntityStatus} from '@/types/api';
-import {ModalProvider} from '@alchemy/next-ui/modals/ModalProvider';
+import {ModalProvider} from '@alchemy/ui/modals/ModalProvider';
 import {EntityTree} from './EntityTree';
 
 const api = vi.hoisted(() => ({getAttributeEntities: vi.fn()}));

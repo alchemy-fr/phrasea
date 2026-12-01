@@ -4,10 +4,10 @@ import {useId, useMemo, useState} from 'react';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {useTranslation} from 'react-i18next';
 import {toast} from 'sonner';
-import {Alert} from '@alchemy/next-ui/ui/misc';
-import {FormRow} from '@alchemy/next-ui/ui/input';
-import {getErrorMessage} from '@alchemy/next-ui/utils/errors';
-import {useDirtyState} from '@alchemy/next-ui/navigation/unsavedChanges';
+import {Alert} from '@alchemy/ui/ui/misc';
+import {FormRow} from '@alchemy/ui/ui/input';
+import {getErrorMessage} from '@alchemy/ui/utils/errors';
+import {useDirtyState} from '@alchemy/ui/navigation/unsavedChanges';
 import {CodeEditor} from '@/components/form/code/CodeEditor';
 import {saveTargetData} from '@/lib/api/uploader';
 import {targetsQueryKey} from '@/features/targets/TargetListScreen';
@@ -68,7 +68,6 @@ export function TargetDataEditor({
         <form
             data-testid="target-data-editor"
             noValidate
-            className="max-w-3xl"
             onSubmit={e => {
                 e.preventDefault();
                 setErrors({});
@@ -77,23 +76,25 @@ export function TargetDataEditor({
                 }
             }}
         >
-            <FormRow
-                label={t('admin.target_data.data', 'Data (JSON)')}
-                htmlFor={jsonId}
-                error={errors.data ?? invalidJson}
-                help={t(
-                    'admin.target_data.help',
-                    'Merged into the form data of every batch sent to this target; it takes precedence over what users enter. Leave empty for none.'
-                )}
-            >
-                <CodeEditor
-                    id={jsonId}
-                    value={json}
-                    onChange={setJson}
-                    placeholder={EXAMPLE}
-                    aria-invalid={!!parsed.error}
-                />
-            </FormRow>
+            <div className="max-w-3xl">
+                <FormRow
+                    label={t('admin.target_data.data', 'Data (JSON)')}
+                    htmlFor={jsonId}
+                    error={errors.data ?? invalidJson}
+                    help={t(
+                        'admin.target_data.help',
+                        'Merged into the form data of every batch sent to this target; it takes precedence over what users enter. Leave empty for none.'
+                    )}
+                >
+                    <CodeEditor
+                        id={jsonId}
+                        value={json}
+                        onChange={setJson}
+                        placeholder={EXAMPLE}
+                        aria-invalid={!!parsed.error}
+                    />
+                </FormRow>
+            </div>
             {errors[''] ? (
                 <Alert variant="destructive" className="mb-4">
                     {errors['']}

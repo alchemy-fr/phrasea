@@ -1,24 +1,32 @@
+---
+title: 'Workers'
+---
+
 # Databox workers
 
 The asynchronous work of databox goes through Symfony Messenger transports (RabbitMQ
 queues), consumed by the `databox-worker` containers. Each kind of processing has its own
 transport, and each worker process consumes its transports in priority order, so that a
-long job never delays a fast one: a 10-minute video rendition no longer holds the
-notifications back, and a bulk ingestion no longer delays the upload of a single user,
+long job never delays a fast one: a 10-minute video rendition does not hold the
+notifications back, and a bulk ingestion does not delay the upload of a single user,
 while it still gets every idle process.
 
 ## Queues
 
-| Transport        | Content                                                                                                                                                                            |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `p1`             | Real time: indexing (`ESIndex`), live updates (Pusher), `AttributeChanged`, ACL and search updates, `Notify*Topic`, `AssetMove`…                                                   |
-| `p2`             | Standard: the light workflow jobs (default routing of `JobConsumer`), webhooks, notifications, e-mails, `DeployConfig`, `BasketUpdate`, `SyncBasket`, file deletions…              |
-| `heavy`          | Computation, file transfers and slow external APIs: the jobs of the renditions built first, watermark, metadata reading, file analysis, blurhash, source downloads; heavy messages |
-| `heavy_low`      | The heavy jobs that are not urgent: the jobs of the other renditions, faces, similarity, Rekognition, Remove.bg, Happyscribe, Transcribe                                           |
-| `bulk`           | The light jobs of the workflows started by a bulk processing, the start of each workflow of a workspace ingestion (`IngestWorkspaceAsset`)                                         |
-| `bulk_heavy`     | The heavy jobs (`queue: heavy`) of the workflows started by a bulk processing                                                                                                      |
-| `bulk_heavy_low` | The non urgent heavy jobs (`queue: heavy_low`) of the workflows started by a bulk processing                                                                                       |
-| `task`           | Bulk orchestrations (workspace ingestion, asset imports, automations, operation tasks), `ESPopulate`, `IndexAllAssets`, `IndexAllCollections`, `DeleteWorkspace`                   |
+| Transport        | Content                                                                                                                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `p1`             | Real time: indexing (`ESIndex`), live updates (Pusher), `AttributeChanged`, ACL and search updates, `Notify*Topic`, `AssetMove`…                                                                               |
+| `p2`             | Standard: the light workflow jobs (default routing of `JobConsumer`), webhooks, notifications, e-mails, `DeployConfig`, `BasketUpdate`, `SyncBasket`, file deletions…                                          |
+| `heavy`          | Computation, file transfers and slow external APIs: the jobs of the renditions built first, watermark, metadata reading, file analysis, blurhash, source downloads; heavy messages                             |
+| `heavy_low`      | The heavy jobs that are not urgent: the jobs of the other renditions, faces, similarity, Rekognition, Remove.bg, Happyscribe, Transcribe                                                                       |
+| `bulk`           | The light jobs of the workflows started by a bulk processing, the start of each workflow of a workspace ingestion (`IngestWorkspaceAsset`), the asset creation of each asset import entry (`ImportAssetEntry`) |
+| `bulk_heavy`     | The heavy jobs (`queue: heavy`) of the workflows started by a bulk processing                                                                                                                                  |
+| `bulk_heavy_low` | The non urgent heavy jobs (`queue: heavy_low`) of the workflows started by a bulk processing                                                                                                                   |
+| `task`           | Bulk orchestrations (workspace ingestion, asset import dispatch, automations, operation tasks), `ESPopulate`, `IndexAllAssets`, `IndexAllCollections`, `DeleteWorkspace`                                       |
+
+`IndexAllAssets` and `IndexAllCollections` only stay on `task` for every workspace: those of
+one workspace (an access granted or revoked on it, a new owner) go to `heavy`. The permissions
+are filtered in Elasticsearch, so a revoked access must not wait for the end of a populate.
 
 The heavy messages outside of the workflows are the dynamic renditions
 (`BuildDynamicRendition`), the story contact sheets, the image processing (`ProcessImageSet`),
@@ -28,6 +36,12 @@ the asset copies, the file analyses reevaluation, the indexing of a collection
 (`IndexCollectionAssets`, `IndexCollectionBranch`) and the bulk deletions and restorations
 (`DeleteCollection`, `AssetsDelete`, `CollectionsMoveToTrash`, `CollectionsRestore`,
 `AssetsRestore`). They all stay on `heavy`: only workflow jobs go to `heavy_low`.
+
+An export (`AssetExportProcess`) downloads up to `EXPORT_DOWNLOAD_CONCURRENCY` files at once
+(8 by default, `1` downloads them one by one); the rest of its processing (clipping, metadata
+writing, archive, upload) stays sequential. The default is set in
+`databox/api/config/services.yaml`; neither `.env` nor the compose files pass this variable to
+the containers, so changing it requires adding it to the environment of the worker.
 
 A message of `App\…` declares its transport with `#[MessengerMessage('…')]`; a message of a
 shared bundle is routed in `databox/api/config/packages/messenger.yaml`. An external call
@@ -74,6 +88,10 @@ which starts the workflow of its asset: every process but `p1` and `task` starts
 in parallel, before any `bulk_heavy` job, and the jobs of every asset are queued before a
 `bulk_heavy_low` one is taken. Only the last workflows still running may let a worker start a
 low priority job before their thumbnail.
+
+The asset import follows the same split: `DispatchAssetImport` reads the instructions file on
+`task` and dispatches one `ImportAssetEntry` per entry, on `bulk`, so that the assets are
+created in parallel and an import never waits behind a long `task` orchestration (`ESPopulate`).
 
 ### Bulk origin
 
@@ -137,6 +155,17 @@ than adding programs that skip `p1`.
 
 Every process has its own `PHP_MEMORY_LIMIT`; the container shares
 `DATABOX_WORKER_MEMORY_LIMIT` between them. Raise it with the number of processes.
+
+### Temporary files
+
+The files the workers download or build (sources, renditions, transcripts, export archives, clips,
+the working directories and remote file cache of the rendition factory) go to `/tmp/databox`
+(parameter `app.tmp_dir`), and are deleted once used, on failure too. A process killed in the
+middle of a message (OOM, time limit, deployment) leaves its files there: each worker process,
+when it starts, deletes the entries of this directory older than 24 hours
+(`TemporaryFilesPurgeListener`). The rest of `/tmp` is never touched; the external tools
+(ImageMagick, ffmpeg, LibreOffice, exiftool) keep their own temporary files
+(`IMAGEMAGICK_POLICY_TEMPORARY_PATH`, `TMPDIR`).
 
 ### Splitting the deployments
 

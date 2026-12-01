@@ -36,8 +36,9 @@ The applications:
 - `dashboard/client/` — Next.js client only.
 - `lib/php/*` — shared Symfony bundles (e.g. `core-bundle`, `auth-bundle`, `configurator-bundle`, `storage-bundle`, `es-bundle`, `notifier-bundle`, `report-bundle`, `workflow-bundle`, `rendition-factory`, `mcp-bundle`). Consumed by the API apps as Composer **`type: path` repositories, symlinked** — editing a bundle immediately affects the apps that depend on it.
 - `lib/js/*` — shared React/TS packages published under the **`@alchemy/*`** scope (e.g. `@alchemy/core`, `@alchemy/auth`, `@alchemy/api`, `@alchemy/storage`). Consumed via pnpm `workspace:*`.
-- `lib/js/next-*` — the packages shared by the Next.js clients (every `*/client`), shipped as TypeScript sources (`transpilePackages`) and imported by subpath (`@alchemy/next-ui/ui/button`): `next-ui` (design system, modals, top bar menus, MIME types and file family icons, base stylesheet), `next-theme` (palettes, presets, organisation theme, theme menu), `next-i18n` (languages, i18next setup, translations common to every client — a client's own file overrides them key by key), `next-core` (OIDC client, stack/runtime config, Matomo, auth callback). Code needed by more than one Next.js client goes there rather than being copied; each package's stylesheet declares `@source '../src'` so that Tailwind sees its classes.
+- `lib/js/core`, `lib/js/i18n`, `lib/js/theme`, `lib/js/ui` — the packages shared by the Next.js clients (every `*/client`), shipped as TypeScript sources (`transpilePackages`) and imported by subpath (`@alchemy/ui/ui/button`): `ui` (design system, modals, top bar menus, MIME types and file family icons, base stylesheet), `theme` (palettes, presets, organisation theme, theme menu), `i18n` (languages, i18next setup, translations common to every client — a client's own file overrides them key by key), `core` (OIDC client, stack/runtime config, Matomo, auth callback). Code needed by more than one Next.js client goes there rather than being copied; each package's stylesheet declares `@source '../src'` so that Tailwind sees its classes.
 - `bin/` — orchestration scripts (setup, build, migrate, test); `bin/dev/` — developer helpers.
+- `brand/` — the app logos as SVG, the single source of every favicon, manifest icon, Open Graph image and dashboard tile of the apps. Edit the SVG there, then run `bin/dev/deploy-brand.sh [logo…]` and commit the generated files (see `brand/README.md`); never edit those files in the apps directly.
 - `infra/`, `docker-compose*.yml` — deployment and local stack.
 - `doc/tech/` — the authoritative setup/dev docs (`01_setup.md`, `02_dev.md`, and per-app folders).
 
@@ -87,7 +88,7 @@ dc run --rm dev pnpm build         # builds across packages
 
 Per-client: `pnpm --filter databox-client <script>` (scripts: `lint`, `build`, `cs` = lint:fix + format).
 
-**Frontend tests use Vitest** (the clients, `databox/indexer`, `lib/js/api`, `lib/js/auth`, `lib/js/next-*`; `pnpm test` at the root runs them all through Turbo):
+**Frontend tests use Vitest** (the clients, `databox/indexer`, `lib/js/api`, `lib/js/auth`, `lib/js/{core,i18n,theme,ui}`; `pnpm test` at the root runs them all through Turbo):
 
 ```bash
 dc run --rm dev pnpm --filter databox-client test                      # vitest run
@@ -173,6 +174,7 @@ The canonical project lists (used by the whole-repo scripts) live in `bin/vars.s
 - New PHP shared bundles use the modern structure (`src/` + `config/` + an `AbstractBundle` class) rather than the legacy layout.
 - **Tagged services: the index lives in `#[AsTaggedItem]`, written once.** A service in a tagged locator/iterator (`#[AutoconfigureTag]`, `_instanceof`) declares its index with `#[AsTaggedItem(index: …)]` — never with `defaultIndexMethod`, deprecated since Symfony 8.1. If a static method also exposes that value (`getName()`, `getKey()`, …), it returns a shared constant used by the attribute (`public const string NAME = 'index_assets';` + `#[AsTaggedItem(index: self::NAME)]` + `return self::NAME;`); if nothing calls that method, drop it from the class and the interface instead.
 - **Doctrine migrations must be plain SQL.** Put schema changes _and_ data backfills in `up()`/`down()` via `addSql()` (or `$this->connection` for row-by-row transforms). Avoid `postUp()`/`preUp()` and never load entities, repositories, or services (`AbstractServiceContainerMigration`, `getEntityManager()`, `DeferredIndexListener`, …) from a migration: a migration is replayed on fresh installs long after the code it references has changed, and it breaks as soon as an entity method or column disappears (`Version20260713140456` used to call `FileMetadata::getChecksum()`, which was later removed). If a value can only be computed in PHP, read rows with `$this->connection` and write them back with parameterized SQL.
+- **`UPGRADE-*.md` only lists what the person upgrading must do or must know.** An entry describes an action (a variable to set or rename, a command to run, a service to add or remove, a configuration or client to adapt) or a change of behaviour that breaks or alters their usage (API, permissions, data deleted or refused). Never document what is handled automatically and leaves nothing to do: what a migration converts or repairs on its own, internal columns or indexes renamed or dropped, expected warnings, rollback caveats, steps meant only for deployments running a pre-release, or a reindex already covered by the full `fos:elastica:populate` of the checklist.
 
 ## Jira tickets
 

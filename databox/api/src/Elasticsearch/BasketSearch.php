@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Elasticsearch;
 
+use Alchemy\AclBundle\Model\AccessControlEntryInterface;
 use ApiPlatform\Metadata\Operation;
 use App\Elasticsearch\Filter\SearchQuery;
 use App\Entity\Basket\Basket;
@@ -39,12 +40,9 @@ class BasketSearch extends AbstractSearch
         array $options = [],
         ?Operation $operation = null,
     ): Pagerfanta {
-        $filterQueries = [];
-
-        $aclBoolQuery = $this->createBasketACLBoolQuery($userId, $groupIds);
-        if (null !== $aclBoolQuery) {
-            $filterQueries[] = $aclBoolQuery;
-        }
+        $filterQueries = [
+            $this->createBasketACLBoolQuery($userId, $groupIds),
+        ];
 
         $isArchived = filter_var($options['archived'] ?? null, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false;
 
@@ -143,19 +141,18 @@ class BasketSearch extends AbstractSearch
         ]);
     }
 
-    private function createBasketACLBoolQuery(string $userId, array $groupIds): ?Query\BoolQuery
+    /**
+     * Admins included: they only list their own baskets and the ones shared with them,
+     * even though AdminVoter still grants them any basket by its id.
+     */
+    private function createBasketACLBoolQuery(string $userId, array $groupIds): Query\BoolQuery
     {
-        if ($this->isAdmin()) {
-            return null;
-        }
-
         $aclBoolQuery = new Query\BoolQuery();
 
         $aclBoolQuery->addShould(new Query\Term(['ownerId' => $userId]));
-        $aclBoolQuery->addShould(new Query\Term(['users' => $userId]));
-        if (!empty($groupIds)) {
-            $aclBoolQuery->addShould(new Query\Terms('groups', $groupIds));
-        }
+        // An ACE given to all users is indexed under the wildcard: it applies to any authenticated user
+        $aclBoolQuery->addShould(new Query\Terms('users', [$userId, AccessControlEntryInterface::USER_WILDCARD]));
+        $aclBoolQuery->addShould(new Query\Terms('groups', [...$groupIds, AccessControlEntryInterface::USER_WILDCARD]));
 
         return $aclBoolQuery;
     }

@@ -52,8 +52,9 @@ final readonly class TransformationContext implements TransformationContextInter
     public function getCacheDir(string $folder): string
     {
         $cacheDir = $this->cacheDir.'/'.$folder;
-        if (!is_dir($cacheDir)) {
-            mkdir($cacheDir, recursive: true);
+        // Several processes may create it at once, and the temporary files purge may have removed it
+        if (!is_dir($cacheDir) && !@mkdir($cacheDir, 0777, true) && !is_dir($cacheDir)) {
+            throw new \RuntimeException(sprintf('Unable to create the "%s" directory', $cacheDir));
         }
 
         return $cacheDir;
@@ -95,6 +96,8 @@ final readonly class TransformationContext implements TransformationContextInter
     {
         $response = $this->client->request('GET', $uri, [
             'max_duration' => $this->maxDownloadDuration,
+            // Written to the file chunk by chunk: no copy of the body in memory or php://temp
+            'buffer' => false,
         ]);
 
         HttpDownloadUtil::streamToFile($this->client, $response, $dest, $this->maxDownloadSize);

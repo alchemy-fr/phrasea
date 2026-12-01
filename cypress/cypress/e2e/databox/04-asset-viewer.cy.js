@@ -75,14 +75,29 @@ describe('Asset viewer', () => {
         waitForResults(4);
         // A first round trip from another search must not be remembered
         openAsset('Bravo');
-        cy.getBySel('asset-view').find('[aria-label="Close"]').click();
-        cy.getBySel('asset-view').should('not.exist');
+        // Search screen loaded with the page
+        closeViewerFromCache(() => cy.getBySel('asset-view').find('[aria-label="Close"]').click());
 
         search('Charlie');
         waitForResults(1);
+        // Search screen pushed by the search: the viewer prefetches it in full
+        cy.intercept(
+            {
+                method: 'GET',
+                hostname: new URL(databoxUrl).hostname,
+                pathname: '/assets',
+                query: {q: 'Charlie'},
+                headers: {rsc: '1'},
+            },
+            req => {
+                if (!isPrefetchRequest(req)) {
+                    req.alias = 'searchScreenPrefetch';
+                }
+            }
+        );
         openAsset('Charlie');
-        cy.getBySel('asset-view').find('[aria-label="Close"]').click();
-        cy.getBySel('asset-view').should('not.exist');
+        cy.wait('@searchScreenPrefetch');
+        closeViewerFromCache(() => cy.getBySel('asset-view').find('[aria-label="Close"]').click());
         cy.url().should('include', 'q=Charlie');
         cy.getBySel('search-input').should('have.value', 'Charlie');
         waitForResults(1);
@@ -210,10 +225,27 @@ describe('Asset viewer', () => {
         visitWorkspace(ctx.workspace.id);
         waitForResults(4);
         openAsset('Bravo');
-        cy.get('body').type('{esc}');
-        cy.getBySel('asset-view').should('not.exist');
+        closeViewerFromCache(() => cy.get('body').type('{esc}'));
         cy.url().should('include', '/assets');
         assetItem('Bravo').should('be.visible');
+    });
+
+    it('opens an asset from a notification link and closes it', () => {
+        cy.visit(`${databoxUrl}/notification-uri?uri=${encodeURIComponent(`/assets/${image.id}#discussion-x`)}`);
+        cy.location('pathname').should('eq', `/assets/${image.id}/_`);
+        cy.location('hash').should('eq', '#discussion-x');
+        cy.getBySel('asset-view', {timeout: 30000}).within(() => {
+            cy.contains('[role=tab]', 'Discussion').should('have.attr', 'aria-selected', 'true');
+        });
+        // Search screen loaded with the page, behind the viewer
+        waitForResults();
+        cy.getBySel('asset-view').find('[aria-label="Close"]').click();
+        cy.getBySel('asset-view').should('not.exist');
+        cy.location('pathname').should('eq', '/assets');
+        waitForResults();
+        // The notification link is not replayed: the viewer stays closed
+        cy.getBySel('asset-view').should('not.exist');
+        cy.location('pathname').should('eq', '/assets');
     });
 
     it('opens the viewer from a direct link when not authenticated on a private asset', () => {
@@ -222,6 +254,48 @@ describe('Asset viewer', () => {
         cy.contains(/Asset not found|Sign in/, {timeout: 30000}).should('be.visible');
     });
 });
+
+/**
+ * Closes the viewer with `close` and checks that the search screen comes back
+ * from the client router cache: a request for its RSC payload would hold the
+ * viewer on screen for a server round trip, behind the navigation progress
+ * bar. Prefetches (a link in view) do not count, nor the requests sent before
+ * the close: the full prefetch of the screen the viewer closes to, sent when
+ * it mounts, carries no prefetch header.
+ */
+function closeViewerFromCache(close) {
+    const requests = [];
+    let closing = false;
+    cy.intercept(
+        {
+            method: 'GET',
+            hostname: new URL(databoxUrl).hostname,
+            pathname: '/assets',
+            headers: {rsc: '1'},
+        },
+        req => {
+            if (closing && !isPrefetchRequest(req)) {
+                requests.push(req.url);
+            }
+        }
+    ).as('searchScreenRsc');
+    cy.then(() => {
+        closing = true;
+    });
+    close();
+    cy.getBySel('asset-view').should('not.exist');
+    cy.then(() => {
+        expect(requests, 'RSC requests for the search screen').to.be.empty;
+    });
+}
+
+/**
+ * Prefetch of a link in view. A full prefetch (`router.prefetch` with
+ * `kind: full`) carries no such header: it looks like a navigation.
+ */
+function isPrefetchRequest(req) {
+    return !!req.headers['next-router-prefetch'] || !!req.headers['next-router-segment-prefetch'];
+}
 
 function resetPanelTabs() {
     apiRequest({

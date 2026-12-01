@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Asset\Attribute;
 
+use Alchemy\AuthBundle\Security\JwtUser;
 use Alchemy\CoreBundle\Cache\TemporaryCacheFactory;
 use App\Attribute\AttributeInterface;
 use App\Elasticsearch\Mapping\FieldNameResolver;
@@ -36,13 +37,17 @@ readonly class AttributesResolver
     }
 
     /**
-     * With $applyPermissions, only the attributes the current user may see: the definitions they
-     * may not read and the ones the asset policies hide from them for this asset are left out.
-     * The asset name, its groups and its output all read this index.
+     * With $applyPermissions, only the attributes the user may see: the definitions they may not
+     * read and the ones the asset policies hide from them for this asset are left out. The user is
+     * the current one by default; the index of the current user is kept on the asset, which the
+     * asset name, its groups and its output all read.
+     *
+     * @param JwtUser|null $user The user the permissions apply to, in place of the current one
+     *                           (export worker…)
      */
-    public function resolveAssetAttributes(Asset $asset, bool $applyPermissions): AttributeIndex
+    public function resolveAssetAttributes(Asset $asset, bool $applyPermissions, ?JwtUser $user = null): AttributeIndex
     {
-        if ($applyPermissions && $asset->attributesIndex) {
+        if ($applyPermissions && null === $user && $asset->attributesIndex) {
             return $asset->attributesIndex;
         }
 
@@ -54,31 +59,35 @@ readonly class AttributesResolver
         $this->resolveFallbacks($asset, $index);
 
         if ($applyPermissions) {
-            $hiddenByPolicy = $this->assetPolicyManager->getPolicyApplicationFilter($asset)->getFilteredAttributes();
+            $hiddenByPolicy = $this->assetPolicyManager->getPolicyApplicationFilter($asset, $user)->getFilteredAttributes();
             foreach ($index->getDefinitions() as $definitionIndex) {
                 $definition = $definitionIndex->getDefinition();
-                if (\in_array($definition->getId(), $hiddenByPolicy, true) || !$this->canViewDefinitionAttributes($definition)) {
+                if (\in_array($definition->getId(), $hiddenByPolicy, true) || !$this->canViewDefinitionAttributes($definition, $user)) {
                     $index->removeDefinition($definition->getId());
                 }
             }
 
-            $asset->attributesIndex = $index;
+            if (null === $user) {
+                $asset->attributesIndex = $index;
+            }
         }
 
         return $index;
     }
 
     /**
-     * The decision only depends on the definition policy and the current user,
+     * The decision only depends on the definition policy and the user,
      * so it is taken once per definition and request instead of once per asset.
      */
-    private function canViewDefinitionAttributes(AttributeDefinition $definition): bool
+    private function canViewDefinitionAttributes(AttributeDefinition $definition, ?JwtUser $user): bool
     {
-        $key = $definition->getId().'_'.($this->security->getUser()?->getUserIdentifier() ?? '_anon');
+        $userIdentifier = null !== $user ? $user->getUserIdentifier() : $this->security->getUser()?->getUserIdentifier();
 
         return $this->definitionPermissionCache->get(
-            $key,
-            fn (): bool => $this->security->isGranted(AttributeDefinitionVoter::VIEW_ATTRIBUTES, $definition)
+            $definition->getId().'_'.($userIdentifier ?? '_anon'),
+            fn (): bool => null !== $user
+                ? $this->security->isGrantedForUser($user, AttributeDefinitionVoter::VIEW_ATTRIBUTES, $definition)
+                : $this->security->isGranted(AttributeDefinitionVoter::VIEW_ATTRIBUTES, $definition)
         );
     }
 

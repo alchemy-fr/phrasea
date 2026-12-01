@@ -12,7 +12,14 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/lib/config/ConfigProvider', () => ({
     useConfig: () => ({
-        analytics: {matomo: {baseUrl: 'https://matomo.test', siteId: '3'}},
+        analytics: {
+            matomo: {
+                baseUrl: 'https://matomo.test',
+                siteId: '3',
+                disableCookies: false,
+                cookieConsent: true,
+            },
+        },
     }),
 }));
 
@@ -22,10 +29,14 @@ vi.mock('@/lib/auth/AuthProvider', () => ({
 
 const matomo = vi.hoisted(() => ({
     initMatomo: vi.fn(),
+    isCookieConsentRequired: vi.fn(() => false),
     setUserId: vi.fn(),
     trackPageView: vi.fn(),
 }));
-vi.mock('@alchemy/next-core/analytics/matomo', () => matomo);
+vi.mock('@alchemy/core/analytics/matomo', () => matomo);
+vi.mock('@alchemy/core/analytics/CookieConsentBanner', () => ({
+    CookieConsentBanner: () => null,
+}));
 
 const {MatomoTracker} = await import('./MatomoTracker');
 

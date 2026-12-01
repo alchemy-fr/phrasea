@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
+use Alchemy\MessengerBundle\Transport\TestTransport;
+use ApiPlatform\Test\Client;
+use App\Consumer\Handler\AssetConsumerNotify;
 use App\Entity\Asset;
 use App\Entity\Commit;
 use App\Entity\Target;
+use App\Storage\AssetManager;
 use App\Storage\CommitManager;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 class PostCommitTest extends AbstractUploaderTestCase
 {
@@ -34,6 +39,151 @@ class PostCommitTest extends AbstractUploaderTestCase
         $this->assertEquals(KeycloakClientTestMock::ADMIN_UID, $commit->getUserId());
         $this->assertEquals(84, (int) $commit->getTotalSize());
         $this->assertCount(2, $commit->getAssets());
+    }
+
+    public function testRetryingACommitAlreadyStoredSucceedsWithoutASecondCommit(): void
+    {
+        $target = $this->createTarget();
+        $files = [$this->createAsset($target)->getId(), $this->createAsset($target)->getId()];
+
+        for ($i = 0; $i < 2; ++$i) {
+            $response = $this->commit(KeycloakClientTestMock::ADMIN_UID, $target, $files);
+            $this->assertEquals(200, $response->getStatusCode(), $response->getContent(false));
+            $this->assertTrue(json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR));
+            // The files in another order are the same commit
+            $files = array_reverse($files);
+        }
+
+        $em = self::getEntityManager();
+        $em->clear();
+        $commits = $em->getRepository(Commit::class)->findBy(['target' => $target->getId()]);
+        $this->assertCount(1, $commits);
+        $this->assertCount(2, $commits[0]->getAssets());
+    }
+
+    public function testRetryingACommitDoesNotNotifyTheTargetAgain(): void
+    {
+        $target = $this->createTarget();
+        $files = [$this->createAsset($target)->getId(), $this->createAsset($target)->getId()];
+
+        $response = $this->commitIntercepted($target, $files, $notified);
+        $this->assertEquals(200, $response->getStatusCode(), $response->getContent(false));
+        $this->assertSame(1, $notified);
+
+        $response = $this->commitIntercepted($target, $files, $notified);
+        $this->assertEquals(200, $response->getStatusCode(), $response->getContent(false));
+        $this->assertSame(0, $notified);
+    }
+
+    public function testRetryingACommitWhoseNotificationFailedNotifiesTheTarget(): void
+    {
+        $target = $this->createTarget();
+        // On the private network: the notification fails (sync transport) without any request
+        $target->setTargetUrl('http://10.0.0.1/enqueue');
+        $target->setAuthorizationKey('secret_token');
+        self::getEntityManager()->flush();
+        $files = [$this->createAsset($target)->getId(), $this->createAsset($target)->getId()];
+
+        $response = $this->commit(KeycloakClientTestMock::ADMIN_UID, $target, $files);
+        $this->assertEquals(500, $response->getStatusCode(), $response->getContent(false));
+        $em = self::getEntityManager();
+        $em->clear();
+        $commits = $em->getRepository(Commit::class)->findBy(['target' => $target->getId()]);
+        $this->assertCount(1, $commits);
+        $this->assertNull($commits[0]->getNotifyDispatchedAt());
+
+        $response = $this->commitIntercepted($target, $files, $notified);
+        $this->assertEquals(200, $response->getStatusCode(), $response->getContent(false));
+        $this->assertSame(1, $notified);
+        $em = self::getEntityManager();
+        $em->clear();
+        $this->assertNotNull($em->find(Commit::class, $commits[0]->getId())->getNotifyDispatchedAt());
+
+        $response = $this->commitIntercepted($target, $files, $notified);
+        $this->assertEquals(200, $response->getStatusCode(), $response->getContent(false));
+        $this->assertSame(0, $notified);
+    }
+
+    public function testRetryingAnAcknowledgedCommitDoesNotNotifyTheTarget(): void
+    {
+        $target = $this->createTarget();
+        $files = [$this->createAsset($target)->getId()];
+        $commit = $this->newCommit($target, $files);
+        $commit->setAcknowledged(true);
+        $this->assertTrue(self::getService(CommitManager::class)->store($commit));
+
+        $response = $this->commitIntercepted($target, $files, $notified);
+        $this->assertEquals(200, $response->getStatusCode(), $response->getContent(false));
+        $this->assertSame(0, $notified);
+    }
+
+    public function testRetryingWithOtherFilesThanTheStoredCommitReturns403(): void
+    {
+        $target = $this->createTarget();
+        $files = [$this->createAsset($target)->getId(), $this->createAsset($target)->getId()];
+        $notCommitted = $this->createAsset($target)->getId();
+        $response = $this->commit(KeycloakClientTestMock::ADMIN_UID, $target, $files);
+        $this->assertEquals(200, $response->getStatusCode(), $response->getContent(false));
+
+        $response = $this->commit(KeycloakClientTestMock::ADMIN_UID, $target, [$files[0]]);
+        $this->assertEquals(403, $response->getStatusCode(), 'Subset');
+
+        $response = $this->commit(KeycloakClientTestMock::ADMIN_UID, $target, [...$files, $notCommitted]);
+        $this->assertEquals(403, $response->getStatusCode(), 'Superset');
+
+        $em = self::getEntityManager();
+        $em->clear();
+        $this->assertCount(1, $em->getRepository(Commit::class)->findBy(['target' => $target->getId()]));
+    }
+
+    public function testRetryingTheCommitOfAnotherUserReturns403(): void
+    {
+        $target = $this->createTarget();
+        $asset = $this->createAsset($target, KeycloakClientTestMock::OTHER_USER_UID);
+        $response = $this->commit(KeycloakClientTestMock::OTHER_USER_UID, $target, [$asset->getId()]);
+        $this->assertEquals(200, $response->getStatusCode(), $response->getContent(false));
+
+        $response = $this->commit(KeycloakClientTestMock::USER_UID, $target, [$asset->getId()]);
+        $this->assertEquals(403, $response->getStatusCode());
+    }
+
+    public function testARetryRacingTheStorageOfTheSameCommitSucceeds(): void
+    {
+        $target = $this->createTarget();
+        $files = [$this->createAsset($target)->getId(), $this->createAsset($target)->getId()];
+
+        $client = static::createClient();
+        // Built aside: the service itself must stay uninitialized to be replaced
+        $realManager = new CommitManager(self::getEntityManager(), self::getService(AssetManager::class));
+        $manager = $this->createMock(CommitManager::class);
+        // The first request stores the commit once the second one passed the checks
+        $manager->expects($this->once())->method('store')->willReturnCallback(function () use ($realManager, $target, $files): bool {
+            $this->assertTrue($realManager->store($this->newCommit($target, $files)));
+
+            return false;
+        });
+
+        $response = $this->commitWith($client, $manager, KeycloakClientTestMock::ADMIN_UID, $target, $files);
+        $this->assertEquals(200, $response->getStatusCode(), $response->getContent(false));
+    }
+
+    public function testARacingCommitOfOtherFilesIsAConflict(): void
+    {
+        $target = $this->createTarget();
+        $files = [$this->createAsset($target)->getId(), $this->createAsset($target)->getId()];
+
+        $client = static::createClient();
+        // Built aside: the service itself must stay uninitialized to be replaced
+        $realManager = new CommitManager(self::getEntityManager(), self::getService(AssetManager::class));
+        $manager = $this->createMock(CommitManager::class);
+        $manager->expects($this->once())->method('store')->willReturnCallback(function () use ($realManager, $target, $files): bool {
+            $this->assertTrue($realManager->store($this->newCommit($target, [$files[0]])));
+
+            return false;
+        });
+
+        $response = $this->commitWith($client, $manager, KeycloakClientTestMock::ADMIN_UID, $target, $files);
+        $this->assertEquals(409, $response->getStatusCode(), $response->getContent(false));
     }
 
     public function testFilesCommittedTwiceAtOnceGoWithOneCommitOnly(): void
@@ -144,6 +294,67 @@ class PostCommitTest extends AbstractUploaderTestCase
             'target' => '/targets/'.$target->getId(),
         ]);
         $this->assertEquals(401, $response->getStatusCode());
+    }
+
+    /**
+     * @param string[] $files
+     */
+    private function commit(string $userId, Target $target, array $files): ResponseInterface
+    {
+        return $this->request(KeycloakClientTestMock::getJwtFor($userId), 'POST', '/commit', [
+            'files' => $files,
+            'formData' => [],
+            'target' => '/targets/'.$target->getId(),
+        ]);
+    }
+
+    /**
+     * Commits as the admin, the notifications of the target queued instead of handled.
+     *
+     * @param string[] $files
+     *
+     * @param-out int $notified the notifications queued by the request
+     */
+    private function commitIntercepted(Target $target, array $files, ?int &$notified): ResponseInterface
+    {
+        $client = static::createClient();
+        /** @var TestTransport $transport */
+        $transport = static::getContainer()->get('messenger.transport.p2');
+        $queue = $transport->intercept();
+
+        $response = $client->request('POST', '/commit', [
+            'headers' => ['Authorization' => 'Bearer '.KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::ADMIN_UID)],
+            'json' => [
+                'files' => $files,
+                'formData' => [],
+                'target' => '/targets/'.$target->getId(),
+            ],
+        ]);
+        $response->getStatusCode();
+
+        $notified = count(array_filter(
+            iterator_to_array($queue->getSent()),
+            static fn ($envelope): bool => $envelope->getMessage() instanceof AssetConsumerNotify,
+        ));
+
+        return $response;
+    }
+
+    /**
+     * @param string[] $files
+     */
+    private function commitWith(Client $client, CommitManager $manager, string $userId, Target $target, array $files): ResponseInterface
+    {
+        static::getContainer()->set(CommitManager::class, $manager);
+
+        return $client->request('POST', '/commit', [
+            'headers' => ['Authorization' => 'Bearer '.KeycloakClientTestMock::getJwtFor($userId)],
+            'json' => [
+                'files' => $files,
+                'formData' => [],
+                'target' => '/targets/'.$target->getId(),
+            ],
+        ]);
     }
 
     private function createTarget(): Target

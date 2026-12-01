@@ -185,6 +185,8 @@ services:
         BASE_TAG: ${DOCKER_TAG}
         REGISTRY_NAMESPACE: ${REGISTRY_NAMESPACE}
         SENTRY_RELEASE: ${SENTRY_RELEASE}
+        PHRASEA_VERSION: ${PHRASEA_VERSION}
+        PHRASEA_COMMIT: ${PHRASEA_COMMIT}
       network: host
       entitlements:
         - network.host
@@ -256,13 +258,13 @@ services:
       - S3_SECRET_KEY
       - S3_REGION
       - S3_USE_PATH_STYLE_ENDPOINT
-      # Multipart upload plan: the API decides the part size and presigns every part
       - S3_MULTIPART_MIN_CHUNK_SIZE
       - S3_MULTIPART_MAX_CHUNK_SIZE
       - S3_MULTIPART_MAX_PART_NUMBER
       - S3_MAX_OBJECT_SIZE
       - MULTIPART_UPLOAD_RATE_LIMIT
       - MULTIPART_UPLOAD_MAX_PENDING
+      - PREFERRED_FILE_TYPES
 
   uploader-api-php:
     logging: *default-logging
@@ -296,7 +298,8 @@ services:
       - DELETE_ASSET_GRACEFUL_TIME=${UPLOADER_DELETE_ASSET_GRACEFUL_TIME}
       - UPLOAD_LINK_MAX_TTL=${UPLOADER_UPLOAD_LINK_MAX_TTL}
       - DOWNLOAD_RATE_LIMIT=${UPLOADER_DOWNLOAD_RATE_LIMIT}
-      - TARGET_PRIVATE_ORIGINS=${UPLOADER_TARGET_PRIVATE_ORIGINS}
+      # The Phraseanet of the stack (PHRASEANET_DOMAIN, routed to the gateway) unless set
+      - TARGET_PRIVATE_ORIGINS=${UPLOADER_TARGET_PRIVATE_ORIGINS:-${PHRASEANET_URL}}
       - NEWRELIC_APP_NAME=uploader-api
       - ALLOWED_FILE_TYPES=${UPLOADER_ALLOWED_FILE_TYPES}
       - DB_NAME=${UPLOADER_DB_NAME}
@@ -377,6 +380,7 @@ services:
       - S3_REQUEST_SIGNATURE_TTL=${DATABOX_REQUEST_SIGNATURE_TTL}
       - DATABOX_API_URL
       - DATABOX_CLIENT_URL
+      - ALLOW_INDEXING=${DATABOX_CLIENT_ALLOW_INDEXING}
       - CLIENT_ID=${DATABOX_CLIENT_ID}
       - ALLOWED_FILE_TYPES=${DATABOX_ALLOWED_FILE_TYPES}
       - MAX_UPLOAD_FILE_SIZE=${DATABOX_MAX_UPLOAD_FILE_SIZE}
@@ -384,6 +388,7 @@ services:
       - CLOUD_FRONT_URL=${DATABOX_CLOUD_FRONT_URL}
       - KEYCLOAK_INTERNAL_URL
       - MATOMO_DISABLE_COOKIES
+      - MATOMO_COOKIE_CONSENT
       - DATABOX_TICKETING_ENABLED
       - DATABOX_TICKETING_JIRA_URL
       - DATABOX_TICKETING_JIRA_USER
@@ -393,6 +398,10 @@ services:
       - DATABOX_TICKETING_JIRA_BUG_ISSUE_TYPE
       - DATABOX_TICKETING_JIRA_LABELS
       - DATABOX_TICKETING_JIRA_API_VERSION
+    # The link previews of the shares are read from the API by the server,
+    # through traefik
+    extra_hosts:
+      - api-databox.${PHRASEA_DOMAIN}:${PS_GATEWAY_IP}
     labels:
       - "traefik.enable=true"
       - "traefik.project_name=${COMPOSE_PROJECT_NAME}"
@@ -412,11 +421,17 @@ services:
     environment:
       - EXPOSE_API_URL
       - EXPOSE_CLIENT_URL
+      - ALLOW_INDEXING=${EXPOSE_CLIENT_ALLOW_INDEXING}
       - CLIENT_ID=${EXPOSE_CLIENT_ID}
       - DISABLE_INDEX_PAGE=${EXPOSE_DISABLE_INDEX_PAGE}
       - ALLOWED_FRAME_ANCESTORS=${EXPOSE_ALLOWED_FRAME_ANCESTORS}
       - CLOUD_FRONT_URL=${EXPOSE_CLOUD_FRONT_URL}
       - MATOMO_DISABLE_COOKIES
+      - MATOMO_COOKIE_CONSENT
+    # The link previews of the publications are read from the API by the
+    # server, through traefik
+    extra_hosts:
+      - api-expose.${PHRASEA_DOMAIN}:${PS_GATEWAY_IP}
     labels:
       - "traefik.enable=true"
       - "traefik.project_name=${COMPOSE_PROJECT_NAME}"
@@ -436,9 +451,11 @@ services:
     environment:
       - UPLOADER_API_URL
       - UPLOADER_CLIENT_URL
+      - ALLOW_INDEXING=${UPLOADER_CLIENT_ALLOW_INDEXING}
       - CLIENT_ID=${UPLOADER_CLIENT_ID}
       - ALLOWED_FILE_TYPES=${UPLOADER_ALLOWED_FILE_TYPES}
       - MATOMO_DISABLE_COOKIES
+      - MATOMO_COOKIE_CONSENT
     labels:
       - "traefik.enable=true"
       - "traefik.project_name=${COMPOSE_PROJECT_NAME}"
@@ -835,6 +852,7 @@ services:
       - dashboard
     environment:
       - DASHBOARD_CLIENT_URL
+      - ALLOW_INDEXING=${DASHBOARD_CLIENT_ALLOW_INDEXING}
       - CLIENT_ID=${DASHBOARD_CLIENT_ID}
       - DATABOX_API_URL
       - DATABOX_CLIENT_URL
@@ -856,6 +874,7 @@ services:
       - STACK_NAME=${COMPOSE_PROJECT_NAME}
       - STACK_VERSION=${DOCKER_TAG}
       - MATOMO_DISABLE_COOKIES
+      - MATOMO_COOKIE_CONSENT
     # The status of the APIs is probed from the server, through traefik
     extra_hosts:
       - api-databox.${PHRASEA_DOMAIN}:${PS_GATEWAY_IP}
@@ -889,6 +908,9 @@ services:
       - EXPOSE_ADMIN_CLIENT_SECRET=${EXPOSE_ADMIN_CLIENT_SECRET}
       # The only Uploader allowed on the private network, with its S3 storage (S3_ENDPOINT)
       - UPLOADER_API_URL
+      # Other origins allowed on the private network (see .env)
+      - INTEGRATION_PRIVATE_ORIGINS=${DATABOX_INTEGRATION_PRIVATE_ORIGINS}
+      - WEBHOOK_PRIVATE_ORIGINS=${DATABOX_WEBHOOK_PRIVATE_ORIGINS}
       - ELASTICSEARCH_URL
       - ELASTICSEARCH_USERNAME
       - ELASTICSEARCH_PASSWORD
@@ -907,6 +929,7 @@ services:
       - UPLOAD_MAX_FILE_SIZE
       - MAX_UPLOAD_FILE_SIZE=${DATABOX_MAX_UPLOAD_FILE_SIZE}
       - ALLOWED_FILE_TYPES=${DATABOX_ALLOWED_FILE_TYPES}
+      - DATABOX_MAX_RENDITION_BUILD_TIME
       - NEWRELIC_APP_NAME=databox-api
       - CLOUD_FRONT_URL=${DATABOX_CLOUD_FRONT_URL}
       - CLOUD_FRONT_REGION=${DATABOX_CLOUD_FRONT_REGION}

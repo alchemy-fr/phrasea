@@ -1,4 +1,4 @@
-import {api} from './http';
+import {api, isApiError} from './http';
 import {toPage} from './hydra';
 import {
     Ace,
@@ -243,6 +243,25 @@ export function sortProfileItems(
     return api.post(`/${EntityName.Profile}/${profileId}/sort`, ids);
 }
 
+/**
+ * The default profile of the current user, among the ones they read, applied
+ * while no profile is selected. None: `undefined` (404, not an error).
+ */
+export async function getUserDefaultProfile(): Promise<
+    DisplayProfile | undefined
+> {
+    try {
+        return await api.get<DisplayProfile>(
+            `/${EntityName.Profile}/user-default`
+        );
+    } catch (e) {
+        if (isApiError(e, 404)) {
+            return undefined;
+        }
+        throw e;
+    }
+}
+
 // Renditions ---------------------------------------------------------------
 
 export async function getAssetRenditions(
@@ -262,6 +281,11 @@ export async function getRenditionDefinitions(
         workspaceId?: string;
         /** Leaves out the definitions the asset policies hide on this asset */
         assetId?: string;
+        /**
+         * Leaves out the definitions the asset policies hide on every one of
+         * these assets that belongs to their workspace (at most 100)
+         */
+        assetIds?: string[];
         target?: AssetType;
         /** Contains match on the name or any of its translations */
         query?: string;
@@ -427,11 +451,42 @@ export async function getAssetShares(assetId: string): Promise<Share[]> {
     ).items;
 }
 
-export function getPublicShare(id: string, token: string): Promise<Share> {
+/**
+ * The share page. A share protected by a password answers 403
+ * `share_password_required` until `access` is given (see `unlockShare`).
+ */
+export function getPublicShare(
+    id: string,
+    token: string,
+    access?: string
+): Promise<Share> {
     return api.get<Share>(`/${EntityName.Share}/${id}/public`, {
-        params: {token},
+        params: {token, access},
         anonymous: true,
     });
+}
+
+export type ShareAccess = {
+    /** To pass to `getPublicShare` */
+    access: string;
+    expiresAt: string;
+};
+
+/**
+ * Exchanges the password of a protected share for an access token. A wrong
+ * password answers 403 `invalid_password`, too many of them 429
+ * `too_many_attempts`.
+ */
+export function unlockShare(
+    id: string,
+    token: string,
+    password: string
+): Promise<ShareAccess> {
+    return api.post<ShareAccess>(
+        `/s/${id}/unlock`,
+        {password},
+        {params: {token}, anonymous: true}
+    );
 }
 
 /**
@@ -446,6 +501,7 @@ export function createShare(
         ...data
     }: Omit<Partial<Share>, 'assets' | 'renditionDefinitions'> & {
         renditionDefinitionIds?: string[];
+        password?: string;
     } = {}
 ): Promise<Share> {
     return api.post<Share>(`/${EntityName.Share}`, {
@@ -458,8 +514,8 @@ export function createShare(
 }
 
 /**
- * Name, validity dates (JSON merge patch: null clears) or assets (IRIs) of a
- * share link
+ * Name, validity dates, password (JSON merge patch: null clears) or assets
+ * (IRIs) of a share link
  */
 export function updateShare(
     id: string,
@@ -467,6 +523,7 @@ export function updateShare(
         name?: string | null;
         startsAt?: string | null;
         expiresAt?: string | null;
+        password?: string | null;
         assets?: string[];
     }
 ): Promise<Share> {

@@ -10,23 +10,14 @@ export type UploadConfig = {
     allowedTypes: Record<string, string[]>;
 };
 
-export type AnalyticsConfig = {
-    matomo?: {
-        baseUrl: string;
-        siteId: string;
-        mediaPluginEnabled: boolean;
-        /** `MATOMO_DISABLE_COOKIES`: tracks visitors without any cookie */
-        disableCookies: boolean;
-    };
-};
-
 export type TicketingConfig = {
     /** `DATABOX_TICKETING_ENABLED`: shows the floating "report an issue" button */
     enabled: boolean;
 };
 
-import type {ClientThemeMeta} from '@alchemy/next-theme/customTheme';
-import type {SentryClientConfig} from '@alchemy/next-core/monitoring/config';
+import type {ClientThemeMeta} from '@alchemy/theme/customTheme';
+import type {AnalyticsConfig} from '@alchemy/core/analytics/config';
+import type {SentryClientConfig} from '@alchemy/core/monitoring/config';
 
 export type AppConfig = {
     appId: string;

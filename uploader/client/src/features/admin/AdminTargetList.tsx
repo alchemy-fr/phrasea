@@ -1,36 +1,43 @@
 'use client';
 
+import {ReactNode} from 'react';
 import Link from 'next/link';
 import {useQuery} from '@tanstack/react-query';
 import {useTranslation} from 'react-i18next';
-import {ArrowLeftIcon, PencilIcon} from 'lucide-react';
-import {Button} from '@alchemy/next-ui/ui/button';
-import {Alert, Badge, EmptyState} from '@alchemy/next-ui/ui/misc';
-import {FullPageLoader} from '@alchemy/next-ui/ui/loader';
-import {getErrorMessage} from '@alchemy/next-ui/utils/errors';
+import {ChevronRightIcon, PencilIcon} from 'lucide-react';
+import {Button} from '@alchemy/ui/ui/button';
+import {Alert, Badge, EmptyState} from '@alchemy/ui/ui/misc';
+import {FullPageLoader} from '@alchemy/ui/ui/loader';
+import {getErrorMessage} from '@alchemy/ui/utils/errors';
 import {Page} from '@/components/layout/AppShell';
 import {getAllTargets} from '@/lib/api/uploader';
 import {targetsQueryKey} from '@/features/targets/TargetListScreen';
 import type {Target} from '@/types/api';
 
+/** A setting of the target, shown as a badge telling whether it is set */
+export type AdminTargetBadge = {
+    key: string;
+    has: (target: Target) => boolean;
+    label: string;
+    notLabel: string;
+};
+
 /**
- * The targets, each with a badge telling whether it has what the screen
- * edits, and a link to its editor.
+ * The targets, each with a badge per setting the user may edit, telling
+ * whether the target has it, and a link to its editor.
  */
 export function AdminTargetList({
     title,
     testId,
-    has,
-    hasLabel,
-    hasNotLabel,
+    badges,
     href,
+    actions,
 }: {
     title: string;
     testId: string;
-    has: (target: Target) => boolean;
-    hasLabel: string;
-    hasNotLabel: string;
+    badges: AdminTargetBadge[];
     href: (target: Target) => string;
+    actions?: ReactNode;
 }) {
     const {t} = useTranslation();
     const {data, error, isPending} = useQuery({
@@ -39,7 +46,7 @@ export function AdminTargetList({
     });
 
     return (
-        <Page title={title}>
+        <Page title={title} actions={actions}>
             {isPending ? (
                 <FullPageLoader />
             ) : error ? (
@@ -59,22 +66,28 @@ export function AdminTargetList({
                             <div className="min-w-0 flex-1 truncate font-medium">
                                 {target.name}
                             </div>
-                            {has(target) ? (
-                                <Badge
-                                    variant="secondary"
-                                    data-testid="admin-target-badge"
-                                    data-state="on"
-                                >
-                                    {hasLabel}
-                                </Badge>
-                            ) : (
-                                <Badge
-                                    variant="muted"
-                                    data-testid="admin-target-badge"
-                                    data-state="off"
-                                >
-                                    {hasNotLabel}
-                                </Badge>
+                            {badges.map(badge =>
+                                badge.has(target) ? (
+                                    <Badge
+                                        key={badge.key}
+                                        variant="secondary"
+                                        data-testid="admin-target-badge"
+                                        data-badge={badge.key}
+                                        data-state="on"
+                                    >
+                                        {badge.label}
+                                    </Badge>
+                                ) : (
+                                    <Badge
+                                        key={badge.key}
+                                        variant="muted"
+                                        data-testid="admin-target-badge"
+                                        data-badge={badge.key}
+                                        data-state="off"
+                                    >
+                                        {badge.notLabel}
+                                    </Badge>
+                                )
                             )}
                             <Button variant="outline" size="sm" asChild>
                                 <Link
@@ -92,15 +105,42 @@ export function AdminTargetList({
     );
 }
 
-/** Back to the list of the targets of an admin screen */
-export function BackToList({href}: {href: string}) {
+/** Where an admin screen stands: the list of the targets, then itself */
+export function AdminBreadcrumb({
+    href,
+    label,
+    current,
+}: {
+    /** The list of the targets */
+    href: string;
+    label: string;
+    current: string;
+}) {
     const {t} = useTranslation();
 
     return (
-        <Button variant="outline" asChild>
-            <Link href={href} data-testid="admin-back">
-                <ArrowLeftIcon /> {t('admin.back', 'Back')}
-            </Link>
-        </Button>
+        <nav aria-label={t('admin.breadcrumb', 'Breadcrumb')}>
+            <ol className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
+                <li className="shrink-0">
+                    <Link
+                        href={href}
+                        data-testid="admin-back"
+                        className="hover:text-foreground hover:underline"
+                    >
+                        {label}
+                    </Link>
+                </li>
+                <li aria-hidden className="shrink-0">
+                    <ChevronRightIcon className="size-4" />
+                </li>
+                <li
+                    aria-current="page"
+                    data-testid="admin-breadcrumb-current"
+                    className="min-w-0 truncate text-foreground"
+                >
+                    {current}
+                </li>
+            </ol>
+        </nav>
     );
 }

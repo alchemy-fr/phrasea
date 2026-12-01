@@ -90,9 +90,7 @@ final class FileUtil
             return null;
         }
 
-        $mimeTypes = new MimeTypes();
-
-        $types = $mimeTypes->getMimeTypes($extension);
+        $types = self::getTypesFromExtension($extension);
 
         if (empty($types)) {
             if (false !== ($pos = strrpos($extension, '.'))) {
@@ -103,6 +101,37 @@ final class FileUtil
         }
 
         return $types[0];
+    }
+
+    /**
+     * @return string[] the types registered for the extension, the usual one first
+     */
+    public static function getTypesFromExtension(string $extension): array
+    {
+        return PreferredMimeTypes::getDefault()->getMimeTypes($extension);
+    }
+
+    /**
+     * Parses a list of types with their extensions, "type(.ext1,.ext2),type2,…"
+     * (ALLOWED_FILE_TYPES, PREFERRED_FILE_TYPES).
+     *
+     * @return array<string, string[]> the extensions, as written, by type
+     */
+    public static function parseTypesWithExtensions(string $value): array
+    {
+        $types = [];
+        preg_match_all('#([\w*]+/[\w*+.-]+)\s*(\([^)]*\))?#', $value, $matches);
+
+        foreach ($matches[1] as $i => $type) {
+            $extensions = [];
+            if (!empty($matches[2][$i])) {
+                $extensions = explode(',', substr($matches[2][$i], 1, -1));
+            }
+
+            $types[$type] = array_merge($types[$type] ?? [], $extensions);
+        }
+
+        return $types;
     }
 
     public static function stripExtension(string $filename): string

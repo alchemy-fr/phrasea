@@ -36,6 +36,8 @@ export type UploaderUser = {
         target_data: boolean;
         /** Creating upload links, and managing one's own */
         upload_link: boolean;
+        /** Creating targets */
+        target: boolean;
     };
     /** In days: how far the expiration of an upload link can be set */
     upload_link_max_ttl?: number;
@@ -51,6 +53,37 @@ export type Target = HydraObject & {
     hasForm: boolean;
     /** It has data, read with `GET /targets/{id}/data` */
     hasData: boolean;
+};
+
+/**
+ * A target with the settings only the admins read
+ * (`GET /targets/{id}/settings`). The authorization key is never read back.
+ * The API leaves out the properties that are null.
+ */
+export type TargetSettings = Target & {
+    targetUrl?: string | null;
+    defaultDestination?: string | null;
+    authorizationScheme?: string | null;
+    /** The IDs of the Keycloak groups allowed to upload; none allows everyone */
+    allowedGroups?: string[] | null;
+    hasAuthorizationKey: boolean;
+};
+
+/**
+ * What is written on a target when it is created (`POST /targets`) or
+ * updated (`PATCH /targets/{id}`)
+ */
+export type TargetInput = {
+    name: string;
+    slug?: string | null;
+    description?: string | null;
+    /** Null for the pull mode: the target fetches what is uploaded */
+    targetUrl?: string | null;
+    authorizationScheme?: string | null;
+    authorizationKey?: string | null;
+    defaultDestination?: string | null;
+    /** The IDs of the Keycloak groups allowed to upload; null allows everyone */
+    allowedGroups?: string[] | null;
 };
 
 /**

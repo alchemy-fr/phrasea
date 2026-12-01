@@ -4,8 +4,8 @@ import {useCallback} from 'react';
 import {useTranslation} from 'react-i18next';
 import type {RenditionDefinition} from '@/types/api';
 import {getRenditionDefinitions} from '@/lib/api/misc';
-import {AsyncCombobox, ComboOption} from '@alchemy/next-ui/form/AsyncCombobox';
-import {Input} from '@alchemy/next-ui/ui/input';
+import {AsyncCombobox, ComboOption} from '@alchemy/ui/form/AsyncCombobox';
+import {Input} from '@alchemy/ui/ui/input';
 import {TagsInput} from '@/components/form/TagsInput';
 
 type BaseProps = {
@@ -31,7 +31,7 @@ type Props = BaseProps &
     );
 
 function optionOf(d: RenditionDefinition): ComboOption<RenditionDefinition> {
-    return {value: d.name, label: d.name, item: d};
+    return {value: d.name, label: d.displayName || d.name, item: d};
 }
 
 /**

@@ -13,8 +13,9 @@ import {
     useState,
 } from 'react';
 import {usePathname, useRouter, useSearchParams} from 'next/navigation';
-import {Dialog, DialogContent, DialogSize} from '@alchemy/next-ui/ui/dialog';
-import {modalExitDuration} from '@alchemy/next-ui/modals/ModalProvider';
+import {PrefetchKind} from 'next/dist/client/components/router-reducer/router-reducer-types';
+import {Dialog, DialogContent, DialogSize} from '@alchemy/ui/ui/dialog';
+import {modalExitDuration} from '@alchemy/ui/modals/ModalProvider';
 import {pathOf, RouteOrigins} from './routeOrigins';
 import {isStackedRoute, routes} from '@/lib/routes';
 import {
@@ -22,7 +23,7 @@ import {
     hasUnsavedChanges,
     UnsavedChangesScope,
     useUnsavedChangesChildScope,
-} from '@alchemy/next-ui/navigation/unsavedChanges';
+} from '@alchemy/ui/navigation/unsavedChanges';
 
 type RouteHistory = {
     /** URL of the screen the app is on, updated after every navigation */
@@ -129,6 +130,14 @@ export function useCloseRoute(screen?: string): () => void {
     // Inside a dialog: only its own forms are lost
     const scope = useContext(UnsavedChangesScope);
 
+    // The payload the client router kept for the screen underneath is not
+    // reliably there any more once that screen came from a client navigation
+    // (a search): closing would wait for a server round trip, behind the
+    // navigation progress bar. A full prefetch has it ready.
+    useEffect(() => {
+        router.prefetch(openedFrom, {kind: PrefetchKind.FULL});
+    }, [router, openedFrom]);
+
     return useCallback(
         () =>
             whenLeaving(scope, () => {
@@ -196,6 +205,10 @@ export function RouteDialog({
     const pathname = usePathname();
     const history = useContext(RouteHistoryContext);
     const [screen] = useState(() => routeKey ?? pathname);
+    // Rendered in the `children` slot (direct load), the dialog is not
+    // replaced when another screen of the `@modal` slot opens: it must only
+    // show on its own URLs
+    const onScreen = pathname === screen || pathname.startsWith(`${screen}/`);
     const returnUrl = useScreenOrigin(screen, pathname);
     // In place of another screen of the `@modal` slot (e.g. the asset viewer
     // a run is opened from), already gone: an enter animation would uncover
@@ -243,7 +256,7 @@ export function RouteDialog({
     );
 
     return (
-        <Dialog open={open} onOpenChange={o => !o && close()}>
+        <Dialog open={open && onScreen} onOpenChange={o => !o && close()}>
             <DialogContent
                 data-testid="route-dialog"
                 size={size}

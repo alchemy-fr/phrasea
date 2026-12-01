@@ -23,11 +23,11 @@ import {toast} from 'sonner';
 import type {AttributeEntity, EntityList} from '@/types/api';
 import {AttributeEntityStatus} from '@/types/api';
 import {getAttributeEntities, moveAttributeEntity} from '@/lib/api/metadata';
-import {Button} from '@alchemy/next-ui/ui/button';
-import {InlineLoader} from '@alchemy/next-ui/ui/loader';
+import {Button} from '@alchemy/ui/ui/button';
+import {InlineLoader} from '@alchemy/ui/ui/loader';
 import {EntityChip} from '@/components/chips';
-import {useModals} from '@alchemy/next-ui/modals/ModalProvider';
-import {cn} from '@alchemy/next-ui/utils/cn';
+import {useModals} from '@alchemy/ui/modals/ModalProvider';
+import {cn} from '@alchemy/ui/utils/cn';
 import {isChildrenGridQueryKey} from '../useEntityGridQuery';
 import {MoveEntityDialog} from './MoveEntityDialog';
 import {

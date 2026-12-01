@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Consumer\BulkOrigin;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Workspace;
 use App\Repository\Core\AssetRepository;
@@ -11,11 +12,9 @@ use App\Service\Asset\WorkspaceAssetIngester;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use Ramsey\Uuid\Uuid;
+use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputArgument;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
@@ -38,22 +37,20 @@ final class IngestWorkspaceAssetsCommand extends Command
         private readonly ManagerRegistry $doctrine,
         private readonly AssetRepository $assetRepository,
         private readonly WorkspaceAssetIngester $workspaceAssetIngester,
+        private readonly BulkOrigin $bulkOrigin,
     ) {
         parent::__construct();
     }
 
-    protected function configure(): void
-    {
-        $this
-            ->addArgument('workspaces', InputArgument::IS_ARRAY | InputArgument::OPTIONAL, 'IDs or slugs of the workspaces (all the workspaces by default)')
-        ;
-    }
-
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-
-        $workspaces = $this->getWorkspaces($input->getArgument('workspaces'));
+    /**
+     * @param string[] $references
+     */
+    public function __invoke(
+        SymfonyStyle $io,
+        #[Argument('IDs or slugs of the workspaces (all the workspaces by default)', name: 'workspaces')]
+        array $references = [],
+    ): int {
+        $workspaces = $this->getWorkspaces($references);
 
         $assetIds = [];
         foreach ($workspaces as $workspace) {
@@ -69,28 +66,34 @@ final class IngestWorkspaceAssetsCommand extends Command
 
         $progressBar = $io->createProgressBar(count($assetIds));
         $progressBar->start();
-        foreach ($assetIds as $assetId) {
-            try {
-                $asset = $this->em->find(Asset::class, $assetId);
-                if (null === $asset?->getSource()) {
-                    ++$skipped;
-                } else {
-                    $this->workspaceAssetIngester->ingestAsset($asset, null);
-                    ++$ingested;
-                }
-            } catch (\Throwable $e) {
-                ++$errors;
-                $progressBar->clear();
-                $io->error(sprintf('Asset "%s": %s', $assetId, $e->getMessage()));
-                $progressBar->display();
+        // A bulk processing, like the workspace ingestion task: the jobs of the workflows go to the bulk queues
+        $this->bulkOrigin->enter();
+        try {
+            foreach ($assetIds as $assetId) {
+                try {
+                    $asset = $this->em->find(Asset::class, $assetId);
+                    if (null === $asset?->getSource()) {
+                        ++$skipped;
+                    } else {
+                        $this->workspaceAssetIngester->ingestAsset($asset, null);
+                        ++$ingested;
+                    }
+                } catch (\Throwable $e) {
+                    ++$errors;
+                    $progressBar->clear();
+                    $io->error(sprintf('Asset "%s": %s', $assetId, $e->getMessage()));
+                    $progressBar->display();
 
-                if (!$this->em->isOpen()) {
-                    $this->doctrine->resetManager();
+                    if (!$this->em->isOpen()) {
+                        $this->doctrine->resetManager();
+                    }
                 }
+
+                $this->em->clear();
+                $progressBar->advance();
             }
-
-            $this->em->clear();
-            $progressBar->advance();
+        } finally {
+            $this->bulkOrigin->leave();
         }
         $progressBar->finish();
         $io->newLine(2);

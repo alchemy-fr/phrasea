@@ -11,11 +11,11 @@ import {
     importEntityList,
     type EntityHierarchyImportReport,
 } from '@/lib/api/metadata';
-import {Button} from '@alchemy/next-ui/ui/button';
-import {FormRow, Input, Textarea} from '@alchemy/next-ui/ui/input';
-import {getErrorMessage} from '@alchemy/next-ui/utils/errors';
-import {FormDialog} from '@alchemy/next-ui/modals/FormDialog';
-import type {ModalProps} from '@alchemy/next-ui/modals/ModalProvider';
+import {Button} from '@alchemy/ui/ui/button';
+import {FormRow, Input, Textarea} from '@alchemy/ui/ui/input';
+import {getErrorMessage} from '@alchemy/ui/utils/errors';
+import {FormDialog} from '@alchemy/ui/modals/FormDialog';
+import type {ModalProps} from '@alchemy/ui/modals/ModalProvider';
 import {hierarchyQueryKey} from './EntityTree';
 import {ImportProgress, previewLines, useImportProgress} from '../dialogs';
 

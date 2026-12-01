@@ -37,7 +37,9 @@ final class RenditionIntegrationQueueTest extends AbstractDataboxTestCase
         foreach (['main', 'preview', 'thumbnail', 'storyContactSheet'] as $name) {
             $this->assertSame(WorkerQueue::HEAVY, $jobs[$definitions[$name]->getId()]->getQueue(), $name);
         }
-        $this->assertSame(WorkerQueue::HEAVY_LOW, $jobs[$definitions['animatedThumbnail']->getId()]->getQueue());
+        foreach (['source', 'animatedThumbnail'] as $name) {
+            $this->assertSame(WorkerQueue::HEAVY_LOW, $jobs[$definitions[$name]->getId()]->getQueue(), $name);
+        }
         $this->assertSame(WorkerQueue::HEAVY_LOW, $jobs[$free->getId()]->getQueue());
     }
 

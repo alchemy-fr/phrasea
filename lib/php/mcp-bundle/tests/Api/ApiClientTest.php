@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 class ApiClientTest extends TestCase
@@ -64,6 +65,66 @@ class ApiClientTest extends TestCase
         $this->client->get('/publications');
 
         $this->assertFalse($this->kernel->lastRequest()->headers->has('Authorization'));
+        $this->assertFalse($this->kernel->lastRequest()->headers->has('Accept-Language'));
+    }
+
+    public function testSubRequestInheritsAcceptLanguageOfMainRequest(): void
+    {
+        $this->requestStack->push(Request::create('https://api-expose.example.com/mcp', 'POST', server: [
+            'HTTP_ACCEPT_LANGUAGE' => 'fr-FR,fr;q=0.9,en;q=0.8',
+        ]));
+        $this->kernel->willRespond([]);
+
+        $this->client->get('/publications');
+
+        $request = $this->kernel->lastRequest();
+        $this->assertSame('fr-FR,fr;q=0.9,en;q=0.8', $request->headers->get('Accept-Language'));
+        $this->assertSame('fr_FR', $request->getPreferredLanguage());
+    }
+
+    public function testSubRequestWithoutAcceptLanguage(): void
+    {
+        $mainRequest = Request::create('https://api-expose.example.com/mcp', 'POST');
+        $mainRequest->headers->remove('Accept-Language');
+        $this->requestStack->push($mainRequest);
+        $this->kernel->willRespond([]);
+
+        $this->client->get('/publications');
+
+        $this->assertFalse($this->kernel->lastRequest()->headers->has('Accept-Language'));
+    }
+
+    public function testWritesWrapScalarResponses(): void
+    {
+        $this->kernel
+            ->willRespond(true)
+            ->willRespond(false)
+            ->willRespond('done')
+            ->willRespond(3);
+
+        $this->assertSame(['result' => true], $this->client->post('/publications/1/check'));
+        $this->assertSame(['result' => false], $this->client->put('/publications/1/check'));
+        $this->assertSame(['result' => 'done'], $this->client->patch('/publications/1', ['title' => 'Foo']));
+        $this->assertSame(['result' => 3], $this->client->post('/publications/count'));
+    }
+
+    public function testWritesReturnEmptyArrayOnEmptyResponse(): void
+    {
+        $this->kernel
+            ->willRespond(null, 204)
+            ->willRespond(null, 204)
+            ->willRespond(null, 200);
+
+        $this->assertSame([], $this->client->post('/publications/1/sort'));
+        $this->assertSame([], $this->client->put('/collections/1/move/2'));
+        $this->assertSame([], $this->client->patch('/publications/1', ['title' => 'Foo']));
+    }
+
+    public function testWritesKeepListResponses(): void
+    {
+        $this->kernel->willRespond([['id' => '1'], ['id' => '2']]);
+
+        $this->assertSame([['id' => '1'], ['id' => '2']], $this->client->post('/assets/multiple'));
     }
 
     public function testGetReturnsScalarResponses(): void
@@ -109,6 +170,53 @@ class ApiClientTest extends TestCase
         $this->client->delete('/publications/1');
 
         $this->assertSame('DELETE', $this->kernel->lastRequest()->getMethod());
+        $this->assertNull($this->kernel->lastBody());
+    }
+
+    public function testDeleteSendsJsonBody(): void
+    {
+        $this->kernel->willRespond(true);
+
+        $this->client->delete('/permissions/ace', ['userId' => 'u1']);
+
+        $request = $this->kernel->lastRequest();
+        $this->assertSame('DELETE', $request->getMethod());
+        $this->assertSame('application/json', $request->headers->get('Content-Type'));
+        $this->assertSame(['userId' => 'u1'], $this->kernel->lastBody());
+    }
+
+    public function testPostForFileCapturesStreamedContent(): void
+    {
+        $this->kernel->willRespondWith(new StreamedResponse(static function (): void {
+            echo "id,value\n";
+            echo "1,Paris\n";
+        }, 200, ['Content-Type' => 'text/csv']));
+
+        $this->assertSame(
+            ['content' => "id,value\n1,Paris\n", 'contentType' => 'text/csv'],
+            $this->client->postForFile('/entity-lists/1/export', ['format' => 'csv']),
+        );
+        $this->assertSame('POST', $this->kernel->lastRequest()->getMethod());
+        $this->assertSame(['format' => 'csv'], $this->kernel->lastBody());
+    }
+
+    public function testPostForFileReportsErrors(): void
+    {
+        $this->kernel->willRespond(['detail' => 'Unsupported export format "xml".'], 400);
+
+        $this->expectException(ToolCallException::class);
+        $this->expectExceptionMessage('Expose API responded 400: Unsupported export format "xml".');
+
+        $this->client->postForFile('/entity-lists/1/export', ['format' => 'xml']);
+    }
+
+    public function testStreamedJsonResponseIsDecoded(): void
+    {
+        $this->kernel->willRespondWith(new StreamedResponse(static function (): void {
+            echo '{"id": "1"}';
+        }));
+
+        $this->assertSame(['id' => '1'], $this->client->get('/publications/1'));
     }
 
     public function testGetCollectionUnwrapsHydraCollection(): void

@@ -65,7 +65,6 @@ App\Entity\Core\RenditionDefinition:
         workspace: '@w_fernhollow'
         name: Archival master
         policy: '@fh_rp_archive'
-        parent: '@fh_rd_main'
         buildMode: 1
         translations: { name: { fr: Original d'archive } }
 
@@ -505,6 +504,7 @@ App\Entity\Core\File:
         pathPublic: '95%? true : false'
         __calls:
             - setNoAnalysisNeeded: []
+            - setSize: ['<storedFileSize(@self->path)>']
     fh_tpl_jpg (template, extends fh_tpl_file):
         type: image/jpeg
         extension: jpg

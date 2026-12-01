@@ -5,26 +5,63 @@ import {useTranslation} from 'react-i18next';
 import {useQueries, useQuery} from '@tanstack/react-query';
 import {DownloadIcon} from 'lucide-react';
 import type {Asset, RenditionDefinition, Workspace} from '@/types/api';
-import type {ModalProps} from '@alchemy/next-ui/modals/ModalProvider';
-import {FormDialog} from '@alchemy/next-ui/modals/FormDialog';
-import {Checkbox, LabeledControl} from '@alchemy/next-ui/ui/controls';
-import {InlineLoader} from '@alchemy/next-ui/ui/loader';
+import type {ModalProps} from '@alchemy/ui/modals/ModalProvider';
+import {FormDialog} from '@alchemy/ui/modals/FormDialog';
+import {Checkbox, LabeledControl} from '@alchemy/ui/ui/controls';
+import {InlineLoader} from '@alchemy/ui/ui/loader';
 import {exportAssets, getRenditionDefinitions} from '@/lib/api/misc';
 import {fetchAllPages} from '@/lib/api/hydra';
 import {getWorkspace, signWorkspaceTerms} from '@/lib/api/collections';
 import {useCollectionStore} from '@/features/collections/collectionStore';
 import {TermsContent} from '@/features/share/ShareTerms';
 import {useExportStore} from '@/features/assets/exportStore';
-import {downloadUrl} from '@alchemy/next-ui/utils/misc';
+import {downloadUrl} from '@alchemy/ui/utils/misc';
 import {AssetEvent, EventCategory, track} from '@/lib/analytics/events';
 import {effectiveClip, hasClip} from '@/features/clip/clip';
 
-async function getAllRenditionDefinitions(
-    workspaceIds: string[]
+/** The API accepts at most 100 assets per request */
+const ASSET_CHUNK_SIZE = 50;
+
+/**
+ * The definitions offered for the export of these assets: those the asset
+ * policies hide on every asset of their workspace are left out. The assets go
+ * by chunks, each with the workspaces of its assets only, so that the union of
+ * the chunks lists a definition as soon as one asset delivers it.
+ */
+async function getExportableRenditionDefinitions(
+    assets: Pick<Asset, 'id' | 'workspace'>[]
 ): Promise<RenditionDefinition[]> {
-    return fetchAllPages(
-        getRenditionDefinitions({workspaceIds, limit: 100}),
-        url => getRenditionDefinitions({url})
+    const workspaceByAsset = new Map(assets.map(a => [a.id, a.workspace.id]));
+    const assetIds = [...workspaceByAsset.keys()];
+    const chunks: string[][] = [];
+    for (let i = 0; i < assetIds.length; i += ASSET_CHUNK_SIZE) {
+        chunks.push(assetIds.slice(i, i + ASSET_CHUNK_SIZE));
+    }
+
+    const pages = await Promise.all(
+        chunks.map(ids =>
+            fetchAllPages(
+                getRenditionDefinitions({
+                    workspaceIds: [
+                        ...new Set(ids.map(id => workspaceByAsset.get(id)!)),
+                    ],
+                    assetIds: ids,
+                    limit: 100,
+                }),
+                url => getRenditionDefinitions({url})
+            )
+        )
+    );
+
+    const byId = new Map<string, RenditionDefinition>();
+    pages.flat().forEach(d => byId.set(d.id, d));
+
+    // The order of the API, across the chunks
+    return [...byId.values()].sort(
+        (a, b) =>
+            b.priority - a.priority ||
+            a.name.localeCompare(b.name) ||
+            a.id.localeCompare(b.id)
     );
 }
 
@@ -54,9 +91,15 @@ export function ExportDialog({
         hasClip(basketItemIds ? effectiveClip(a) : a.roi)
     );
 
+    // Basket items of the same asset count once
+    const assetIds = useMemo(
+        () => [...new Set(assets.map(a => a.id))].sort(),
+        [assets]
+    );
+
     const definitions = useQuery({
-        queryKey: ['rendition-definitions', 'export', workspaceIds],
-        queryFn: () => getAllRenditionDefinitions(workspaceIds),
+        queryKey: ['rendition-definitions', 'export', assetIds],
+        queryFn: () => getExportableRenditionDefinitions(assets),
     });
 
     // Terms of the exported assets' workspaces, to sign before exporting

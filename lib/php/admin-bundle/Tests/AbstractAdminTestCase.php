@@ -48,15 +48,100 @@ abstract class AbstractAdminTestCase extends WebTestCase
         }
         $this->assertEquals(200, $response->getStatusCode());
 
+        // Every menu entry, submenu toggles included, has a Font Awesome icon
+        $crawler->filter('nav#main-menu .ea-sidebar-item-link')
+            ->each(function (Crawler $node): void {
+                $this->assertCount(
+                    1,
+                    $node->filter('.ea-sidebar-item-icon i[class*="fa-"]'),
+                    sprintf('No icon on the admin menu entry "%s"', trim($node->filter('.ea-sidebar-item-label')->text(''))),
+                );
+            });
+
         $menuLinks = $crawler->filter('nav#main-menu a.ea-sidebar-item-link');
         $this->assertGreaterThan(0, $menuLinks->count(), 'No link found in the admin menu');
         $menuLinks
             ->each(function (Crawler $node): void {
                 if ('#' !== $href = $node->attr('href')) {
-                    $this->assertMatchesRegularExpression('#^http://localhost/admin/?.+$#', $href);
-                    $this->explore($href);
+                    $this->assertMatchesRegularExpression('#^http://localhost/admin([/?].*)?$#', $href);
+                    // The home page (dashboard link) is the page being explored
+                    if ('http://localhost/admin' !== $href) {
+                        $this->explore($href);
+                    }
                 }
             });
+    }
+
+    /**
+     * index() turns a failing source into an error card rather than a failing page: any card,
+     * block or chart in error fails the test, unless its label or title is in $allowedErrors
+     * (sources that depend on a service the test environment may lack, such as Elasticsearch).
+     *
+     * @param string[] $expectedStatLabels
+     * @param string[] $expectedBlockTitles
+     * @param string[] $expectedChartTitles
+     * @param string[] $allowedErrors
+     */
+    protected function doTestHomePage(array $expectedStatLabels, array $expectedBlockTitles, array $expectedChartTitles = [], array $allowedErrors = []): Crawler
+    {
+        $this->client->loginUser($this->getAuthAdminUser(), 'admin');
+        $crawler = $this->loadPage('/admin');
+
+        $crawler->filter('.admin-home-stat.is-error')->each(function (Crawler $node) use ($allowedErrors): void {
+            $label = trim($node->filter('.admin-home-stat-label')->text(''));
+            $this->assertContains($label, $allowedErrors, sprintf('The "%s" card of the admin home page is in error: %s', $label, $node->attr('title')));
+        });
+        foreach (['.admin-home-block', '.admin-home-chart'] as $selector) {
+            $crawler->filter($selector)->each(function (Crawler $node) use ($allowedErrors): void {
+                $error = $node->filter('.card-body .text-danger');
+                if (0 === $error->count()) {
+                    return;
+                }
+                $title = trim($node->filter('.card-header > span')->text(''));
+                $this->assertContains($title, $allowedErrors, sprintf('The "%s" block of the admin home page is in error: %s', $title, trim($error->text())));
+            });
+        }
+
+        $this->assertStringContainsString('Home', $crawler->filter('title')->text());
+        $this->assertCount(1, $crawler->filter('nav#main-menu a.ea-sidebar-item-link[href="http://localhost/admin"]'), 'No Home link in the admin menu');
+
+        $statLabels = $crawler->filter('.admin-home-stat')->each(static fn (Crawler $node): string => trim($node->filter('.card-body > div')->first()->text()));
+        foreach ($expectedStatLabels as $label) {
+            $this->assertContains($label, $statLabels, sprintf('No "%s" card on the admin home page', $label));
+        }
+
+        $blockTitles = $crawler->filter('.admin-home-block .card-header > span')->each(static fn (Crawler $node): string => trim($node->text()));
+        foreach ($expectedBlockTitles as $title) {
+            $this->assertContains($title, $blockTitles, sprintf('No "%s" block on the admin home page', $title));
+        }
+
+        $chartTitles = $crawler->filter('.admin-home-chart .card-header > span')->each(static fn (Crawler $node): string => trim($node->text()));
+        foreach ($expectedChartTitles as $title) {
+            $this->assertContains($title, $chartTitles, sprintf('No "%s" chart on the admin home page', $title));
+        }
+
+        return $crawler;
+    }
+
+    /**
+     * The figures shown by a card of the admin home page, as displayed.
+     *
+     * @return array{total: string, periods: array<string, string>}
+     */
+    protected function getHomeStatFigures(Crawler $crawler, string $label): array
+    {
+        $card = $crawler->filter('.admin-home-stat')->reduce(static fn (Crawler $node): bool => $label === trim($node->filter('.admin-home-stat-label')->text('')));
+        $this->assertCount(1, $card, sprintf('No "%s" card on the admin home page', $label));
+
+        $periods = [];
+        $card->filter('.admin-home-period')->each(static function (Crawler $node) use (&$periods): void {
+            $periods[trim($node->filter('.admin-home-period-name')->text())] = trim($node->filter('.admin-home-period-value')->text());
+        });
+
+        return [
+            'total' => trim($card->filter('.admin-home-stat-value')->text()),
+            'periods' => $periods,
+        ];
     }
 
     protected function doTestRealtimePage(): void
@@ -96,6 +181,20 @@ abstract class AbstractAdminTestCase extends WebTestCase
     private function explore(string $path): void
     {
         $crawler = $this->loadPage($path);
+
+        // The detail, edit and delete row actions of the lists are icon buttons, labelled by their tooltip
+        $rowActionSelectors = [];
+        foreach (['detail', 'edit', 'delete'] as $name) {
+            foreach (['a', 'button'] as $element) {
+                $rowActionSelectors[] = sprintf('td.actions %s.action-%s', $element, $name);
+            }
+        }
+        $crawler
+            ->filter(implode(', ', $rowActionSelectors))
+            ->each(function (Crawler $node) use ($path): void {
+                $this->assertCount(0, $node->filter('.action-label'), sprintf('The "%s" row action has a text label on page: %s', $node->attr('class'), $path));
+                $this->assertNotEmpty(trim((string) $node->attr('title')), sprintf('The "%s" row action has no title on page: %s', $node->attr('class'), $path));
+            });
 
         $crawler
             ->filter('a.action-new')

@@ -1,9 +1,15 @@
-import ky, {HTTPError, isHTTPError, type KyInstance, type Options} from 'ky';
+import ky, {
+    HTTPError,
+    isHTTPError,
+    isTimeoutError as isKyTimeoutError,
+    type KyInstance,
+    type Options,
+} from 'ky';
 import {getConfig} from '@/lib/config/ConfigProvider';
 import {getAuthClient} from '@/lib/auth/client';
 import {getImpersonation, IMPERSONATION_HEADER} from '@/lib/auth/impersonation';
-import {ApiError} from '@alchemy/next-ui/utils/errors';
-import {isApiUrl} from '@alchemy/next-core/api/isApiUrl';
+import {ApiError, isApiError} from '@alchemy/ui/utils/errors';
+import {isApiUrl} from '@alchemy/core/api/isApiUrl';
 
 export type QueryParams = Record<string, unknown>;
 
@@ -22,11 +28,15 @@ export type RequestOptions = {
     keepalive?: boolean;
 };
 
-export {
-    ApiError,
-    isAbortError,
-    isApiError,
-} from '@alchemy/next-ui/utils/errors';
+export {ApiError, isAbortError, isApiError} from '@alchemy/ui/utils/errors';
+
+/**
+ * The API did not answer in time: the client gave up waiting, or the gateway
+ * did (504).
+ */
+export function isTimeoutError(e: unknown): boolean {
+    return isKyTimeoutError(e) || isApiError(e, 504);
+}
 
 /**
  * Serializes query params the way Symfony expects them:
@@ -85,11 +95,15 @@ function createInstance(): KyInstance {
 
     return ky.create({
         prefix: config.apiUrl,
-        timeout: 60_000,
+        // The dev API (debug kernel, profiler, Xdebug) is far slower; nginx
+        // waits up to 600 s for PHP-FPM
+        timeout: config.devMode ? 300_000 : 60_000,
         retry: {
             limit: 2,
             methods: ['get', 'head', 'options'],
-            statusCodes: [408, 429, 502, 503, 504],
+            // No 504: the gateway already waited as long as it could, and
+            // replaying the request only loads an API that is saturated
+            statusCodes: [408, 429, 502, 503],
         },
         hooks: {
             beforeRequest: [

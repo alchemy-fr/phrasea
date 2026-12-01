@@ -3,13 +3,14 @@ services:
         autowire: true
         autoconfigure: true
         bind:
-            int $ffmpegMaxTimeout: '%alchemy_rendition_factory.ffmpeg.max_timeout%'
+            int $maxTimeout: '%alchemy_rendition_factory.max_timeout%'
 
     Alchemy\RenditionFactory\Command\CreateCommand: ~
     Alchemy\RenditionFactory\Command\ConfigurationValidateCommand: ~
 
     Alchemy\RenditionFactory\Context\TransformationContextFactory:
         arguments:
+            $workingDirectory: '%alchemy_rendition_factory.working_directory%'
             $allowPrivateNetwork: "@=parameter('kernel.environment') === 'dev'"
             $maxDownloadSize: '%alchemy_rendition_factory.download.max_size%'
             $maxDownloadDuration: '%alchemy_rendition_factory.download.max_duration%'

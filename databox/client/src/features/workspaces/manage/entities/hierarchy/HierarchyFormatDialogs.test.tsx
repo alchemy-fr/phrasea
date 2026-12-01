@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
     exportEntityList: vi.fn(),
 }));
 vi.mock('@/lib/api/metadata', () => api);
-vi.mock('@alchemy/next-ui/utils/misc', () => ({downloadUrl: vi.fn()}));
+vi.mock('@alchemy/ui/utils/misc', () => ({downloadUrl: vi.fn()}));
 
 globalThis.ResizeObserver ??= class {
     observe() {}

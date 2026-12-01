@@ -21,6 +21,7 @@ use App\Api\Processor\TargetDataProcessor;
 use App\Api\Processor\TargetFormProcessor;
 use App\Api\Provider\TargetDataContentProvider;
 use App\Api\Provider\TargetFormProvider;
+use App\Consumer\TargetPrivateOrigins;
 use App\DataProvider\TargetDataProvider;
 use App\Form\Builder\FormDefinition;
 use App\Form\Builder\InvalidFormDefinitionException;
@@ -38,8 +39,17 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
     operations: [
         new Get(security: 'is_granted("READ", object)'),
         new Delete(security: 'is_granted("'.JwtUser::ROLE_ADMIN.'")'),
-        new Patch(security: 'is_granted("'.JwtUser::ROLE_ADMIN.'")'),
+        new Patch(
+            security: 'is_granted("'.JwtUser::ROLE_ADMIN.'")',
+            normalizationContext: ['groups' => [self::GROUP_INDEX, self::GROUP_ADMIN]],
+        ),
         new Post(security: 'is_granted("'.JwtUser::ROLE_ADMIN.'")'),
+        new Get(
+            uriTemplate: '/targets/{id}/settings',
+            security: 'is_granted("'.JwtUser::ROLE_ADMIN.'")',
+            normalizationContext: ['groups' => [self::GROUP_INDEX, self::GROUP_ADMIN]],
+            name: 'get_target_settings',
+        ),
         new Get(
             uriTemplate: '/targets/{id}/form',
             name: 'get_target_form',
@@ -93,15 +103,21 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 )]
 #[ORM\Table]
 #[ORM\Entity]
+#[ORM\HasLifecycleCallbacks]
 #[UniqueEntity(fields: ['slug'])]
 class Target extends AbstractUuidEntity implements \Stringable
 {
     final public const string GROUP_INDEX = 'target:i';
     final public const string GROUP_READ = 'target:r';
     public const string GROUP_WRITE = 'target:w';
+    /**
+     * The settings only the admins read: the authorization key is never read back.
+     */
+    final public const string GROUP_ADMIN = 'target:admin';
 
     #[Groups([self::GROUP_INDEX, self::GROUP_WRITE])]
-    #[Assert\Regex('/^[a-z][a-z0-9_-]+/')]
+    #[Assert\Regex('/^[a-z][a-z0-9_-]+$/D')]
+    #[Assert\Length(max: 100)]
     #[ORM\Column(type: Types::STRING, length: 100, unique: true, nullable: true)]
     protected ?string $slug = null;
 
@@ -124,19 +140,19 @@ class Target extends AbstractUuidEntity implements \Stringable
 
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
     #[Assert\Length(max: 255)]
-    #[Assert\Url]
+    #[Assert\Url(requireTld: false)]
     #[SecureTargetUrl]
-    #[Groups([self::GROUP_WRITE])]
+    #[Groups([self::GROUP_WRITE, self::GROUP_ADMIN])]
     private ?string $targetUrl = null;
 
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
     #[Assert\Length(max: 255)]
-    #[Groups([self::GROUP_WRITE])]
+    #[Groups([self::GROUP_WRITE, self::GROUP_ADMIN])]
     private ?string $defaultDestination = null;
 
     #[ORM\Column(type: Types::STRING, length: 100, nullable: true)]
     #[Assert\Length(max: 100)]
-    #[Groups([self::GROUP_WRITE])]
+    #[Groups([self::GROUP_WRITE, self::GROUP_ADMIN])]
     private ?string $authorizationScheme = null;
 
     #[ORM\Column(type: Types::STRING, length: 2000, nullable: true)]
@@ -145,15 +161,23 @@ class Target extends AbstractUuidEntity implements \Stringable
     private ?string $authorizationKey = null;
 
     /**
-     * Null value allows everyone.
+     * The IDs of the Keycloak groups allowed to upload; null allows everyone.
      */
     #[ORM\Column(type: Types::JSON, nullable: true)]
-    #[Groups([self::GROUP_WRITE])]
+    #[Assert\All([new Assert\Type('string')])]
+    #[Groups([self::GROUP_WRITE, self::GROUP_ADMIN])]
     private ?array $allowedGroups = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     #[Groups([self::GROUP_INDEX])]
     private \DateTimeImmutable $createdAt;
+
+    /**
+     * The target URL as stored, unmapped: tells whether the authorization key would follow the URL to another origin.
+     */
+    private ?string $storedTargetUrl = null;
+    private bool $stored = false;
+    private bool $authorizationKeySet = false;
 
     /**
      * The form of the uploads: a definition of the form builder (see FormDefinition).
@@ -192,6 +216,37 @@ class Target extends AbstractUuidEntity implements \Stringable
     public function setAuthorizationKey(?string $authorizationKey): void
     {
         $this->authorizationKey = $authorizationKey;
+        $this->authorizationKeySet = true;
+    }
+
+    #[ORM\PostLoad]
+    public function rememberStoredTargetUrl(): void
+    {
+        $this->storedTargetUrl = $this->targetUrl;
+        $this->stored = true;
+        $this->authorizationKeySet = false;
+    }
+
+    /**
+     * The authorization key is sent to the target URL: once the URL leads to another origin (scheme, host, port),
+     * the key is removed unless a key is given along with it.
+     */
+    #[ORM\PreFlush]
+    public function removeAuthorizationKeyOnOriginChange(): void
+    {
+        if ($this->stored
+            && !$this->authorizationKeySet
+            && TargetPrivateOrigins::getOrigin($this->storedTargetUrl) !== TargetPrivateOrigins::getOrigin($this->targetUrl)) {
+            $this->authorizationKey = null;
+        }
+
+        $this->rememberStoredTargetUrl();
+    }
+
+    #[Groups([self::GROUP_ADMIN])]
+    public function getHasAuthorizationKey(): bool
+    {
+        return null !== $this->authorizationKey && '' !== $this->authorizationKey;
     }
 
     public function getName(): ?string
@@ -214,14 +269,23 @@ class Target extends AbstractUuidEntity implements \Stringable
         $this->targetUrl = $targetUrl;
     }
 
+    /**
+     * Always a list: rows saved by former admin forms may have gaps in their
+     * keys, which JSON would turn into an object.
+     *
+     * @return list<string>|null
+     */
     public function getAllowedGroups(): ?array
     {
-        return $this->allowedGroups;
+        return null !== $this->allowedGroups ? array_values($this->allowedGroups) : null;
     }
 
+    /**
+     * No group is no restriction: stored as null.
+     */
     public function setAllowedGroups(?array $allowedGroups): void
     {
-        $this->allowedGroups = $allowedGroups;
+        $this->allowedGroups = empty($allowedGroups) ? null : array_values($allowedGroups);
     }
 
     /**

@@ -31,6 +31,11 @@ class FileUtilTest extends TestCase
             ['application/x-xz-compressed-tar', 'tar.xz'],
             ['application/x-zstd-compressed-tar', 'tar.zst'],
             ['application/x-gzip', 'sql.gz'],
+            ['video/x-ms-wmv', 'wmv'],
+            ['video/x-ms-wmv', 'WMV'],
+            ['video/mp4', 'mp4'],
+            ['image/vnd.adobe.photoshop', 'psb'],
+            ['audio/x-ms-wma', 'wma'],
             [null, 'unknownext'],
             [null, null],
         ];

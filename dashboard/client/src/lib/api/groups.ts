@@ -1,9 +1,9 @@
 import {
     createGroupsApi,
     type GroupsSearchParams,
-} from '@alchemy/next-ui/groups/createGroupsApi';
-import type {GroupsApi} from '@alchemy/next-ui/groups/types';
-import {ApiError} from '@alchemy/next-ui/utils/errors';
+} from '@alchemy/ui/groups/createGroupsApi';
+import type {GroupsApi} from '@alchemy/ui/groups/types';
+import {ApiError} from '@alchemy/ui/utils/errors';
 import {getAuthClient} from '@/lib/auth/client';
 
 type RequestOptions = {
@@ -24,7 +24,9 @@ export function createDataboxGroupsApi(apiUrl: string): GroupsApi {
     ): Promise<T> => {
         const url = new URL(`${apiUrl.replace(/\/+$/, '')}${path}`);
         Object.entries(params ?? {}).forEach(([key, value]) => {
-            if (value !== undefined) {
+            if (Array.isArray(value)) {
+                value.forEach(v => url.searchParams.append(`${key}[]`, v));
+            } else if (value !== undefined) {
                 url.searchParams.set(key, String(value));
             }
         });

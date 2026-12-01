@@ -26,6 +26,10 @@ final readonly class IngestWorkspaceAssetHandler
     public function __invoke(IngestWorkspaceAsset $message): void
     {
         $task = $this->em->find(OperationTask::class, $message->taskId);
+        if (null !== $task) {
+            // The worker's entity manager outlives messages: read the current status
+            $this->em->refresh($task);
+        }
         if (!$task || in_array($task->getStatus(), [
             OperationTask::STATUS_CANCELLED,
             OperationTask::STATUS_FAILED,

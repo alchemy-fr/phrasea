@@ -6,11 +6,11 @@ import type {TFunction} from 'i18next';
 import {ArrowRightIcon, DownloadIcon} from 'lucide-react';
 import type {EntityList} from '@/types/api';
 import {exportEntityHierarchy, exportEntityList} from '@/lib/api/metadata';
-import {RadioGroup, RadioGroupItem} from '@alchemy/next-ui/ui/controls';
-import {Label} from '@alchemy/next-ui/ui/input';
-import {type ModalProps} from '@alchemy/next-ui/modals/ModalProvider';
-import {FormDialog} from '@alchemy/next-ui/modals/FormDialog';
-import {downloadUrl} from '@alchemy/next-ui/utils/misc';
+import {RadioGroup, RadioGroupItem} from '@alchemy/ui/ui/controls';
+import {Label} from '@alchemy/ui/ui/input';
+import {type ModalProps} from '@alchemy/ui/modals/ModalProvider';
+import {FormDialog} from '@alchemy/ui/modals/FormDialog';
+import {downloadUrl} from '@alchemy/ui/utils/misc';
 import {THESAURUS_FORMAT} from '../dialogs';
 
 /** The formats of a hierarchy: the CSV of the parents, or the indented text */

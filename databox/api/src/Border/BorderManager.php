@@ -6,6 +6,7 @@ namespace App\Border;
 
 use Alchemy\StorageBundle\Storage\FileStorageManager;
 use Alchemy\StorageBundle\Upload\FileValidator;
+use Alchemy\StorageBundle\Upload\ValidatedContentType;
 use App\Border\Model\FileContent;
 use App\Border\Model\InputFile;
 use App\Entity\Core\File;
@@ -31,25 +32,28 @@ final readonly class BorderManager
 
         $localFilePath = $this->importFile($inputFile);
 
-        $content = new FileContent($inputFile, $localFilePath);
         try {
-            $detectedType = $this->validateContent($content);
-        } catch (\Throwable $e) {
-            unlink($localFilePath);
+            $content = new FileContent($inputFile, $localFilePath);
+            $contentType = $this->validateContent($content);
 
-            throw $e;
+            $finalPath = $this->pathGenerator->generatePath($workspace->getId(), $inputFile->getExtension());
+
+            $fd = fopen($content->getPath(), 'r');
+            if (false === $fd) {
+                throw new \RuntimeException(sprintf('Unable to open file %s', $content->getPath()));
+            }
+            try {
+                $this->storageManager->storeStream($finalPath, $fd);
+            } finally {
+                if (is_resource($fd)) {
+                    fclose($fd);
+                }
+            }
+        } finally {
+            if (is_file($localFilePath)) {
+                @unlink($localFilePath);
+            }
         }
-
-        $finalPath = $this->pathGenerator->generatePath($workspace->getId(), $inputFile->getExtension());
-
-        $fd = fopen($content->getPath(), 'r');
-        if (false === $fd) {
-            throw new \RuntimeException(sprintf('Unable to open file %s', $content->getPath()));
-        }
-        $this->storageManager->storeStream($finalPath, $fd);
-        fclose($fd);
-
-        unlink($content->getPath());
 
         $file = new File();
         $file->setStorage(File::STORAGE_S3_MAIN);
@@ -57,8 +61,8 @@ final readonly class BorderManager
         $file->setOriginalName($inputFile->getName());
         $file->setExtension($inputFile->getExtension());
         $file->setSize($inputFile->getSize());
-        $file->setType($inputFile->getType());
-        $file->setDetectedType($detectedType);
+        $file->setType($contentType->type);
+        $file->setDetectedType($contentType->detectedType);
         $file->setWorkspace($workspace);
 
         $this->em->persist($file);
@@ -72,10 +76,7 @@ final readonly class BorderManager
         $this->fileValidator->validateFile($file->getName(), $file->getType());
     }
 
-    /**
-     * @return string the type detected from the content
-     */
-    public function validateContent(FileContent $fileContent): string
+    public function validateContent(FileContent $fileContent): ValidatedContentType
     {
         $inputFile = $fileContent->getFile();
 

@@ -16,13 +16,13 @@ import {
 import type {Asset, DuplicateAsset, QuarantineBatchAction} from '@/types/api';
 import {getAsset, getAssetDuplicates, searchAssets} from '@/lib/api/assets';
 import {RequireAuth} from '@/lib/auth/RequireAuth';
-import {Button} from '@alchemy/next-ui/ui/button';
-import {Badge, EmptyState, Skeleton} from '@alchemy/next-ui/ui/misc';
-import {Checkbox} from '@alchemy/next-ui/ui/controls';
-import {useModals} from '@alchemy/next-ui/modals/ModalProvider';
-import {InlineLoader} from '@alchemy/next-ui/ui/loader';
+import {Button} from '@alchemy/ui/ui/button';
+import {Badge, EmptyState, Skeleton} from '@alchemy/ui/ui/misc';
+import {Checkbox} from '@alchemy/ui/ui/controls';
+import {useModals} from '@alchemy/ui/modals/ModalProvider';
+import {InlineLoader} from '@alchemy/ui/ui/loader';
 import {CollectionChip, WorkspaceChip} from '@/components/chips';
-import {FileTypeChip} from '@alchemy/next-ui/ui/file-icon';
+import {FileTypeChip} from '@alchemy/ui/ui/file-icon';
 import {routes} from '@/lib/routes';
 import {formatDateTime, formatFileSize} from '@/lib/utils/format';
 import {AssetThumb} from '@/features/assets/list/AssetThumb';
@@ -46,7 +46,7 @@ import {
     useWatchWorkspaces,
 } from '@/lib/realtime/renditionUpdates';
 import {usePageTrail} from '@/components/layout/layoutStore';
-import {cn} from '@alchemy/next-ui/utils/cn';
+import {cn} from '@alchemy/ui/utils/cn';
 import {useResizablePanel} from '@/hooks/useResizablePanel';
 import {ResizeHandle} from '@/components/ui/resize-handle';
 
@@ -128,7 +128,7 @@ export function QuarantineScreen() {
         0
     );
 
-    const selection = useQuarantineSelection(assets);
+    const selection = useQuarantineSelection(assets, selectedId);
     const eligibility = useQuarantineEligibility(selection.ids);
 
     const select = useCallback((id: string | undefined) => {
@@ -263,6 +263,8 @@ export function QuarantineScreen() {
                         total={selection.ids.length}
                         counts={eligibility.counts}
                         loading={eligibility.loading}
+                        failed={eligibility.failed}
+                        onRetry={eligibility.retry}
                         onClear={selection.clear}
                         onRun={runBatch}
                     />
@@ -310,8 +312,10 @@ export function QuarantineScreen() {
                                         a.id === selectedId && 'bg-primary/10'
                                     )}
                                 >
-                                    {/* Checking an asset does not open it:
-                                        Shift+click checks a whole range. */}
+                                    {/* Checking an asset, from its checkbox or
+                                        with Ctrl/Cmd/Shift+click on its row,
+                                        does not open it: Shift+click checks a
+                                        whole range. */}
                                     <Checkbox
                                         className="ml-2"
                                         data-testid="quarantine-queue-checkbox"
@@ -329,7 +333,24 @@ export function QuarantineScreen() {
                                         type="button"
                                         data-testid="quarantine-queue-item"
                                         className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left"
-                                        onClick={() => select(a.id)}
+                                        onMouseDown={e => {
+                                            // No text selection on Shift+click
+                                            if (e.shiftKey) {
+                                                e.preventDefault();
+                                            }
+                                        }}
+                                        onClick={e => {
+                                            if (
+                                                e.ctrlKey ||
+                                                e.metaKey ||
+                                                e.shiftKey
+                                            ) {
+                                                selection.clickItem(a, e);
+                                            } else {
+                                                selection.setAnchor(a.id);
+                                                select(a.id);
+                                            }
+                                        }}
                                     >
                                         <span className="size-10 shrink-0 overflow-hidden rounded bg-media-bg">
                                             <AssetThumb

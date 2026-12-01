@@ -10,12 +10,13 @@ const nav = vi.hoisted(() => ({
     pathname: '/assets',
     search: '',
     push: vi.fn(),
+    prefetch: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
     usePathname: () => nav.pathname,
     useSearchParams: () => new URLSearchParams(nav.search),
-    useRouter: () => ({push: nav.push}),
+    useRouter: () => ({push: nav.push, prefetch: nav.prefetch}),
 }));
 
 function screenAt(error: unknown, dialog: boolean, lng = 'en') {
@@ -52,7 +53,9 @@ describe('LoadPlaceholder', () => {
 
         expect(screen.queryByTestId('load-error')).toBeNull();
         expect(
-            screen.getByTestId('route-dialog').querySelector('.animate-spin')
+            screen
+                .getByTestId('route-dialog')
+                .querySelector('[data-slot="phrasea-loader"]')
         ).not.toBeNull();
     });
 

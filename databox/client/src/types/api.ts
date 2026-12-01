@@ -250,6 +250,7 @@ export interface RenditionDefinition extends HydraObject, Entity {
     buildFirst?: boolean;
     priority: number;
     target: AssetType;
+    translations?: Record<string, Translations>;
 }
 
 export interface AssetRendition extends HydraObject, Entity {
@@ -762,6 +763,7 @@ export type InstanceCapabilities = {
     shareProfile: boolean;
     shareBasket: boolean;
     publishSavedSearch: boolean;
+    assignDefaultProfile: boolean;
 };
 
 export enum AutomationScope {
@@ -916,6 +918,8 @@ export interface DisplayProfile
     items?: ProfileItem[];
     exclusive?: boolean;
     public?: boolean;
+    /** Applied to its readers while they have not chosen a profile */
+    defaultProfile?: boolean;
     createdAt: string;
     updatedAt: string;
     data?: Record<string, unknown>;
@@ -975,6 +979,11 @@ export interface Share extends Entity {
     token: string;
     startsAt?: string | null;
     expiresAt?: string | null;
+    /**
+     * Protected by a password, asked on the share page: its URLs are then
+     * temporary ones, never permalinks
+     */
+    hasPassword?: boolean;
     updatedAt: string;
     createdAt: string;
     alternateUrls: ShareAlternateUrl[];
@@ -1172,6 +1181,8 @@ export enum AuditLogActorType {
     User = 'user',
     OAuthClient = 'oauth_client',
     System = 'system',
+    /** An HTTP request without a signed-in user (e.g. a share link) */
+    Anonymous = 'anonymous',
 }
 
 /** A change of an attribute in an `asset_attribute_changed` entry */

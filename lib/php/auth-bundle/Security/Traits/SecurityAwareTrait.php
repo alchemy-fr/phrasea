@@ -45,7 +45,15 @@ trait SecurityAwareTrait
 
     protected function isGrantedForUser(UserData $userData, mixed $attributes, mixed $subject = null): bool
     {
-        $user = new JwtUser(
+        return $this->security->isGrantedForUser(self::createUserFromData($userData), $attributes, $subject);
+    }
+
+    /**
+     * The user a message (export, notification…) was dispatched for, outside of its request.
+     */
+    protected static function createUserFromData(UserData $userData): JwtUser
+    {
+        return new JwtUser(
             'JWT',
             $userData->id,
             $userData->id,
@@ -53,8 +61,6 @@ trait SecurityAwareTrait
             $userData->groupsId,
             $userData->scopes,
         );
-
-        return $this->security->isGrantedForUser($user, $attributes, $subject);
     }
 
     public function extractUserData(): UserData

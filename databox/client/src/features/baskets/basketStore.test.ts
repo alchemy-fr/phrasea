@@ -48,3 +48,78 @@ describe('useBasketStore.load', () => {
         });
     });
 });
+
+describe('useBasketStore.loadMore', () => {
+    beforeEach(() => {
+        api.getBaskets.mockReset();
+        useBasketStore.setState({
+            baskets: [{id: 'b1'} as never],
+            next: '/baskets?page=2',
+            loaded: true,
+            loading: false,
+            loadingMore: false,
+            query: '',
+            includeArchived: false,
+            error: undefined,
+        });
+    });
+
+    it('keeps the failure and lets the next page be asked again', async () => {
+        api.getBaskets.mockRejectedValueOnce(new Error('Bad Gateway'));
+        await useBasketStore.getState().loadMore();
+
+        expect(useBasketStore.getState()).toMatchObject({
+            error: 'Bad Gateway',
+            loadingMore: false,
+            next: '/baskets?page=2',
+        });
+
+        api.getBaskets.mockResolvedValueOnce({
+            items: [{id: 'b2'}],
+            total: 2,
+        });
+        await useBasketStore.getState().loadMore();
+
+        expect(api.getBaskets).toHaveBeenLastCalledWith({
+            url: '/baskets?page=2',
+        });
+        expect(useBasketStore.getState()).toMatchObject({
+            error: undefined,
+            loadingMore: false,
+            next: undefined,
+        });
+        expect(useBasketStore.getState().baskets.map(b => b.id)).toEqual([
+            'b1',
+            'b2',
+        ]);
+    });
+
+    it('lets a new filter reload the list while a next page is read, and drops that page', async () => {
+        let resolvePage!: (page: unknown) => void;
+        api.getBaskets.mockImplementationOnce(
+            () => new Promise(resolve => (resolvePage = resolve))
+        );
+        const pending = useBasketStore.getState().loadMore();
+
+        api.getBaskets.mockResolvedValueOnce({
+            items: [{id: 'f1', capabilities: {edit: true}}],
+            total: 1,
+        });
+        useBasketStore.getState().setQuery('foo');
+        await vi.waitFor(() =>
+            expect(useBasketStore.getState().loaded).toBe(true)
+        );
+        expect(api.getBaskets).toHaveBeenLastCalledWith({query: 'foo'});
+
+        resolvePage({items: [{id: 'b2'}], total: 2});
+        await pending;
+
+        expect(useBasketStore.getState()).toMatchObject({
+            loadingMore: false,
+            next: undefined,
+        });
+        expect(useBasketStore.getState().baskets.map(b => b.id)).toEqual([
+            'f1',
+        ]);
+    });
+});

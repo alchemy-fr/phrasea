@@ -36,12 +36,13 @@ baked at build time.
 |---|---|
 | `EXPOSE_API_URL` | Expose API base URL |
 | `EXPOSE_CLIENT_URL` | Public URL of this client |
+| `ALLOW_INDEXING` | Whether the search engines may index the client, in `robots.txt` and the robots meta tag (default `true`, `EXPOSE_CLIENT_ALLOW_INDEXING` in `.env`); the administration, the embedded players, the sign-in and the share links never are. When `false`, the link preview robots (Twitterbot, LinkedInBot…) may still read the pages of the publications, kept out of the search engines by their `noindex` meta tag; unlisted publications are never indexed |
 | `KEYCLOAK_URL`, `KEYCLOAK_REALM_NAME`, `CLIENT_ID` | OpenID Connect settings |
 | `AUTO_CONNECT_IDP` | Optional IdP hint |
 | `DISABLE_INDEX_PAGE` | No public list of publications at `/` (nor link to it) |
 | `ALLOWED_FRAME_ANCESTORS` | Sites allowed to embed the pages (CSP `frame-ancestors`, space separated), set by `src/proxy.ts` |
 | `DASHBOARD_CLIENT_URL`, `DISPLAY_SERVICES_MENU` | Services menu |
-| `MATOMO_URL`, `MATOMO_SITE_ID`, `MATOMO_MEDIA_PLUGIN_ENABLED`, `MATOMO_DISABLE_COOKIES` | Matomo analytics |
+| `MATOMO_URL`, `MATOMO_SITE_ID`, `MATOMO_MEDIA_PLUGIN_ENABLED`, `MATOMO_DISABLE_COOKIES`, `MATOMO_COOKIE_CONSENT` | Matomo analytics |
 | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TUNNEL_RATE_LIMIT_PER_IP`, `SENTRY_TUNNEL_RATE_LIMIT_GLOBAL` | Browser errors reported to Sentry (see below) |
 | `CSP_REPORT_ONLY`, `CSP_EXTRA_SOURCES` | Content Security Policy (see below) |
 | `CONFIGURATOR_S3_*`, `CONFIG_IS_PUBLIC`, `STACK_CONFIG_SRC`, `STACK_CONFIG_REFRESH_INTERVAL` | Stack configuration (logo, organisation theme), as for `databox/client` |
@@ -60,12 +61,12 @@ signed-in user. The SDK posts its envelopes to the same origin route
 `SENTRY_DSN` only, behind an in-memory rate limit of the client process:
 `SENTRY_TUNNEL_RATE_LIMIT_PER_IP` envelopes per minute and per IP (30) and
 `SENTRY_TUNNEL_RATE_LIMIT_GLOBAL` per minute for all IPs (300). The shared
-code lives in `@alchemy/next-core` (`monitoring/*`, `server/sentryTunnel*`).
+code lives in `@alchemy/core` (`monitoring/*`, `server/sentryTunnel*`).
 
 ## Content Security Policy
 
 `src/proxy.ts` sets the Content Security Policy of the pages at request time,
-with a new nonce for every response (`@alchemy/next-core/security/*`): a
+with a new nonce for every response (`@alchemy/core/security/*`): a
 script only runs if it bears the nonce or was loaded by one that does
 (`'strict-dynamic'`). Next puts it on its own scripts; the inline scripts of
 the layout (theme pre-paint) read it from the `x-nonce` request
@@ -76,7 +77,7 @@ header. The other sources come from the environment
 pages). Styles stay allowed inline.
 
 The policy is only reported (`Content-Security-Policy-Report-Only`) unless
-`CSP_REPORT_ONLY` is false: `frame-src` and `frame-ancestors` (`ALLOWED_FRAME_ANCESTORS`) stay enforced meanwhile. The violations show in the browser
+`CSP_REPORT_ONLY` is false: `frame-src` and `frame-ancestors` (`ALLOWED_FRAME_ANCESTORS`) stay enforced meanwhile, along with a `script-src` allowing any source that carries the nonce for Next: inline scripts and event handlers without it are blocked. The violations show in the browser
 console and, when `SENTRY_DSN` is set, are relayed to its project by the same
 origin route `/api/relay/csp` (same rate limits as `/api/relay`; the DSN
 never reaches the browser). `/silent-check-sso.html` has no policy: a static
@@ -89,19 +90,32 @@ page whose inline script cannot bear the nonce.
 | `/` | Publications listed publicly (404 with `DISABLE_INDEX_PAGE`) | public |
 | `/:publication` | Publication, by slug or id | public |
 | `/:publication/:asset` | Publication with an asset opened (id or slug of the asset) | public |
+| `/s/:token` | Permalink of a share link: keeps its token, then redirects to the publication | public |
 | `/embed/:asset` | Player of an asset alone, for iframes | public |
 | `/publications` | Publications the user can edit (sub-publications included) | signed in |
 | `/publications/:id/edit` | Edition of a publication | signed in |
 | `/profiles`, `/profiles/create`, `/profiles/:id/edit` | Publication profiles | signed in |
 | `/auth/callback` | OpenID Connect callback | public |
 | `/auth/window` | Sign-in window opened by an embedded page | public |
+| `/robots.txt`, `/manifest.webmanifest` | Robots rules (`ALLOW_INDEXING`), web app manifest | public |
+| `/api/og/publication/:publication[/asset/:asset]` | Image of the link previews | public |
+| `/api/relay`, `/api/relay/csp` | Sentry relays (see above) | public |
+| `/api/theme-fonts` | Fonts of the organisation theme | public |
 
-`auth`, `embed`, `profiles` and `publications` are therefore not usable as
-publication slugs.
+`auth`, `embed`, `profiles`, `publications`, `api` and `s` are therefore not
+usable as publication slugs (`src/lib/routes.ts`).
 
 The publication is rendered by the layout of its segment
 (`app/[publication]/layout.tsx`): moving from one asset to another only
 changes the URL, the grid and the media loaded stay in place.
+
+**Link previews** (Open Graph, Twitter): the pages of a publication, of one of
+its assets and of a share link (`/s/:token`) carry its title, description and
+image, read anonymously from the API by the server
+(`src/lib/seo/publicationMetadata.ts`); the image is served under a stable URL,
+`/api/og/publication/:publication[/asset/:asset]`, the API giving URLs signed
+for a while only. A publication that is not readable anonymously (nor publicly
+listed) gets the metadata of the app.
 
 ## Behaviour worth knowing
 

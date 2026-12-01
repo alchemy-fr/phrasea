@@ -7,13 +7,19 @@ namespace Alchemy\StorageBundle\Tests;
 use Alchemy\StorageBundle\Upload\ContentTypeMismatchException;
 use Alchemy\StorageBundle\Upload\FileValidator;
 use Alchemy\StorageBundle\Upload\ForbiddenContentException;
+use Alchemy\StorageBundle\Upload\ValidatedContentType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class FileValidatorTest extends TestCase
 {
     private const string PNG = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\xdac\xf8\xcf\xc0\xf0\x1f\x00\x05\x00\x01\xff\x89\x99=\x1d\x00\x00\x00\x00IEND\xaeB`\x82";
+    /**
+     * The ASF Header Object GUID, all libmagic needs to name the container.
+     */
+    private const string ASF = "\x30\x26\xB2\x75\x8E\x66\xCF\x11\xA6\xD9\x00\xAA\x00\x62\xCE\x6C\xEE\x01\x00\x00\x00\x00\x00\x00\x05\x00\x00\x00\x01\x02";
     private const string ALLOWED_TYPES = 'image/*(.jpg,.jpeg,.png,.svg),application/*(.pdf,.doc),video/*(.mp4,.mov),audio/*(.mp3,.wav),application/x-indesign(.indd),text/csv';
 
     #[DataProvider('getAcceptedFiles')]
@@ -99,9 +105,25 @@ class FileValidatorTest extends TestCase
 
     public function testValidContent(): void
     {
-        $this->assertSame('image/png', (new FileValidator(self::ALLOWED_TYPES))->validateHead(self::PNG, 'foo.png', 'image/png'));
+        $this->assertEquals(new ValidatedContentType('image/png', 'image/png'), (new FileValidator(self::ALLOWED_TYPES))->validateHead(self::PNG, 'foo.png', 'image/png'));
         // The type of the content is checked, with the file name
-        $this->assertSame('image/png', (new FileValidator('image/png(.jpg)'))->validateHead(self::PNG, 'foo.jpg', 'image/jpeg'));
+        $this->assertEquals(new ValidatedContentType('image/png', 'image/png'), (new FileValidator('image/png(.jpg)'))->validateHead(self::PNG, 'foo.jpg', 'image/jpeg'));
+    }
+
+    public function testWmaContentInItsAsfContainerIsAccepted(): void
+    {
+        $validator = new FileValidator('audio/*(.mp3,.wma),video/*(.mp4)');
+        // The detected type is the container, the type to store is the audio format of the extension
+        $this->assertEquals(new ValidatedContentType('video/x-ms-asf', 'audio/x-ms-wma'), $validator->validateHead(self::ASF, 'song.wma', 'video/x-ms-asf'));
+        $this->assertEquals(new ValidatedContentType('video/x-ms-asf', 'audio/x-ms-wma'), $validator->validateHead(self::ASF, 'song.wma', null));
+        $this->assertEquals(new ValidatedContentType('video/x-ms-asf', 'audio/x-ms-wma'), $validator->validateHead(self::ASF, 'song.wma', 'audio/x-ms-wma'));
+    }
+
+    public function testWmvWithoutTypeIsAVideo(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        (new FileValidator('audio/*(.mp3,.wma),video/*(.mp4,.wmv)'))->validateFile('clip.wmv', null);
     }
 
     public function testContentOfAnotherFamilyIsRefused(): void
@@ -133,7 +155,7 @@ class FileValidatorTest extends TestCase
         $path = tempnam(sys_get_temp_dir(), 'fvt');
         file_put_contents($path, self::PNG);
         try {
-            $this->assertSame('image/png', (new FileValidator(self::ALLOWED_TYPES))->validateFileContent($path, 'foo.png', null));
+            $this->assertEquals(new ValidatedContentType('image/png', 'image/png'), (new FileValidator(self::ALLOWED_TYPES))->validateFileContent($path, 'foo.png', null));
         } finally {
             unlink($path);
         }
@@ -148,5 +170,100 @@ class FileValidatorTest extends TestCase
         $this->expectException(BadRequestHttpException::class);
         $this->expectExceptionMessage('File type "text/html" with extension "jpg" is not allowed. Allowed types are image/* (.jpg, .png)');
         $validator->validateFile('foo.jpg', 'text/html');
+    }
+
+    public function testMisplacedExtensionIsNamedInTheRefusal(): void
+    {
+        $this->expectException(BadRequestHttpException::class);
+        $this->expectExceptionMessage('File type "application/postscript" with extension "ai" is not allowed. The configuration lists ".ai" under image/* only, which none of its types (application/illustrator, application/postscript, application/vnd.adobe.illustrator) matches: list it under application/illustrator or application/*. Allowed types are image/* (.jpg, .ai)');
+
+        (new FileValidator('image/*(.jpg,.ai)'))->validateFile('logo.ai', 'application/postscript');
+    }
+
+    public function testExtensionWithAPreferredTypeIsNamedInTheRefusal(): void
+    {
+        $this->expectException(BadRequestHttpException::class);
+        $this->expectExceptionMessage('File type "application/x-indesign" with extension "indd" is not allowed. The configuration lists ".indd" under image/* only, which none of its types (application/x-indesign) matches: list it under application/x-indesign or application/*. Allowed types are image/* (.jpg, .indd)');
+
+        (new FileValidator('image/*(.jpg,.indd)'))->validateFile('file1.indd', 'application/x-indesign');
+    }
+
+    public function testExtensionUnknownToTheMimeDatabaseIsNamedInTheRefusal(): void
+    {
+        $this->expectException(BadRequestHttpException::class);
+        $this->expectExceptionMessage('File type "application/vnd.adobe.indesign-idml-package" with extension "idml" is not allowed. The configuration lists ".idml" under image/* only, which does not match the type of this file (application/vnd.adobe.indesign-idml-package). Allowed types are image/* (.jpg, .idml)');
+
+        (new FileValidator('image/*(.jpg,.idml)'))->validateFile('file1.idml', 'application/vnd.adobe.indesign-idml-package');
+    }
+
+    public function testRefusalOfAWellPlacedExtensionHasNoDiagnostic(): void
+    {
+        $this->expectException(BadRequestHttpException::class);
+        $this->expectExceptionMessage('File type "text/html" with extension "jpg" is not allowed. Allowed types are image/* (.jpg)');
+
+        (new FileValidator('image/*(.jpg)'))->validateFile('foo.jpg', 'text/html');
+    }
+
+    public function testExtensionAlsoListedUnderItsOwnTypeHasNoDiagnostic(): void
+    {
+        try {
+            (new FileValidator('image/*(.jpg,.ai),application/*(.ai)'))->validateFile('foo.ai', 'text/html');
+            $this->fail('The file should be refused');
+        } catch (BadRequestHttpException $e) {
+            $this->assertStringNotContainsString('The configuration lists', $e->getMessage());
+        }
+    }
+
+    public function testMisplacedExtensionIsLoggedOnce(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
+            ->method('warning')
+            ->with(
+                $this->stringContains('".ai" is listed under image/*, which matches none of its types (application/illustrator, application/postscript, application/vnd.adobe.illustrator)'),
+                $this->callback(static fn (array $context): bool => ['image/*'] === ($context['misplaced']['ai']['masks'] ?? null)),
+            );
+
+        $validator = new FileValidator('image/*(.jpg,.ai)', $logger);
+        $validator->validateFile('foo.jpg', 'image/jpeg');
+        $validator->validateFile('bar.jpg', 'image/jpeg');
+    }
+
+    public function testExtensionWithAPreferredTypeIsLogged(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
+            ->method('warning')
+            ->with(
+                $this->stringContains('".indd" is listed under image/*, which matches none of its types (application/x-indesign)'),
+                $this->callback(static fn (array $context): bool => ['image/*'] === ($context['misplaced']['indd']['masks'] ?? null)),
+            );
+
+        (new FileValidator('image/*(.jpg,.indd)', $logger))->validateFile('foo.jpg', 'image/jpeg');
+    }
+
+    #[DataProvider('getConfigurationsWithoutMisplacedExtension')]
+    public function testNoWarningWithoutMisplacedExtension(string $allowedTypes): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->never())->method('warning');
+
+        try {
+            (new FileValidator($allowedTypes, $logger))->validateFile('foo.jpg', 'image/jpeg');
+        } catch (BadRequestHttpException) {
+        }
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function getConfigurationsWithoutMisplacedExtension(): array
+    {
+        return [
+            'default test configuration' => [self::ALLOWED_TYPES],
+            'octet-stream lists any extension' => ['application/octet-stream(.ai)'],
+            'extension unknown to the MIME database' => ['image/*(.jpg,.prproj,.idml)'],
+            'type libmagic gives to some files of the family' => ['application/*(.epsf,.ogg)'],
+        ];
     }
 }

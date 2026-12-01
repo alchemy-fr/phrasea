@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import {useTranslation} from 'react-i18next';
 import {CodeIcon, TagIcon, WrenchIcon} from 'lucide-react';
-import {Alert, badgeVariants} from '@alchemy/next-ui/ui/misc';
+import {Alert, badgeVariants} from '@alchemy/ui/ui/misc';
 import {useAuth} from '@/lib/auth/AuthProvider';
 import {useConfig} from '@/lib/config/ConfigProvider';
 import {linkTarget, useEmbedded} from '@/lib/embedded';
 import {routes} from '@/lib/routes';
-import {cn} from '@alchemy/next-ui/utils/cn';
+import {cn} from '@alchemy/ui/utils/cn';
 import type {ToolId} from '@/lib/config/types';
 import {useServiceStatuses} from '@/features/status/useServiceStatuses';
 import {getServiceCards, getTools} from './services';
@@ -85,18 +85,23 @@ export function DashboardScreen() {
                 aria-label={t('services.title', 'Services')}
                 className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 embedded:gap-2"
             >
-                {cards.map(card => (
-                    <ServiceCardView
-                        key={card.id}
-                        card={card}
-                        target={target}
-                        status={
-                            card.statusOf
-                                ? statuses?.[card.statusOf]
-                                : undefined
-                        }
-                    />
-                ))}
+                {cards.map(card => {
+                    const state = card.statusOf
+                        ? statuses?.[card.statusOf]
+                        : undefined;
+
+                    return (
+                        <ServiceCardView
+                            key={card.id}
+                            card={card}
+                            target={target}
+                            status={state?.status}
+                            version={
+                                isAuthenticated ? state?.version : undefined
+                            }
+                        />
+                    );
+                })}
             </ul>
 
             {tools.length > 0 ? (

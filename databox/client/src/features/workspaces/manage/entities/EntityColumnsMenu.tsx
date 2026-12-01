@@ -4,7 +4,7 @@ import {type ReactNode, useCallback, useEffect, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {Columns3Icon} from 'lucide-react';
 import type {EntityList} from '@/types/api';
-import {Button} from '@alchemy/next-ui/ui/button';
+import {Button} from '@alchemy/ui/ui/button';
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -12,7 +12,7 @@ import {
     DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
-} from '@alchemy/next-ui/ui/menu';
+} from '@alchemy/ui/ui/menu';
 import {Flag} from '@/components/ui/flag';
 
 const TRANSLATIONS = 'translations.';

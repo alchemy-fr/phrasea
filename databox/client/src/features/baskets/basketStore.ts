@@ -15,12 +15,15 @@ type State = {
     current: Basket | undefined;
     loaded: boolean;
     loading: boolean;
+    /** A next page is being read: a (re)load may still start meanwhile */
+    loadingMore: boolean;
     /** Why the last load failed, cleared by the next one */
     error?: string;
     next?: string;
     includeArchived: boolean;
     query: string;
     load: (options?: {force?: boolean}) => Promise<void>;
+    /** Never rejects: a failure is kept in `error` */
     loadMore: () => Promise<void>;
     setQuery: (query: string) => void;
     setIncludeArchived: (value: boolean) => void;
@@ -34,11 +37,16 @@ type State = {
 
 const currentKey = 'dbx.basket.current';
 
+function errorMessage(e: unknown): string {
+    return e instanceof Error ? e.message : String(e);
+}
+
 export const useBasketStore = create<State>((set, get) => ({
     baskets: [],
     current: undefined,
     loaded: false,
     loading: false,
+    loadingMore: false,
     includeArchived: false,
     query: '',
 
@@ -69,19 +77,35 @@ export const useBasketStore = create<State>((set, get) => ({
             }));
         } catch (e: unknown) {
             // Called fire-and-forget from effects: the panel shows the failure
-            set({error: e instanceof Error ? e.message : String(e)});
+            set({error: errorMessage(e)});
         } finally {
             set({loading: false});
         }
     },
 
     loadMore: async () => {
-        const {next} = get();
-        if (!next) {
+        const {next, loading, loadingMore} = get();
+        if (!next || loading || loadingMore) {
             return;
         }
-        const page = await getBaskets({url: next});
-        set(s => ({baskets: [...s.baskets, ...page.items], next: page.next}));
+        set({loadingMore: true, error: undefined});
+        // A reload (new filter…) started meanwhile: the page belongs to the previous list
+        const reloaded = () => get().next !== next || get().loading;
+        try {
+            const page = await getBaskets({url: next});
+            if (!reloaded()) {
+                set(s => ({
+                    baskets: [...s.baskets, ...page.items],
+                    next: page.next,
+                }));
+            }
+        } catch (e: unknown) {
+            if (!reloaded()) {
+                set({error: errorMessage(e)});
+            }
+        } finally {
+            set({loadingMore: false});
+        }
     },
 
     setQuery: query => {

@@ -1,0 +1,347 @@
+/*
+ * The Tailwind wiring of the design system: the token mapping, the text
+ * scale, the base styles and a few utilities. The tokens themselves (the
+ * palettes) come from @alchemy/theme/styles/themes.css. To be imported
+ * by the global stylesheet of the client, after `tailwindcss`.
+ */
+@source '../src';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-media-bg: var(--media-bg);
+    --color-selection: var(--selection);
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+    --font-sans:
+        ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+        'Helvetica Neue', Arial, sans-serif;
+    --font-mono:
+        ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+        'Liberation Mono', monospace;
+    /*
+     * The text scale follows the base size of the theme (`--font-size`, the
+     * size of `text-sm`) instead of the root rem. Tailwind's own sizes are
+     * fixed rem values: without this, changing the base size of a theme
+     * would only move the few elements that inherit the size of the body —
+     * everything carrying a `text-…` class, that is the whole interface,
+     * would stay put. The ratios are those of the default scale relative to
+     * `text-sm`; the line heights are unitless and follow on their own.
+     */
+    --text-xs: calc(var(--font-size) * 0.857);
+    --text-sm: calc(var(--font-size) * 1);
+    --text-base: calc(var(--font-size) * 1.143);
+    --text-lg: calc(var(--font-size) * 1.286);
+    --text-xl: calc(var(--font-size) * 1.429);
+    --text-2xl: calc(var(--font-size) * 1.714);
+    --text-3xl: calc(var(--font-size) * 2.143);
+    --text-4xl: calc(var(--font-size) * 2.571);
+    --text-5xl: calc(var(--font-size) * 3.429);
+}
+
+@theme {
+    --animate-indeterminate: indeterminate 1.2s ease-in-out infinite;
+
+    /* Indeterminate `Progress` bar: the indicator (a third of the track) sweeps across it */
+    @keyframes indeterminate {
+        0% {
+            transform: translateX(-100%);
+        }
+        100% {
+            transform: translateX(300%);
+        }
+    }
+
+    /*
+     * Animations of the Phrasea loader (src/ui/phrasea-loader.tsx). They run
+     * inside its SVG: lengths are user units of the 443.4 × 512 logo. Each
+     * facet staggers them with its own `animation-delay`, and gives the
+     * direction it is pushed in through `--phrasea-x` / `--phrasea-y`.
+     */
+    --animate-phrasea-ring: phrasea-ring 1.2s linear infinite;
+    --animate-phrasea-breathe: phrasea-breathe 1.1s ease-in-out infinite
+        alternate;
+    --animate-phrasea-build: phrasea-build 2.6s cubic-bezier(0.5, 0, 0.2, 1)
+        infinite backwards;
+    --animate-phrasea-burst: phrasea-burst 1.7s cubic-bezier(0.6, 0, 0.3, 1)
+        infinite;
+    --animate-phrasea-turn: phrasea-turn 2.7s cubic-bezier(0.7, 0, 0.25, 1)
+        infinite;
+    --animate-phrasea-pistons: phrasea-pistons 1.8s cubic-bezier(0.4, 0, 0.2, 1)
+        infinite;
+    --animate-phrasea-draw-edge: phrasea-draw-edge 2.8s ease-in-out infinite
+        backwards;
+    --animate-phrasea-draw-facet: phrasea-draw-facet 2.8s ease-in-out infinite
+        backwards;
+    --animate-phrasea-sheen: phrasea-sheen 1.9s ease-in-out infinite;
+    --animate-phrasea-bounce: phrasea-bounce 0.5s cubic-bezier(0.2, 0.6, 0.4, 1)
+        infinite alternate;
+    --animate-phrasea-shadow: phrasea-shadow 0.5s cubic-bezier(0.2, 0.6, 0.4, 1)
+        infinite alternate;
+    --animate-phrasea-orbit: phrasea-orbit 1.5s linear infinite;
+
+    /* Ring: a facet lights up then fades while the light moves on to the next one */
+    @keyframes phrasea-ring {
+        from {
+            opacity: 1;
+        }
+        to {
+            opacity: 0.18;
+        }
+    }
+
+    /* Breathe: the whole cube swells and brightens */
+    @keyframes phrasea-breathe {
+        from {
+            opacity: 0.5;
+            transform: scale(0.76);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    /* Build: a facet grows out of the center, holds, then shrinks back */
+    @keyframes phrasea-build {
+        0%,
+        6% {
+            opacity: 0;
+            transform: scale(0);
+        }
+        26%,
+        62% {
+            opacity: 1;
+            transform: scale(1);
+        }
+        82%,
+        100% {
+            opacity: 0;
+            transform: scale(0);
+        }
+    }
+
+    /* Burst: the six facets fly apart, pause, and come back together */
+    @keyframes phrasea-burst {
+        0%,
+        15%,
+        100% {
+            transform: translate(0, 0);
+        }
+        55%,
+        65% {
+            transform: translate(var(--phrasea-x), var(--phrasea-y));
+        }
+    }
+
+    /*
+     * Turn: thirds of a turn, the timing function easing each of them. The
+     * cube looks the same after 120°, only the colors change faces.
+     */
+    @keyframes phrasea-turn {
+        0% {
+            transform: rotate(0deg);
+        }
+        33.333% {
+            transform: rotate(120deg);
+        }
+        66.666% {
+            transform: rotate(240deg);
+        }
+        100% {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* Pistons: a face of the cube slides out and back during its third of the cycle */
+    @keyframes phrasea-pistons {
+        0%,
+        34%,
+        100% {
+            transform: translate(0, 0);
+        }
+        17% {
+            transform: translate(var(--phrasea-x), var(--phrasea-y));
+        }
+    }
+
+    /* Draw: a side of the outline (path length 1) is traced, then fades as the facets fill in */
+    @keyframes phrasea-draw-edge {
+        0% {
+            opacity: 0;
+            stroke-dashoffset: 1;
+        }
+        2% {
+            opacity: 1;
+            stroke-dashoffset: 1;
+        }
+        12%,
+        45% {
+            opacity: 1;
+            stroke-dashoffset: 0;
+        }
+        60%,
+        100% {
+            opacity: 0;
+            stroke-dashoffset: 0;
+        }
+    }
+
+    @keyframes phrasea-draw-facet {
+        0%,
+        28% {
+            opacity: 0;
+        }
+        48%,
+        80% {
+            opacity: 1;
+        }
+        94%,
+        100% {
+            opacity: 0;
+        }
+    }
+
+    /* Sheen: a band of light crosses the still logo, then waits off to the right */
+    @keyframes phrasea-sheen {
+        0% {
+            transform: translateX(-180px);
+        }
+        65%,
+        100% {
+            transform: translateX(900px);
+        }
+    }
+
+    /* Bounce: squashed on the ground, stretched in the air; `alternate` plays the fall */
+    @keyframes phrasea-bounce {
+        from {
+            transform: translateY(0) scale(1.1, 0.88);
+        }
+        to {
+            transform: translateY(-58px) scale(0.97, 1.03);
+        }
+    }
+
+    @keyframes phrasea-shadow {
+        from {
+            opacity: 0.2;
+            transform: scale(1);
+        }
+        to {
+            opacity: 0.08;
+            transform: scale(0.6);
+        }
+    }
+
+    /* Orbit: the dash (2 of the 6 units of the ring) runs one lap */
+    @keyframes phrasea-orbit {
+        to {
+            stroke-dashoffset: -6;
+        }
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+    html,
+    body {
+        height: 100%;
+    }
+    body {
+        @apply bg-background text-foreground antialiased;
+        font-family: var(--font-sans);
+        font-size: var(--font-size, 14px);
+        letter-spacing: var(--tracking, normal);
+        line-height: 1.45;
+    }
+    /* Tailwind v4's Preflight leaves buttons with the default cursor */
+    button:not(:disabled),
+    [role='button']:not([aria-disabled='true']) {
+        cursor: pointer;
+    }
+    ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+        @apply rounded-full bg-foreground/20;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        @apply bg-foreground/35;
+    }
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    /* The negative margin offsets the padding: a highlight within a word adds no space to it */
+    mark,
+    .hl {
+        @apply -mx-0.5 rounded-sm bg-warning/40 px-0.5 text-inherit;
+    }
+}
+
+@utility scrollbar-thin {
+    scrollbar-width: thin;
+}
+
+@utility no-scrollbar {
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+@utility checkerboard {
+    background-color: var(--media-bg);
+    background-image:
+        linear-gradient(45deg, oklch(0.5 0 0 / 0.12) 25%, transparent 25%),
+        linear-gradient(-45deg, oklch(0.5 0 0 / 0.12) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, oklch(0.5 0 0 / 0.12) 75%),
+        linear-gradient(-45deg, transparent 75%, oklch(0.5 0 0 / 0.12) 75%);
+    background-size: 20px 20px;
+    background-position:
+        0 0,
+        0 10px,
+        10px -10px,
+        -10px 0;
+}
+
+/*
+ * Stacked dialogs (a confirmation opened above a form) render one overlay
+ * each, and their opacities add up to an almost black screen. Radix portals
+ * every overlay into <body>, in mount order: only keep the topmost one
+ * painted. Unlayered on purpose — it has to win over the utility layer.
+ */
+[data-slot='dialog-overlay']:has(~ [data-slot='dialog-overlay']) {
+    background: transparent;
+    backdrop-filter: none;
+}

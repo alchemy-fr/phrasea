@@ -1,3 +1,7 @@
+---
+title: 'Fixtures'
+---
+
 # Databox fixtures
 
 `bin/dev/reset-db-fixtures.sh` empties the databases and loads the dev fixtures of databox.
@@ -15,6 +19,18 @@ The embeddings and the faces need the `similarity-embedder` and `face-recognitio
 rest of the ingest. In dev, the Messenger transports are synchronous: the whole workflow of
 each asset runs inline, downloads and rendition-factory included, so the ingest takes a while.
 
+The scripts set `FIXTURES_ANALYSIS_CACHE=1` on the ingest command alone: the responses of
+`similarity-embedder` and `face-recognition` are then cached in
+`databox/api/var/fixtures/analysis/{similarity,faces}/`, keyed by the SHA-256 of the image
+actually sent, so that a replay does not analyze the same images again (the matching of the
+faces, the persons and the embeddings are still created from these responses). php-fpm, the
+consumers and the uploads always call the services. Delete this directory after a change of
+model or service:
+
+```bash
+rm -rf databox/api/var/fixtures/analysis
+```
+
 | File                       | Content                                                        |
 | -------------------------- | -------------------------------------------------------------- |
 | `Common.yaml`              | the global Expose integration (`phrasea.expose`, no workspace) |
@@ -24,7 +40,7 @@ each asset runs inline, downloads and rendition-factory included, so the ingest 
 | `HollowtoneRecording.yaml` | **Hollowtone Recording**, a recording studio                   |
 
 ```bash
-FIXTURES_GENERATE_IMAGES=true bin/dev/reset-db-fixtures.sh  # fast: plain coloured images
+FIXTURES_GENERATE_IMAGES=true bin/dev/reset-db-fixtures.sh  # fast: plain colored images
 bin/dev/reset-db-fixtures.sh                                # real images (network required)
 ```
 
@@ -52,13 +68,16 @@ All the audio and the video of the fixtures are in Hollowtone Recording: the oth
 hold images and PDF documents only.
 
 The four workspaces are created through `App\Fixture\WorkspaceFactory`, like a workspace
-created from the API: the "Public" attribute and rendition policies, the `main`, `preview`,
-`thumbnail` and `animatedThumbnail` renditions, the "Name" attribute and the base
-integrations come from `WorkspaceCreator`, and the fixtures get them back with the getters
-of the factory.
+created from the admin: the "Public" attribute and rendition policies, the `Source`, `Main`,
+`Preview`, `Thumbnail`, `AnimatedThumbnail` and `StoryContactSheet` renditions (see
+[the default renditions](./Renditions.mdx#default-renditions-of-a-new-workspace)), the "Name"
+attribute and the base integrations come from `WorkspaceCreator`, and the fixtures get them back
+with the getters of the factory.
 
 Each workspace also has a restricted attribute policy and a restricted rendition policy
-(with a rendition definition), granted to some personas only.
+(with a rendition definition), granted to some personas only. That restricted rendition
+(`Print hi-res`, `E-commerce zoom`, `Archival master`, `Master`) picks the source file without
+parent: it is the file of the asset as is, not the web version of `Main`.
 
 ### Northbeam Press
 
@@ -76,17 +95,17 @@ News agency: editorial flow, geolocated, under embargo, multilingual.
   taken, Published at, Desk and Usage rights (entity lists), Embargo until, Word count, File
   size, Breaking, Watermark, Blurhash, People (faces). **Newsroom only** policy: Editor notes.
 - **Rendition policy** `Print` (restricted): `Print hi-res`.
-- **Tags**: the "Tags" entity list (colours, translated in fr) and its multiple "Tags"
+- **Tags**: the "Tags" entity list (colors, translated in fr) and its multiple "Tags"
   attribute (facet): Breaking, Exclusive, Embargo, Online, Offline.
 - **Integrations**: ToastUI photo editor, Blurhash, watermark (Watermark attribute on the
   thumbnail), visual similarity, face recognition (into People).
 
-| Persona | Role             | Rights                                                                   |
-| ------- | ---------------- | ------------------------------------------------------------------------ |
-| alice   | editor-in-chief  | edit and operate the whole workspace; Newsroom only; Print               |
-| bob     | photographer     | create and edit in `Desks`; reads Newsroom only; Print                   |
-| carol   | freelancer       | `Sports` only (plus `Wire Feed`, public in the workspace)                |
-| dave    | archivist        | view and edit `Archives`; Print                                          |
+| Persona | Role            | Rights                                                     |
+| ------- | --------------- | ---------------------------------------------------------- |
+| alice   | editor-in-chief | edit and operate the whole workspace; Newsroom only; Print |
+| bob     | photographer    | create and edit in `Desks`; reads Newsroom only; Print     |
+| carol   | freelancer      | `Sports` only (plus `Wire Feed`, public in the workspace)  |
+| dave    | archivist       | view and edit `Archives`; Print                            |
 
 - Attribute filter rule: carol does not see the assets tagged `Embargo`
   (`tags IS NOT "<Embargo entity ID>"`).
@@ -95,7 +114,7 @@ News agency: editorial flow, geolocated, under embargo, multilingual.
 
 ### Linden & Rowe
 
-Ready-to-wear brand, PIM-like catalogue: seasons, products, confidential prices, public
+Ready-to-wear brand, PIM-like catalog: seasons, products, confidential prices, public
 press kit.
 
 - **Collections**: `Seasons` > `SS26` (`Womenswear` > `Dresses`, `Knitwear`; `Menswear` >
@@ -109,18 +128,18 @@ press kit.
   release signed, Photographer, Marketing copy (HTML, translatable), Models (faces).
   **Commercial** policy: Retail price, Wholesale price.
 - **Rendition policy** `Studio` (restricted): `E-commerce zoom`.
-- **Tags**: the "Tags" entity list (colours, translated in fr and it) and its multiple
+- **Tags**: the "Tags" entity list (colors, translated in fr and it) and its multiple
   "Tags" attribute (facet): New in, Bestseller, Sale, Sustainable, Do not publish (the FW26
   packshots and campaign photos).
 - **Integrations**: ToastUI photo editor, Blurhash, visual similarity, face recognition (into
   Models), remove.bg (disabled), webhook to the PIM (disabled).
 
-| Persona | Role             | Rights                                                                   |
-| ------- | ---------------- | ------------------------------------------------------------------------ |
-| alice   | marketing        | view and edit `Campaigns`, `Lookbooks` and `Press Kit`; Commercial       |
-| bob     | photo studio     | create and edit in `Seasons`; Studio (view and edit)                     |
-| carol   | wholesale partner| `SS26` and `Press Kit` (plus `SS26 – Coastline` and `Lookbooks`, public in the workspace); Commercial; Studio |
-| dave    | e-commerce       | view the whole workspace; Commercial; Studio                             |
+| Persona | Role              | Rights                                                                                                        |
+| ------- | ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| alice   | marketing         | view and edit `Campaigns`, `Lookbooks` and `Press Kit`; Commercial                                            |
+| bob     | photo studio      | create and edit in `Seasons`; Studio (view and edit)                                                          |
+| carol   | wholesale partner | `SS26` and `Press Kit` (plus `SS26 – Coastline` and `Lookbooks`, public in the workspace); Commercial; Studio |
+| dave    | e-commerce        | view the whole workspace; Commercial; Studio                                                                  |
 
 - Attribute filter rule: carol does not see the assets tagged `Do not publish`.
 - Asset policy "Press kit": for carol, the assets of `Press Kit` hide their prices and their
@@ -140,25 +159,25 @@ collections owned by alice and bob, assets at every level of the tree.
 - **Assets**: specimens (scientific and common names of real species), field notebooks and
   accession records (PDF), 6 "Specimen record" stories (front, back and label views).
 - **Attributes**: Common name (title, translatable), Scientific name, Inventory number,
-  Family, Conservation status (IUCN, with colours) and Licence (entity lists),
+  Family, Conservation status (IUCN, with colors) and Licence (entity lists),
   Collected on, Collector, Collection site, City, Country, Accession date, Keywords, On
   display, Credit line, People (faces). **Curatorial** policy: Condition report, Insurance
   value.
 - **Rendition policy** `Archive` (restricted): `Archival master`.
 - **Terms**: the workspace attaches its terms ("Fernhollow image licence terms", en/fr) to
   the exports.
-- **Tags**: the "Tags" entity list (colours, translated in fr) and its multiple "Tags"
+- **Tags**: the "Tags" entity list (colors, translated in fr) and its multiple "Tags"
   attribute (facet): On display, In storage, On loan, Needs digitisation, Fragile.
 - **Integrations**: Blurhash, watermark (Credit line on the preview), visual similarity, face
   recognition (into People), AWS Rekognition (disabled, labels into Keywords, dummy AWS
   secrets).
 
-| Persona | Role       | Rights                                                                   |
-| ------- | ---------- | ------------------------------------------------------------------------ |
-| alice   | curator    | view, edit and delete in `Departments`; Curatorial (edit); Archive       |
-| bob     | researcher | view `Departments` (nothing on `Conservation Lab`)                       |
+| Persona | Role       | Rights                                                                                                       |
+| ------- | ---------- | ------------------------------------------------------------------------------------------------------------ |
+| alice   | curator    | view, edit and delete in `Departments`; Curatorial (edit); Archive                                           |
+| bob     | researcher | view `Departments` (nothing on `Conservation Lab`)                                                           |
 | carol   | visitor    | `Open Collection` (plus `Lepidoptera`, `Ornithology`, `Minerals` and `Exhibitions`, visible to every member) |
-| dave    | registrar  | view and edit `Outgoing Loans`; Curatorial; Archive                      |
+| dave    | registrar  | view and edit `Outgoing Loans`; Curatorial; Archive                                                          |
 
 - Attribute filter rule: bob and carol do not see the critically endangered species
   (Conservation status = CR).
@@ -191,17 +210,17 @@ fixtures.
   album, 2 labels for the albums, an advertising agency and a radio for the voice-overs),
   People (faces).
 - **Rendition policy** `Masters` (restricted): `Master` (Pick source).
-- **Tags**: the "Tags" entity list (colours, translated in fr) and its multiple "Tags"
+- **Tags**: the "Tags" entity list (colors, translated in fr) and its multiple "Tags"
   attribute (facet): Rough mix, Final mix, Mastered, Approved by client, Do not distribute.
 - **Integrations**: Blurhash, visual similarity, face recognition (into People), AWS
   Transcribe (disabled, transcript into WebVTT transcript, dummy AWS secrets).
 
-| Persona | Role           | Rights                                                                   |
-| ------- | -------------- | ------------------------------------------------------------------------ |
-| alice   | studio manager | edit and operate the whole workspace; Label (edit); Masters              |
-| bob     | sound engineer | create and edit in `Sessions`; reads Label; Masters                      |
+| Persona | Role           | Rights                                                                                |
+| ------- | -------------- | ------------------------------------------------------------------------------------- |
+| alice   | studio manager | edit and operate the whole workspace; Label (edit); Masters                           |
+| bob     | sound engineer | create and edit in `Sessions`; reads Label; Masters                                   |
 | carol   | client (label) | `Client work` and `Albums` (plus `Music videos` and `Press`, visible to every member) |
-| dave    | archivist      | view and edit `Vault`                                                    |
+| dave    | archivist      | view and edit `Vault`                                                                 |
 
 - Attribute filter rule: carol does not see the assets tagged `Do not distribute`.
 - Asset policy "Unreleased masking": for carol and dave, the assets of `Albums` hide their
@@ -224,7 +243,7 @@ fixtures.
 - The workspaces require the file analysis: two sources with the same content in a workspace
   are duplicates, and the ingest quarantines them (no renditions). Two locks below 210 give two
   different images (variant `lock % 42`, ratio `lock % 5`); with `FIXTURES_GENERATE_IMAGES`,
-  the plain image takes a colour derived from the lock for the same reason.
+  the plain image takes a color derived from the lock for the same reason.
 - An asset has no name property: its title is the attribute with the highest `namePriority`
   (Headline, Product name, Common name, Title), or the "Name" attribute of `WorkspaceFactory`.
 - The business values come from `App\Fixture\Faker\ThematicFaker`, which keeps the values
@@ -239,7 +258,7 @@ fixtures.
   to its sub-collections), and an asset of privacy 2 or more is visible to every member of
   the workspace: to hide a branch from the members, keep its ancestors at privacy 0, 1 or 3
   (a private collection lists its name, not its assets) and its assets at privacy 0 or 1.
-- An entity list has emojis or colours, never both (`withEmojis` or `withColors`).
+- An entity list has emojis or colors, never both (`withEmojis` or `withColors`).
 - The permissions (`AccessControlEntry`) use the masks of `alchemy/acl-bundle`
   (`PermissionInterface`); `objectType` is a string (`workspace`, `collection`,
   `attribute_policy`, `rendition_policy`).
@@ -266,14 +285,13 @@ To add a theme:
 1. Prepare 42 landscape and 42 portrait JPEG images (2000px on the long side, quality 65),
    named `1.jpg` to `42.jpg`.
 2. Upload them, readable anonymously:
-   ```bash
-   aws s3 sync ./landscape s3://alchemy-phrasea-fixtures/fixtures/images/<theme>/landscape/
-   aws s3 sync ./portrait s3://alchemy-phrasea-fixtures/fixtures/images/<theme>/portrait/
-   ```
+    ```bash
+    aws s3 sync ./landscape s3://alchemy-phrasea-fixtures/fixtures/images/<theme>/landscape/
+    aws s3 sync ./portrait s3://alchemy-phrasea-fixtures/fixtures/images/<theme>/portrait/
+    ```
 3. Use the theme in a fixture: `'<imageUrlRandomRatio(@w_x->id, <current()>, 1000, "<theme>")>'`.
 
-`nature` is the fallback theme: an image that the requested theme does not have (HTTP 403 or
-404) is replaced by the same variant of `nature`, with a warning in the logs, so that the
+`nature` is the fallback theme: an image that the requested theme does not have (HTTP 403 or 404) is replaced by the same variant of `nature`, with a warning in the logs, so that the
 fixtures always load while a theme is incomplete.
 
 The lock of an asset always gives the same variant (`lock % 42 + 1`) and the same orientation
@@ -296,21 +314,21 @@ where `<n>` is the number of the asset in its range (`<current()>`). A file miss
 (HTTP 403 or 404) is replaced by a generic media, with a warning in the logs; without `set`,
 `randomMedia()` only picks generic media.
 
-| Set                                      | Type | Files | Content                                                   |
-| ---------------------------------------- | ---- | ----- | --------------------------------------------------------- |
-| `northbeam-press/press-release`          | pdf  | 1-10  | press releases (titles of `ThematicFaker`)                |
-| `linden-rowe/spec-sheet`                 | pdf  | 1-6   | technical specifications (tech packs) of SS26 styles      |
-| `linden-rowe/lookbook`                   | pdf  | 1-4   | lookbooks (1-2 internal, 3-4 press kit, en and fr)        |
-| `fernhollow-museum/accession-record`     | pdf  | 1-8   | accession records of specimens                            |
-| `fernhollow-museum/field-notebook`       | pdf  | 1-7   | handwritten geology field notebooks                       |
-| `hollowtone-recording/track`             | mp3  | 1-16  | music, 4 tracks per album: rock, jazz, electronic, folk   |
+| Set                                      | Type | Files | Content                                                                   |
+| ---------------------------------------- | ---- | ----- | ------------------------------------------------------------------------- |
+| `northbeam-press/press-release`          | pdf  | 1-10  | press releases (titles of `ThematicFaker`)                                |
+| `linden-rowe/spec-sheet`                 | pdf  | 1-6   | technical specifications (tech packs) of SS26 styles                      |
+| `linden-rowe/lookbook`                   | pdf  | 1-4   | lookbooks (1-2 internal, 3-4 press kit, en and fr)                        |
+| `fernhollow-museum/accession-record`     | pdf  | 1-8   | accession records of specimens                                            |
+| `fernhollow-museum/field-notebook`       | pdf  | 1-7   | handwritten geology field notebooks                                       |
+| `hollowtone-recording/track`             | mp3  | 1-16  | music, 4 tracks per album: rock, jazz, electronic, folk                   |
 | `hollowtone-recording/take`              | mp3  | 1-8   | isolated takes: vocals, guitar, drums, piano, bass, strings, brass, synth |
-| `hollowtone-recording/voice-over`        | mp3  | 1-6   | voice-overs and jingles (synthetic speech, en and fr)     |
-| `hollowtone-recording/music-video`       | mp4  | 1-6   | music videos and filmed concerts                          |
-| `hollowtone-recording/session-footage`   | mp4  | 1-8   | musicians recording in a studio                           |
-| `hollowtone-recording/behind-the-scenes` | mp4  | 1-4   | mixing console, control room, session preparation         |
+| `hollowtone-recording/voice-over`        | mp3  | 1-6   | voice-overs and jingles (synthetic speech, en and fr)                     |
+| `hollowtone-recording/music-video`       | mp4  | 1-6   | music videos and filmed concerts                                          |
+| `hollowtone-recording/session-footage`   | mp4  | 1-8   | musicians recording in a studio                                           |
+| `hollowtone-recording/behind-the-scenes` | mp4  | 1-4   | mixing console, control room, session preparation                         |
 
-Each theme and set directory holds a `CREDITS.csv` (source, author and licence of every file):
+Each theme and set directory holds a `CREDITS.csv` (source, author and license of every file):
 the photos are CC0 or public domain, the videos are public domain or CC (BY, BY-SA), the PDFs
-and the MP3s are generated (fictional content, speech synthesised with Piper voices under
-CC0, CC-BY or public domain licences).
+and the MP3s are generated (fictional content, speech synthesized with Piper voices under
+CC0, CC-BY or public domain licenses).

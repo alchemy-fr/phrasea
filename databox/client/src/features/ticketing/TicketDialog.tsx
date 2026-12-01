@@ -20,21 +20,22 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-} from '@alchemy/next-ui/ui/dialog';
-import {Button} from '@alchemy/next-ui/ui/button';
-import {FormRow, Input, Textarea} from '@alchemy/next-ui/ui/input';
-import {SimpleSelect} from '@alchemy/next-ui/ui/select';
+} from '@alchemy/ui/ui/dialog';
+import {Button} from '@alchemy/ui/ui/button';
+import {FormRow, Input, Textarea} from '@alchemy/ui/ui/input';
+import {SimpleSelect} from '@alchemy/ui/ui/select';
 import {
     Accordion,
     AccordionContent,
     AccordionItem,
     AccordionTrigger,
-} from '@alchemy/next-ui/ui/misc';
+} from '@alchemy/ui/ui/misc';
 import {useAuth} from '@/lib/auth/AuthProvider';
 import {
     askDiscardChanges,
     useUnsavedChangesPrompt,
-} from '@alchemy/next-ui/navigation/unsavedChanges';
+} from '@alchemy/ui/navigation/unsavedChanges';
+import {useShortcutLabels} from '@alchemy/ui/hooks/useShortcutLabels';
 import {createTicket} from './api';
 import {
     captureScreenshot,
@@ -63,6 +64,7 @@ type Props = {
 
 export function TicketDialog({open, onOpenChange, page}: Props) {
     const {t} = useTranslation();
+    const {shortcut} = useShortcutLabels();
     const {user} = useAuth();
     const [kind, setKind] = useState<TicketKind>('bug');
     const [summary, setSummary] = useState('');
@@ -275,11 +277,13 @@ export function TicketDialog({open, onOpenChange, page}: Props) {
                                 : canCapture
                                   ? t(
                                         'ticketing.screenshot_help',
-                                        'Optional: capture this page, or paste an image (Ctrl+V).'
+                                        'Optional: capture this page, or paste an image ({{shortcut}}).',
+                                        {shortcut: shortcut('V')}
                                     )
                                   : t(
                                         'ticketing.screenshot_paste_help',
-                                        'Optional: paste an image (Ctrl+V).'
+                                        'Optional: paste an image ({{shortcut}}).',
+                                        {shortcut: shortcut('V')}
                                     )
                         }
                     >

@@ -15,6 +15,7 @@ type Matomo = {
     siteId: string;
     mediaPluginEnabled: boolean;
     disableCookies: boolean;
+    cookieConsent: boolean;
 };
 const config = vi.hoisted(() => ({
     analytics: {} as {matomo?: Matomo},
@@ -33,10 +34,14 @@ vi.mock('@/lib/auth/AuthProvider', () => ({
 
 const matomo = vi.hoisted(() => ({
     initMatomo: vi.fn(),
+    isCookieConsentRequired: vi.fn(() => false),
     setUserId: vi.fn(),
     trackPageView: vi.fn(),
 }));
-vi.mock('@alchemy/next-core/analytics/matomo', () => matomo);
+vi.mock('@alchemy/core/analytics/matomo', () => matomo);
+vi.mock('@alchemy/core/analytics/CookieConsentBanner', () => ({
+    CookieConsentBanner: () => null,
+}));
 
 const {MatomoTracker, getTrackedPath} = await import('./MatomoTracker');
 
@@ -70,6 +75,7 @@ beforeEach(() => {
             siteId: '3',
             mediaPluginEnabled: false,
             disableCookies: false,
+            cookieConsent: true,
         },
     };
     document.title = 'Databox';

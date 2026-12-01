@@ -1,5 +1,6 @@
-import type {ClientThemeMeta} from '@alchemy/next-theme/customTheme';
-import type {SentryClientConfig} from '@alchemy/next-core/monitoring/config';
+import type {ClientThemeMeta} from '@alchemy/theme/customTheme';
+import type {AnalyticsConfig} from '@alchemy/core/analytics/config';
+import type {SentryClientConfig} from '@alchemy/core/monitoring/config';
 
 /**
  * Runtime configuration of the client. It is resolved on the server at request
@@ -7,16 +8,6 @@ import type {SentryClientConfig} from '@alchemy/next-core/monitoring/config';
  * client tree through the ConfigProvider, so the same Docker image can be
  * deployed against any stack.
  */
-export type AnalyticsConfig = {
-    matomo?: {
-        baseUrl: string;
-        siteId: string;
-        mediaPluginEnabled: boolean;
-        /** `MATOMO_DISABLE_COOKIES`: tracks visitors without any cookie */
-        disableCookies: boolean;
-    };
-};
-
 export type AppConfig = {
     appId: string;
     clientUrl: string;

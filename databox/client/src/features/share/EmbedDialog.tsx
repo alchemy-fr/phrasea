@@ -4,12 +4,12 @@ import {useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {RotateCcwIcon} from 'lucide-react';
 import type {Asset, Share} from '@/types/api';
-import type {ModalProps} from '@alchemy/next-ui/modals/ModalProvider';
-import {FormDialog} from '@alchemy/next-ui/modals/FormDialog';
-import {Button} from '@alchemy/next-ui/ui/button';
-import {Textarea} from '@alchemy/next-ui/ui/input';
+import type {ModalProps} from '@alchemy/ui/modals/ModalProvider';
+import {FormDialog} from '@alchemy/ui/modals/FormDialog';
+import {Button} from '@alchemy/ui/ui/button';
+import {Textarea} from '@alchemy/ui/ui/input';
 import {CopyButton} from '@/components/ui/copy-button';
-import {FileKind, getFileKind} from '@alchemy/next-ui/utils/mime';
+import {FileKind, getFileKind} from '@alchemy/ui/utils/mime';
 import {getShareUrl} from './ShareDialog';
 
 export function EmbedDialog({
@@ -21,8 +21,11 @@ export function EmbedDialog({
     const {t} = useTranslation();
     const defaultCode = useMemo(() => {
         const pageUrl = getShareUrl(share);
-        // A single image is embedded as such, anything else as the share page
-        const asset = assets.length === 1 ? assets[0] : undefined;
+        // A single image is embedded as such, anything else as the share page.
+        // A link protected by a password has no durable file URL: its page,
+        // which asks the password, is embedded.
+        const asset =
+            assets.length === 1 && !share.hasPassword ? assets[0] : undefined;
         const preview = share.alternateUrls?.find(
             a =>
                 a.type?.startsWith('image/') &&

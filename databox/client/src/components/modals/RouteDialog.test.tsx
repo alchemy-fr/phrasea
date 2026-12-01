@@ -2,22 +2,23 @@ import React from 'react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {act, render, screen} from '@testing-library/react';
 import {RouteDialog, RouteHistoryProvider, useCloseRoute} from './RouteDialog';
-import {modalExitDuration} from '@alchemy/next-ui/modals/ModalProvider';
+import {modalExitDuration} from '@alchemy/ui/modals/ModalProvider';
 import {
     useUnsavedChangesPrompt,
     useUnsavedChangesStore,
-} from '@alchemy/next-ui/navigation/unsavedChanges';
+} from '@alchemy/ui/navigation/unsavedChanges';
 
 const nav = vi.hoisted(() => ({
     pathname: '/assets',
     search: '',
     push: vi.fn(),
+    prefetch: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
     usePathname: () => nav.pathname,
     useSearchParams: () => new URLSearchParams(nav.search),
-    useRouter: () => ({push: nav.push}),
+    useRouter: () => ({push: nav.push, prefetch: nav.prefetch}),
 }));
 
 function Closer({
@@ -237,6 +238,36 @@ describe('RouteDialog', () => {
                 '/assets?query=cats',
                 {scroll: false}
             );
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('only shows on its own URLs when it stays mounted in the page', () => {
+        vi.useFakeTimers();
+        try {
+            // Loaded directly, the dialog is the page: a screen of the
+            // `@modal` slot opens over it without unmounting it
+            const page = () => (
+                <RouteHistoryProvider>
+                    <RouteDialog routeKey="/workflows">run</RouteDialog>
+                </RouteHistoryProvider>
+            );
+            nav.pathname = '/workflows/w1';
+            const {rerender} = render(page());
+            const go = (url: string) => {
+                nav.pathname = url;
+                act(() => rerender(page()));
+                act(() => vi.advanceTimersByTime(modalExitDuration));
+            };
+            expect(screen.getByRole('dialog')).toBeTruthy();
+
+            go('/assets/a/_');
+            expect(screen.queryByRole('dialog')).toBeNull();
+
+            go('/workflows/w1/jobs/j');
+            expect(screen.getByRole('dialog')).toBeTruthy();
+            expect(nav.push).not.toHaveBeenCalled();
         } finally {
             vi.useRealTimers();
         }
