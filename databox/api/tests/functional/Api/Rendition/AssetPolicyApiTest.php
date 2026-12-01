@@ -10,6 +10,7 @@ use App\Entity\Core\AssetPolicy\AssetPolicyUser;
 use App\Entity\Core\Workspace;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Tests\Functional\AbstractDataboxTestCase;
+use Ramsey\Uuid\Uuid;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
@@ -315,6 +316,88 @@ final class AssetPolicyApiTest extends AbstractDataboxTestCase
 
         $this->assertNotContains($preview->getId(), $this->memberIds($list(self::EDITOR, 'assetId='.$asset->getId())));
         $this->assertContains($preview->getId(), $this->memberIds($list(self::EDITOR, 'workspaceId='.$ws->getId())));
+    }
+
+    public function testAssetIdsLeaveOutTheDefinitionsHiddenOnEveryAssetOfTheirWorkspace(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        [$wsB, $defaultsB] = $this->createWorkspaceWithDefaults('ws-b', self::EDITOR);
+        $this->addUserOnWorkspace(self::READER, $ws->getId());
+        $this->addUserOnWorkspace(self::READER, $wsB->getId());
+        $main = $defaults->renditionDefinitions['main'];
+        $preview = $defaults->renditionDefinitions['preview'];
+        $previewB = $defaultsB->renditionDefinitions['preview'];
+
+        $restricted = $this->createCollection(['workspace' => $ws, 'ownerId' => self::EDITOR, 'public' => true]);
+        $inRestricted = $this->createAsset(['workspace' => $ws, 'ownerId' => self::EDITOR, 'collectionId' => $restricted->getId(), 'public' => true]);
+        $elsewhere = $this->createAsset(['workspace' => $ws, 'ownerId' => self::EDITOR, 'public' => true]);
+        $assetB = $this->createAsset(['workspace' => $wsB, 'ownerId' => self::EDITOR, 'public' => true]);
+        $this->createAssetPolicy($ws, 'Hide the preview of the restricted collection', [self::READER], [['action' => 'hide_rendition', 'definitionId' => $preview->getId()]], [
+            'conditions' => [['field' => 'collection', 'operator' => '=', 'value' => $restricted->getId()]],
+        ]);
+        $this->createAssetPolicy($ws, 'Hide main', [self::READER], [['action' => 'hide_rendition', 'definitionId' => $main->getId()]]);
+        $this->createAssetPolicy($wsB, 'Hide preview', [self::READER], [['action' => 'hide_rendition', 'definitionId' => $previewB->getId()]]);
+
+        $definitionIds = function (array $assetIds, string $userId = self::READER): array {
+            $query = implode('&', array_map(static fn (string $id): string => 'assetIds[]='.$id, $assetIds));
+            $response = $this->jsonRequest('GET', '/rendition-definitions?limit=100&'.$query, $userId);
+            $this->assertResponseIsSuccessful();
+
+            return $this->memberIds($response);
+        };
+
+        $ids = $definitionIds([$inRestricted->getId()]);
+        $this->assertNotContains($preview->getId(), $ids);
+        $this->assertNotContains($main->getId(), $ids);
+        // No given asset of ws-b: its definitions are not hidden
+        $this->assertContains($previewB->getId(), $ids);
+
+        // Delivered for one of the assets: listed
+        $ids = $definitionIds([$inRestricted->getId(), $elsewhere->getId()]);
+        $this->assertContains($preview->getId(), $ids);
+        $this->assertNotContains($main->getId(), $ids);
+
+        $ids = $definitionIds([$inRestricted->getId(), $assetB->getId()]);
+        $this->assertNotContains($preview->getId(), $ids);
+        $this->assertNotContains($previewB->getId(), $ids);
+
+        // "assetId" adds up to "assetIds"
+        $response = $this->jsonRequest('GET', '/rendition-definitions?assetId='.$elsewhere->getId().'&assetIds[]='.$inRestricted->getId(), self::READER);
+        $this->assertContains($preview->getId(), $this->memberIds($response));
+
+        // Not targeted by the policies
+        $ids = $definitionIds([$inRestricted->getId(), $assetB->getId()], self::EDITOR);
+        $this->assertContains($preview->getId(), $ids);
+        $this->assertContains($main->getId(), $ids);
+        $this->assertContains($previewB->getId(), $ids);
+    }
+
+    public function testAssetIdsRequireReadableAssets(): void
+    {
+        [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $this->addUserOnWorkspace(self::READER, $ws->getId());
+        $readable = $this->createAsset(['workspace' => $ws, 'ownerId' => self::EDITOR, 'public' => true]);
+        $private = $this->createAsset(['workspace' => $ws, 'ownerId' => self::EDITOR]);
+
+        $list = fn (string $query): ResponseInterface => $this->jsonRequest('GET', '/rendition-definitions?'.$query, self::READER);
+
+        $response = $list('assetIds[]='.$readable->getId().'&assetIds[]='.$private->getId());
+        $this->assertResponseStatusCodeSame(404);
+        $notFoundDetail = $response->toArray(false)['detail'];
+
+        $response = $list('assetIds[]='.$readable->getId().'&assetIds[]=f1b4b4a8-0000-4000-8000-000000000000');
+        $this->assertResponseStatusCodeSame(404);
+        $this->assertSame($notFoundDetail, $response->toArray(false)['detail']);
+
+        $list('assetIds[]='.$readable->getId().'&assetIds[]=not-a-uuid');
+        $this->assertResponseStatusCodeSame(400);
+
+        $tooMany = array_map(static fn (): string => (string) Uuid::uuid4(), range(1, 101));
+        $list(implode('&', array_map(static fn (string $id): string => 'assetIds[]='.$id, $tooMany)));
+        $this->assertResponseStatusCodeSame(400);
+
+        $list('assetIds[]='.$readable->getId());
+        $this->assertResponseIsSuccessful();
     }
 
     public function testDisabledOrNonMatchingPolicyHasNoEffect(): void

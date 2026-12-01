@@ -189,31 +189,34 @@ describe('ExportDialog', () => {
         });
     });
 
-    it('leaves out the definitions hidden on a single asset', async () => {
+    it('leaves out the definitions hidden on the exported asset', async () => {
         collections.getWorkspace.mockResolvedValue(workspace('a', null));
         renderDialog([asset('1', 'a')]);
 
         await screen.findByRole('checkbox', {name: 'Preview'});
         expect(misc.getRenditionDefinitions).toHaveBeenCalledWith({
             workspaceIds: ['a'],
-            assetId: '1',
+            assetIds: ['1'],
             limit: 100,
         });
     });
 
-    it('lists the definitions of the workspaces for several assets', async () => {
-        collections.getWorkspace.mockResolvedValue(workspace('a', null));
-        renderDialog([asset('1', 'a'), asset('2', 'a')]);
+    it('leaves out the definitions hidden on every exported asset', async () => {
+        collections.getWorkspace.mockImplementation((id: string) =>
+            Promise.resolve(workspace(id, null))
+        );
+        renderDialog([asset('1', 'a'), asset('2', 'a'), asset('3', 'b')]);
 
         await screen.findByRole('checkbox', {name: 'Preview'});
+        expect(misc.getRenditionDefinitions).toHaveBeenCalledTimes(1);
         expect(misc.getRenditionDefinitions).toHaveBeenCalledWith({
-            workspaceIds: ['a'],
-            assetId: undefined,
+            workspaceIds: ['a', 'b'],
+            assetIds: ['1', '2', '3'],
             limit: 100,
         });
     });
 
-    it('leaves out the definitions hidden on the asset of the basket items', async () => {
+    it('counts the asset of several basket items once', async () => {
         collections.getWorkspace.mockResolvedValue(workspace('a', null));
         renderDialog([
             {...asset('1', 'a'), basketItemId: 'item-1'},
@@ -223,9 +226,54 @@ describe('ExportDialog', () => {
         await screen.findByRole('checkbox', {name: 'Preview'});
         expect(misc.getRenditionDefinitions).toHaveBeenCalledWith({
             workspaceIds: ['a'],
-            assetId: '1',
+            assetIds: ['1'],
             limit: 100,
         });
+    });
+
+    it('merges the definitions of the chunks of assets', async () => {
+        collections.getWorkspace.mockImplementation((id: string) =>
+            Promise.resolve(workspace(id, null))
+        );
+        const def = (id: string, name: string, priority: number) => ({
+            id,
+            name,
+            priority,
+            workspace: {id: 'a', name: 'Workspace a'},
+        });
+        misc.getRenditionDefinitions.mockImplementation(
+            ({assetIds}: {assetIds: string[]}) =>
+                Promise.resolve({
+                    items: assetIds.includes('0')
+                        ? [def('rd2', 'Thumbnail', 0), def('rd1', 'Main', 5)]
+                        : [def('rd3', 'Original', 0), def('rd1', 'Main', 5)],
+                })
+        );
+        // 50 assets of "a", then 10 of "b"
+        renderDialog(
+            Array.from({length: 60}, (_, i) =>
+                asset(String(i), i < 50 ? 'a' : 'b')
+            )
+        );
+
+        await screen.findByRole('checkbox', {name: 'Original'});
+        expect(misc.getRenditionDefinitions).toHaveBeenCalledTimes(2);
+        expect(misc.getRenditionDefinitions).toHaveBeenCalledWith({
+            workspaceIds: ['a'],
+            assetIds: Array.from({length: 50}, (_, i) => String(i)),
+            limit: 100,
+        });
+        expect(misc.getRenditionDefinitions).toHaveBeenCalledWith({
+            workspaceIds: ['b'],
+            assetIds: Array.from({length: 10}, (_, i) => String(50 + i)),
+            limit: 100,
+        });
+        // Each definition once, in the order of the API
+        expect(
+            screen
+                .getAllByRole('checkbox')
+                .map(c => c.closest('label')?.textContent)
+        ).toEqual(['Main', 'Original', 'Thumbnail']);
     });
 
     it('exports the whole files when asked', async () => {

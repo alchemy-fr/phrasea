@@ -108,6 +108,11 @@ use Symfony\Component\Validator\Constraints as Assert;
                     castToArray: false,
                     hydra: false,
                 ),
+                'assetIds' => new QueryParameter(
+                    schema: ['type' => 'array<string>'],
+                    description: 'Hides the definitions the asset policies hide on every one of these assets that belongs to their workspace (at most 100 assets, READ required on each)',
+                    hydra: false,
+                ),
             ],
         ),
         new Post(

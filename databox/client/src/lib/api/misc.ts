@@ -281,6 +281,11 @@ export async function getRenditionDefinitions(
         workspaceId?: string;
         /** Leaves out the definitions the asset policies hide on this asset */
         assetId?: string;
+        /**
+         * Leaves out the definitions the asset policies hide on every one of
+         * these assets that belongs to their workspace (at most 100)
+         */
+        assetIds?: string[];
         target?: AssetType;
         /** Contains match on the name or any of its translations */
         query?: string;
