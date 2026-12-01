@@ -1,7 +1,6 @@
 import {NextResponse} from 'next/server';
 import type {CreateTicketResult} from '@/features/ticketing/types';
-import {getServerConfig} from '@/lib/config/server';
-import {getJiraConfig, TicketingConfigError} from '@/lib/ticketing/config';
+import {errorResponse, guardTicketingRequest} from '@/lib/ticketing/guard';
 import {
     attachScreenshot,
     createJiraIssue,
@@ -13,60 +12,29 @@ import {
 } from '@/lib/ticketing/payload';
 import {consumeRateLimit} from '@/lib/ticketing/rateLimit';
 import {
-    getBearerToken,
-    InvalidTokenError,
-    resolveSession,
-} from '@/lib/ticketing/session';
+    findJiraUserByEmail,
+    resolveDefaultAssignee,
+} from '@/lib/ticketing/users';
 
 export const dynamic = 'force-dynamic';
 
-function error(message: string, status: number, extra?: ResponseInit) {
-    return NextResponse.json({message}, {status, ...extra});
-}
-
 /**
  * Creates a JIRA issue out of a user report, enriched with the page they were
- * on and their (server side verified) session.
+ * on and their (server side verified) session. The user is the reporter when
+ * their email matches a JIRA account.
  */
 export async function POST(request: Request): Promise<Response> {
-    if (!getServerConfig().ticketing.enabled) {
-        return error('Ticketing is disabled', 404);
+    const guard = await guardTicketingRequest(request);
+    if (guard instanceof Response) {
+        return guard;
     }
-
-    let jira;
-    try {
-        jira = getJiraConfig();
-    } catch (e) {
-        if (e instanceof TicketingConfigError) {
-            console.error('[ticketing] misconfigured:', e.message);
-
-            return error('Ticketing is not configured', 503);
-        }
-        throw e;
-    }
-
-    const token = getBearerToken(request);
-    if (!token) {
-        return error('Authentication required', 401);
-    }
-
-    let session;
-    try {
-        session = await resolveSession(token);
-    } catch (e) {
-        if (e instanceof InvalidTokenError) {
-            return error('Authentication required', 401);
-        }
-        console.error('[ticketing] unable to verify the session:', e);
-
-        return error('Unable to verify the session', 502);
-    }
+    const {jira, session} = guard;
 
     let payload;
     try {
         payload = parseTicketPayload(await request.json());
     } catch (e) {
-        return error(
+        return errorResponse(
             e instanceof TicketValidationError ? e.message : 'Invalid payload',
             400
         );
@@ -74,18 +42,31 @@ export async function POST(request: Request): Promise<Response> {
 
     const {allowed, retryAfter} = consumeRateLimit(session.userId);
     if (!allowed) {
-        return error('Too many tickets created, please retry later', 429, {
-            headers: {'Retry-After': String(retryAfter)},
-        });
+        return errorResponse(
+            'Too many tickets created, please retry later',
+            429,
+            {headers: {'Retry-After': String(retryAfter)}}
+        );
     }
+
+    const reporter = session.email
+        ? await findJiraUserByEmail(jira, session.email)
+        : undefined;
+    const assigneeId =
+        payload.assignee === undefined
+            ? (await resolveDefaultAssignee(jira))?.id
+            : (payload.assignee ?? undefined);
 
     let issue;
     try {
-        issue = await createJiraIssue(jira, payload, session);
+        issue = await createJiraIssue(jira, payload, session, {
+            reporterId: reporter?.id,
+            assigneeId,
+        });
     } catch (e) {
         console.error('[ticketing] issue creation failed:', e);
 
-        return error(
+        return errorResponse(
             e instanceof JiraError
                 ? `JIRA rejected the ticket: ${e.message}`
                 : 'Unable to create the ticket',

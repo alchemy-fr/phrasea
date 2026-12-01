@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
     resolveSession: vi.fn(),
     createJiraIssue: vi.fn(),
     attachScreenshot: vi.fn(),
+    findJiraUserByEmail: vi.fn(),
+    resolveDefaultAssignee: vi.fn(),
 }));
 
 vi.mock('@/lib/config/server', () => ({
@@ -25,6 +27,11 @@ vi.mock('@/lib/ticketing/jira', async importOriginal => ({
     attachScreenshot: mocks.attachScreenshot,
 }));
 
+vi.mock('@/lib/ticketing/users', () => ({
+    findJiraUserByEmail: mocks.findJiraUserByEmail,
+    resolveDefaultAssignee: mocks.resolveDefaultAssignee,
+}));
+
 const {POST} = await import('./route');
 
 const page: TicketPageContext = {
@@ -33,7 +40,7 @@ const page: TicketPageContext = {
     capturedAt: '2026-09-15T08:00:00.000Z',
 };
 
-const session = {userId: 'u-1', username: 'jdoe'};
+const session = {userId: 'u-1', username: 'jdoe', email: 'jdoe@example.com'};
 
 function post(body: unknown, token: string | null = 'token'): Request {
     return new Request('https://databox.example.com/api/ticketing', {
@@ -61,7 +68,15 @@ describe('POST /api/ticketing', () => {
         mocks.createJiraIssue.mockReset().mockResolvedValue({
             key: 'DAM-1',
             url: 'https://jira/browse/DAM-1',
+            reporterSet: true,
+            assigned: true,
         });
+        mocks.findJiraUserByEmail
+            .mockReset()
+            .mockResolvedValue({id: 'acc-jdoe', displayName: 'J. Doe'});
+        mocks.resolveDefaultAssignee
+            .mockReset()
+            .mockResolvedValue({id: 'acc-lead', displayName: 'Lead'});
         mocks.attachScreenshot.mockReset().mockResolvedValue(undefined);
         vi.stubEnv('DATABOX_TICKETING_JIRA_URL', 'https://jira.example.com');
         vi.stubEnv('DATABOX_TICKETING_JIRA_API_TOKEN', 'secret');
@@ -121,10 +136,12 @@ describe('POST /api/ticketing', () => {
         await expect(response.json()).resolves.toEqual({
             key: 'DAM-1',
             url: 'https://jira/browse/DAM-1',
+            reporterSet: true,
+            assigned: true,
             screenshotAttached: false,
         });
 
-        const [config, payload, usedSession] =
+        const [config, payload, usedSession, options] =
             mocks.createJiraIssue.mock.calls[0];
         expect(config.projectKey).toBe('DAM');
         expect(payload.summary).toBe('Search is broken');
@@ -132,6 +149,54 @@ describe('POST /api/ticketing', () => {
         // The identity always comes from the verified token
         expect(usedSession).toBe(session);
         expect(mocks.attachScreenshot).not.toHaveBeenCalled();
+        // The reporter is the JIRA account of the verified email, the
+        // assignee the configured default one
+        expect(mocks.findJiraUserByEmail).toHaveBeenCalledWith(
+            config,
+            'jdoe@example.com'
+        );
+        expect(options).toEqual({
+            reporterId: 'acc-jdoe',
+            assigneeId: 'acc-lead',
+        });
+    });
+
+    it('leaves the reporter to the service account without a JIRA match', async () => {
+        mocks.findJiraUserByEmail.mockResolvedValue(undefined);
+        await POST(post(validBody));
+        expect(
+            mocks.createJiraIssue.mock.calls[0][3].reporterId
+        ).toBeUndefined();
+
+        mocks.resolveSession.mockResolvedValue({userId: 'u-2'});
+        mocks.findJiraUserByEmail.mockClear();
+        await POST(post(validBody));
+        expect(mocks.findJiraUserByEmail).not.toHaveBeenCalled();
+        expect(
+            mocks.createJiraIssue.mock.calls[1][3].reporterId
+        ).toBeUndefined();
+    });
+
+    it('assigns the chosen user, or nobody', async () => {
+        await POST(post({...validBody, assignee: 'acc-pick'}));
+        await POST(post({...validBody, assignee: null}));
+
+        expect(mocks.createJiraIssue.mock.calls[0][3].assigneeId).toBe(
+            'acc-pick'
+        );
+        expect(
+            mocks.createJiraIssue.mock.calls[1][3].assigneeId
+        ).toBeUndefined();
+        expect(mocks.resolveDefaultAssignee).not.toHaveBeenCalled();
+    });
+
+    it('rejects an invalid assignee', async () => {
+        const response = await POST(
+            post({...validBody, assignee: 'not an id'})
+        );
+
+        expect(response.status).toBe(400);
+        expect(mocks.createJiraIssue).not.toHaveBeenCalled();
     });
 
     it('attaches the screenshot but survives a failed upload', async () => {

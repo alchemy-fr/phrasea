@@ -181,6 +181,7 @@ reach the browser. See [Ticketing](./ticketing.md).
 | `DATABOX_TICKETING_JIRA_BUG_ISSUE_TYPE` | `Bug`     | Issue type of the bug reports (the issue type when empty).                                              |
 | `DATABOX_TICKETING_JIRA_LABELS`         | `databox` | Labels added to every issue, comma separated.                                                           |
 | `DATABOX_TICKETING_JIRA_API_VERSION`    | `3`       | REST API version: `3` for Jira Cloud, `2` for Jira Server / Data Center (any other value: `3`).          |
+| `DATABOX_TICKETING_JIRA_DEFAULT_ASSIGNEE` | empty   | Assignee pre-filled in the form: an e-mail (looked up in Jira) or a Jira id (`accountId` on Cloud, username on Server / Data Center). Empty: none, the project's default assignment applies. |
 
 ## Owner property
 

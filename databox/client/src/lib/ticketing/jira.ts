@@ -5,12 +5,18 @@ import type {
     TicketSessionContext,
 } from '@/features/ticketing/types';
 import type {JiraConfig} from './config';
-import {buildAdfDescription, buildWikiDescription} from './description';
+import {
+    buildAdfDescription,
+    buildWikiDescription,
+    reporterLabel,
+} from './description';
 
 export class JiraError extends Error {
     constructor(
         message: string,
-        public readonly status: number
+        public readonly status: number,
+        /** Messages of the refused fields, by field name */
+        public readonly fieldErrors: Record<string, string> = {}
     ) {
         super(message);
         this.name = 'JiraError';
@@ -20,6 +26,17 @@ export class JiraError extends Error {
 export type CreatedIssue = {
     key: string;
     url: string;
+    /** The reporter given in the options was accepted */
+    reporterSet: boolean;
+    /** The assignee given in the options was accepted */
+    assigned: boolean;
+};
+
+export type CreateIssueOptions = {
+    /** JIRA id of the reporter: the service account when absent */
+    reporterId?: string;
+    /** JIRA id of the assignee: the project's default assignment when absent */
+    assigneeId?: string;
 };
 
 function issueTypeFor(config: JiraConfig, kind: TicketKind): string {
@@ -30,45 +47,69 @@ function labelsFor(config: JiraConfig, kind: TicketKind): string[] {
     return [...new Set([...config.labels, `databox-${kind}`])];
 }
 
-async function readError(response: Response): Promise<string> {
+/** A user field of an issue: by accountId on Cloud, by username on Server / DC */
+export function userRef(
+    config: JiraConfig,
+    id: string
+): {accountId: string} | {name: string} {
+    return config.apiVersion === '3' ? {accountId: id} : {name: id};
+}
+
+export async function readJiraError(response: Response): Promise<JiraError> {
     const body = await response.text();
     try {
         const data = JSON.parse(body) as {
             errorMessages?: string[];
             errors?: Record<string, string>;
         };
+        const fieldErrors = data.errors ?? {};
         const messages = [
             ...(data.errorMessages ?? []),
-            ...Object.entries(data.errors ?? {}).map(
+            ...Object.entries(fieldErrors).map(
                 ([field, message]) => `${field}: ${message}`
             ),
         ];
         if (messages.length > 0) {
-            return messages.join(' — ');
+            return new JiraError(
+                messages.join(' — '),
+                response.status,
+                fieldErrors
+            );
         }
     } catch {
         // not JSON
     }
 
-    return body.slice(0, 500) || response.statusText;
+    return new JiraError(
+        body.slice(0, 500) || response.statusText,
+        response.status
+    );
 }
 
+/**
+ * Creates the issue. When JIRA refuses the reporter or the assignee (missing
+ * "Modify Reporter" / "Assign Issues" permission, field not on the create
+ * screen, user not assignable…), the issue is created again once without
+ * them: a report is never lost because of these fields. Without the user as
+ * reporter, the description starts with a "Reported by" line.
+ */
 export async function createJiraIssue(
     config: JiraConfig,
     payload: Pick<CreateTicketPayload, 'kind' | 'summary' | 'description'> & {
         page: CreateTicketPayload['page'];
     },
-    session: TicketSessionContext
+    session: TicketSessionContext,
+    {reporterId, assigneeId}: CreateIssueOptions = {}
 ): Promise<CreatedIssue> {
-    const input = {
-        description: payload.description,
-        page: payload.page,
-        session,
-    };
+    const post = (reporter?: string, assignee?: string) => {
+        const input = {
+            description: payload.description,
+            page: payload.page,
+            session,
+            reportedBy: reporter ? undefined : reporterLabel(session),
+        };
 
-    const response = await fetch(
-        `${config.baseUrl}/rest/api/${config.apiVersion}/issue`,
-        {
+        return fetch(`${config.baseUrl}/rest/api/${config.apiVersion}/issue`, {
             method: 'POST',
             headers: {
                 'Authorization': config.authorization,
@@ -86,18 +127,50 @@ export async function createJiraIssue(
                         config.apiVersion === '3'
                             ? buildAdfDescription(input)
                             : buildWikiDescription(input),
+                    ...(reporter ? {reporter: userRef(config, reporter)} : {}),
+                    ...(assignee ? {assignee: userRef(config, assignee)} : {}),
                 },
             }),
+        });
+    };
+
+    let reporter = reporterId;
+    let assignee = assigneeId;
+    let response = await post(reporter, assignee);
+
+    if (response.status === 400 && (reporter || assignee)) {
+        const error = await readJiraError(response);
+        const refused = Object.keys(error.fieldErrors);
+        const reporterRefused = !!reporter && refused.includes('reporter');
+        const assigneeRefused = !!assignee && refused.includes('assignee');
+        if (!reporterRefused && !assigneeRefused) {
+            throw error;
         }
-    );
+        console.warn(
+            '[ticketing] JIRA refused the reporter or the assignee, retrying without:',
+            error.message
+        );
+        if (reporterRefused) {
+            reporter = undefined;
+        }
+        if (assigneeRefused) {
+            assignee = undefined;
+        }
+        response = await post(reporter, assignee);
+    }
 
     if (!response.ok) {
-        throw new JiraError(await readError(response), response.status);
+        throw await readJiraError(response);
     }
 
     const {key} = (await response.json()) as {key: string};
 
-    return {key, url: `${config.baseUrl}/browse/${key}`};
+    return {
+        key,
+        url: `${config.baseUrl}/browse/${key}`,
+        reporterSet: !!reporter,
+        assigned: !!assignee,
+    };
 }
 
 /**
@@ -140,6 +213,6 @@ export async function attachScreenshot(
     );
 
     if (!response.ok) {
-        throw new JiraError(await readError(response), response.status);
+        throw await readJiraError(response);
     }
 }

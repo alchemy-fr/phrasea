@@ -4,6 +4,7 @@
  * every string is capped before being pushed to JIRA.
  */
 import {
+    assigneeIdMaxLength,
     type CreateTicketPayload,
     type TicketClientError,
     type TicketKind,
@@ -113,6 +114,31 @@ function screenshot(value: unknown): string | undefined {
     return value;
 }
 
+/**
+ * `undefined` (absent) applies the default assignee, `null` (or an empty
+ * string) none, any other value is a JIRA id.
+ */
+function assignee(value: unknown): string | null | undefined {
+    if (value === undefined) {
+        return undefined;
+    }
+    if (value === null) {
+        return null;
+    }
+    if (typeof value !== 'string') {
+        throw new TicketValidationError('Invalid assignee');
+    }
+    const id = value.trim();
+    if (!id) {
+        return null;
+    }
+    if (id.length > assigneeIdMaxLength || /\s/.test(id)) {
+        throw new TicketValidationError('Invalid assignee');
+    }
+
+    return id;
+}
+
 export function parseTicketPayload(input: unknown): CreateTicketPayload {
     const body = (input ?? {}) as Record<string, unknown>;
 
@@ -139,5 +165,6 @@ export function parseTicketPayload(input: unknown): CreateTicketPayload {
         description,
         page: page(body.page),
         screenshot: screenshot(body.screenshot),
+        assignee: assignee(body.assignee),
     };
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 import {useTranslation} from 'react-i18next';
 import {toast} from 'sonner';
@@ -11,6 +11,7 @@ import {
     LightbulbIcon,
     MessageCircleQuestionIcon,
     Trash2Icon,
+    XIcon,
 } from 'lucide-react';
 import {
     Dialog,
@@ -29,14 +30,16 @@ import {
     AccordionContent,
     AccordionItem,
     AccordionTrigger,
+    Avatar,
 } from '@alchemy/ui/ui/misc';
+import {AsyncCombobox, type ComboOption} from '@alchemy/ui/form/AsyncCombobox';
 import {useAuth} from '@/lib/auth/AuthProvider';
 import {
     askDiscardChanges,
     useUnsavedChangesPrompt,
 } from '@alchemy/ui/navigation/unsavedChanges';
 import {useShortcutLabels} from '@alchemy/ui/hooks/useShortcutLabels';
-import {createTicket} from './api';
+import {createTicket, searchAssignees} from './api';
 import {
     captureScreenshot,
     imageFileToDataUrl,
@@ -45,6 +48,7 @@ import {
 import {
     descriptionMaxLength,
     summaryMaxLength,
+    type TicketAssignee,
     type TicketKind,
     type TicketPageContext,
 } from './types';
@@ -54,6 +58,34 @@ const kindIcons: Record<TicketKind, typeof BugIcon> = {
     improvement: LightbulbIcon,
     question: MessageCircleQuestionIcon,
 };
+
+function assigneeOption(a: TicketAssignee): ComboOption<TicketAssignee> {
+    return {
+        value: a.id,
+        label: a.displayName,
+        item: a,
+        render: (
+            <span className="flex min-w-0 items-center gap-2">
+                <Avatar name={a.displayName} size="sm" />
+                <span className="truncate">{a.displayName}</span>
+                {a.email ? (
+                    <span className="truncate text-xs text-muted-foreground">
+                        {a.email}
+                    </span>
+                ) : null}
+            </span>
+        ),
+    };
+}
+
+async function loadAssignees(
+    query: string,
+    signal: AbortSignal
+): Promise<ComboOption<TicketAssignee>[]> {
+    const {items} = await searchAssignees(query, signal);
+
+    return items.map(assigneeOption);
+}
 
 type Props = {
     open: boolean;
@@ -77,6 +109,15 @@ export function TicketDialog({open, onOpenChange, page}: Props) {
     // on the server.
     const [canCapture, setCanCapture] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [assignee, setAssignee] = useState<TicketAssignee | undefined>();
+    // Until the user picks or clears an assignee, a form whose default
+    // assignee could not be loaded leaves it to the server.
+    const assigneeTouched = useRef(false);
+    const assigneePrefilled = useRef(false);
+    const assigneeOptions = useMemo(
+        () => (assignee ? [assigneeOption(assignee)] : undefined),
+        [assignee]
+    );
 
     // The fields survive the dialog being closed: only guard them while open
     const dirty =
@@ -102,6 +143,33 @@ export function TicketDialog({open, onOpenChange, page}: Props) {
             setScreenshot(undefined);
         }
     }, [open]);
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+        setAssignee(undefined);
+        assigneeTouched.current = false;
+        assigneePrefilled.current = false;
+        const controller = new AbortController();
+        searchAssignees('', controller.signal).then(
+            result => {
+                assigneePrefilled.current = true;
+                if (!assigneeTouched.current) {
+                    setAssignee(result.default);
+                }
+            },
+            // The field stays empty, the server applies the default
+            () => undefined
+        );
+
+        return () => controller.abort();
+    }, [open]);
+
+    const changeAssignee = (value: TicketAssignee | undefined) => {
+        assigneeTouched.current = true;
+        setAssignee(value);
+    };
 
     // Pasting an image (Ctrl+V) attaches it as the screenshot.
     useEffect(() => {
@@ -154,6 +222,10 @@ export function TicketDialog({open, onOpenChange, page}: Props) {
             return;
         }
         setSubmitting(true);
+        const requestedAssignee =
+            assigneeTouched.current || assigneePrefilled.current
+                ? (assignee?.id ?? null)
+                : undefined;
         try {
             const ticket = await createTicket({
                 kind,
@@ -161,6 +233,7 @@ export function TicketDialog({open, onOpenChange, page}: Props) {
                 description: description.trim(),
                 page,
                 screenshot,
+                assignee: requestedAssignee,
             });
             toast.success(
                 t('ticketing.created', 'Ticket {{key}} created', {
@@ -178,6 +251,14 @@ export function TicketDialog({open, onOpenChange, page}: Props) {
                     t(
                         'ticketing.screenshot_failed',
                         'The ticket was created but the screenshot could not be attached'
+                    )
+                );
+            }
+            if (requestedAssignee && !ticket.assigned) {
+                toast.warning(
+                    t(
+                        'ticketing.assign_failed',
+                        'The ticket was created but could not be assigned'
                     )
                 );
             }
@@ -236,6 +317,43 @@ export function TicketDialog({open, onOpenChange, page}: Props) {
                                 },
                             ]}
                         />
+                    </FormRow>
+                    <FormRow
+                        label={t('ticketing.assignee', 'Assignee')}
+                        htmlFor="ticket-assignee"
+                    >
+                        <div className="flex items-center gap-2">
+                            <AsyncCombobox<TicketAssignee>
+                                id="ticket-assignee"
+                                queryKey={['ticketing', 'assignees']}
+                                loadOptions={loadAssignees}
+                                fixedOptions={assigneeOptions}
+                                value={assignee?.id}
+                                onChange={(value, option) =>
+                                    changeAssignee(
+                                        value ? option?.item : undefined
+                                    )
+                                }
+                                placeholder={t(
+                                    'ticketing.assignee.placeholder',
+                                    'Default assignment'
+                                )}
+                            />
+                            {assignee ? (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={t(
+                                        'ticketing.assignee.clear',
+                                        'Clear the assignee'
+                                    )}
+                                    onClick={() => changeAssignee(undefined)}
+                                >
+                                    <XIcon />
+                                </Button>
+                            ) : null}
+                        </div>
                     </FormRow>
                     <FormRow
                         label={t('ticketing.summary', 'Summary')}

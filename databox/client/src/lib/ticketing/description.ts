@@ -135,25 +135,44 @@ function link(url: string): AdfNode {
     };
 }
 
+/** `Name <email>`, or whatever identifies the user when some is missing */
+export function reporterLabel(session: TicketSessionContext): string {
+    const name = session.name ?? session.username ?? session.userId;
+
+    return session.email ? `${name} <${session.email}>` : name;
+}
+
 export type DescriptionInput = Pick<
     CreateTicketPayload,
     'description' | 'page'
 > & {
     session: TicketSessionContext;
+    /**
+     * The user, when the JIRA reporter could not be set to them: the issue is
+     * then reported by the service account.
+     */
+    reportedBy?: string;
 };
+
+function reportedByLine(reportedBy: string | undefined): string | undefined {
+    return reportedBy ? `Reported by ${reportedBy}` : undefined;
+}
 
 /** JIRA Cloud (REST v3) */
 export function buildAdfDescription({
     description,
     page,
     session,
+    reportedBy,
 }: DescriptionInput): AdfDoc {
     const errors = errorLines(page);
+    const reporter = reportedByLine(reportedBy);
 
     return {
         type: 'doc',
         version: 1,
         content: [
+            ...(reporter ? [paragraph(reporter)] : []),
             ...description.split(/\n{2,}/).map(paragraph),
             {type: 'rule'},
             heading('Page'),
@@ -171,10 +190,13 @@ export function buildWikiDescription({
     description,
     page,
     session,
+    reportedBy,
 }: DescriptionInput): string {
     const errors = errorLines(page);
+    const reporter = reportedByLine(reportedBy);
 
     return [
+        ...(reporter ? [reporter] : []),
         description,
         '----',
         'h3. Page',
