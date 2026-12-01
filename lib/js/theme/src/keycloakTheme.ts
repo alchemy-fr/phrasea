@@ -10,23 +10,26 @@ import {
 import {findThemeFont} from './fonts';
 
 /**
- * The stylesheet of the Keycloak login pages (theme `phrasea`, parent
- * `keycloak`: PatternFly 4 `pf-c-*` components on top of PatternFly 3
- * `login-pf` / `card-pf` leftovers), served by a Next client and imported by
- * the Keycloak image (`KC_LOGIN_THEME_CSS_URL`): the sign-in, password reset,
- * OTP, information and error pages take the look of Databox and follow the
- * organisation theme of the stack configuration, in light and dark.
+ * The stylesheet of the Keycloak pages of the `phrasea` theme, served by the
+ * Dashboard client and imported by the Keycloak image (`KC_THEME_CSS_URL`):
+ * the login pages (parent `keycloak`: PatternFly 4 `pf-c-*` components on top
+ * of PatternFly 3 `login-pf` / `card-pf` leftovers) and the Account console
+ * (parent `keycloak.v3`: React and PatternFly 5 `pf-v5-c-*`) take the look of
+ * Databox and follow the organisation theme and logo of the stack
+ * configuration, in light and dark.
  *
  * Keycloak knows nothing of the appearance chosen in the clients: the dark
- * palette follows `prefers-color-scheme`. The Google fonts cannot go through
- * Next here (it renames their families), they are imported from Google.
+ * palette follows `prefers-color-scheme` (on the Account console, Keycloak
+ * sets `pf-v5-theme-dark` on `<html>` after the same query). The Google fonts
+ * cannot go through Next here (it renames their families), they are imported
+ * from Google.
  */
 
 export type KeycloakThemeOptions = {
     /**
-     * The image shown above the realm name when the stack configuration
-     * defines no logo. A relative URL resolves against the stylesheet, so
-     * against the client serving it.
+     * The image shown when the stack configuration defines no logo. A
+     * relative URL resolves against the stylesheet, so against the client
+     * serving it.
      */
     logoFallback?: string;
 };
@@ -42,8 +45,9 @@ const DEFAULT_LOGO_HEIGHT = '48px';
 const CSS_LENGTH_RE = /^\d+(\.\d+)?(px|rem|em)$/;
 
 /**
- * The PatternFly 4 global variables, which most components derive their
- * colors, font, sizes and radius from, mapped to the Databox tokens.
+ * Login pages: the PatternFly 4 global variables, which most components
+ * derive their colors, font, sizes and radius from, mapped to the Databox
+ * tokens.
  */
 const PATTERNFLY_VARS = `:root{
 --pf-global--primary-color--100:var(--primary);
@@ -86,10 +90,10 @@ const PATTERNFLY_VARS = `:root{
 }`;
 
 /**
- * What does not go through those variables: the PatternFly 3 classes, the
- * hard-coded colors of the `keycloak` theme, and the shape of the Databox
- * components (card, fields, buttons). `<html>` bears `login-pf`; the rules
- * come after the Keycloak stylesheets, so equal specificity is enough.
+ * Login pages: what does not go through those variables, the PatternFly 3
+ * classes, the hard-coded colors of the `keycloak` theme, and the shape of the
+ * Databox components (card, fields, buttons). `<html>` bears `login-pf`; the
+ * rules come after the Keycloak stylesheets, so equal specificity is enough.
  */
 const KEYCLOAK_RULES = `
 html.login-pf,.login-pf body{background:var(--background);color:var(--foreground)}
@@ -187,6 +191,133 @@ div.kc-logo-text span{display:inline;color:var(--foreground)}
 #kc-locale{top:12px;right:12px}
 }`;
 
+/**
+ * Account console: the PatternFly 5 global variables mapped to the Databox
+ * tokens. Declared on `:root`, they win over those of PatternFly
+ * (`:where(:root)` and `:where(.pf-v5-theme-dark)`). PatternFly paints the
+ * masthead and the sidebar dark and re-maps the `--light-*` / `--dark-*`
+ * variants inside its components: here no surface stays inverted, so every
+ * variant gets the color of the regular surfaces, and the few components drawn
+ * on a colored background are set apart below.
+ */
+const ACCOUNT_VARS = `:root{
+--pf-v5-global--primary-color--100:var(--primary);
+--pf-v5-global--primary-color--200:color-mix(in srgb,var(--primary) 90%,var(--card));
+--pf-v5-global--primary-color--300:var(--primary);
+--pf-v5-global--primary-color--400:var(--primary-foreground);
+--pf-v5-global--primary-color--light-100:var(--primary);
+--pf-v5-global--primary-color--dark-100:var(--primary);
+--pf-v5-global--active-color--100:var(--primary);
+--pf-v5-global--active-color--200:color-mix(in srgb,var(--primary) 20%,var(--card));
+--pf-v5-global--active-color--300:var(--primary);
+--pf-v5-global--active-color--400:var(--primary);
+--pf-v5-global--link--Color:var(--primary);
+--pf-v5-global--link--Color--hover:color-mix(in srgb,var(--primary) 80%,var(--foreground));
+--pf-v5-global--link--Color--light:var(--primary);
+--pf-v5-global--link--Color--light--hover:color-mix(in srgb,var(--primary) 80%,var(--foreground));
+--pf-v5-global--link--Color--dark:var(--primary);
+--pf-v5-global--link--Color--dark--hover:color-mix(in srgb,var(--primary) 80%,var(--foreground));
+--pf-v5-global--link--Color--visited:var(--primary);
+--pf-v5-global--BackgroundColor--100:var(--card);
+--pf-v5-global--BackgroundColor--150:color-mix(in srgb,var(--muted) 50%,var(--card));
+--pf-v5-global--BackgroundColor--200:var(--muted);
+--pf-v5-global--BackgroundColor--300:var(--popover);
+--pf-v5-global--BackgroundColor--400:var(--background);
+--pf-v5-global--BackgroundColor--light-100:var(--card);
+--pf-v5-global--BackgroundColor--light-200:var(--muted);
+--pf-v5-global--BackgroundColor--light-300:var(--background);
+--pf-v5-global--BackgroundColor--dark-100:var(--card);
+--pf-v5-global--BackgroundColor--dark-200:var(--accent);
+--pf-v5-global--BackgroundColor--dark-300:var(--sidebar);
+--pf-v5-global--BackgroundColor--dark-400:var(--accent);
+--pf-v5-global--Color--100:var(--card-foreground);
+--pf-v5-global--Color--200:var(--muted-foreground);
+--pf-v5-global--Color--300:var(--card-foreground);
+--pf-v5-global--Color--400:var(--muted-foreground);
+--pf-v5-global--Color--light-100:var(--card-foreground);
+--pf-v5-global--Color--light-200:var(--muted-foreground);
+--pf-v5-global--Color--light-300:var(--border);
+--pf-v5-global--Color--dark-100:var(--card-foreground);
+--pf-v5-global--Color--dark-200:var(--muted-foreground);
+--pf-v5-global--BorderColor--100:var(--border);
+--pf-v5-global--BorderColor--200:var(--input);
+--pf-v5-global--BorderColor--300:var(--border);
+--pf-v5-global--BorderColor--400:var(--input);
+--pf-v5-global--BorderColor--dark-100:var(--border);
+--pf-v5-global--BorderColor--light-100:var(--border);
+--pf-v5-global--danger-color--100:var(--destructive);
+--pf-v5-global--danger-color--200:color-mix(in srgb,var(--destructive) 75%,var(--foreground));
+--pf-v5-global--danger-color--300:color-mix(in srgb,var(--destructive) 50%,var(--foreground));
+--pf-v5-global--success-color--100:var(--success);
+--pf-v5-global--success-color--200:color-mix(in srgb,var(--success) 75%,var(--foreground));
+--pf-v5-global--warning-color--100:var(--warning);
+--pf-v5-global--warning-color--200:color-mix(in srgb,var(--warning) 60%,var(--foreground));
+--pf-v5-global--info-color--100:var(--primary);
+--pf-v5-global--info-color--200:color-mix(in srgb,var(--primary) 75%,var(--foreground));
+--pf-v5-global--disabled-color--100:var(--muted-foreground);
+--pf-v5-global--disabled-color--200:var(--muted);
+--pf-v5-global--disabled-color--300:var(--muted);
+--pf-v5-global--icon--Color--light:var(--muted-foreground);
+--pf-v5-global--icon--Color--dark:var(--card-foreground);
+--pf-v5-global--icon--Color--light--light:var(--muted-foreground);
+--pf-v5-global--icon--Color--dark--light:var(--card-foreground);
+--pf-v5-global--icon--Color--light--dark:var(--muted-foreground);
+--pf-v5-global--icon--Color--dark--dark:var(--card-foreground);
+--pf-v5-global--FontFamily--text:var(--font-sans);
+--pf-v5-global--FontFamily--heading:var(--font-sans);
+--pf-v5-global--FontFamily--text--vf:var(--font-sans);
+--pf-v5-global--FontFamily--heading--vf:var(--font-sans);
+--pf-v5-global--FontSize--xs:calc(var(--font-size)*0.786);
+--pf-v5-global--FontSize--sm:calc(var(--font-size)*0.857);
+--pf-v5-global--FontSize--md:var(--font-size);
+--pf-v5-global--FontSize--lg:calc(var(--font-size)*1.143);
+--pf-v5-global--FontSize--xl:calc(var(--font-size)*1.286);
+--pf-v5-global--FontSize--2xl:calc(var(--font-size)*1.429);
+--pf-v5-global--FontSize--3xl:calc(var(--font-size)*1.714);
+--pf-v5-global--FontSize--4xl:calc(var(--font-size)*2.143);
+--pf-v5-global--BorderRadius--sm:calc(var(--radius) - 2px);
+--pf-v5-c-page--BackgroundColor:var(--background);
+--pf-v5-c-page__sidebar--BackgroundColor:var(--sidebar);
+--pf-v5-c-page__sidebar--BoxShadow:none;
+--pf-v5-c-page__main-section--BackgroundColor:var(--background);
+--pf-v5-c-page__main-section--m-light--BackgroundColor:var(--card);
+--pf-v5-c-page__header--BackgroundColor:var(--card);
+}`;
+
+/**
+ * Account console: the components that do not only go through the global
+ * variables, shaped like those of Databox. The rules come after the
+ * stylesheets of the console (`styles` of the theme), so equal specificity is
+ * enough.
+ */
+const ACCOUNT_RULES = `
+body[data-page-id=account]{background:var(--background);color:var(--foreground);letter-spacing:var(--tracking);-webkit-font-smoothing:antialiased}
+body[data-page-id=account] ::selection{background:var(--selection)}
+body[data-page-id=account] .keycloak__loading-container{background:var(--background);color:var(--foreground)}
+.pf-v5-c-masthead{--pf-v5-c-masthead--BackgroundColor:var(--card);--pf-v5-c-masthead--item-border-color--base:var(--border);--pf-v5-c-masthead__main--before--BorderBottomColor:var(--border);--pf-v5-c-masthead--c-toolbar--BackgroundColor:transparent;color:var(--card-foreground);border-bottom:1px solid var(--border)}
+.pf-v5-c-masthead .pf-v5-c-toolbar{--pf-v5-c-toolbar--BackgroundColor:transparent}
+.pf-v5-c-page__sidebar{color:var(--sidebar-foreground);border-inline-end:1px solid var(--border)}
+.pf-v5-c-nav{--pf-v5-c-nav__link--Color:var(--sidebar-foreground);--pf-v5-c-nav__link--hover--Color:var(--accent-foreground);--pf-v5-c-nav__link--focus--Color:var(--accent-foreground);--pf-v5-c-nav__link--active--Color:var(--accent-foreground);--pf-v5-c-nav__link--m-current--Color:var(--accent-foreground);--pf-v5-c-nav__link--hover--BackgroundColor:var(--accent);--pf-v5-c-nav__link--focus--BackgroundColor:var(--accent);--pf-v5-c-nav__link--active--BackgroundColor:var(--accent);--pf-v5-c-nav__link--m-current--BackgroundColor:var(--accent);--pf-v5-c-nav__item--m-current--not--m-expanded__link--BackgroundColor:var(--accent);--pf-v5-c-nav__item--before--BorderColor:transparent;--pf-v5-c-nav__link--before--BorderColor:transparent;--pf-v5-c-nav__link--after--BorderColor:transparent;--pf-v5-c-nav__link--hover--after--BorderColor:transparent;--pf-v5-c-nav__link--focus--after--BorderColor:transparent;--pf-v5-c-nav__link--active--after--BorderColor:transparent;--pf-v5-c-nav__link--m-current--after--BorderColor:var(--primary);--pf-v5-c-nav__section-title--Color:var(--muted-foreground);--pf-v5-c-nav--c-divider--BackgroundColor:var(--border)}
+.pf-v5-c-page__sidebar .pf-v5-c-nav__list{padding:8px}
+.pf-v5-c-page__sidebar .pf-v5-c-nav__link{border-radius:calc(var(--radius) - 2px)}
+.pf-v5-c-card{--pf-v5-c-card--BackgroundColor:var(--card);--pf-v5-c-card--BoxShadow:0 1px 2px rgb(0 0 0 / 0.05);color:var(--card-foreground);border:1px solid var(--border);border-radius:calc(var(--radius) + 4px)}
+.pf-v5-c-data-list{--pf-v5-c-data-list__item--BackgroundColor:var(--card);--pf-v5-c-data-list--BorderTopColor:var(--border);--pf-v5-c-data-list--sm--BorderTopColor:var(--border);--pf-v5-c-data-list__item--BorderBottomColor:var(--border);--pf-v5-c-data-list__item--sm--BorderBottomColor:var(--border)}
+.pf-v5-c-table{--pf-v5-c-table--BackgroundColor:var(--card);--pf-v5-c-table--BorderColor:var(--border);--pf-v5-c-table--cell--Color:var(--card-foreground)}
+.pf-v5-c-button{--pf-v5-c-button--BorderRadius:calc(var(--radius) - 2px);--pf-v5-c-button--after--BorderRadius:calc(var(--radius) - 2px);--pf-v5-c-button--FontWeight:500;--pf-v5-c-button--m-primary--BackgroundColor:var(--primary);--pf-v5-c-button--m-primary--Color:var(--primary-foreground);--pf-v5-c-button--m-primary--hover--BackgroundColor:color-mix(in srgb,var(--primary) 90%,var(--card));--pf-v5-c-button--m-primary--hover--Color:var(--primary-foreground);--pf-v5-c-button--m-primary--focus--BackgroundColor:color-mix(in srgb,var(--primary) 90%,var(--card));--pf-v5-c-button--m-primary--focus--Color:var(--primary-foreground);--pf-v5-c-button--m-primary--active--BackgroundColor:color-mix(in srgb,var(--primary) 90%,var(--card));--pf-v5-c-button--m-primary--active--Color:var(--primary-foreground);--pf-v5-c-button--m-secondary--BackgroundColor:var(--secondary);--pf-v5-c-button--m-secondary--Color:var(--secondary-foreground);--pf-v5-c-button--m-secondary--after--BorderColor:transparent;--pf-v5-c-button--m-secondary--hover--BackgroundColor:color-mix(in srgb,var(--secondary) 80%,var(--card));--pf-v5-c-button--m-secondary--hover--Color:var(--secondary-foreground);--pf-v5-c-button--m-secondary--hover--after--BorderColor:transparent;--pf-v5-c-button--m-secondary--focus--BackgroundColor:color-mix(in srgb,var(--secondary) 80%,var(--card));--pf-v5-c-button--m-secondary--focus--Color:var(--secondary-foreground);--pf-v5-c-button--m-secondary--focus--after--BorderColor:transparent;--pf-v5-c-button--m-secondary--active--BackgroundColor:color-mix(in srgb,var(--secondary) 80%,var(--card));--pf-v5-c-button--m-secondary--active--Color:var(--secondary-foreground);--pf-v5-c-button--m-secondary--active--after--BorderColor:transparent;--pf-v5-c-button--m-danger--BackgroundColor:var(--destructive);--pf-v5-c-button--m-danger--Color:var(--destructive-foreground);--pf-v5-c-button--m-danger--hover--BackgroundColor:color-mix(in srgb,var(--destructive) 90%,var(--card));--pf-v5-c-button--m-danger--hover--Color:var(--destructive-foreground);--pf-v5-c-button--m-danger--focus--BackgroundColor:color-mix(in srgb,var(--destructive) 90%,var(--card));--pf-v5-c-button--m-danger--focus--Color:var(--destructive-foreground);--pf-v5-c-button--m-danger--active--BackgroundColor:color-mix(in srgb,var(--destructive) 90%,var(--card));--pf-v5-c-button--m-danger--active--Color:var(--destructive-foreground);--pf-v5-c-button--m-link--Color:var(--primary);--pf-v5-c-button--m-link--hover--Color:color-mix(in srgb,var(--primary) 80%,var(--foreground));--pf-v5-c-button--m-plain--Color:var(--muted-foreground);--pf-v5-c-button--m-plain--hover--Color:var(--foreground);--pf-v5-c-button--disabled--BackgroundColor:var(--muted);--pf-v5-c-button--disabled--Color:var(--muted-foreground)}
+.pf-v5-c-button:focus-visible{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--ring) 60%,transparent)}
+.pf-v5-c-menu-toggle{--pf-v5-c-menu-toggle--BorderRadius:calc(var(--radius) - 2px);--pf-v5-c-menu-toggle--before--BorderTopColor:var(--input);--pf-v5-c-menu-toggle--before--BorderRightColor:var(--input);--pf-v5-c-menu-toggle--before--BorderLeftColor:var(--input);--pf-v5-c-menu-toggle--after--BorderBottomColor:var(--input);--pf-v5-c-menu-toggle--m-primary--Color:var(--primary-foreground);--pf-v5-c-menu-toggle--m-primary--BackgroundColor:var(--primary);--pf-v5-c-menu-toggle--m-primary--hover--BackgroundColor:color-mix(in srgb,var(--primary) 90%,var(--card));--pf-v5-c-menu-toggle--m-primary--focus--BackgroundColor:color-mix(in srgb,var(--primary) 90%,var(--card));--pf-v5-c-menu-toggle--m-primary--active--BackgroundColor:color-mix(in srgb,var(--primary) 90%,var(--card))}
+.pf-v5-c-form-control{--pf-v5-c-form-control--BackgroundColor:var(--background);--pf-v5-c-form-control--Color:var(--foreground);--pf-v5-c-form-control--before--BorderTopColor:var(--input);--pf-v5-c-form-control--before--BorderRightColor:var(--input);--pf-v5-c-form-control--before--BorderLeftColor:var(--input);--pf-v5-c-form-control--after--BorderBottomColor:var(--input);--pf-v5-c-form-control--hover--after--BorderBottomColor:var(--input);--pf-v5-c-form-control--focus--after--BorderBottomWidth:1px;--pf-v5-c-form-control--focus--after--BorderBottomColor:var(--ring);--pf-v5-c-form-control--m-expanded--after--BorderBottomWidth:1px;--pf-v5-c-form-control--m-expanded--after--BorderBottomColor:var(--ring);--pf-v5-c-form-control--m-placeholder--Color:var(--muted-foreground);--pf-v5-c-form-control--m-disabled--BackgroundColor:var(--muted);--pf-v5-c-form-control--m-disabled--Color:var(--muted-foreground);border-radius:calc(var(--radius) - 2px)}
+.pf-v5-c-form-control::before,.pf-v5-c-form-control::after{border-radius:inherit}
+.pf-v5-c-form-control:focus-within{box-shadow:0 0 0 2px color-mix(in srgb,var(--ring) 60%,transparent)}
+.pf-v5-c-menu{--pf-v5-c-menu--BackgroundColor:var(--popover);--pf-v5-c-menu--BoxShadow:0 4px 16px rgb(0 0 0 / 0.1);--pf-v5-c-menu__list-item--Color:var(--popover-foreground);--pf-v5-c-menu__list-item--hover--BackgroundColor:var(--accent);--pf-v5-c-menu__list-item--focus-within--BackgroundColor:var(--accent);color:var(--popover-foreground);border:1px solid var(--border);border-radius:calc(var(--radius) - 2px)}
+.pf-v5-c-alert{--pf-v5-c-alert--BackgroundColor:var(--popover);--pf-v5-c-alert--BoxShadow:0 4px 16px rgb(0 0 0 / 0.1);--pf-v5-c-alert--m-inline--m-danger--BackgroundColor:color-mix(in srgb,var(--destructive) 8%,var(--card));--pf-v5-c-alert--m-inline--m-warning--BackgroundColor:color-mix(in srgb,var(--warning) 10%,var(--card));--pf-v5-c-alert--m-inline--m-success--BackgroundColor:color-mix(in srgb,var(--success) 8%,var(--card));--pf-v5-c-alert--m-inline--m-info--BackgroundColor:color-mix(in srgb,var(--primary) 6%,var(--card));--pf-v5-c-alert--m-inline--m-custom--BackgroundColor:var(--card);color:var(--popover-foreground);border:1px solid var(--border);border-radius:var(--radius)}
+.pf-v5-c-modal-box{--pf-v5-c-modal-box--BackgroundColor:var(--card);color:var(--card-foreground);border:1px solid var(--border);border-radius:calc(var(--radius) + 4px)}
+.pf-v5-c-popover{--pf-v5-c-popover__content--BackgroundColor:var(--popover);--pf-v5-c-popover__arrow--BackgroundColor:var(--popover);color:var(--popover-foreground)}
+.pf-v5-c-tooltip{--pf-v5-c-tooltip__content--BackgroundColor:var(--popover);--pf-v5-c-tooltip__content--Color:var(--popover-foreground);--pf-v5-c-tooltip__arrow--BackgroundColor:var(--popover)}
+.pf-v5-c-chip{--pf-v5-c-chip--BackgroundColor:var(--secondary);--pf-v5-c-chip__text--Color:var(--secondary-foreground);--pf-v5-c-chip--before--BorderColor:transparent}
+.pf-v5-c-badge{--pf-v5-c-badge--m-read--BackgroundColor:var(--secondary);--pf-v5-c-badge--m-read--Color:var(--secondary-foreground);--pf-v5-c-badge--m-unread--BackgroundColor:var(--primary);--pf-v5-c-badge--m-unread--Color:var(--primary-foreground)}
+.pf-v5-c-label{--pf-v5-c-label--BackgroundColor:var(--secondary);--pf-v5-c-label--Color:var(--secondary-foreground)}`;
+
 /** The value of a CSS `url()`, quoted so that any string is safe in it */
 export function cssUrl(src: string): string {
     const escaped = src
@@ -219,7 +350,8 @@ function logoHeight(style: unknown): string | undefined {
 
 /**
  * The logo of the organisation (`logo` of the stack configuration), else the
- * fallback, drawn above the realm name (`displayNameHtml`).
+ * fallback: above the realm name (`displayNameHtml`) on the login pages, in
+ * place of the Keycloak logo in the masthead of the Account console.
  */
 function logoCss(
     stackConfig: unknown,
@@ -239,7 +371,12 @@ function logoCss(
         return '';
     }
 
-    return `#kc-header-wrapper::before{content:"";display:block;height:${height};max-width:100%;margin:0 auto 16px;background:${cssUrl(src)} center/contain no-repeat}`;
+    const url = cssUrl(src);
+
+    return [
+        `#kc-header-wrapper::before{content:"";display:block;height:${height};max-width:100%;margin:0 auto 16px;background:${url} center/contain no-repeat}`,
+        `.pf-v5-c-masthead__brand img{content:${url};height:min(${height},40px);width:auto;max-width:240px}`,
+    ].join('\n');
 }
 
 type KeycloakFont = {
@@ -272,9 +409,10 @@ function keycloakFont(theme: ClientTheme): KeycloakFont {
 }
 
 /**
- * The stylesheet of the Keycloak login pages: the organisation theme of the
- * stack configuration as soon as there is one (whether it is the default
- * theme of the clients or not), else the base Databox palette.
+ * The stylesheet of the Keycloak login pages and Account console: the
+ * organisation theme of the stack configuration as soon as there is one
+ * (whether it is the default theme of the clients or not), else the base
+ * Databox palette.
  */
 export function compileKeycloakThemeCss(
     stackConfig: unknown,
@@ -298,6 +436,8 @@ export function compileKeycloakThemeCss(
         `@media (prefers-color-scheme: dark){:root{color-scheme:dark;${declarations(themeColorVars(theme, 'dark'))}}}`,
         PATTERNFLY_VARS,
         KEYCLOAK_RULES.trim(),
+        ACCOUNT_VARS,
+        ACCOUNT_RULES.trim(),
         logoCss(stackConfig, logoFallback),
     ]
         .filter(Boolean)
