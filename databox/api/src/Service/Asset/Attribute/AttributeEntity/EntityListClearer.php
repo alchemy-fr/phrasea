@@ -93,6 +93,7 @@ final readonly class EntityListClearer
      */
     public function cleanIndexes(string $listId, string $workspaceId, array $definitions): void
     {
+        // The rows are gone: a document deleted meanwhile is no conflict
         $this->elasticSearchClient->deleteByQuery('attributeEntity', [
             'bool' => [
                 'must' => [
@@ -108,7 +109,7 @@ final readonly class EntityListClearer
                     ],
                 ],
             ],
-        ]);
+        ], true);
 
         if (empty($definitions)) {
             return;
