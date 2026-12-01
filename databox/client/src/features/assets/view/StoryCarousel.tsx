@@ -41,6 +41,9 @@ import {
 import {useAssetStore, useLiveAsset} from '@/features/assets/assetStore';
 import {AssetThumb} from '@/features/assets/list/AssetThumb';
 import {AssetMenuItems} from '@/features/assets/list/AssetContextMenu';
+import {PreviewProvider} from '@/features/assets/list/preview/PreviewProvider';
+import {useShiftHoverPreview} from '@/features/assets/list/preview/useShiftHoverPreview';
+import {useDisplayPreferences} from '@/features/preferences/store';
 import {Button} from '@alchemy/ui/ui/button';
 import {Skeleton} from '@alchemy/ui/ui/misc';
 import {
@@ -55,6 +58,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@alchemy/ui/ui/menu';
+import {Tooltip} from '@alchemy/ui/ui/overlays';
 import {
     overlayRow,
     SortableOverlay,
@@ -159,17 +163,31 @@ export function rewriteItems(
  *
  * Who may edit the story reorders its items by dragging them, and moves or
  * removes them from their context menu.
+ *
+ * Hovering an item with Shift held down, or hovering its file type chip,
+ * opens its preview as in the result grid; clicking the chip locks it.
  */
-export function StoryCarousel({
-    story: initialStory,
-    currentAssetId,
-    onSelect,
-}: {
+export function StoryCarousel(props: StoryCarouselProps) {
+    // Its own preview: the one of the result list is covered by the viewer
+    return (
+        <PreviewProvider>
+            <StoryStrip {...props} />
+        </PreviewProvider>
+    );
+}
+
+type StoryCarouselProps = {
     story: Asset;
     /** The asset currently displayed, the story itself or one of its items */
     currentAssetId: string;
     onSelect: (assetId: string) => void;
-}) {
+};
+
+function StoryStrip({
+    story: initialStory,
+    currentAssetId,
+    onSelect,
+}: StoryCarouselProps) {
     const {t} = useTranslation();
     const queryClient = useQueryClient();
     // Live: marking an item as cover changes the story source
@@ -503,13 +521,68 @@ type StoryItemProps = {
 };
 
 function SortableStoryItem(props: Omit<StoryItemProps, 'drag'>) {
+    const {t} = useTranslation();
     const drag = useSortableRow(props.asset.id);
+    const hover = useShiftHoverPreview(props.asset);
+    const {displayPreview} = useDisplayPreferences();
 
-    return <StoryItem {...props} drag={drag} />;
+    return (
+        <StoryItem
+            {...props}
+            drag={drag}
+            hover={hover}
+            tooltip={
+                <>
+                    {props.asset.name}
+                    {displayPreview ? (
+                        <div className="opacity-70">
+                            {t(
+                                'story.item.preview_hint',
+                                'Shift + hover: preview'
+                            )}
+                        </div>
+                    ) : null}
+                </>
+            }
+        />
+    );
 }
 
-/** An item of the strip, also rendered as the copy following the pointer */
-function StoryItem({asset, current, drag, onClick, menu}: StoryItemProps) {
+/**
+ * An item of the strip, also rendered as the copy following the pointer,
+ * which has neither the Shift + hover preview nor the tooltip.
+ */
+function StoryItem({
+    asset,
+    current,
+    drag,
+    onClick,
+    menu,
+    hover,
+    tooltip,
+}: StoryItemProps & {
+    /** Shift + hover preview handlers, anchored on the whole item */
+    hover?: ReturnType<typeof useShiftHoverPreview>;
+    /** Always set or never for a given item: toggling it remounts the button */
+    tooltip?: ReactNode;
+}) {
+    const button = (
+        <button
+            type="button"
+            data-testid="story-item"
+            aria-current={current}
+            aria-label={asset.name}
+            {...drag.handle}
+            className={cn(
+                'block size-full overflow-hidden rounded-md border bg-media-bg hover:ring-2 hover:ring-primary',
+                current && 'ring-2 ring-primary'
+            )}
+            onClick={onClick}
+        >
+            <AssetThumb asset={asset} size={80} previewOnHover={!!hover} />
+        </button>
+    );
+
     return (
         <div
             ref={drag.nodeRef}
@@ -518,21 +591,9 @@ function StoryItem({asset, current, drag, onClick, menu}: StoryItemProps) {
                 'group/story-item relative size-20 rounded-md',
                 drag.className
             )}
+            {...hover}
         >
-            <button
-                type="button"
-                data-testid="story-item"
-                aria-current={current}
-                {...drag.handle}
-                className={cn(
-                    'block size-full overflow-hidden rounded-md border bg-media-bg hover:ring-2 hover:ring-primary',
-                    current && 'ring-2 ring-primary'
-                )}
-                onClick={onClick}
-                title={asset.name}
-            >
-                <AssetThumb asset={asset} size={80} />
-            </button>
+            {tooltip ? <Tooltip content={tooltip}>{button}</Tooltip> : button}
             {menu ? (
                 <div className="absolute top-1 right-1 z-10 opacity-0 transition-opacity group-hover/story-item:opacity-100 has-[:focus-visible]:opacity-100 has-[[data-state=open]]:opacity-100">
                     {menu}

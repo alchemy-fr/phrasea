@@ -212,6 +212,7 @@ function PreviewPopover({
 
     return (
         <div
+            data-testid="asset-preview-popover"
             className={cn(
                 'fixed z-40 flex overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-2xl animate-in fade-in-0 zoom-in-95',
                 !locked && 'pointer-events-none'

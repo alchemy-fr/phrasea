@@ -1763,6 +1763,7 @@
     "story.item.mark_as_cover": "Mark as cover",
     "story.item.move_first": "Move to start",
     "story.item.move_last": "Move to end",
+    "story.item.preview_hint": "Shift + hover: preview",
     "story.item.remove": "Remove from story",
     "story.pin": "Pin story",
     "story.pinned.title": "Pinned stories",
