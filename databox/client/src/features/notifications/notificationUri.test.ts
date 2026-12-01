@@ -36,6 +36,18 @@ describe('resolveNotificationUri', () => {
         ).toBe('/workspaces/w1/manage/attributes/a1');
     });
 
+    it('opens the pending values of an entity list', () => {
+        expect(resolveNotificationUri('/entity-lists/l1?status=pending')).toBe(
+            '/entity-lists/l1/manage?status=pending'
+        );
+    });
+
+    it('opens an entity list', () => {
+        expect(resolveNotificationUri('/entity-lists/l1')).toBe(
+            '/entity-lists/l1/manage'
+        );
+    });
+
     it('opens an integration of the instance', () => {
         expect(resolveNotificationUri('/admin/integrations/i1')).toBe(
             '/admin/integrations/i1'
