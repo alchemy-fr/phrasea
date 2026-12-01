@@ -83,8 +83,15 @@ export type SearchContextValue = SearchState & {
     /**
      * Filter by collection. A story collection (`storyAsset` set) is
      * searched through its story asset (`@story`) rather than `@collection`.
+     * `reset` replaces the whole search (text, conditions, saved search) by
+     * the collection filter alone; sort, geolocation and the pinned defaults
+     * of the profile still apply.
      */
-    selectCollection: (id: string | undefined, collection?: Collection) => void;
+    selectCollection: (
+        id: string | undefined,
+        collection?: Collection,
+        options?: {reset?: boolean}
+    ) => void;
     loadSavedSearch: (savedSearch: SavedSearch) => void;
     /** Replays a search: its text, conditions and sort */
     restoreSearch: (data: SavedSearchData) => void;
@@ -197,8 +204,24 @@ export function SearchProvider({
                 | BuiltInAttribute.Workspace
                 | BuiltInAttribute.Collection
                 | BuiltInAttribute.Story,
-            id: string | undefined
+            id: string | undefined,
+            reset = false
         ) => {
+            if (reset && id) {
+                inputQuery.current = '';
+                update({
+                    conditions: [
+                        {
+                            id: attribute,
+                            query: `${attribute} IS ${quoteAQL(id)}`,
+                        },
+                    ],
+                    query: '',
+                    searchId: undefined,
+                });
+
+                return;
+            }
             update(prev => {
                 let conditions = removeConditions(prev.conditions, [
                     BuiltInAttribute.Workspace,
@@ -367,7 +390,7 @@ export function SearchProvider({
                 }
                 selectFilter(BuiltInAttribute.Workspace, id);
             },
-            selectCollection: (id, collection) => {
+            selectCollection: (id, collection, options) => {
                 trackSearch(
                     'selectCollection',
                     id
@@ -387,11 +410,15 @@ export function SearchProvider({
                         iri(EntityName.Asset, storyAsset.id),
                         storyAsset as any
                     );
-                    selectFilter(BuiltInAttribute.Story, storyAsset.id);
+                    selectFilter(
+                        BuiltInAttribute.Story,
+                        storyAsset.id,
+                        options?.reset
+                    );
 
                     return;
                 }
-                selectFilter(BuiltInAttribute.Collection, id);
+                selectFilter(BuiltInAttribute.Collection, id, options?.reset);
             },
             loadSavedSearch: saved => {
                 trackSearch('loadSavedSearch');
