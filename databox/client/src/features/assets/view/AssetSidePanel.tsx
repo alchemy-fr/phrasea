@@ -15,6 +15,7 @@ import {AssetInfoList} from './AssetInfoList';
 import {CollectionChip} from '@/components/chips';
 import {useOptionalSearch} from '@/features/search/SearchProvider';
 import {routes} from '@/lib/routes';
+import {useAssetOpener} from '../useAssetOpener';
 import {AssetAttachments} from './AssetAttachments';
 import {useAuth} from '@/lib/auth/AuthProvider';
 import {AssetMetrics} from './AssetMetrics';
@@ -63,7 +64,7 @@ export function AssetSidePanel({asset}: {asset: Asset}) {
                         {t('asset.view.stories', 'Stories')}
                     </AccordionTrigger>
                     <AccordionContent>
-                        <CollectionList collections={stories} />
+                        <StoryList stories={stories} />
                     </AccordionContent>
                 </AccordionItem>
             ) : null}
@@ -111,9 +112,32 @@ function CollectionList({collections}: {collections: Collection[]}) {
                         onClick={() => {
                             // Navigates to the search screen
                             if (search) {
-                                search.selectCollection(c.id, c);
+                                search.selectCollection(c.id, c, {reset: true});
                             } else {
                                 router.push(routes.assets());
+                            }
+                        }}
+                    />
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function StoryList({stories}: {stories: Collection[]}) {
+    const openAsset = useAssetOpener();
+
+    return (
+        <ul className="space-y-1">
+            {stories.map(c => (
+                <li key={c.id}>
+                    <CollectionChip
+                        collection={c}
+                        absolute
+                        size="sm"
+                        onClick={() => {
+                            if (c.storyAsset) {
+                                openAsset(c.storyAsset);
                             }
                         }}
                     />
