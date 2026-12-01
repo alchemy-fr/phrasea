@@ -161,6 +161,7 @@ describe('EntityGrid', () => {
         expect(tree.parentElement!.className).not.toContain('hidden');
         expect(screen.queryByTestId('entity-reveal')).toBeNull();
         expect(screen.queryByTestId('cell-path')).toBeNull();
+        expect(screen.getByPlaceholderText('Filter values')).toBeTruthy();
 
         fireEvent.change(screen.getByTestId('entity-search'), {
             target: {value: 'victor'},
@@ -172,6 +173,7 @@ describe('EntityGrid', () => {
         expect(screen.getByTestId('entity-table-parent').textContent).toBe(
             'Search results, all levels'
         );
+        expect(screen.queryByPlaceholderText('Filter values')).toBeNull();
 
         expect((await screen.findByTestId('cell-path')).textContent).toBe(
             'Indre-et-Loire / Tours'
@@ -190,6 +192,41 @@ describe('EntityGrid', () => {
         );
         await waitFor(() => expect(lastListing().parent).toBe('none'));
         expect(lastListing().value).toBeUndefined();
+    });
+
+    it('counts the values of the level, and those left by the filters', async () => {
+        // The listings of the table; the unfiltered count asks for one value
+        api.getAttributeEntities.mockImplementation(
+            async (p: Record<string, unknown>) =>
+                p.usage ? {total: 1, items: [street]} : {total: 3, items: []}
+        );
+        renderGrid();
+        await waitFor(() =>
+            expect(screen.getByTestId('entity-count').textContent).toBe(
+                '· 1 value'
+            )
+        );
+
+        fireEvent.change(screen.getByTestId('entity-search'), {
+            target: {value: 'victor'},
+        });
+        await waitFor(() =>
+            expect(screen.getByTestId('entity-count').textContent).toBe(
+                '· 3 values (1 found)'
+            )
+        );
+        // The header checkbox selects the listed values only
+        fireEvent.click(
+            await screen.findByRole('checkbox', {name: /select all/i})
+        );
+        expect(screen.getByTestId('entity-count').textContent).toBe(
+            '· 3 values (1 found, 1 selected)'
+        );
+        // Searching covers every level: so does the count
+        const counts = api.getAttributeEntities.mock.calls
+            .map(c => c[0] as Record<string, unknown>)
+            .filter(p => p.limit === 1 && !p.status);
+        expect(counts.at(-1)).toEqual({list: 'l1', limit: 1});
     });
 
     it('creates a value from the "+" of the tree, under its node', async () => {

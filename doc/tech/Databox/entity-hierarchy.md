@@ -101,6 +101,10 @@ The choice is remembered per list on the device.
   Answers `{applied, created, rejected: [{line, entity, reason}]}`; duplicates, cycles, unknown parents and invalid
   values (the row is not applied at all) are rejected, and so are the rows placed under an entity whose creation
   was rejected.
+  The same CSV is also an import format, `hierarchy_csv` (`HierarchyCsvImporter`), run in the background (see
+  below): the rejected rows are skipped, and a file of which no row applies answers 400 with their reasons. The
+  import dialog reads a file (previewed on its first 50 lines), checks it with the dry run, then imports it that
+  way.
 - `POST /entity-lists/{id}/hierarchy-export`: the same CSV with every column of the values export and
   `placeholder`, depth first from every entity of the top level, the siblings in their order: importing it back
   keeps that order.
@@ -134,7 +138,9 @@ object [en] ; objet [fr]
   translation is read back as the translation.
 - A line updates the entity of the same value under the same parent, else the only entity of that value in the
   list (moved there with its branch), else a new one. Its status follows the line; its color, translations and
-  synonyms are added. Siblings take the order of the file.
+  synonyms are added. Siblings take the order of the file. A leaf (a line without children) is ignored, status, color
+  and terms included, when its level has a parent written exactly the same (indentation and trailing spaces aside)
+  or a previous such leaf: only parents can be duplicated.
 
 The format lives in `TabulatedThesaurus`; `TabulatedThesaurusImporter`/`Exporter` plug it into the import and
 export formats.
@@ -150,7 +156,7 @@ or fails.
 
 The thesaurus import reports its progress in the task (`progress`/`itemTotal`, also answered by the polling): every
 line is checked first (the first half), then the entities are written by batches of 500, each one committed (the
-second half). The import dialogs show it as a progress bar (indeterminate for the formats not reporting it).
+second half). The hierarchy CSV reports the entities written, by batches of 200, in a single transaction. The import dialogs show it as a progress bar (indeterminate for the formats not reporting it).
 An invalid entity still rejects the whole import before anything is written; only a database failure in the middle
 leaves a partial import, which importing the same file again completes.
 

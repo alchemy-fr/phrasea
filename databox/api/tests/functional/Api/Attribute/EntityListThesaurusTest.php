@@ -152,6 +152,53 @@ final class EntityListThesaurusTest extends AbstractDataboxTestCase
         $this->assertSame(['de' => 'Hund', 'en' => 'dog', 'fr' => 'chien'], $e['dog']->getTranslations());
     }
 
+    public function testDuplicateLeavesOfALevelAreIgnored(): void
+    {
+        $this->setUpScene();
+
+        $this->import(implode("\n", [
+            'animal',
+            '    dog',
+            '    cat',
+            '    dog',
+            '    dog [en]',
+            '    Dog',
+            '    ? dog',
+            '    fish',
+            '    bird',
+            '        pigeon',
+            '    bird',
+            '        crow',
+            '    fish',
+            '        salmon',
+            'plant',
+            '    dog',
+        ]));
+        $this->assertResponseIsSuccessful();
+
+        $em = self::getEntityManager();
+        $em->clear();
+        $repo = $em->getRepository(AttributeEntity::class);
+        $this->assertCount(14, $repo->findBy(['list' => $this->list->getId()]));
+
+        $animal = $repo->findOneBy(['list' => $this->list->getId(), 'value' => 'animal']);
+        $children = $repo->findBy(['parent' => $animal->getId()], ['position' => 'ASC']);
+        // The duplicate parents are kept, the duplicate leaves ignored: before or after a parent written the same.
+        // A duplicate is strict: the same value written otherwise is another line
+        $this->assertSame(
+            ['dog', 'cat', 'dog', 'Dog', 'dog', 'bird', 'bird', 'fish'],
+            array_map(fn (AttributeEntity $e): string => $e->getValue(), $children),
+        );
+        $this->assertSame(['en' => 'dog'], $children[2]->getTranslations());
+        $this->assertSame(AttributeEntity::STATUS_PENDING, $children[4]->getStatus());
+        $this->assertSame(['pigeon'], array_map(fn (AttributeEntity $e): string => $e->getValue(), $repo->findBy(['parent' => $children[5]->getId()])));
+        $this->assertSame(['crow'], array_map(fn (AttributeEntity $e): string => $e->getValue(), $repo->findBy(['parent' => $children[6]->getId()])));
+        $this->assertSame(['salmon'], array_map(fn (AttributeEntity $e): string => $e->getValue(), $repo->findBy(['parent' => $children[7]->getId()])));
+        // Not a duplicate under another parent
+        $plant = $repo->findOneBy(['list' => $this->list->getId(), 'value' => 'plant']);
+        $this->assertNotNull($repo->findOneBy(['parent' => $plant->getId(), 'value' => 'dog']));
+    }
+
     public function testAnExistingEntityMovesUnderANewParentOfALaterBatch(): void
     {
         $this->setUpScene();

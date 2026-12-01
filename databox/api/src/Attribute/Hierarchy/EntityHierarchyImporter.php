@@ -38,9 +38,11 @@ final readonly class EntityHierarchyImporter
     }
 
     /**
+     * @param (\Closure(int $done, int $total): void)|null $onProgress told of the entities written, batch by batch
+     *
      * @return array{applied: int, created: int, rejected: list<array{line: int, entity: ?string, reason: string}>}
      */
-    public function import(EntityList $list, string $csv, bool $dryRun): array
+    public function import(EntityList $list, string $csv, bool $dryRun, ?\Closure $onProgress = null): array
     {
         $rejected = [];
         $rows = $this->parse($csv, $rejected);
@@ -166,23 +168,27 @@ final readonly class EntityHierarchyImporter
         if (!$dryRun) {
             $newKeys = array_map(fn (int $line): string => $rows[$line][self::COL_ENTITY], $new);
             $placeholders = array_filter($new, fn (int $line): bool => $rows[$line]['placeholder']);
-            $this->apply($list->getId(), $parentOf, $this->computeDepths($parentOf), $positionOf, $fieldsOf, $newKeys, $placeholders);
+            $this->apply($list->getId(), $parentOf, $this->computeDepths($parentOf), $positionOf, $fieldsOf, $newKeys, $placeholders, $onProgress ?? static function (): void {});
         }
 
         return ['applied' => \count($placed), 'created' => \count($new), 'rejected' => $rejected];
     }
 
     /**
-     * @param array<string, ?string> $parentOf
-     * @param array<string, int>     $depthOf
-     * @param array<string, int>     $positionOf
-     * @param array<string, array>   $fieldsOf
-     * @param array<string, string>  $newKeys      id => external ID, of the entities to create
-     * @param array<string, mixed>   $placeholders the entities to create as placeholders, by ID
+     * @param array<string, ?string>                $parentOf
+     * @param array<string, int>                    $depthOf
+     * @param array<string, int>                    $positionOf
+     * @param array<string, array>                  $fieldsOf
+     * @param array<string, string>                 $newKeys      id => external ID, of the entities to create
+     * @param array<string, mixed>                  $placeholders the entities to create as placeholders, by ID
+     * @param \Closure(int $done, int $total): void $onProgress
      */
-    private function apply(string $listId, array $parentOf, array $depthOf, array $positionOf, array $fieldsOf, array $newKeys, array $placeholders): void
+    private function apply(string $listId, array $parentOf, array $depthOf, array $positionOf, array $fieldsOf, array $newKeys, array $placeholders, \Closure $onProgress): void
     {
-        $this->em->wrapInTransaction(function () use ($listId, $parentOf, $depthOf, $positionOf, $fieldsOf, $newKeys, $placeholders): void {
+        $total = \count($parentOf);
+        $done = 0;
+        $onProgress($done, $total);
+        $this->em->wrapInTransaction(function () use ($listId, $parentOf, $depthOf, $positionOf, $fieldsOf, $newKeys, $placeholders, $onProgress, $total, &$done): void {
             // The new entities first, from the top: each parent exists before its children
             $newIds = array_keys($newKeys);
             usort($newIds, fn (string $a, string $b): int => ($depthOf[$a] ?? 0) <=> ($depthOf[$b] ?? 0));
@@ -200,6 +206,7 @@ final readonly class EntityHierarchyImporter
                     $this->em->persist($entity);
                 }
                 $this->em->flush();
+                $onProgress($done += \count($ids), $total);
             }
 
             foreach (array_chunk(array_keys(array_diff_key($parentOf, $newKeys)), self::BATCH_SIZE) as $ids) {
@@ -219,6 +226,7 @@ final readonly class EntityHierarchyImporter
                     }
                 }
                 $this->em->flush();
+                $onProgress($done += \count($ids), $total);
             }
         });
     }

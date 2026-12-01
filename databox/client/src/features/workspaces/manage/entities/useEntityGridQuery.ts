@@ -52,6 +52,13 @@ export function isChildrenGridQueryKey(queryKey: readonly unknown[]): boolean {
     );
 }
 
+/** The unfiltered count of a level (`parent` as in EntityGridFilters), or of the list */
+export function entityTotalQueryKey(listId: string, parent?: string | null) {
+    return parent !== undefined
+        ? ['attribute-entities', 'total', listId, parent]
+        : ['attribute-entities', 'total', listId];
+}
+
 export function pendingCountQueryKey(listId: string) {
     return ['attribute-entities', 'pending-count', listId];
 }
@@ -213,6 +220,31 @@ export function useEntityGridQuery({
         insertEntity,
         removeEntities,
     };
+}
+
+/**
+ * The values of a level (`parent` as in EntityGridFilters: none for every
+ * level), whatever the filters; only fetched when `enabled`.
+ */
+export function useEntityTotal(
+    listId: string,
+    parent: string | null | undefined,
+    enabled: boolean
+) {
+    return useQuery({
+        queryKey: entityTotalQueryKey(listId, parent),
+        queryFn: () =>
+            getAttributeEntities({
+                list: listId,
+                ...(parent !== undefined
+                    ? parent
+                        ? {parent}
+                        : {depth: 0}
+                    : {}),
+                limit: 1,
+            }).then(p => p.total),
+        enabled,
+    });
 }
 
 export function usePendingCount(listId: string) {

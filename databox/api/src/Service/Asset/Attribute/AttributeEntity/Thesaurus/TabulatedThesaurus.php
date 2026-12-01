@@ -128,6 +128,7 @@ final class TabulatedThesaurus
      */
     private static function parseContent(string $content, int $line, ?int $parent, ?string $defaultLocale, array &$errors): ?TabulatedThesaurusLine
     {
+        $source = $content;
         $status = AttributeEntity::STATUS_APPROVED;
         if (str_starts_with($content, self::PENDING)) {
             $status = AttributeEntity::STATUS_PENDING;
@@ -203,6 +204,7 @@ final class TabulatedThesaurus
             color: $color,
             translations: $translations,
             synonyms: $synonyms,
+            source: $source,
         );
     }
 

@@ -285,8 +285,16 @@ export function buildEntityColumns(
             size: 240,
             meta: {
                 editor: 'text',
-                filter: 'text',
-                filterPlaceholder: t('entity.filter_value', 'Filter values'),
+                // The search results are already filtered on the value
+                ...(o.onReveal
+                    ? {}
+                    : {
+                          filter: 'text' as const,
+                          filterPlaceholder: t(
+                              'entity.filter_value',
+                              'Filter values'
+                          ),
+                      }),
                 getValue: e => cellValueOf(e, 'value'),
             },
             cell: ({row}) => {

@@ -14,6 +14,7 @@ final readonly class TabulatedThesaurusLine
      * @param array<string, string>       $translations locale => term
      * @param array<string, list<string>> $synonyms     locale (NO_LOCALE without default locale) => the terms without
      *                                                  locale after the value
+     * @param string                      $source       the line as written, without its indentation
      */
     public function __construct(
         public int $line,
@@ -23,6 +24,7 @@ final readonly class TabulatedThesaurusLine
         public ?string $color,
         public array $translations,
         public array $synonyms,
+        public string $source = '',
     ) {
     }
 }

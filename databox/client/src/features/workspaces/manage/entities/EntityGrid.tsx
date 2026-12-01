@@ -27,8 +27,6 @@ import {AttributeEntityStatus, EntityName} from '@/types/api';
 import {
     type AttributeEntitySortField,
     clearEntityList,
-    exportEntityHierarchy,
-    exportEntityList,
     deleteAttributeEntity,
     deleteAttributeEntityImage,
     getAttributeEntity,
@@ -56,7 +54,6 @@ import type {CellPosition} from '@/components/ui/data-table/types';
 import {useDebouncedValue} from '@alchemy/next-ui/hooks/useDebouncedValue';
 import {useRoutePath} from '@/lib/navigation/routePath';
 import {toastError} from '@alchemy/next-ui/utils/errors';
-import {downloadUrl} from '@alchemy/next-ui/utils/misc';
 import {cn} from '@alchemy/next-ui/utils/cn';
 import {iri} from '@/lib/utils/iri';
 import {useResizablePanel} from '@/hooks/useResizablePanel';
@@ -81,6 +78,10 @@ import {
 import {EntityTree, hierarchyQueryKey} from './hierarchy/EntityTree';
 import {ImportEntityHierarchyDialog} from './hierarchy/ImportEntityHierarchyDialog';
 import {
+    ExportHierarchyDialog,
+    ImportHierarchyFormatDialog,
+} from './hierarchy/HierarchyFormatDialogs';
+import {
     ExportEntitiesDialog,
     ImportEntitiesDialog,
     ImportThesaurusDialog,
@@ -91,8 +92,10 @@ import {
     type EntityStatusFilter,
     entityGridQueryKey,
     isChildrenGridQueryKey,
+    entityTotalQueryKey,
     pendingCountQueryKey,
     useEntityGridQuery,
+    useEntityTotal,
     usePendingCount,
 } from './useEntityGridQuery';
 
@@ -198,6 +201,15 @@ export function EntityGrid({
         return typeof v === 'string' && v.trim() ? v.trim() : undefined;
     };
     const sortId = sorting[0]?.id as AttributeEntitySortField | undefined;
+    const gridParent =
+        isHierarchy && !searching ? (treeSelection?.id ?? null) : undefined;
+    const valueFilter = activeSearch ? undefined : columnFilter('value');
+    const noteFilter = columnFilter('note');
+    const filtered =
+        activeSearch !== '' ||
+        statusFilter !== 'all' ||
+        !!valueFilter ||
+        !!noteFilter;
     const grid = useEntityGridQuery({
         listId: list.id,
         sort: {
@@ -207,14 +219,13 @@ export function EntityGrid({
         filters: {
             search: activeSearch,
             status: statusFilter,
-            value: activeSearch ? undefined : columnFilter('value'),
-            note: columnFilter('note'),
-            parent:
-                isHierarchy && !searching
-                    ? (treeSelection?.id ?? null)
-                    : undefined,
+            value: valueFilter,
+            note: noteFilter,
+            parent: gridParent,
         },
     });
+    // Without filter, the table counts every value itself
+    const unfilteredTotal = useEntityTotal(list.id, gridParent, filtered);
     const pending = usePendingCount(list.id);
     /**
      * After a change, the tree is refreshed: the table applies most changes
@@ -223,6 +234,9 @@ export function EntityGrid({
     const dataChanged = (reloadTable = false) => {
         void queryClient.invalidateQueries({
             queryKey: pendingCountQueryKey(list.id),
+        });
+        void queryClient.invalidateQueries({
+            queryKey: entityTotalQueryKey(list.id),
         });
         if (isHierarchy) {
             void queryClient.invalidateQueries({
@@ -594,10 +608,33 @@ export function EntityGrid({
         ]
     );
 
+    // The unfiltered count, then those left by the filters and the checked ones
+    const totalCount = filtered ? unfilteredTotal.data : grid.total;
+    const countDetails = [
+        filtered && grid.total !== undefined
+            ? activeSearch
+                ? t('entity.count_found', '{{count}} found', {
+                      count: grid.total,
+                  })
+                : t('entity.count_filtered', '{{count}} filtered', {
+                      count: grid.total,
+                  })
+            : null,
+        selected.length > 0
+            ? t('entity.count_selected', '{{count}} selected', {
+                  count: selected.length,
+              })
+            : null,
+    ].filter(Boolean);
     const valueCount =
-        grid.total !== undefined
-            ? t('entity.count', '{{count}} values', {count: grid.total})
-            : null;
+        grid.total === undefined || totalCount === undefined
+            ? null
+            : countDetails.length > 0
+              ? t('entity.count_details', '{{count}} values ({{details}})', {
+                    count: totalCount,
+                    details: countDetails.join(', '),
+                })
+              : t('entity.count', '{{count}} values', {count: totalCount});
 
     const chips: {id: EntityStatusFilter; label: string}[] = [
         {id: 'all', label: t('entity.filter.all', 'All')},
@@ -770,80 +807,43 @@ export function EntityGrid({
                         {isHierarchy ? (
                             <>
                                 <DropdownMenuItem
-                                    onSelect={async () => {
-                                        try {
-                                            const {blob, filename} =
-                                                await exportEntityHierarchy(
-                                                    list.id
-                                                );
-                                            downloadUrl(
-                                                URL.createObjectURL(blob),
-                                                filename
-                                            );
-                                        } catch (e) {
-                                            toastError(e);
-                                        }
-                                    }}
+                                    onSelect={() =>
+                                        openModal(ExportHierarchyDialog, {list})
+                                    }
+                                    data-testid="entity-hierarchy-export"
                                 >
                                     <DownloadIcon />{' '}
                                     {t(
                                         'entity_hierarchy.export',
-                                        'Export the hierarchy'
+                                        'Export the hierarchy…'
                                     )}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                     onSelect={() =>
-                                        openModal(ImportEntityHierarchyDialog, {
+                                        openModal(ImportHierarchyFormatDialog, {
                                             list,
+                                            onChoose: format =>
+                                                format === THESAURUS_FORMAT
+                                                    ? openModal(
+                                                          ImportThesaurusDialog,
+                                                          {
+                                                              list,
+                                                              onImported:
+                                                                  reload,
+                                                          }
+                                                      )
+                                                    : openModal(
+                                                          ImportEntityHierarchyDialog,
+                                                          {list}
+                                                      ),
                                         })
                                     }
+                                    data-testid="entity-hierarchy-import"
                                 >
                                     <UploadIcon />{' '}
                                     {t(
                                         'entity_hierarchy.import',
                                         'Import the hierarchy…'
-                                    )}
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                    onSelect={() =>
-                                        openModal(ImportThesaurusDialog, {
-                                            list,
-                                            onImported: reload,
-                                        })
-                                    }
-                                    data-testid="entity-thesaurus-import"
-                                >
-                                    <UploadIcon />{' '}
-                                    {t(
-                                        'entity.thesaurus.import',
-                                        'Import a tabulated hierarchy…'
-                                    )}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    onSelect={async () => {
-                                        try {
-                                            const {blob, filename} =
-                                                await exportEntityList(
-                                                    list.id,
-                                                    {
-                                                        format: THESAURUS_FORMAT,
-                                                    }
-                                                );
-                                            downloadUrl(
-                                                URL.createObjectURL(blob),
-                                                filename
-                                            );
-                                        } catch (e) {
-                                            toastError(e);
-                                        }
-                                    }}
-                                    data-testid="entity-thesaurus-export"
-                                >
-                                    <DownloadIcon />{' '}
-                                    {t(
-                                        'entity.thesaurus.export',
-                                        'Export as a tabulated hierarchy'
                                     )}
                                 </DropdownMenuItem>
                             </>

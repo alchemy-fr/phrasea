@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Api\Attribute\Hierarchy;
 
+use App\Entity\Admin\OperationTask;
 use App\Entity\Core\AttributeEntity;
 use App\Entity\Core\EntityList;
 use App\Entity\Core\Workspace;
@@ -250,6 +251,45 @@ final class EntityHierarchyTest extends AbstractDataboxTestCase
 
         $row = $this->exportHierarchy($list)[0];
         $this->assertSame(['Europe', '🇪🇺', '#0000ff', '', 'Europe (fr)'], [$row['value'], $row['emoji'], $row['color'], $row['translation_en'], $row['translation_fr']]);
+    }
+
+    public function testTheCsvIsImportedInTheBackground(): void
+    {
+        $this->workspace = $this->getOrCreateDefaultWorkspace(['ownerId' => self::USER]);
+        $list = $this->createEntityList(['name' => 'Geo', 'isHierarchy' => true]);
+        $this->createEntity($list, 'EU', ['no_flush' => true])->setExternalId('eu');
+        self::getEntityManager()->flush();
+        $url = '/entity-lists/'.$list->getId().'/import';
+
+        // No row applies: refused at once, with the reasons
+        $this->api('POST', $url, self::USER, ['format' => 'hierarchy_csv', 'data' => 'entity_external_id,parent_external_id
+eu,ghost
+']);
+        $this->assertResponseStatusCodeSame(400);
+        $this->assertStringContainsString('Line 2 (eu)', self::getClient()->getResponse()->getContent());
+
+        $response = $this->api('POST', $url, self::USER, [
+            'format' => 'hierarchy_csv',
+            'data' => 'entity_external_id,parent_external_id,value
+world,,World
+eu,world,
+kid,ghost,Kid
+',
+        ]);
+        $this->assertResponseStatusCodeSame(202);
+        // The task transport is synchronous in test: the import is done once queued
+        $task = $this->api('GET', $url.'-tasks/'.$response->toArray()['taskId'], self::USER)->toArray();
+        $this->assertSame(OperationTask::STATUS_COMPLETED, $task['status']);
+        // Every entity of the list is written
+        $this->assertSame(2, $task['itemTotal']);
+        $this->assertSame(2, $task['progress']);
+
+        $repo = self::getEntityManager()->getRepository(AttributeEntity::class);
+        $world = $repo->findOneBy(['externalId' => 'world']);
+        $this->assertSame('World', $world->getValue());
+        $this->assertSame($world->getId(), $repo->findOneBy(['externalId' => 'eu'])->getParentId());
+        // The rejected row is skipped
+        $this->assertNull($repo->findOneBy(['externalId' => 'kid']));
     }
 
     public function testImportCreatesTheUnknownEntities(): void

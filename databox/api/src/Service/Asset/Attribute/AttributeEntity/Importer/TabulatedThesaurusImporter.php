@@ -26,7 +26,9 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
  *
  * A line updates the entity of the same value under the same parent, else the only entity of that value in the
  * list (moved there), else a new one. Its status follows the line; its color, translations and synonyms are
- * added to the existing ones. The siblings are ordered as in the file.
+ * added to the existing ones. The siblings are ordered as in the file. A leaf (a line without children) is ignored
+ * when its level has a parent written exactly the same, or a previous such leaf: only parents can be duplicated.
+ * Only the indentation and the trailing spaces are not compared.
  */
 #[AsTaggedItem(index: TabulatedThesaurus::FORMAT)]
 final readonly class TabulatedThesaurusImporter implements AttributeEntityImporterInterface
@@ -96,6 +98,7 @@ final readonly class TabulatedThesaurusImporter implements AttributeEntityImport
             $byValue[(string) $entity->getValue()][] = $entity;
         }
 
+        $duplicates = self::duplicateLeaves($lines);
         $taken = [];
         $imported = [];
         $nextPosition = [];
@@ -103,6 +106,9 @@ final readonly class TabulatedThesaurusImporter implements AttributeEntityImport
         foreach ($lines as $index => $line) {
             if (0 === $index % self::BATCH_SIZE && 0 !== $index) {
                 $onProgress($index, $total);
+            }
+            if (isset($duplicates[$index])) {
+                continue;
             }
             $parent = null !== $line->parent ? $imported[$line->parent] : null;
             $entity = $this->find($parent, $line->value, $byPlace, $byValue, $taken);
@@ -205,6 +211,44 @@ final readonly class TabulatedThesaurusImporter implements AttributeEntityImport
         $free = array_values(array_filter($byValue[$value] ?? [], fn (AttributeEntity $e): bool => !isset($taken[$e->getId()])));
 
         return 1 === \count($free) ? $free[0] : null;
+    }
+
+    /**
+     * The leaves of a level written exactly as one of its parents, or as a previous leaf.
+     *
+     * @param list<TabulatedThesaurusLine> $lines
+     *
+     * @return array<int, true> by index
+     */
+    private static function duplicateLeaves(array $lines): array
+    {
+        $isParent = [];
+        foreach ($lines as $line) {
+            if (null !== $line->parent) {
+                $isParent[$line->parent] = true;
+            }
+        }
+
+        // The parents of each level, by line; then its leaves
+        $parents = [];
+        foreach ($lines as $index => $line) {
+            if (isset($isParent[$index])) {
+                $parents[($line->parent ?? '')."\0".$line->source] = true;
+            }
+        }
+        $duplicates = [];
+        $leaves = [];
+        foreach ($lines as $index => $line) {
+            $key = ($line->parent ?? '')."\0".$line->source;
+            if (!isset($isParent[$index])) {
+                if (isset($parents[$key]) || isset($leaves[$key])) {
+                    $duplicates[$index] = true;
+                }
+                $leaves[$key] = true;
+            }
+        }
+
+        return $duplicates;
     }
 
     private static function placeKey(?string $parentId, string $value): string

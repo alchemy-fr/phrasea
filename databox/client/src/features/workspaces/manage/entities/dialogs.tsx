@@ -1,6 +1,6 @@
 'use client';
 
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {useTranslation} from 'react-i18next';
 import {DownloadIcon, MergeIcon, UploadIcon} from 'lucide-react';
@@ -29,7 +29,7 @@ const NO_DEFAULT_LOCALE = '__none';
  */
 type ImportState = number | null | undefined;
 
-function ImportProgress({progress}: {progress: ImportState}) {
+export function ImportProgress({progress}: {progress: ImportState}) {
     const {t} = useTranslation();
     if (progress === undefined) {
         return null;
@@ -57,7 +57,7 @@ function ImportProgress({progress}: {progress: ImportState}) {
 /**
  * Runs an import, following its progress.
  */
-function useImportProgress() {
+export function useImportProgress() {
     const [progress, setProgress] = useState<ImportState>();
 
     return {
@@ -242,6 +242,22 @@ export function ImportEntitiesDialog({
     );
 }
 
+/** Lines of a loaded file shown in the import dialog */
+const PREVIEW_LINES = 50;
+
+/**
+ * The first PREVIEW_LINES lines of a text followed by "...", or undefined
+ * when it is not longer.
+ */
+export function previewLines(text: string): string | undefined {
+    const lines = text.split(/\r\n|\n|\r/);
+    if (lines.length <= PREVIEW_LINES) {
+        return undefined;
+    }
+
+    return `${lines.slice(0, PREVIEW_LINES).join('\n')}\n...`;
+}
+
 /**
  * Imports a tabulated thesaurus: one entity per line, indented under its
  * parent. The syntax errors reported by the server are shown in place.
@@ -254,6 +270,12 @@ export function ImportThesaurusDialog({
 }: ModalProps & {list: EntityList; onImported: () => void}) {
     const {t} = useTranslation();
     const [data, setData] = useState('');
+    // A loaded file is only previewed, read-only, when it is long
+    const [fromFile, setFromFile] = useState(false);
+    const preview = useMemo(
+        () => (fromFile ? previewLines(data) : undefined),
+        [fromFile, data]
+    );
     const [error, setError] = useState<string>();
     const [defaultLocale, setDefaultLocale] = useState(NO_DEFAULT_LOCALE);
     const locales = useQuery({queryKey: ['locales'], queryFn: getLocales});
@@ -297,7 +319,7 @@ export function ImportThesaurusDialog({
             <p className="text-sm text-muted-foreground">
                 {t(
                     'entity.thesaurus.import_help',
-                    'One entity per line, indented under its parent. A leading "?" makes it pending, "!" rejected; {#rrggbb} sets its color; the terms are separated by ";", "term [locale]" being a translation. An entity of the same value is updated, or moved when it is the only one of the list.'
+                    'One entity per line, indented under its parent. A leading "?" makes it pending, "!" rejected; {#rrggbb} sets its color; the terms are separated by ";", "term [locale]" being a translation. An entity of the same value is updated, or moved when it is the only one of the list. A line without children written exactly as another line of its level is ignored.'
                 )}
             </p>
             <FormRow
@@ -338,14 +360,17 @@ export function ImportThesaurusDialog({
                     const f = e.target.files?.[0];
                     if (f) {
                         setData(await f.text());
+                        setFromFile(true);
                         setError(undefined);
                     }
                 }}
             />
             <Textarea
-                value={data}
+                value={preview ?? data}
+                readOnly={preview !== undefined}
                 onChange={e => {
                     setData(e.target.value);
+                    setFromFile(false);
                     setError(undefined);
                 }}
                 onKeyDown={e => {
