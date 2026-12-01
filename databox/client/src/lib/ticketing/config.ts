@@ -14,6 +14,11 @@ export type JiraConfig = {
     issueType: string;
     bugIssueType: string;
     labels: string[];
+    /**
+     * Assignee proposed by default: an email (looked up in JIRA) or a raw
+     * JIRA id (accountId on Cloud, username on Server / Data Center)
+     */
+    defaultAssignee?: string;
     /** Ready to use `Authorization` header value */
     authorization: string;
 };
@@ -54,6 +59,8 @@ export function getJiraConfig(): JiraConfig {
             .split(',')
             .map(l => l.trim())
             .filter(Boolean),
+        defaultAssignee:
+            env.DATABOX_TICKETING_JIRA_DEFAULT_ASSIGNEE?.trim() || undefined,
         // JIRA Cloud authenticates with `email:api-token` (Basic), while
         // Server / Data Center uses a personal access token (Bearer).
         authorization: user
