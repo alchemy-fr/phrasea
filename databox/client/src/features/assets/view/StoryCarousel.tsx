@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {ReactNode, useEffect, useMemo, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {
     InfiniteData,
@@ -12,6 +12,7 @@ import {
     ArrowRightToLineIcon,
     ImageIcon,
     LayersIcon,
+    MoreHorizontalIcon,
     UnlinkIcon,
 } from 'lucide-react';
 import {
@@ -48,6 +49,11 @@ import {
     ContextMenuItem,
     ContextMenuSeparator,
     ContextMenuTrigger,
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
 } from '@alchemy/ui/ui/menu';
 import {
     overlayRow,
@@ -303,85 +309,47 @@ export function StoryCarousel({
                     strategy={horizontalListSortingStrategy}
                     disabled={!editable}
                 >
-                    {items.map((child, index) => (
-                        <ContextMenu key={child.id}>
-                            <ContextMenuTrigger asChild>
-                                <div className="shrink-0">
-                                    <SortableStoryItem
-                                        asset={child}
-                                        current={child.id === currentAssetId}
-                                        onClick={() => selectItem(child.id)}
-                                    />
-                                </div>
-                            </ContextMenuTrigger>
-                            <ContextMenuContent className="w-56">
-                                {editable ? (
-                                    <>
-                                        <ContextMenuItem
-                                            data-testid="story-item-move-first"
-                                            disabled={index === 0}
-                                            onSelect={() => move(child.id, 0)}
-                                        >
-                                            <ArrowLeftToLineIcon />
-                                            {t(
-                                                'story.item.move_first',
-                                                'Move to start'
-                                            )}
-                                        </ContextMenuItem>
-                                        <ContextMenuItem
-                                            data-testid="story-item-move-last"
-                                            disabled={index === total - 1}
-                                            onSelect={() =>
-                                                move(child.id, total - 1)
+                    {items.map((child, index) => {
+                        const menuItems = (variant: 'context' | 'dropdown') => (
+                            <StoryItemMenuItems
+                                variant={variant}
+                                child={child}
+                                index={index}
+                                total={total}
+                                editable={editable}
+                                storyCollectionId={storyCollectionId}
+                                storySourceId={story.source?.id}
+                                onMove={position => move(child.id, position)}
+                                onMarkAsCover={() => markAsCover(child)}
+                                onRemove={() => remove(child)}
+                                onOpen={() => onSelect(child.id)}
+                            />
+                        );
+
+                        return (
+                            <ContextMenu key={child.id}>
+                                <ContextMenuTrigger asChild>
+                                    <div className="shrink-0">
+                                        <SortableStoryItem
+                                            asset={child}
+                                            current={
+                                                child.id === currentAssetId
                                             }
-                                        >
-                                            <ArrowRightToLineIcon />
-                                            {t(
-                                                'story.item.move_last',
-                                                'Move to end'
-                                            )}
-                                        </ContextMenuItem>
-                                        <ContextMenuItem
-                                            data-testid="story-item-cover"
-                                            disabled={
-                                                !child.source ||
-                                                child.source.id ===
-                                                    story.source?.id
+                                            onClick={() => selectItem(child.id)}
+                                            menu={
+                                                <StoryItemMenuButton>
+                                                    {menuItems('dropdown')}
+                                                </StoryItemMenuButton>
                                             }
-                                            onSelect={() => markAsCover(child)}
-                                        >
-                                            <ImageIcon />
-                                            {t(
-                                                'story.item.mark_as_cover',
-                                                'Mark as cover'
-                                            )}
-                                        </ContextMenuItem>
-                                        <ContextMenuItem
-                                            data-testid="story-item-remove"
-                                            variant="destructive"
-                                            disabled={
-                                                child.referenceCollection
-                                                    ?.id === storyCollectionId
-                                            }
-                                            onSelect={() => remove(child)}
-                                        >
-                                            <UnlinkIcon />
-                                            {t(
-                                                'story.item.remove',
-                                                'Remove from story'
-                                            )}
-                                        </ContextMenuItem>
-                                        <ContextMenuSeparator />
-                                    </>
-                                ) : null}
-                                <AssetMenuItems
-                                    assets={[child]}
-                                    variant="context"
-                                    onOpen={() => onSelect(child.id)}
-                                />
-                            </ContextMenuContent>
-                        </ContextMenu>
-                    ))}
+                                        />
+                                    </div>
+                                </ContextMenuTrigger>
+                                <ContextMenuContent className="w-56">
+                                    {menuItems('context')}
+                                </ContextMenuContent>
+                            </ContextMenu>
+                        );
+                    })}
                 </SortableContext>
                 <SortableOverlay>
                     {id => {
@@ -413,11 +381,125 @@ export function StoryCarousel({
     );
 }
 
+/**
+ * Actions on an item of the story, shared by its right-click menu and its
+ * "…" dropdown: moving and removing it within the story for who may edit
+ * it, then the actions on the asset itself.
+ */
+function StoryItemMenuItems({
+    variant,
+    child,
+    index,
+    total,
+    editable,
+    storyCollectionId,
+    storySourceId,
+    onMove,
+    onMarkAsCover,
+    onRemove,
+    onOpen,
+}: {
+    variant: 'context' | 'dropdown';
+    child: Asset;
+    index: number;
+    total: number;
+    editable: boolean;
+    storyCollectionId?: string;
+    storySourceId?: string;
+    onMove: (position: number) => void;
+    onMarkAsCover: () => void;
+    onRemove: () => void;
+    onOpen: () => void;
+}) {
+    const {t} = useTranslation();
+    const Item = variant === 'context' ? ContextMenuItem : DropdownMenuItem;
+    const Sep =
+        variant === 'context' ? ContextMenuSeparator : DropdownMenuSeparator;
+
+    return (
+        <>
+            {editable ? (
+                <>
+                    <Item
+                        data-testid="story-item-move-first"
+                        disabled={index === 0}
+                        onSelect={() => onMove(0)}
+                    >
+                        <ArrowLeftToLineIcon />
+                        {t('story.item.move_first', 'Move to start')}
+                    </Item>
+                    <Item
+                        data-testid="story-item-move-last"
+                        disabled={index === total - 1}
+                        onSelect={() => onMove(total - 1)}
+                    >
+                        <ArrowRightToLineIcon />
+                        {t('story.item.move_last', 'Move to end')}
+                    </Item>
+                    <Item
+                        data-testid="story-item-cover"
+                        disabled={
+                            !child.source || child.source.id === storySourceId
+                        }
+                        onSelect={onMarkAsCover}
+                    >
+                        <ImageIcon />
+                        {t('story.item.mark_as_cover', 'Mark as cover')}
+                    </Item>
+                    <Item
+                        data-testid="story-item-remove"
+                        variant="destructive"
+                        disabled={
+                            child.referenceCollection?.id === storyCollectionId
+                        }
+                        onSelect={onRemove}
+                    >
+                        <UnlinkIcon />
+                        {t('story.item.remove', 'Remove from story')}
+                    </Item>
+                    <Sep />
+                </>
+            ) : null}
+            <AssetMenuItems
+                assets={[child]}
+                variant={variant}
+                onOpen={onOpen}
+            />
+        </>
+    );
+}
+
+/** The "…" button opening the actions of an item in a dropdown */
+function StoryItemMenuButton({children}: {children: ReactNode}) {
+    const {t} = useTranslation();
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button
+                    variant="secondary"
+                    size="icon-xs"
+                    className="bg-background/90 shadow-sm"
+                    data-testid="story-item-menu"
+                    aria-label={t('common.more', 'More')}
+                >
+                    <MoreHorizontalIcon />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+                {children}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
 type StoryItemProps = {
     asset: Asset;
     current: boolean;
     drag: SortableRow;
     onClick: () => void;
+    /** Actions button shown over the item on hover, a sibling of its select button */
+    menu?: ReactNode;
 };
 
 function SortableStoryItem(props: Omit<StoryItemProps, 'drag'>) {
@@ -427,24 +509,35 @@ function SortableStoryItem(props: Omit<StoryItemProps, 'drag'>) {
 }
 
 /** An item of the strip, also rendered as the copy following the pointer */
-function StoryItem({asset, current, drag, onClick}: StoryItemProps) {
+function StoryItem({asset, current, drag, onClick, menu}: StoryItemProps) {
     return (
-        <button
+        <div
             ref={drag.nodeRef}
-            type="button"
-            data-testid="story-item"
-            aria-current={current}
             style={drag.style}
-            {...drag.handle}
             className={cn(
-                'block size-20 overflow-hidden rounded-md border bg-media-bg hover:ring-2 hover:ring-primary',
-                current && 'ring-2 ring-primary',
+                'group/story-item relative size-20 rounded-md',
                 drag.className
             )}
-            onClick={onClick}
-            title={asset.name}
         >
-            <AssetThumb asset={asset} size={80} />
-        </button>
+            <button
+                type="button"
+                data-testid="story-item"
+                aria-current={current}
+                {...drag.handle}
+                className={cn(
+                    'block size-full overflow-hidden rounded-md border bg-media-bg hover:ring-2 hover:ring-primary',
+                    current && 'ring-2 ring-primary'
+                )}
+                onClick={onClick}
+                title={asset.name}
+            >
+                <AssetThumb asset={asset} size={80} />
+            </button>
+            {menu ? (
+                <div className="absolute top-1 right-1 z-10 opacity-0 transition-opacity group-hover/story-item:opacity-100 has-[:focus-visible]:opacity-100 has-[[data-state=open]]:opacity-100">
+                    {menu}
+                </div>
+            ) : null}
+        </div>
     );
 }
