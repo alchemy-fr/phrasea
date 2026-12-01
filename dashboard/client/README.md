@@ -103,6 +103,7 @@ page whose inline script cannot bear the nonce.
 | `/auth/window` | Sign-in window opened from the services menu | public |
 | `/api/status` | Status and version of each API, polled by the cards | public |
 | `/api/theme-fonts` | Fonts of the organisation theme | public |
+| `/api/keycloak-theme` | Stylesheet of the Keycloak login pages and Account console (`KC_THEME_CSS_URL`) | public |
 
 ## Behaviour
 
