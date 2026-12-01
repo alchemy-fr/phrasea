@@ -56,7 +56,7 @@ Cypress.Commands.add('selectOption', {prevSubject: 'element'}, (subject, optionT
  * Polls `fn` (returning a Cypress chain resolving to a boolean) until it is
  * truthy or the timeout is reached.
  */
-Cypress.Commands.add('waitUntil', (fn, {timeout = 60000, interval = 2000, message = 'condition'} = {}) => {
+Cypress.Commands.add('waitUntil', (fn, {timeout = 60000, interval = 500, message = 'condition'} = {}) => {
     const started = Date.now();
     const attempt = () =>
         fn().then(ok => {

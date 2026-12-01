@@ -7,3 +7,4 @@
 .pnpm-store
 node_modules
 /report/src/tmp/
+/ci-output
