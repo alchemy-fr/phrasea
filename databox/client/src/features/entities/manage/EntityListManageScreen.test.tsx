@@ -5,9 +5,13 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {createI18n} from '@/i18n';
 import {EntityListManageScreen} from './EntityListManageScreen';
 
+const {nav} = vi.hoisted(() => ({
+    nav: {searchParams: new URLSearchParams()},
+}));
+
 vi.mock('next/navigation', () => ({
     usePathname: () => '/entity-lists/list-1/manage',
-    useSearchParams: () => new URLSearchParams(),
+    useSearchParams: () => nav.searchParams,
     useRouter: () => ({push: vi.fn(), replace: vi.fn()}),
 }));
 
@@ -32,8 +36,16 @@ vi.mock('@/lib/auth/AuthProvider', () => ({
 
 // The values grid has its own tests
 vi.mock('@/features/workspaces/manage/entities/EntityGrid', () => ({
-    EntityGrid: ({list}: {list: {name: string}}) => (
-        <div data-testid="entity-grid">{list.name}</div>
+    EntityGrid: ({
+        list,
+        initialStatusFilter,
+    }: {
+        list: {name: string};
+        initialStatusFilter?: string;
+    }) => (
+        <div data-testid="entity-grid" data-status={initialStatusFilter}>
+            {list.name}
+        </div>
     ),
 }));
 
@@ -88,6 +100,7 @@ function renderScreen() {
 describe('EntityListManageScreen', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        nav.searchParams = new URLSearchParams();
         api.getWorkspace.mockResolvedValue({
             id: 'ws',
             name: 'ws',
@@ -152,5 +165,33 @@ describe('EntityListManageScreen', () => {
             )
         );
         expect(screen.queryByTestId('entity-list-permissions')).toBeNull();
+    });
+
+    it('selects the status chip of the URL', async () => {
+        nav.searchParams = new URLSearchParams({status: 'pending'});
+        api.getEntityList.mockResolvedValue(
+            list({edit: false, editValues: true})
+        );
+        renderScreen();
+
+        expect(
+            (await screen.findByTestId('entity-grid')).getAttribute(
+                'data-status'
+            )
+        ).toBe('pending');
+    });
+
+    it('ignores an unknown status of the URL', async () => {
+        nav.searchParams = new URLSearchParams({status: 'foo'});
+        api.getEntityList.mockResolvedValue(
+            list({edit: false, editValues: true})
+        );
+        renderScreen();
+
+        expect(
+            (await screen.findByTestId('entity-grid')).hasAttribute(
+                'data-status'
+            )
+        ).toBe(false);
     });
 });

@@ -15,7 +15,18 @@ import {
     getAttributeEntities,
 } from '@/lib/api/metadata';
 
-export type EntityStatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
+export const ENTITY_STATUS_FILTERS = [
+    'all',
+    'pending',
+    'approved',
+    'rejected',
+] as const;
+
+export type EntityStatusFilter = (typeof ENTITY_STATUS_FILTERS)[number];
+
+export function isEntityStatusFilter(v: unknown): v is EntityStatusFilter {
+    return (ENTITY_STATUS_FILTERS as readonly unknown[]).includes(v);
+}
 
 export type EntityGridFilters = {
     /** Global search on the value; takes precedence over the `value` column filter */
