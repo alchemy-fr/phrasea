@@ -4,9 +4,11 @@ import {useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {RefreshCwIcon, ScanFaceIcon} from 'lucide-react';
 import {toast} from 'sonner';
+import {useQueryClient} from '@tanstack/react-query';
 import type {ApiFile, Asset, WorkspaceIntegration} from '@/types/api';
 import {runIntegrationAction} from '@/lib/api/integrations';
 import {Button} from '@alchemy/ui/ui/button';
+import {InlineLoader} from '@alchemy/ui/ui/loader';
 import {useChannelEvent} from '@/lib/realtime/RealtimeProvider';
 import {assetChannel} from '@/lib/realtime/channels';
 import {FaceCard} from './FaceCard';
@@ -17,6 +19,11 @@ import {
     setupOf,
 } from './useFaceRecognition';
 import {useFaceActions} from './useFaceActions';
+import {
+    type FaceDetectionStatus,
+    faceDetectionStatusKey,
+    useFaceDetectionStatus,
+} from './useFaceDetectionStatus';
 
 export {faceRecognition};
 
@@ -37,12 +44,18 @@ export function FaceRecognitionPanel({
     const [detecting, setDetecting] = useState(false);
     const setup = setupOf(integration);
     const {refresh, assign, name, remove} = useFaceActions(asset.id);
+    const queryClient = useQueryClient();
+    const statusKey = faceDetectionStatusKey(integration.id, asset.id);
+    const pending = useFaceDetectionStatus(integration.id, asset.id, !!setup);
 
-    // The analyzer announces every detection of the asset
+    // Announced after every detection of the asset, and when a requested one ends
     useChannelEvent(
         assetChannel(asset.id),
         `integration:${faceRecognition}`,
-        () => void refresh()
+        () => {
+            void refresh();
+            void queryClient.invalidateQueries({queryKey: statusKey});
+        }
     );
 
     const faces = useMemo(
@@ -56,6 +69,9 @@ export function FaceRecognitionPanel({
         try {
             await runIntegrationAction(integration.id, 'analyze', {
                 assetId: asset.id,
+            });
+            queryClient.setQueryData<FaceDetectionStatus>(statusKey, {
+                pending: true,
             });
             toast.success(t('faces.detect_started', 'Face detection started'));
         } catch (e: any) {
@@ -74,6 +90,7 @@ export function FaceRecognitionPanel({
                         variant="outline"
                         onClick={detect}
                         loading={detecting}
+                        disabled={pending}
                         data-testid="faces-detect"
                     >
                         <ScanFaceIcon /> {t('faces.detect', 'Detect faces')}
@@ -83,6 +100,15 @@ export function FaceRecognitionPanel({
                     <RefreshCwIcon /> {t('common.refresh', 'Refresh')}
                 </Button>
             </div>
+            {pending ? (
+                <div
+                    className="flex items-center gap-2 text-xs text-muted-foreground"
+                    data-testid="faces-detect-pending"
+                >
+                    <InlineLoader className="p-0" />
+                    {t('faces.detect_pending', 'Face detection pending…')}
+                </div>
+            ) : null}
             {!setup ? (
                 <p className="text-xs text-muted-foreground">
                     {t(

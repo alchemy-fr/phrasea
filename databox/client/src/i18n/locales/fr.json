@@ -978,6 +978,7 @@
     "export.toast.ready": "Export prêt !",
     "faces.confirm": "Confirmer la personne",
     "faces.detect": "Détecter les visages",
+    "faces.detect_pending": "Détection des visages en attente…",
     "faces.detect_started": "Détection des visages lancée",
     "faces.forget": "Oublier ce visage",
     "faces.forgotten": "Visage oublié",

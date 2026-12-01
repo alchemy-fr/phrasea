@@ -9,7 +9,6 @@ use Alchemy\CoreBundle\Util\UuidUtil;
 use Alchemy\Workflow\Model\Job;
 use Alchemy\Workflow\Model\Workflow;
 use App\Attribute\Type\EntityAttributeType;
-use App\Consumer\MessageDeduplication;
 use App\Consumer\WorkerQueue;
 use App\Entity\Core\Asset;
 use App\Entity\Integration\WorkspaceIntegration;
@@ -35,6 +34,7 @@ use App\Service\Workflow\Event\AssetIngestWorkflowEvent;
 use Symfony\Component\Config\Definition\Builder\NodeBuilder;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -58,6 +58,7 @@ class FaceRecognitionIntegration extends AbstractIntegration implements FilterNe
     final public const string VERSION = '1.0';
 
     final public const string ACTION_ANALYZE = 'analyze';
+    final public const string ACTION_STATUS = 'status';
 
     final public const float DEFAULT_MIN_CONFIDENCE = 0.5;
     final public const float DEFAULT_MATCH_THRESHOLD = 0.5;
@@ -69,6 +70,7 @@ class FaceRecognitionIntegration extends AbstractIntegration implements FilterNe
         private readonly RenditionManager $renditionManager,
         private readonly AttributeDefinitionRepository $attributeDefinitionRepository,
         private readonly FileProcessingGuard $processingGuard,
+        private readonly FaceDetectionLock $detectionLock,
     ) {
     }
 
@@ -210,11 +212,48 @@ class FaceRecognitionIntegration extends AbstractIntegration implements FilterNe
     {
         return match ($action) {
             self::ACTION_ANALYZE => $this->handleAnalyze($request, $config),
+            self::ACTION_STATUS => $this->handleStatus($request, $config),
             default => throw new \InvalidArgumentException(sprintf('Unsupported action "%s"', $action)),
         };
     }
 
-    private function handleAnalyze(Request $request, IntegrationConfig $config): ?Response
+    /**
+     * Answers whether a detection is pending: a detection requested while one is pending is not queued again.
+     */
+    private function handleAnalyze(Request $request, IntegrationConfig $config): Response
+    {
+        $asset = $this->loadActionAsset($request, $config, AbstractVoter::EDIT);
+
+        if (null !== $refusal = $this->processingGuard->getAssetRefusal($asset)) {
+            throw new BadRequestHttpException(sprintf('Asset cannot be analyzed: %s', $refusal));
+        }
+
+        $integrationId = $config->getIntegrationId();
+        // The lock deduplicates the requests: a deduplicated message would keep it until its expiration
+        $key = $this->detectionLock->acquire($integrationId, $asset->getId());
+        if (null !== $key) {
+            try {
+                $this->bus->dispatch(new FaceRecognitionAnalyze($asset->getId(), $integrationId, $key));
+            } catch (\Throwable $e) {
+                $this->detectionLock->release($key);
+
+                throw $e;
+            }
+        }
+
+        return new JsonResponse(['pending' => true]);
+    }
+
+    private function handleStatus(Request $request, IntegrationConfig $config): Response
+    {
+        $asset = $this->loadActionAsset($request, $config, AbstractVoter::READ);
+
+        return new JsonResponse([
+            'pending' => $this->detectionLock->isPending($config->getIntegrationId(), $asset->getId()),
+        ]);
+    }
+
+    private function loadActionAsset(Request $request, IntegrationConfig $config, string $attribute): Asset
     {
         $assetId = $request->request->get('assetId');
         if (empty($assetId)) {
@@ -225,15 +264,9 @@ class FaceRecognitionIntegration extends AbstractIntegration implements FilterNe
         if ($asset->getWorkspaceId() !== $config->getWorkspaceId()) {
             throw new BadRequestHttpException(sprintf('Asset "%s" does not belong to the integration workspace', $assetId));
         }
-        $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $asset);
+        $this->denyAccessUnlessGranted($attribute, $asset);
 
-        if (null !== $refusal = $this->processingGuard->getAssetRefusal($asset)) {
-            throw new BadRequestHttpException(sprintf('Asset cannot be analyzed: %s', $refusal));
-        }
-
-        $this->bus->dispatch(MessageDeduplication::coalesce(new FaceRecognitionAnalyze($asset->getId(), $config->getIntegrationId()), 900));
-
-        return null;
+        return $asset;
     }
 
     #[\Override]

@@ -1,5 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {
+    act,
     fireEvent,
     render,
     screen,
@@ -73,6 +74,9 @@ vi.mock('@/lib/api/metadata', async importOriginal => {
         putAttributeEntity: api.putAttributeEntity,
     };
 });
+
+// The detection status the server answers
+const detection = vi.hoisted(() => ({pending: false}));
 
 const integration = {
     id: 'int-1',
@@ -150,7 +154,17 @@ describe('FaceRecognitionPanel', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         realtime.handlers = {};
+        detection.pending = false;
+        api.runIntegrationAction.mockImplementation(
+            async (_integrationId: string, action: string) =>
+                action === 'status'
+                    ? {pending: detection.pending}
+                    : {pending: true}
+        );
     });
+
+    const detectButton = () =>
+        screen.getByTestId('faces-detect') as HTMLButtonElement;
 
     it('reads the faces from the attributes of the asset and confirms one', async () => {
         api.patchAssetAttribute.mockResolvedValue({
@@ -245,12 +259,21 @@ describe('FaceRecognitionPanel', () => {
         ).toBeTruthy();
     });
 
-    it('runs the detection on the asset', async () => {
-        api.runIntegrationAction.mockResolvedValue({});
+    it('runs the detection on the asset and shows it pending', async () => {
         renderPanel({asset: {...asset, attributes: []} as Asset});
 
         expect(await screen.findByText('No face detected')).toBeTruthy();
-        fireEvent.click(screen.getByTestId('faces-detect'));
+        await waitFor(() =>
+            expect(api.runIntegrationAction).toHaveBeenCalledWith(
+                'int-1',
+                'status',
+                {assetId: 'asset-1'}
+            )
+        );
+        expect(detectButton().disabled).toBe(false);
+        expect(screen.queryByTestId('faces-detect-pending')).toBeNull();
+
+        fireEvent.click(detectButton());
         await waitFor(() =>
             expect(api.runIntegrationAction).toHaveBeenCalledWith(
                 'int-1',
@@ -258,5 +281,33 @@ describe('FaceRecognitionPanel', () => {
                 {assetId: 'asset-1'}
             )
         );
+        // Without reading the status again (the server still answers "free")
+        expect(await screen.findByTestId('faces-detect-pending')).toBeTruthy();
+        expect(screen.getByText('Face detection pending…')).toBeTruthy();
+        expect(detectButton().disabled).toBe(true);
+        expect(
+            api.runIntegrationAction.mock.calls.filter(
+                ([, action]) => action === 'status'
+            )
+        ).toHaveLength(1);
+    });
+
+    it('shows a detection already pending and its end', async () => {
+        detection.pending = true;
+        renderPanel();
+
+        expect(await screen.findByTestId('faces-detect-pending')).toBeTruthy();
+        expect(detectButton().disabled).toBe(true);
+
+        detection.pending = false;
+        act(() =>
+            realtime.handlers[
+                'private-asset-asset-1|integration:core.face_recognition'
+            ]({pending: false})
+        );
+        await waitFor(() =>
+            expect(screen.queryByTestId('faces-detect-pending')).toBeNull()
+        );
+        expect(detectButton().disabled).toBe(false);
     });
 });

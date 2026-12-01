@@ -21,12 +21,15 @@ use App\Entity\Core\Workspace;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Entity\Integration\WorkspaceIntegration;
 use App\Entity\Traits\AssetAnnotationsInterface;
+use App\Integration\Core\FaceRecognition\FaceDetectionLock;
 use App\Integration\Core\FaceRecognition\FaceIndex;
 use App\Integration\Core\FaceRecognition\FaceManager;
 use App\Integration\Core\FaceRecognition\FacePhotoCropper;
 use App\Integration\Core\FaceRecognition\FaceRecognitionAnalyzer;
 use App\Integration\Core\FaceRecognition\FaceRecognitionClient;
 use App\Integration\Core\FaceRecognition\FaceRecognitionIntegration;
+use App\Integration\Core\FaceRecognition\Message\FaceRecognitionAnalyze;
+use App\Integration\Core\FaceRecognition\Message\FaceRecognitionAnalyzeHandler;
 use App\Integration\Core\FaceRecognition\Message\FaceRecognitionPhoto;
 use App\Integration\Core\FaceRecognition\Message\FaceRecognitionPhotoHandler;
 use App\Integration\IntegrationConfig;
@@ -690,6 +693,105 @@ class FaceRecognitionIntegrationTest extends AbstractDataboxTestCase
         $this->assertStringContainsString('its content was rejected', $response->toArray(false)['detail'] ?? '');
     }
 
+    public function testDetectionLock(): void
+    {
+        $lock = self::getService(FaceDetectionLock::class);
+        $integrationId = 'integration-'.uniqid();
+        $assetId = 'asset-'.uniqid();
+
+        $this->assertFalse($lock->isPending($integrationId, $assetId));
+        $key = $lock->acquire($integrationId, $assetId);
+        $this->assertNotNull($key, 'Probing the status does not take the lock');
+        $this->assertTrue($lock->isPending($integrationId, $assetId));
+        $this->assertTrue($lock->isPending($integrationId, $assetId), 'Probing does not release the lock');
+        $this->assertNull($lock->acquire($integrationId, $assetId), 'Already pending');
+        $this->assertFalse($lock->isPending($integrationId, 'other-asset'));
+
+        $lock->release($key);
+        $this->assertFalse($lock->isPending($integrationId, $assetId));
+        $key = $lock->acquire($integrationId, $assetId);
+        $this->assertNotNull($key);
+        $lock->release($key);
+    }
+
+    public function testAnalyzeActionKeepsTheDetectionPendingUntilItIsHandled(): void
+    {
+        $client = static::createClient();
+        $client->disableReboot();
+        $heavy = InterceptedTransports::intercept(self::getContainer(), 'heavy');
+
+        $this->setUpScene();
+        $integration = $this->createIntegration();
+        // No image: handled without calling the service
+        $asset = $this->createAsset(['workspace' => $this->workspace]);
+
+        $action = fn (string $action): array => $client->request('POST', '/integrations/'.$integration->getId().'/actions/'.$action, [
+            'headers' => [
+                'Authorization' => 'Bearer '.KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::ADMIN_UID),
+            ],
+            'json' => ['assetId' => $asset->getId()],
+        ])->toArray();
+
+        // Every request resets the services, the intercepted messages included: they are read right after the request
+        $this->assertSame(['pending' => false], $action(FaceRecognitionIntegration::ACTION_STATUS));
+        $this->assertSame(['pending' => true], $action(FaceRecognitionIntegration::ACTION_ANALYZE));
+        $messages = self::sentAnalyzeMessages($heavy);
+        $this->assertCount(1, $messages);
+        $this->assertNotNull($messages[0]->getLockKey());
+
+        $this->assertSame(['pending' => true], $action(FaceRecognitionIntegration::ACTION_STATUS));
+        $this->assertSame(['pending' => true], $action(FaceRecognitionIntegration::ACTION_ANALYZE), 'Requested again while pending');
+        $this->assertSame([], self::sentAnalyzeMessages($heavy), 'Not queued again while pending');
+
+        // The lock key travels serialized in the message, the worker releases the lock
+        self::getService(FaceRecognitionAnalyzeHandler::class)(unserialize(serialize($messages[0])));
+        $this->assertSame(['pending' => false], $action(FaceRecognitionIntegration::ACTION_STATUS));
+
+        $this->assertSame(['pending' => true], $action(FaceRecognitionIntegration::ACTION_ANALYZE));
+        $this->assertCount(1, self::sentAnalyzeMessages($heavy), 'Queued again once handled');
+        $heavy->reset();
+    }
+
+    public function testTheDetectionLockIsReleasedWhenNothingIsAnalyzed(): void
+    {
+        $em = self::getEntityManager();
+        $this->setUpScene();
+        $integration = $this->createIntegration();
+        $asset = $this->createAsset(['workspace' => $this->workspace]);
+        $integrationId = $integration->getId();
+        $lock = self::getService(FaceDetectionLock::class);
+        $handler = self::getService(FaceRecognitionAnalyzeHandler::class);
+
+        $handle = function (string $assetId, string $integrationId) use ($lock, $handler): void {
+            $key = $lock->acquire($integrationId, $assetId);
+            $this->assertNotNull($key);
+            try {
+                $handler(new FaceRecognitionAnalyze($assetId, $integrationId, $key));
+            } finally {
+                $this->assertFalse($lock->isPending($integrationId, $assetId));
+            }
+        };
+
+        // No image
+        $handle($asset->getId(), $integrationId);
+
+        // Asset gone
+        $handle('00000000-0000-4000-8000-000000000000', $integrationId);
+
+        // Integration disabled
+        $integration->setEnabled(false);
+        $em->flush();
+        $handle($asset->getId(), $integrationId);
+
+        // Failure
+        try {
+            $handle($asset->getId(), '00000000-0000-4000-8000-000000000000');
+            $this->fail('Expected the unknown integration to fail');
+        } catch (\InvalidArgumentException) {
+            $this->addToAssertionCount(1);
+        }
+    }
+
     public function testConfigurationIsValidated(): void
     {
         $this->setUpScene();
@@ -824,6 +926,17 @@ class FaceRecognitionIntegrationTest extends AbstractDataboxTestCase
         return array_values(array_filter(
             array_map(static fn ($envelope): object => $envelope->getMessage(), $transport->getSent()),
             static fn (object $message): bool => $message instanceof FaceRecognitionPhoto,
+        ));
+    }
+
+    /**
+     * @return FaceRecognitionAnalyze[]
+     */
+    private static function sentAnalyzeMessages(InterceptedTransports $transport): array
+    {
+        return array_values(array_filter(
+            array_map(static fn ($envelope): object => $envelope->getMessage(), $transport->getSent()),
+            static fn (object $message): bool => $message instanceof FaceRecognitionAnalyze,
         ));
     }
 
