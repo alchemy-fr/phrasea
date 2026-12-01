@@ -13,6 +13,7 @@
         "./customTheme": "./src/customTheme.ts",
         "./fonts": "./src/fonts.ts",
         "./googleFonts": "./src/googleFonts.ts",
+        "./keycloakTheme": "./src/keycloakTheme.ts",
         "./presets": "./src/presets.ts",
         "./themeScript": "./src/themeScript.ts",
         "./themeStore": "./src/themeStore.ts",

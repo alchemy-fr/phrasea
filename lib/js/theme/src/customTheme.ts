@@ -571,7 +571,8 @@ function normalizeFonts(raw: unknown): ClientThemeFont[] | null {
     return fonts;
 }
 
-function declarations(vars: Record<string, string>): string {
+/** `{'--a': '1', '--b': '2'}` => `--a:1;--b:2` */
+export function declarations(vars: Record<string, string>): string {
     return Object.entries(vars)
         .map(([name, value]) => `${name}:${value}`)
         .join(';');

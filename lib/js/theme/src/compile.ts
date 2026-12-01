@@ -1,4 +1,5 @@
 import {
+    ClientTheme,
     ClientThemeMeta,
     compileClientThemeCss,
     normalizeClientTheme,
@@ -31,14 +32,11 @@ export function hashCss(css: string): string {
 }
 
 /**
- * Compiles the organisation theme found in the stack configuration
- * (`databox.theme`, stored as a JSON string by the configurator, or already
- * decoded) into the stylesheet served with the page and the metadata the
- * client needs. Anything that is not a valid theme is ignored.
+ * The organisation theme found in the stack configuration (`databox.theme`,
+ * stored as a JSON string by the configurator, or already decoded). Anything
+ * that is not a valid theme is ignored.
  */
-export function compileStackTheme(
-    stackConfig: unknown
-): CompiledClientTheme | null {
+export function readStackTheme(stackConfig: unknown): ClientTheme | null {
     const databox = (stackConfig as {databox?: unknown} | null)?.databox;
     let raw = (databox as {theme?: unknown} | null)?.theme;
     if (typeof raw === 'string') {
@@ -48,7 +46,18 @@ export function compileStackTheme(
             return null;
         }
     }
-    const theme = normalizeClientTheme(raw);
+
+    return normalizeClientTheme(raw);
+}
+
+/**
+ * Compiles the organisation theme of the stack configuration into the
+ * stylesheet served with the page and the metadata the client needs.
+ */
+export function compileStackTheme(
+    stackConfig: unknown
+): CompiledClientTheme | null {
+    const theme = readStackTheme(stackConfig);
     if (!theme) {
         return null;
     }
