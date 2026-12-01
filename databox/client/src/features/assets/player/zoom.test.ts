@@ -8,6 +8,7 @@ import {
     toScale,
     toZoom,
     wheelFactor,
+    zoomToRect,
     zoomView,
     type ZoomMetrics,
 } from './zoom';
@@ -78,6 +79,108 @@ describe('clampOffset', () => {
         });
         expect(v.x).toBe(500);
         expect(v.y).toBe(-100);
+    });
+});
+
+describe('zoomToRect', () => {
+    it('fills the viewport with a centered rectangle', () => {
+        // 250×200 in 1000×800: 4 times
+        const v = zoomToRect(large, initialView, {
+            x1: -125,
+            y1: -100,
+            x2: 125,
+            y2: 100,
+        });
+        expect(v).toEqual({...initialView, scale: 4});
+    });
+
+    it('brings the center of the rectangle to the center', () => {
+        // Centered on (225, 100), 4 times: 4000×2000, which pans by 1500
+        // horizontally and 600 vertically at most
+        const v = zoomToRect(large, initialView, {
+            x1: 350,
+            y1: 200,
+            x2: 100,
+            y2: 0,
+        });
+        expect(v.scale).toBe(4);
+        expect(v.x).toBe(-900);
+        expect(v.y).toBe(-400);
+    });
+
+    it('starts from the current view', () => {
+        // Zoomed 2 times, panned 100 to the left: the rectangle centered on
+        // the viewport shows the image point 100 right of its center
+        const v = zoomToRect(
+            large,
+            {...initialView, scale: 2, x: -100},
+            {x1: -125, y1: -100, x2: 125, y2: 100}
+        );
+        expect(v.scale).toBe(8);
+        expect(v.x).toBe(-400);
+        expect(v.y).toBe(0);
+    });
+
+    it('keeps the image on screen', () => {
+        // Centered on (375, 300): -1200 vertically, beyond the 600 allowed
+        const v = zoomToRect(large, initialView, {
+            x1: 250,
+            y1: 200,
+            x2: 500,
+            y2: 400,
+        });
+        expect(v.x).toBe(-1500);
+        expect(v.y).toBe(-600);
+    });
+
+    it('frames the larger side, relatively to the viewport', () => {
+        // 500×40: the width is bound to the viewport
+        expect(
+            zoomToRect(large, initialView, {x1: 0, y1: 0, x2: 500, y2: 40})
+                .scale
+        ).toBe(2);
+    });
+
+    it('does not go beyond the max zoom nor below the fitted scale', () => {
+        expect(
+            zoomToRect(large, initialView, {x1: 0, y1: 0, x2: 1, y2: 1}).scale
+        ).toBe(toScale(large, MAX_ZOOM));
+        expect(
+            zoomToRect(
+                large,
+                {...initialView, scale: 2},
+                {x1: -2000, y1: -1600, x2: 2000, y2: 1600}
+            ).scale
+        ).toBe(1);
+        expect(
+            zoomToRect(small, initialView, {x1: 0, y1: 0, x2: 10, y2: 10}).scale
+        ).toBe(toScale(small, MAX_ZOOM));
+    });
+
+    it('leaves the view unchanged for a flat rectangle', () => {
+        const view = {...initialView, scale: 2, x: 10};
+        expect(zoomToRect(large, view, {x1: 0, y1: 0, x2: 0, y2: 50})).toBe(
+            view
+        );
+        expect(zoomToRect(large, view, {x1: 0, y1: 5, x2: 50, y2: 5})).toBe(
+            view
+        );
+    });
+
+    it('works in screen coordinates under rotation', () => {
+        const rotated = {...initialView, rotation: 90, scale: 0.8};
+        const v = zoomToRect(large, rotated, {
+            x1: 100,
+            y1: 0,
+            x2: 350,
+            y2: 200,
+        });
+        expect(v.rotation).toBe(90);
+        expect(v.scale).toBeCloseTo(3.2);
+        // Rotated, the image is 1600×3200 on screen: 300 of horizontal
+        // margin, 1200 vertically
+        expect(v.x).toBeCloseTo(-300);
+        expect(v.y).toBeCloseTo(-400);
     });
 });
 
