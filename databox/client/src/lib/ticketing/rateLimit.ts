@@ -1,7 +1,7 @@
 /**
- * Rate limit of ticket creation, per user. In memory and per process (and
- * thus per replica), which is enough to stop an accidental flood of JIRA
- * issues.
+ * Rate limits of ticket creation and of the assignee search, per user. In
+ * memory and per process (and thus per replica), which is enough to stop an
+ * accidental flood of JIRA issues or requests.
  */
 import {
     createFixedWindowLimiter,
@@ -15,7 +15,13 @@ export const ticketRateLimit = {
     windowMs: 10 * 60 * 1000,
 };
 
+export const assigneeSearchRateLimit = {
+    max: 60,
+    windowMs: 60 * 1000,
+};
+
 const limiter = createFixedWindowLimiter(ticketRateLimit);
+const searchLimiter = createFixedWindowLimiter(assigneeSearchRateLimit);
 
 export function consumeRateLimit(
     key: string,
@@ -24,6 +30,14 @@ export function consumeRateLimit(
     return limiter.consume(key, now);
 }
 
+export function consumeAssigneeSearchRateLimit(
+    key: string,
+    now = Date.now()
+): RateLimitResult {
+    return searchLimiter.consume(key, now);
+}
+
 export function resetRateLimits(): void {
     limiter.reset();
+    searchLimiter.reset();
 }

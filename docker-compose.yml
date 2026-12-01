@@ -398,6 +398,7 @@ services:
       - DATABOX_TICKETING_JIRA_BUG_ISSUE_TYPE
       - DATABOX_TICKETING_JIRA_LABELS
       - DATABOX_TICKETING_JIRA_API_VERSION
+      - DATABOX_TICKETING_JIRA_DEFAULT_ASSIGNEE
     # The link previews of the shares are read from the API by the server,
     # through traefik
     extra_hosts:
