@@ -329,16 +329,27 @@ abstract class AbstractAdminDashboardController extends AbstractDashboardControl
         return MenuItem::subMenu('Settings', 'fa-solid fa-gear')->setSubItems($items);
     }
 
+    /**
+     * The "Maintenance" submenu: the maintenance pages of the application, then
+     * those shared by every application.
+     *
+     * @param MenuItemInterface[] $items
+     */
+    protected function createMaintenanceMenu(array $items = []): SubMenuItem
+    {
+        if (class_exists(MessengerMessage::class)) {
+            $items[] = MenuItem::linkTo(MessengerMessageCrudController::class, 'Messenger Failed Events', 'fa-solid fa-bug')->setPermission(JwtUser::ROLE_TECH);
+        }
+        $items[] = MenuItem::linkToRoute('Queues', 'fa-solid fa-layer-group', QueuesListController::ROUTE_LIST)->setPermission(JwtUser::ROLE_TECH);
+
+        return MenuItem::subMenu('Maintenance', 'fa-solid fa-screwdriver-wrench')->setSubItems($items);
+    }
+
     protected function createDevMenu(): SubMenuItem
     {
-        $subMenu = [];
-        if (class_exists(MessengerMessage::class)) {
-            $subMenu[] = MenuItem::linkTo(MessengerMessageCrudController::class, 'Messenger Failed Events', 'fa-solid fa-bug');
-        }
-        $subMenu[] = MenuItem::linkToRoute('Queues', 'fa-solid fa-layer-group', QueuesListController::ROUTE_LIST)->setPermission(JwtUser::ROLE_TECH);
-        $subMenu[] = MenuItem::linkToRoute('PHP Info', 'fa-solid fa-circle-info', 'alchemy_admin_phpinfo')->setPermission(JwtUser::ROLE_TECH);
-
-        return MenuItem::subMenu('Dev', 'fa-solid fa-code')->setSubItems($subMenu)->setPermission(JwtUser::ROLE_TECH);
+        return MenuItem::subMenu('Dev', 'fa-solid fa-code')->setSubItems([
+            MenuItem::linkToRoute('PHP Info', 'fa-solid fa-circle-info', 'alchemy_admin_phpinfo')->setPermission(JwtUser::ROLE_TECH),
+        ])->setPermission(JwtUser::ROLE_TECH);
     }
 
     #[Required]
