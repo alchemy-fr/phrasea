@@ -52,6 +52,7 @@ class DashboardController extends AbstractAdminDashboardController
         ]);
 
         yield NotifierAdminMenu::createMenuItem();
+        yield $this->createMaintenanceMenu();
         yield $this->createSettingsMenu();
         yield $this->createDevMenu();
     }

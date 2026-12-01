@@ -156,7 +156,7 @@ class DashboardController extends AbstractAdminDashboardController
             MenuItem::linkTo(ChangeLogCrudController::class, 'Change Log', 'fa-solid fa-code-compare'),
         ]);
 
-        yield MenuItem::subMenu('Maintenance', 'fa-solid fa-screwdriver-wrench')->setSubItems([
+        yield $this->createMaintenanceMenu([
             MenuItem::linkTo(OperationTaskCrudController::class, 'Operation Tasks', 'fa-solid fa-hourglass-half'),
             MenuItem::linkTo(PopulatePassCrudController::class, 'Populate Passes', 'fa-solid fa-arrows-rotate'),
             ESAdminMenu::createMenuItem(),

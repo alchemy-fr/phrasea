@@ -51,6 +51,7 @@ class DashboardController extends AbstractAdminDashboardController
         ]);
 
         yield NotifierAdminMenu::createMenuItem();
+        yield $this->createMaintenanceMenu();
         yield $this->createSettingsMenu([
             MenuItem::linkTo(EnvVarCrudController::class, 'Env Vars', 'fa-solid fa-terminal'),
         ]);

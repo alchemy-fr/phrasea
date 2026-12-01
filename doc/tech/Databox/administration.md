@@ -26,8 +26,9 @@ pages and fields come from `lib/php/admin-bundle` (`Alchemy\AdminBundle`).
   **Not allowed!** page with a **Logout** button (`AdminAccessDeniedHandler`).
 - **Admins pass every check**: `Alchemy\AuthBundle\Security\Voter\AdminVoter` grants any
   attribute other than `ROLE_ADMIN` itself to a token holding `ROLE_ADMIN`. The pages and menus
-  restricted to `ROLE_TECH` (the **Dev** menu, **Queues**, **PHP Info**) are therefore open to
-  every admin, while a `ROLE_TECH` user without `ROLE_ADMIN` is stopped by the `access_control` rule.
+  restricted to `ROLE_TECH` (the **Dev** menu, **Messenger Failed Events**, **Queues**,
+  **PHP Info**) are therefore open to every admin, while a `ROLE_TECH` user without `ROLE_ADMIN`
+  is stopped by the `access_control` rule.
 
 :::warning
 Because of `AdminVoter`, `Actions::disable()` neither hides nor forbids an action for an admin.
@@ -89,10 +90,10 @@ The menu (`DashboardController::configureMenuItems()`) groups the CRUD screens b
 | **Workflows**     | **Workflow States**, **Job States**                                                                                                                                                                                                                                                           |
 | **Integrations**  | **Integrations**, **Integration Data**, **Integration Tokens**, **Env Vars**, **Secrets**, **Help**; then a **Webhooks** section: **Webhooks**, **Webhook Errors**                                                                                                                            |
 | **Logs**          | **Audit Log**, **Change Log**                                                                                                                                                                                                                                                                 |
-| **Maintenance**   | **Operation Tasks**, **Populate Passes**, **ES Indices & Aliases**                                                                                                                                                                                                                            |
+| **Maintenance**   | **Operation Tasks**, **Populate Passes**, **ES Indices & Aliases**, **Messenger Failed Events**, **Queues** (`ROLE_TECH`, see [Access](#access))                                                                                                                                              |
 | **Notifications** | **Broadcasts**, **Subscribers**, **In-app Notifications**, **Pending Digests**, **Preferences** (`Alchemy\NotifierBundle\Admin\NotifierAdminMenu`)                                                                                                                                            |
 | **Settings**      | **Global Config**, **Realtime**                                                                                                                                                                                                                                                               |
-| **Dev**           | **Messenger Failed Events**, **Queues**, **PHP Info** (`ROLE_TECH`, see [Access](#access))                                                                                                                                                                                                   |
+| **Dev**           | **PHP Info** (`ROLE_TECH`, see [Access](#access))                                                                                                                                                                                                                                            |
 
 The list pages show **detail**, **edit** and **delete** as icon buttons, their label as a
 tooltip.
