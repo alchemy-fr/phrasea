@@ -6,6 +6,7 @@ namespace App\Tests\Functional\Api\Rendition;
 
 use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
+use Alchemy\MetadataManipulatorBundle\MetadataManipulator;
 use Alchemy\StorageBundle\Storage\FileStorageManager;
 use App\Consumer\Handler\Asset\AssetExportProcess;
 use App\Consumer\Handler\Asset\AssetExportProcessHandler;
@@ -16,6 +17,9 @@ use App\Entity\Core\AssetAttachment;
 use App\Entity\Core\AssetExport;
 use App\Entity\Core\AssetPolicy\AssetPolicy;
 use App\Entity\Core\AssetPolicy\AssetPolicyUser;
+use App\Entity\Core\Attribute;
+use App\Entity\Core\AttributeDefinition;
+use App\Entity\Core\AttributePolicy;
 use App\Entity\Core\File;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
@@ -366,6 +370,8 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(201);
         $exportId = $response->toArray()['id'];
 
+        // The worker handles the export outside of any request: no current user
+        self::getService('security.token_storage')->setToken(null);
         self::getService(AssetExportProcessHandler::class)(new AssetExportProcess($exportId));
 
         $em = self::getEntityManager();
@@ -378,6 +384,21 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
      * @return list<array{int, int}> the sizes of the exported images, in the order of their names
      */
     private function export(array $payload, string $userId = self::OWNER): array
+    {
+        return array_values(array_map(
+            static function (string $content): array {
+                $size = getimagesizefromstring($content);
+
+                return [$size[0], $size[1]];
+            },
+            $this->exportImages($payload, $userId),
+        ));
+    }
+
+    /**
+     * @return array<string, string> the contents of the exported images, by name
+     */
+    private function exportImages(array $payload, string $userId = self::OWNER): array
     {
         $export = $this->runExport($payload, $userId);
         $this->assertSame(ExportStatusEnum::Ready, $export->getStatus());
@@ -394,8 +415,7 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
             for ($i = 0; $i < $zip->numFiles; ++$i) {
                 $name = $zip->getNameIndex($i);
                 if (str_ends_with($name, '.png')) {
-                    $size = getimagesizefromstring($zip->getFromIndex($i));
-                    $images[$name] = [$size[0], $size[1]];
+                    $images[$name] = $zip->getFromIndex($i);
                 }
             }
             $zip->close();
@@ -404,7 +424,7 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
         }
         ksort($images);
 
-        return array_values($images);
+        return $images;
     }
 
     public function testRoiIsAppliedToTheExportedFiles(): void
@@ -560,5 +580,162 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
 
         $export = $this->runExport(['assets' => [$assetId], 'renditions' => [$previewId]], self::OTHER);
         $this->assertSame(ExportStatusEnum::Failed, $export->getStatus());
+    }
+
+    public function testAttachmentsAreExportedThroughTheirPublicMainOrSourceRendition(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::OWNER);
+        $this->addUserOnWorkspace(self::OTHER, $ws->getId());
+        $wsId = $ws->getId();
+        $mainId = $defaults->renditionDefinitions['main']->getId();
+        $sourceId = $defaults->renditionDefinitions['source']->getId();
+        $preview = $defaults->renditionDefinitions['preview'];
+        $asset = $this->createAsset(['workspace' => $ws, 'ownerId' => self::OWNER, 'no_flush' => true]);
+        $asset->setPrivacy(WorkspaceItemPrivacyInterface::PUBLIC_IN_WORKSPACE);
+        $this->createAssetRendition($asset, $preview, $this->createImageFile($ws, 200, 100));
+        $attached = $this->createAsset(['workspace' => $ws, 'ownerId' => self::OWNER, 'no_flush' => true]);
+        $attached->setPrivacy(WorkspaceItemPrivacyInterface::PUBLIC_IN_WORKSPACE);
+        $attached->setSource($this->createImageFile($ws, 30, 30));
+        $attachedId = $attached->getId();
+
+        $em = self::getEntityManager();
+        $attachment = new AssetAttachment();
+        $attachment->setAsset($asset);
+        $attachment->setAttachment($attached);
+        $attachment->setName('attached');
+        $em->persist($attachment);
+        $em->flush();
+
+        $payload = ['assets' => [$asset->getId()], 'renditions' => [$preview->getId()]];
+        // Each export clears the entity manager
+        $ws = fn (): Workspace => $em->find(Workspace::class, $wsId);
+        $attached = fn (): Asset => $em->find(Asset::class, $attachedId);
+        $definition = fn (string $id): RenditionDefinition => $em->find(RenditionDefinition::class, $id);
+
+        // No rendition: the original is never exported, even to the owner
+        $this->assertSame([[200, 100]], $this->export($payload));
+
+        // Restricted renditions are never chosen, even when granted
+        $restricted = $this->createRenditionDefinition($ws(), $this->createRenditionPolicy($ws(), 'Restricted', public: false), 'Restricted source', [
+            'priority' => 10,
+        ]);
+        $this->createAssetRendition($attached(), $restricted, $this->createImageFile($ws(), 60, 60));
+        $this->createAssetRendition($attached(), $definition($sourceId), $this->createImageFile($ws(), 30, 30));
+        $this->assertEqualsCanonicalizing([[200, 100], [30, 30]], $this->export($payload));
+        $this->assertEqualsCanonicalizing([[200, 100], [30, 30]], $this->export($payload, self::OTHER));
+
+        // The rendition used as main comes first, unless an asset policy hides it
+        $this->createAssetRendition($attached(), $definition($mainId), $this->createImageFile($ws(), 40, 40));
+        $this->hideRenditionFrom($ws(), $definition($mainId), self::OTHER);
+        $this->assertEqualsCanonicalizing([[200, 100], [40, 40]], $this->export($payload));
+        $this->assertEqualsCanonicalizing([[200, 100], [30, 30]], $this->export($payload, self::OTHER));
+    }
+
+    private function hideRenditionFrom(Workspace $workspace, RenditionDefinition $definition, string $userId): void
+    {
+        $em = self::getEntityManager();
+        $policy = new AssetPolicy();
+        $policy->setWorkspace($workspace);
+        $policy->setOwnerId(self::OWNER);
+        $policy->setName('Hide '.$definition->getName());
+        $policy->setActions([['action' => AssetPolicyManager::ACTION_HIDE_RENDITION, 'definitionId' => $definition->getId()]]);
+        $policy->setConditions([]);
+        $target = new AssetPolicyUser();
+        $target->setPolicy($policy);
+        $target->setUserType(AssetPolicyUser::TYPE_USER);
+        $target->setUserId($userId);
+        $policy->getUsers()->add($target);
+        $em->persist($policy);
+        $em->flush();
+    }
+
+    public function testExportedMetadataOnlyHoldTheAttributesTheUserMaySee(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::OWNER);
+        $this->addUserOnWorkspace(self::OTHER, $ws->getId());
+        $main = $defaults->renditionDefinitions['main'];
+        $main->setWriteMetadata(true);
+        $em = self::getEntityManager();
+        $publicPolicy = $em->getRepository(AttributePolicy::class)->findOneBy(['workspace' => $ws->getId(), 'public' => true]);
+        $restrictedPolicy = $this->createAttributePolicy(['workspace' => $ws, 'name' => 'Restricted', 'public' => false]);
+
+        $definition = function (string $name, AttributePolicy $policy, string $tag) use ($ws, $em): AttributeDefinition {
+            $definition = $this->createAttributeDefinition(['workspace' => $ws, 'policy' => $policy, 'name' => $name, 'slug' => strtolower($name), 'no_flush' => true]);
+            $definition->setWriteMetadata([$tag]);
+            $em->flush();
+
+            return $definition;
+        };
+        $visible = $definition('Visible', $publicPolicy, 'XMP-dc:Description');
+        $restricted = $definition('Restricted', $restrictedPolicy, 'XMP-dc:Rights');
+        $hidden = $definition('Hidden', $publicPolicy, 'XMP-dc:Source');
+
+        $asset = $this->createImageAsset($ws, $main);
+        $asset->setPrivacy(WorkspaceItemPrivacyInterface::PUBLIC_IN_WORKSPACE);
+        foreach ([[$visible, 'visible-value'], [$restricted, 'restricted-value'], [$hidden, 'hidden-value']] as [$d, $value]) {
+            $attribute = new Attribute();
+            $attribute->setAsset($asset);
+            $attribute->setDefinition($d);
+            $attribute->setValue($value);
+            $attribute->setOrigin(Attribute::ORIGIN_HUMAN);
+            $attribute->setPosition(0);
+            $em->persist($attribute);
+        }
+
+        $policy = new AssetPolicy();
+        $policy->setWorkspace($ws);
+        $policy->setOwnerId(self::OWNER);
+        $policy->setName('Hide an attribute');
+        $policy->setActions([['action' => AssetPolicyManager::ACTION_HIDE_ATTRIBUTE, 'definitionId' => $hidden->getId()]]);
+        $policy->setConditions([]);
+        $target = new AssetPolicyUser();
+        $target->setPolicy($policy);
+        $target->setUserType(AssetPolicyUser::TYPE_USER);
+        $target->setUserId(self::OTHER);
+        $policy->getUsers()->add($target);
+        $em->persist($policy);
+        $em->flush();
+
+        $payload = ['assets' => [$asset->getId()], 'renditions' => [$main->getId()]];
+
+        $this->assertSame(['XMP-dc:Description' => 'visible-value'], $this->readExportedMetadata($payload, self::OTHER));
+        // Owning the workspace does not grant the attributes of a restricted policy
+        $this->assertSame([
+            'XMP-dc:Description' => 'visible-value',
+            'XMP-dc:Source' => 'hidden-value',
+        ], $this->readExportedMetadata($payload, self::OWNER));
+
+        $this->grantUserOnObject(self::OWNER, $em->find(AttributePolicy::class, $restrictedPolicy->getId()), PermissionInterface::VIEW);
+        $this->assertSame([
+            'XMP-dc:Description' => 'visible-value',
+            'XMP-dc:Rights' => 'restricted-value',
+            'XMP-dc:Source' => 'hidden-value',
+        ], $this->readExportedMetadata($payload, self::OWNER));
+    }
+
+    /**
+     * @return array<string, string> the XMP-dc values of the single exported file, by tag
+     */
+    private function readExportedMetadata(array $payload, string $userId): array
+    {
+        $images = $this->exportImages($payload, $userId);
+        $this->assertCount(1, $images);
+
+        $path = sys_get_temp_dir().'/'.uniqid('export-metadata').'.png';
+        file_put_contents($path, reset($images));
+        try {
+            $values = [];
+            foreach (self::getService(MetadataManipulator::class)->getAllMetadata(new \SplFileObject($path)) as $meta) {
+                $tag = $meta->getTagGroup()->getId();
+                if (in_array($tag, ['XMP-dc:Description', 'XMP-dc:Rights', 'XMP-dc:Source'], true)) {
+                    $values[$tag] = $meta->getValue()->asString();
+                }
+            }
+        } finally {
+            @unlink($path);
+        }
+        ksort($values);
+
+        return $values;
     }
 }

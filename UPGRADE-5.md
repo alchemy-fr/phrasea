@@ -667,6 +667,12 @@ without its URLs. API clients that downloaded the original through them must
 go through the renditions (`GET /renditions?assetId=`) or the export
 (`POST /asset-exports`).
 
+The export no longer includes the original of the attached assets, even for
+their owner: an attachment is exported through the first public rendition used
+as main of the attached asset, or else its first public rendition picking the
+source file, that the user may read (asset policies apply). An attached asset
+without such a rendition is left out of the export.
+
 ### Saved searches in asset search
 
 The `savedSearch` option of `GET /assets` and `GET /assets/geo-clusters`:
@@ -753,6 +759,9 @@ Shares:
 Attributes and entities:
 
 - `GET /attributes?assetId=` is filtered by attribute policy.
+- The attribute values written into the exported files (`writeMetadata`) are
+  filtered as `GET /attributes?assetId=` is, for the user of the export:
+  attribute policies and asset policies (`hide_attribute`) apply.
 - `GET /attributes/{id}` requires READ.
 - `POST /attributes` rejects a definition from another workspace.
 - Batch attribute actions are limited to the assets and policies the user can

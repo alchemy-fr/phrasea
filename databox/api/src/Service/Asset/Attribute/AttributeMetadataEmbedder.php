@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Asset\Attribute;
 
+use Alchemy\AuthBundle\Security\JwtUser;
 use Alchemy\MetadataManipulatorBundle\MetadataManipulator;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
@@ -32,7 +33,12 @@ readonly class AttributeMetadataEmbedder
     ) {
     }
 
-    public function buildMetadataBag(Asset $asset, ?RenditionDefinition $renditionDefinition = null): ?MetadataBag
+    /**
+     * @param JwtUser|null $user The user the file is delivered to (export): only the attributes
+     *                           they may see are written. Null: every attribute, for a file that
+     *                           is not delivered to a given user.
+     */
+    public function buildMetadataBag(Asset $asset, ?RenditionDefinition $renditionDefinition = null, ?JwtUser $user = null): ?MetadataBag
     {
         $definitions = $this->attributeDefinitionRepository->getWorkspaceWriteMetadataDefinitions(
             $asset->getWorkspaceId(),
@@ -44,7 +50,7 @@ readonly class AttributeMetadataEmbedder
 
         // Collect attribute values per definition id.
         $valuesByDefinition = [];
-        foreach ($this->attributesResolver->resolveAssetAttributes($asset, false)->getFlattenAttributes() as $attribute) {
+        foreach ($this->attributesResolver->resolveAssetAttributes($asset, null !== $user, $user)->getFlattenAttributes() as $attribute) {
             $value = $attribute->getValue();
             if (null === $value || '' === trim($value)) {
                 continue;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Consumer\Handler\Asset;
 
+use Alchemy\AuthBundle\Security\JwtUser;
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use Alchemy\CoreBundle\Util\DoctrineUtil;
 use Alchemy\CoreBundle\Util\FilesystemUtils;
@@ -19,6 +20,7 @@ use App\Entity\Core\AssetAttachment;
 use App\Entity\Core\AssetExport;
 use App\Entity\Core\AssetRendition;
 use App\Entity\Core\File;
+use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Integration\PusherTrait;
 use App\Model\ExportStatusEnum;
@@ -91,6 +93,7 @@ class AssetExportProcessHandler
         try {
             $renditionIds = $export->getRenditions();
             $userData = $export->getUserData();
+            $user = self::createUserFromData($userData);
 
             // Scalars only: the entity manager is cleared after each batch
             $items = $this->getExportItems($export);
@@ -147,7 +150,7 @@ class AssetExportProcessHandler
                                 throw $failures[$task['path']];
                             }
 
-                            if ($this->exportRendition($task, $item, $clip, $sourceMetadataCache, $attributeMetadataCache, $definitionMetadataCache)) {
+                            if ($this->exportRendition($task, $item, $clip, $user, $sourceMetadataCache, $attributeMetadataCache, $definitionMetadataCache)) {
                                 ++$fileCount;
                                 $workspaceIds[$task['rendition']->getAsset()->getWorkspaceId()] = true;
                             }
@@ -353,6 +356,7 @@ class AssetExportProcessHandler
         array $task,
         array $item,
         ?MediaClip $clip,
+        JwtUser $user,
         array &$sourceMetadataCache,
         array &$attributeMetadataCache,
         array &$definitionMetadataCache,
@@ -406,7 +410,7 @@ class AssetExportProcessHandler
             }
 
             if (!array_key_exists($definition->getId(), $attributeMetadataCache)) {
-                $attributeMetadataCache[$definition->getId()] = $this->attributeMetadataEmbedder->buildMetadataBag($asset, $definition);
+                $attributeMetadataCache[$definition->getId()] = $this->attributeMetadataEmbedder->buildMetadataBag($asset, $definition, $user);
             }
             $attributeMetadata = $attributeMetadataCache[$definition->getId()];
 
@@ -454,7 +458,8 @@ class AssetExportProcessHandler
     }
 
     /**
-     * The attachments of the asset the user may read, scheduled for download into $toDownload.
+     * The attachments of the asset the user may read, each through the file of its exported
+     * rendition (see getAttachmentFile()), scheduled for download into $toDownload.
      *
      * @param array<string, File> $toDownload
      *
@@ -478,12 +483,12 @@ class AssetExportProcessHandler
 
         foreach ($attachments as $attachment) {
             $attachedAsset = $attachment->getAttachment();
-            $file = $attachedAsset?->getSource();
-            if (null === $file) {
+            if (null === $attachedAsset || !$this->isGrantedForUser($userData, AbstractVoter::READ, $attachedAsset)) {
                 continue;
             }
 
-            if (!$this->isGrantedForUser($userData, AbstractVoter::READ, $attachedAsset)) {
+            $file = $this->getAttachmentFile($attachedAsset, $userData);
+            if (null === $file) {
                 continue;
             }
 
@@ -506,6 +511,38 @@ class AssetExportProcessHandler
         }
 
         return $tasks;
+    }
+
+    /**
+     * The file of the first public rendition used as main of the attached asset, or else of its
+     * first public one picking the source file, the user may read (asset policies apply). The
+     * source of an asset is only delivered to its owner (see AssetOutputMapper): an attachment
+     * goes through a rendition, whatever the user.
+     */
+    private function getAttachmentFile(Asset $attachedAsset, UserData $userData): ?File
+    {
+        /** @var AssetRendition[] $renditions ordered by priority */
+        $renditions = $this->em->getRepository(AssetRendition::class)->findAssetRenditions($attachedAsset->getId(), [
+            AssetRenditionRepository::OPT_WITH_FILE => true,
+        ]);
+        $renditions = array_filter(
+            $renditions,
+            fn (AssetRendition $rendition): bool => (bool) $rendition->getDefinition()?->getPolicy()?->isPublic()
+                && $this->isGrantedForUser($userData, AbstractVoter::READ, $rendition),
+        );
+
+        foreach ([
+            static fn (RenditionDefinition $definition): bool => $definition->isUseAsMain(),
+            static fn (RenditionDefinition $definition): bool => RenditionDefinition::BUILD_MODE_PICK_SOURCE === $definition->getBuildMode(),
+        ] as $matches) {
+            foreach ($renditions as $rendition) {
+                if ($matches($rendition->getDefinition())) {
+                    return $rendition->getFile();
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
