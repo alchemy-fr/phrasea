@@ -69,18 +69,18 @@ describe('Stories', () => {
     it('switches between the items of a story without losing it', () => {
         visitAssetView(story.id);
         cy.getBySel('story-carousel', {timeout: 30000})
-            .find('button[title^="Story item"]')
+            .find('button[aria-label^="Story item"]')
             .then($items => {
                 // Follow the order of the carousel
-                const names = $items.toArray().map(el => el.title);
+                const names = $items.toArray().map(el => el.getAttribute('aria-label'));
                 expect(names).to.have.length(2);
 
-                cy.getBySel('story-carousel').find(`button[title="${names[1]}"]`).click();
+                cy.getBySel('story-carousel').find(`button[aria-label="${names[1]}"]`).click();
                 cy.getBySel('asset-view-title').should('have.text', names[1]);
                 cy.location('pathname').should('not.include', story.id);
                 cy.location('search').should('eq', `?story=${story.id}`);
                 // Still browsing the story: the carousel stays, current item marked
-                cy.getBySel('story-carousel').find(`button[title="${names[1]}"]`).should('have.attr', 'aria-current', 'true');
+                cy.getBySel('story-carousel').find(`button[aria-label="${names[1]}"]`).should('have.attr', 'aria-current', 'true');
 
                 // Previous / next now walk the items of the story
                 cy.get('[aria-label="Previous"]').click();
@@ -97,16 +97,41 @@ describe('Stories', () => {
 
     it('keeps the story of an item on reload', () => {
         visitAssetView(story.id);
-        cy.getBySel('story-carousel', {timeout: 30000}).find(`button[title="${item.name}"]`).click();
+        cy.getBySel('story-carousel', {timeout: 30000}).find(`button[aria-label="${item.name}"]`).click();
         cy.getBySel('asset-view-title').should('have.text', item.name);
         cy.location('search').should('eq', `?story=${story.id}`);
 
         cy.reload();
         cy.getBySel('asset-view-title', {timeout: 30000}).should('have.text', item.name);
         cy.getBySel('story-carousel', {timeout: 30000})
-            .find(`button[title="${item.name}"]`)
+            .find(`button[aria-label="${item.name}"]`)
             .should('have.attr', 'aria-current', 'true');
         cy.location('search').should('eq', `?story=${story.id}`);
+    });
+
+    it('previews an item of the carousel on Shift + hover', () => {
+        visitAssetView(story.id);
+        cy.getBySel('story-carousel', {timeout: 30000})
+            .find(`button[aria-label="${item.name}"]`)
+            .parent()
+            .as('storyItem');
+
+        // A plain hover only browses the strip
+        cy.get('@storyItem').trigger('mouseover');
+        cy.getBySel('asset-preview-popover').should('not.exist');
+
+        cy.get('@storyItem').trigger('mouseover', {shiftKey: true});
+        cy.getBySel('asset-preview-popover').should('be.visible');
+
+        // Releasing Shift closes it
+        cy.document().trigger('keyup', {key: 'Shift'});
+        cy.getBySel('asset-preview-popover').should('not.exist');
+
+        // Pressing Shift over the item opens it again, leaving closes it
+        cy.document().trigger('keydown', {key: 'Shift'});
+        cy.getBySel('asset-preview-popover').should('be.visible');
+        cy.get('@storyItem').trigger('mouseout');
+        cy.getBySel('asset-preview-popover').should('not.exist');
     });
 
     it('drops an unknown story from the URL', () => {
