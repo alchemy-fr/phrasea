@@ -42,6 +42,9 @@ describe('GET /api/keycloak-theme', () => {
         const css = await response.text();
         expect(css).toContain('--primary:#ff6600;');
         expect(css).toContain('background:url("/favicon.svg")');
+        expect(css).toContain(
+            '.pf-v5-c-masthead__brand img{content:url("/favicon.svg");'
+        );
     });
 
     it('draws the logo of the stack configuration instead of the icon', async () => {

@@ -27,6 +27,8 @@ Follow these steps in order. Each one is detailed in the sections below.
    [Docker networks split](#docker-networks-split)).
    Give the configurator a bucket of its own and review `*_CLOUD_FRONT_TTL` (see
    [Static bucket and signed URLs](#static-bucket-and-signed-urls)).
+   Set `KC_THEME_CSS_URL` for Keycloak (see
+   [Theme of the Keycloak pages](#theme-of-the-keycloak-pages)).
 4. Start Elasticsearch 9 and create the user of the applications:
 
     ```bash
@@ -153,6 +155,16 @@ SPIs, the `phrasea` theme). The image is now maintained in
 to the `:latest` tag, not pinned) replaces
 `${REGISTRY_NAMESPACE}keycloak:${DOCKER_TAG}`, which the CI no longer builds.
 Pin a tag if you need reproducible deployments.
+
+### Theme of the Keycloak pages
+
+The login pages and the Account console of Keycloak take the look of Databox
+(organisation theme and logo of the global configuration) from a stylesheet
+served by the Dashboard client. Pass `KC_THEME_CSS_URL` to the `keycloak`
+service: `https://dashboard.<domain>/api/keycloak-theme` (`.env`:
+`${DASHBOARD_CLIENT_URL}/api/keycloak-theme`). The Helm chart does not pass it
+yet: add it to the Keycloak values. The Dashboard must be reachable by the
+browsers that open Keycloak. Without it, Keycloak keeps its former look.
 
 ### Report API image
 

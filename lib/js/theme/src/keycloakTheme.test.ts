@@ -46,6 +46,25 @@ describe('compileKeycloakThemeCss', () => {
         expect(css).not.toContain('@font-face');
     });
 
+    it('styles the Account console', () => {
+        const css = compileKeycloakThemeCss({});
+        expect(css).toContain(
+            '--pf-v5-global--primary-color--100:var(--primary);'
+        );
+        expect(css).toContain(
+            '--pf-v5-global--BackgroundColor--dark-100:var(--card);'
+        );
+        expect(css).toContain(
+            '--pf-v5-global--FontFamily--text:var(--font-sans);'
+        );
+        expect(css).toContain(
+            '.pf-v5-c-masthead{--pf-v5-c-masthead--BackgroundColor:var(--card);'
+        );
+        expect(css).toContain(
+            '--pf-v5-c-button--m-primary--Color:var(--primary-foreground);'
+        );
+    });
+
     it('completes a partial organisation theme with the base palettes', () => {
         const css = compileKeycloakThemeCss({
             databox: {
@@ -156,6 +175,9 @@ describe('compileKeycloakThemeCss', () => {
         expect(css).toContain(
             'background:url("https://cdn.example.com/lo\\"go\\\\.svg") center/contain no-repeat'
         );
+        expect(css).toContain(
+            '.pf-v5-c-masthead__brand img{content:url("https://cdn.example.com/lo\\"go\\\\.svg");height:min(32px,40px);'
+        );
         expect(css).not.toContain('favicon.svg');
     });
 
@@ -173,12 +195,15 @@ describe('compileKeycloakThemeCss', () => {
         );
         expect(css).toContain('height:48px;');
         expect(css).toContain('background:url("/favicon.svg") center/contain');
+        expect(css).toContain(
+            '.pf-v5-c-masthead__brand img{content:url("/favicon.svg");height:min(48px,40px);'
+        );
     });
 
     it('draws no logo without a fallback', () => {
-        expect(compileKeycloakThemeCss(null)).not.toContain(
-            '#kc-header-wrapper::before'
-        );
+        const css = compileKeycloakThemeCss(null);
+        expect(css).not.toContain('#kc-header-wrapper::before');
+        expect(css).not.toContain('.pf-v5-c-masthead__brand img');
     });
 });
 
