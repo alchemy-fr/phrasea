@@ -1275,6 +1275,7 @@ services:
       - data
     environment:
       - DASHBOARD_CLIENT_URL
+      - KC_LOGIN_THEME_CSS_URL
       - KC_LOGIN_CSS_BACKGROUND
       - KC_LOGIN_CSS_LOGO_BACKGROUND
       - KC_LOGIN_DISPLAY_DASHBOARD_LINK
