@@ -51,7 +51,7 @@ final readonly class AttributeEntityPendingNotifyHandler
             'listName' => $list->getName() ?? $list->getId(),
             'listId' => $list->getId(),
             'workspaceId' => $workspaceId,
-            'url' => '/workspaces/'.$workspaceId.'/manage/entities',
+            'url' => '/entity-lists/'.$list->getId().'?status=pending',
             'author' => $author,
             'authorId' => $authorId,
         ]);

@@ -8,8 +8,9 @@ import {routes} from '@/lib/routes';
 /**
  * Resolves a notification URI (`/assets/{id}#discussion-{id}`,
  * `/collections/{id}`, `/saved-searches/{id}`, `/quarantine/{id}`,
- * `/workspaces/{id}/manage/{tab}`, `/workspaces/{id}/manage/{tab}/{item}…`,
- * `/admin/integrations/{id}`) to a screen.
+ * `/entity-lists/{id}?status={status}`, `/workspaces/{id}/manage/{tab}`,
+ * `/workspaces/{id}/manage/{tab}/{item}…`, `/admin/integrations/{id}`) to a
+ * screen.
  */
 export function resolveNotificationUri(uri: string): string {
     const ws = uri.match(
@@ -21,6 +22,15 @@ export function resolveNotificationUri(uri: string): string {
     const instanceIntegration = uri.match(/^\/admin\/integrations\/([^/#?]+)$/);
     if (instanceIntegration) {
         return `${routes.instanceIntegrations()}/${instanceIntegration[1]}`;
+    }
+    const entityList = uri.match(/^\/entity-lists\/([^/#?]+)(?:\?([^#]*))?$/);
+    if (entityList) {
+        const status = new URLSearchParams(entityList[2] ?? '').get('status');
+        const query = status
+            ? `?${new URLSearchParams({status}).toString()}`
+            : '';
+
+        return `${routes.entityListManage(entityList[1])}${query}`;
     }
     const m = uri.match(/^\/([^/#]+)\/([^/#]+)(?:#(.+))?$/);
     if (!m) {
