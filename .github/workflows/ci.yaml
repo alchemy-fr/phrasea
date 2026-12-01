@@ -210,6 +210,51 @@ jobs:
             docker compose pull
             docker compose pull configurator
 
+      # The Cypress apps concerned by the change (bin/dev/cypress-scope.sh): the
+      # files changed by a pull request or a push on next. The full suite on
+      # master, release/**, tags, the nightly, a manual run, a new branch, or
+      # when the base cannot be fetched.
+      - name: Cypress scope
+        id: cypress_scope
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base=
+          if [ "${TIER}" = standard ]; then
+            case "${EVENT}:${REF}" in
+              pull_request:*) base="${PR_BASE_SHA}" ;;
+              push:refs/heads/next) base="${PUSH_BEFORE}" ;;
+            esac
+          fi
+          explained="${RUNNER_TEMP}/cypress-scope.txt"
+          : > "${explained}"
+          if [ -n "${base}" ] && [ "${base}" != 0000000000000000000000000000000000000000 ] \
+            && git fetch --no-tags --depth=1 origin "${base}" \
+            && changed=$(git diff --no-renames --name-only "${base}" HEAD); then
+            apps=$(printf '%s\n' "${changed}" | bin/dev/cypress-scope.sh --explain 2> "${explained}")
+            scope="files changed since ${base}"
+          else
+            apps=$(bin/dev/cypress-scope.sh --all)
+            scope="full suite"
+          fi
+          echo "Cypress apps (${scope}): ${apps:-none}"
+          echo "apps=${apps}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Cypress scope"
+            echo
+            echo "Apps (${scope}): ${apps:-none, Cypress skipped}"
+            if grep -qv '^ignored' "${explained}"; then
+              echo
+              echo '```'
+              grep -v '^ignored' "${explained}" | sed -n '1,100p'
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Setup
         if: "!contains(github.event.head_commit.message || '', '[skip test]')"
         run: |
@@ -218,13 +263,24 @@ jobs:
           sudo PHRASEA_DOMAIN=${PHRASEA_DOMAIN} bin/dev/append-etc-hosts.sh
           bin/setup.sh test
 
+      # The PHP suites and Cypress at the same time (bin/dev/ci-tests.sh). The
+      # release tier runs the standard tests here, then its own steps below.
       - name: Test
-        if: "!contains(github.event.head_commit.message || '', '[skip test]') && !contains(github.event.head_commit.message || '', '[skip php-test]')"
-        run: bin/test.sh standard
-
-      - name: Run Cypress tests
-        if: "!contains(github.event.head_commit.message || '', '[skip test]') && !contains(github.event.head_commit.message || '', '[skip cypress]')"
-        run: bin/dev/test-cypress.sh
+        if: "!contains(github.event.head_commit.message || '', '[skip test]')"
+        env:
+          SKIP_PHP: ${{ contains(github.event.head_commit.message || '', '[skip php-test]') }}
+          SKIP_CYPRESS: ${{ contains(github.event.head_commit.message || '', '[skip cypress]') }}
+          APPS: ${{ steps.cypress_scope.outputs.apps }}
+        run: |
+          set -euo pipefail
+          args=(standard --apps "${APPS}")
+          if [ "${SKIP_PHP}" = true ]; then
+            args+=(--no-php)
+          fi
+          if [ "${SKIP_CYPRESS}" = true ] || [ -z "${APPS}" ]; then
+            args+=(--no-cypress)
+          fi
+          bin/dev/ci-tests.sh "${args[@]}"
 
       - name: Replay Doctrine migrations
         if: env.TIER == 'release'
@@ -256,6 +312,7 @@ jobs:
           path: |
             ./cypress-output/screenshots
             ./cypress-output/results
+            ./ci-output
             ./docker-logs.log
           retention-days: 2
 
