@@ -12,6 +12,7 @@ import {
 import {Button} from '@alchemy/ui/ui/button';
 import {Tooltip} from '@alchemy/ui/ui/overlays';
 import {cn} from '@alchemy/ui/utils/cn';
+import {clamp} from '@alchemy/ui/utils/misc';
 import {useAnnotationLayer} from '@/features/annotations/useAnnotationLayer';
 import {
     clampOffset,
@@ -21,6 +22,7 @@ import {
     toScale,
     toZoom,
     wheelFactor,
+    zoomToRect,
     zoomView,
     type ZoomMetrics,
     type ZoomView,
@@ -29,13 +31,21 @@ import {
 /** Pixels the pointer may move during a click */
 const DRAG_THRESHOLD = 3;
 
-/** The image as laid out (untransformed), relative to the container */
-type ImageBox = {left: number; top: number; width: number; height: number};
+/**
+ * A box relative to the container: the image as laid out (untransformed),
+ * or the zone being drawn
+ */
+type Box = {left: number; top: number; width: number; height: number};
+
+type Point = {x: number; y: number};
 
 /**
  * Image with wheel / pinch zoom around the pointer, drag panning, zoom steps
  * and rotation by quarter turns. The rotation only affects the view: it is
  * forgotten with the image. Double-click toggles fit and actual size.
+ *
+ * Dragging over the fitted image, or shift-dragging over the zoomed one,
+ * draws a zone the view then zooms to; Escape cancels it.
  *
  * In an asset view, the annotation layer (see `features/annotations`) is
  * overlaid on the image, following its transform, and its tools join the
@@ -71,7 +81,7 @@ export function ZoomableImage({
     const [dragging, setDragging] = useState(false);
     const [metrics, setMetrics] = useState<ZoomMetrics>();
     const metricsRef = useRef<ZoomMetrics>(undefined);
-    const [imageBox, setImageBox] = useState<ImageBox>();
+    const [imageBox, setImageBox] = useState<Box>();
     const annotations = useAnnotationLayer({zoom: view.scale});
     const viewRef = useRef(view);
     viewRef.current = view;
@@ -80,6 +90,10 @@ export function ZoomableImage({
     );
     // The click ending a drag is not a click on the content
     const moved = useRef(false);
+    // The starting point of the zone being drawn, relative to the container
+    const zone = useRef<Point>(undefined);
+    const [zoning, setZoning] = useState(false);
+    const [zoneBox, setZoneBox] = useState<Box>();
 
     const measure = (): ZoomMetrics | undefined => {
         const c = containerRef.current;
@@ -166,6 +180,45 @@ export function ZoomableImage({
         };
     };
 
+    /** The pointer relative to the container, kept within it */
+    const inContainer = (e: {clientX: number; clientY: number}): Point => {
+        const c = containerRef.current!;
+        const rect = c.getBoundingClientRect();
+
+        return {
+            x: clamp(e.clientX - rect.left, 0, c.clientWidth),
+            y: clamp(e.clientY - rect.top, 0, c.clientHeight),
+        };
+    };
+    const endZone = () => {
+        zone.current = undefined;
+        setZoning(false);
+        setZoneBox(undefined);
+    };
+
+    // Escape cancels the zone being drawn, and only that: the asset view
+    // around would close otherwise
+    useEffect(() => {
+        if (!zoning) {
+            return;
+        }
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') {
+                return;
+            }
+            e.preventDefault();
+            e.stopPropagation();
+            zone.current = undefined;
+            // The click ending the gesture is not a click on the content
+            moved.current = true;
+            setZoning(false);
+            setZoneBox(undefined);
+        };
+        window.addEventListener('keydown', onKeyDown, true);
+
+        return () => window.removeEventListener('keydown', onKeyDown, true);
+    }, [zoning]);
+
     // Not through React: its wheel listeners are passive, the page would
     // scroll (or the browser zoom on a pinch)
     const onWheelRef = useRef<(e: WheelEvent) => void>(undefined);
@@ -222,13 +275,15 @@ export function ZoomableImage({
             data-testid="zoomable-image"
             className={cn(
                 'relative size-full touch-none overflow-hidden select-none',
-                dragging
-                    ? 'cursor-grabbing'
-                    : annotations.active
-                      ? 'cursor-default'
-                      : fitted
-                        ? 'cursor-zoom-in'
-                        : 'cursor-grab',
+                zoning
+                    ? 'cursor-crosshair'
+                    : dragging
+                      ? 'cursor-grabbing'
+                      : annotations.active
+                        ? 'cursor-default'
+                        : fitted
+                          ? 'cursor-zoom-in'
+                          : 'cursor-grab',
                 className
             )}
             onClick={e => {
@@ -243,6 +298,14 @@ export function ZoomableImage({
                 }
                 moved.current = false;
                 e.currentTarget.setPointerCapture(e.pointerId);
+                // A fitted image has nothing to pan: dragging draws a zone.
+                // The annotation tools keep the pointer for themselves.
+                if (!annotations.active && (fitted || e.shiftKey)) {
+                    zone.current = inContainer(e);
+                    setZoning(true);
+
+                    return;
+                }
                 drag.current = {
                     x: e.clientX,
                     y: e.clientY,
@@ -251,6 +314,21 @@ export function ZoomableImage({
                 };
             }}
             onPointerMove={e => {
+                const z = zone.current;
+                if (z) {
+                    const p = inContainer(e);
+                    if (
+                        Math.abs(p.x - z.x) > DRAG_THRESHOLD ||
+                        Math.abs(p.y - z.y) > DRAG_THRESHOLD
+                    ) {
+                        moved.current = true;
+                    }
+                    if (moved.current) {
+                        setZoneBox(toBox(z, p));
+                    }
+
+                    return;
+                }
                 const d = drag.current;
                 if (!d) {
                     return;
@@ -275,11 +353,28 @@ export function ZoomableImage({
                     })
                 );
             }}
-            onPointerUp={() => {
+            onPointerUp={e => {
+                const z = zone.current;
+                if (z && moved.current) {
+                    const p = inContainer(e);
+                    // Relative to the center of the viewport, like the view
+                    apply(
+                        (m, v) =>
+                            zoomToRect(m, v, {
+                                x1: z.x - m.cw / 2,
+                                y1: z.y - m.ch / 2,
+                                x2: p.x - m.cw / 2,
+                                y2: p.y - m.ch / 2,
+                            }),
+                        true
+                    );
+                }
+                endZone();
                 drag.current = undefined;
                 setDragging(false);
             }}
             onPointerCancel={() => {
+                endZone();
                 drag.current = undefined;
                 setDragging(false);
             }}
@@ -359,6 +454,13 @@ export function ZoomableImage({
                 >
                     {annotations.layer}
                 </div>
+            ) : null}
+            {zoneBox ? (
+                <div
+                    data-testid="zoom-zone"
+                    className="pointer-events-none absolute border border-dashed border-primary bg-primary/10"
+                    style={zoneBox}
+                />
             ) : null}
             <div
                 data-zoom-toolbar
@@ -442,6 +544,15 @@ export function ZoomableImage({
  */
 function toTransform(v: ZoomView): string {
     return `translate(${Math.trunc(v.x)}px, ${Math.trunc(v.y)}px) rotate(${v.rotation}deg) scale(${v.scale})`;
+}
+
+function toBox(a: Point, b: Point): Box {
+    return {
+        left: Math.min(a.x, b.x),
+        top: Math.min(a.y, b.y),
+        width: Math.abs(b.x - a.x),
+        height: Math.abs(b.y - a.y),
+    };
 }
 
 function sameView(a: ZoomView, b: ZoomView): boolean {

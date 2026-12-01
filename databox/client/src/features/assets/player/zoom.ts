@@ -107,6 +107,42 @@ export function zoomView(
     });
 }
 
+/** A rectangle of the viewport, its corners relative to the viewport center */
+export type ZoomRect = {x1: number; y1: number; x2: number; y2: number};
+
+/**
+ * Zooms so that the rectangle fills the viewport, centered. Bounded like
+ * {@link zoomView} (fitted scale … {@link MAX_ZOOM}) then clamped by
+ * {@link clampOffset}. The rectangle is in screen coordinates: the rotation
+ * does not change the computation.
+ */
+export function zoomToRect(m: ZoomMetrics, v: ZoomView, r: ZoomRect): ZoomView {
+    const w = Math.abs(r.x2 - r.x1);
+    const h = Math.abs(r.y2 - r.y1);
+    if (!w || !h) {
+        return v;
+    }
+    const fit = fitScale(m, v.rotation);
+    // The smaller ratio: the whole rectangle stays in sight
+    const next = clamp(
+        v.scale * Math.min(m.cw / w, m.ch / h),
+        fit,
+        Math.max(fit, toScale(m, MAX_ZOOM))
+    );
+    const k = next / v.scale;
+    const cx = (r.x1 + r.x2) / 2;
+    const cy = (r.y1 + r.y2) / 2;
+
+    // A screen point p goes to x' + (p - v.x) * k, x' the new offset: the
+    // center of the rectangle comes to the center of the viewport
+    return clampOffset(m, {
+        ...v,
+        scale: next,
+        x: (v.x - cx) * k,
+        y: (v.y - cy) * k,
+    });
+}
+
 /**
  * The next zoom level of {@link ZOOM_STEPS} (fit included) in a direction,
  * undefined at the end of the range.
