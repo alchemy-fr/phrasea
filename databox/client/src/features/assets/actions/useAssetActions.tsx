@@ -10,6 +10,7 @@ import {
     ExternalLinkIcon,
     FolderInputIcon,
     InfoIcon,
+    MonitorIcon,
     PencilIcon,
     RefreshCwIcon,
     RotateCcwIcon,
@@ -38,6 +39,7 @@ import {RestoreAssetsDialog} from './RestoreAssetsDialog';
 import {ShareDialog} from '@/features/share/ShareDialog';
 import {ReplaceSourceDialog} from './ReplaceSourceDialog';
 import {SaveAsDialog} from './SaveAsDialog';
+import {OpenLocallyDialog} from './OpenLocallyDialog';
 import {CreateStoryDialog} from './CreateStoryDialog';
 import {AssetRoiDialog} from '@/features/assets/roi/AssetRoiDialog';
 import {isClipApplicable} from '@/features/clip/clip';
@@ -76,6 +78,8 @@ export type ActionContext = {
     roi?: boolean;
     info?: boolean;
     saveAs?: boolean;
+    /** Open the source or a rendition in the desktop app */
+    openLocally?: boolean;
     /** Pin a story in the sidebar */
     pin?: boolean;
     /** Create a story holding the assets */
@@ -98,6 +102,7 @@ export const defaultActionContext: Required<ActionContext> = {
     roi: true,
     info: true,
     saveAs: true,
+    openLocally: true,
     pin: true,
     createStory: true,
     similar: true,
@@ -288,6 +293,20 @@ export function useAssetActions(
                             asset: single,
                             file: single.source,
                         });
+                    }
+                },
+            });
+        }
+        if (ctx.openLocally && isAuthenticated && !anyDeleted) {
+            nav.push({
+                id: 'open-locally',
+                label: t('asset.open_locally.title', 'Open on my computer'),
+                icon: <MonitorIcon />,
+                // An asset without source may still have renditions to open
+                disabled: !single,
+                run: () => {
+                    if (single) {
+                        openModal(OpenLocallyDialog, {asset: single});
                     }
                 },
             });
