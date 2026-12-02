@@ -113,5 +113,6 @@ export function getServerConfig(
         analytics: analyticsConfigFromEnv(env),
         sentry: sentryClientConfigFromEnv(env),
         logo: logoFrom(stackConfig),
+        cookieDomain: env.PHRASEA_COOKIE_DOMAIN || undefined,
     };
 }
