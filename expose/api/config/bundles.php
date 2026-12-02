@@ -32,4 +32,5 @@ return [
     Twig\Extra\TwigExtraBundle\TwigExtraBundle::class => ['all' => true],
     Symfony\AI\McpBundle\McpBundle::class => ['all' => true],
     Alchemy\McpBundle\AlchemyMcpBundle::class => ['all' => true],
+    Alchemy\TestBundle\AlchemyTestBundle::class => ['test' => true],
 ];

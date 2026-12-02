@@ -2,6 +2,7 @@
 
 namespace Alchemy\TestBundle\DependencyInjection;
 
+use Alchemy\TestBundle\Doctrine\Middleware\SqliteTestMiddleware;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
@@ -25,5 +26,13 @@ class AlchemyTestExtension extends Extension
 
         $loader = new Loader\YamlFileLoader($container, new FileLocator(__DIR__.'/../Resources/config'));
         $loader->load('services.yaml');
+
+        if ($config['sqlite_middleware']['enabled']) {
+            $definition = $container->register(SqliteTestMiddleware::class, SqliteTestMiddleware::class)
+                ->setArgument('$foreignKeys', $config['sqlite_middleware']['foreign_keys']);
+            foreach ($config['sqlite_middleware']['connections'] as $connection) {
+                $definition->addTag('doctrine.middleware', ['connection' => $connection]);
+            }
+        }
     }
 }

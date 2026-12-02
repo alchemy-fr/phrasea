@@ -20,6 +20,16 @@ class Configuration implements ConfigurationInterface
                 ->scalarNode('db_path')->defaultValue('%kernel.cache_dir%/data.db')->end()
                 ->scalarNode('db_filled_path')->defaultValue('%kernel.cache_dir%/data.filled.db')->end()
                 ->scalarNode('db_empty_path')->defaultValue('%kernel.cache_dir%/data.empty.db')->end()
+                ->arrayNode('sqlite_middleware')
+                    ->canBeDisabled()
+                    ->children()
+                        ->arrayNode('connections')
+                            ->scalarPrototype()->end()
+                            ->defaultValue(['default'])
+                        ->end()
+                        ->booleanNode('foreign_keys')->defaultFalse()->end()
+                    ->end()
+                ->end()
             ->end()
         ;
 

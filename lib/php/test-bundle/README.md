@@ -32,3 +32,19 @@ class MyTest extends MyBaseTestCase
     }
 }
 ```
+
+## SQLite middleware
+
+The bundle registers a Doctrine middleware on the `default` connection that runs the throwaway SQLite test
+database without fsync and with its journal kept in memory. SQLite ignores foreign keys (and so their
+`ON DELETE CASCADE`) unless asked otherwise: enable them when the schema relies on the database to cascade.
+
+```yaml
+# config/packages/alchemy_test.yaml
+when@test:
+    alchemy_test:
+        sqlite_middleware:
+            # enabled: false
+            # connections: [default]
+            foreign_keys: true
+```
