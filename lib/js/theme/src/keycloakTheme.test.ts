@@ -65,6 +65,62 @@ describe('compileKeycloakThemeCss', () => {
         );
     });
 
+    it('focuses the Account console fields with a ring only', () => {
+        const css = compileKeycloakThemeCss({});
+        expect(css).toContain(
+            '.pf-v5-c-form-control>:is(input,select,textarea):is(:focus,:focus-visible),.pf-v5-c-text-input-group__text-input:is(:focus,:focus-visible){outline:none}'
+        );
+        expect(css).toContain(
+            '--pf-v5-c-form-control--focus--after--BorderBottomColor:var(--input);'
+        );
+        expect(css).toContain(
+            '--pf-v5-c-menu-toggle--focus--after--BorderBottomColor:var(--input);'
+        );
+        expect(css).toContain(
+            '.pf-v5-c-menu-toggle:focus-visible,.pf-v5-c-menu-toggle.pf-m-typeahead:focus-within,.pf-v5-c-masthead__brand:focus-visible{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--ring) 60%,transparent)}'
+        );
+        expect(css).not.toContain('BorderBottomColor:var(--ring)');
+    });
+
+    it('draws the Account console menus without a side bar', () => {
+        const css = compileKeycloakThemeCss({});
+        expect(css).toContain(
+            '--pf-v5-c-nav__link--m-current--after--BorderColor:transparent;'
+        );
+        expect(css).toContain(
+            '--pf-v5-c-nav__subnav__link--m-current--after--BorderWidth:0;'
+        );
+        expect(css).toContain(
+            '--pf-v5-c-nav__subnav__link--FontSize:var(--font-size);'
+        );
+        expect(css).toContain(
+            '.pf-v5-c-page__sidebar .pf-v5-c-nav__link::after{content:none}'
+        );
+        expect(css).toContain(
+            '--pf-v5-c-jump-links__item--m-current__link--before--BorderColor:transparent;'
+        );
+        expect(css).toContain(
+            '.pf-v5-c-jump-links__item.pf-m-current>.pf-v5-c-jump-links__link{background:var(--accent);font-weight:500}'
+        );
+        expect(css).not.toContain('after--BorderColor:var(--primary)');
+    });
+
+    it('sizes the Account console masthead like the Databox top bar', () => {
+        const css = compileKeycloakThemeCss({});
+        expect(css).toContain(
+            '--pf-v5-c-masthead--m-display-inline__main--MinHeight:48px;'
+        );
+        expect(css).toContain(
+            '--pf-v5-c-masthead__toggle--c-button--FontSize:16px;'
+        );
+        expect(css).toContain(
+            '.pf-v5-c-masthead .pf-v5-c-avatar{width:32px;height:32px;border-radius:9999px;background:var(--accent);'
+        );
+        expect(css).toContain(
+            '.pf-v5-c-masthead svg.pf-v5-c-avatar>circle{fill:var(--accent)!important}'
+        );
+    });
+
     it('completes a partial organisation theme with the base palettes', () => {
         const css = compileKeycloakThemeCss({
             databox: {
@@ -176,7 +232,7 @@ describe('compileKeycloakThemeCss', () => {
             'background:url("https://cdn.example.com/lo\\"go\\\\.svg") center/contain no-repeat'
         );
         expect(css).toContain(
-            '.pf-v5-c-masthead__brand img{content:url("https://cdn.example.com/lo\\"go\\\\.svg");height:min(32px,40px);'
+            '.pf-v5-c-masthead__brand img{content:url("https://cdn.example.com/lo\\"go\\\\.svg");height:min(32px,32px);'
         );
         expect(css).not.toContain('favicon.svg');
     });
@@ -196,7 +252,7 @@ describe('compileKeycloakThemeCss', () => {
         expect(css).toContain('height:48px;');
         expect(css).toContain('background:url("/favicon.svg") center/contain');
         expect(css).toContain(
-            '.pf-v5-c-masthead__brand img{content:url("/favicon.svg");height:min(48px,40px);'
+            '.pf-v5-c-masthead__brand img{content:url("/favicon.svg");height:min(48px,32px);'
         );
     });
 
