@@ -7,10 +7,10 @@ namespace App\Tests\Functional\Attribute;
 use App\Entity\Core\AttributeEntity;
 use App\Entity\Core\EntityList;
 use App\Service\Asset\Attribute\AttributeEntity\Importer\CsvAttributeEntityImporter;
-use App\Tests\Functional\AbstractSearchTestCase;
+use App\Tests\Functional\AbstractDataboxTestCase;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
-class AttributeEntityCsvImportTest extends AbstractSearchTestCase
+class AttributeEntityCsvImportTest extends AbstractDataboxTestCase
 {
     public function testImportCreatesAndUpdatesEntities(): void
     {
