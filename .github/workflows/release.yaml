@@ -85,17 +85,8 @@ jobs:
 
       # Only the services built here are pushed: the others (Keycloak,
       # report-api…) would be pulled anonymously from public.ecr.aws for nothing.
-      # ghcr.io sometimes drops a blob download (EOF) among the parallel pulls:
-      # the layers already pulled are kept, so a new attempt only fetches the rest.
       - name: Pull images built by the pipeline
-        run: |
-          services=$(docker compose config --format json | jq -r '.services | to_entries[] | select(.value.build) | .key')
-          for attempt in 1 2 3 4; do
-            docker compose pull $services && exit 0
-            echo "::warning::Pull attempt ${attempt} failed, retrying in $((attempt * 15))s"
-            sleep $((attempt * 15))
-          done
-          docker compose pull $services
+        run: bin/ci-pull-images.sh $(docker compose config --format json | jq -r '.services | to_entries[] | select(.value.build) | .key')
 
       # The images are tagged with the commit: a branch build of the same
       # commit may have overwritten those of the tag build since.

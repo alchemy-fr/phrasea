@@ -130,6 +130,11 @@ limit of ECR Public (`Rate exceeded`). A new attempt skips the layers already
 pushed. If the failures go on: `max-concurrent-uploads` in the dockerd
 configuration, or the ECR Public quotas in Service Quotas (us-east-1).
 
+The pulls from GHCR (`ci.yaml`, `release.yaml`) go through
+`bin/ci-pull-images.sh`, with up to 4 attempts (15, 30 then 45 s apart):
+ghcr.io sometimes drops a blob download (`EOF`) among the parallel pulls. A
+new attempt keeps the layers already pulled.
+
 ### release — `bin/test.sh release`
 
 `standard`, then:
