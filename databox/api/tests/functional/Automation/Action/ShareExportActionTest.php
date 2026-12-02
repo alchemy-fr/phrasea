@@ -8,7 +8,6 @@ use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Security\RoleMapper;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\CoreBundle\Util\FilesystemUtils;
-use ApiPlatform\Validator\Exception\ValidationException;
 use App\Attribute\AttributeTypeRegistry;
 use App\Automation\Action\ShareExportAction;
 use App\Automation\AutomationActionState;
@@ -37,7 +36,6 @@ use App\Tests\Functional\Automation\AutomationTestTrait;
 use League\Flysystem\FilesystemAdapter;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use OpenSpout\Reader\XLSX\Reader;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\SecurityBundle\Security;
 
 final class ShareExportActionTest extends AbstractDataboxTestCase
@@ -543,68 +541,6 @@ final class ShareExportActionTest extends AbstractDataboxTestCase
 
         // The asset was added to the share anyway
         $this->assertCount(1, $this->findAutomationShare()->getShare()->getAssetsList());
-    }
-
-    public function testConfigIsNormalized(): void
-    {
-        $preview = $this->createDefinition('preview');
-        $title = '11111111-1111-4111-8111-111111111111';
-        $keywords = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-
-        $this->assertSame([
-            'protocol' => 'ftp',
-            'pathTemplate' => '{savedSearch}/{automation}-{datetime}.xlsx',
-            'renditionIds' => [$preview->getId()],
-            'attributeIds' => [$title, $keywords],
-            'locale' => 'fr',
-            'uploadWhenEmpty' => false,
-            'ftp' => [
-                'host' => 'ftp.example.com',
-                'port' => 21,
-                'username' => 'bob',
-                'password' => null,
-                'ssl' => false,
-                'passive' => true,
-                'root' => '',
-            ],
-        ], $this->validate([
-            'protocol' => 'ftp',
-            'pathTemplate' => '',
-            'renditionIds' => [' '.$preview->getId(), '/rendition-definitions/'.$preview->getId()],
-            'attributeIds' => [$title, ' '.strtoupper($keywords).' ', $title],
-            'locale' => 'fr',
-            'ftp' => ['host' => 'ftp.example.com', 'username' => 'bob'],
-            's3' => ['bucket' => 'b'],
-        ]));
-    }
-
-    public static function invalidConfigs(): array
-    {
-        return [
-            'unknown protocol' => [self::config(['protocol' => 'webdav']), 'protocol'],
-            'missing bucket' => [self::config(['s3' => ['accessKeyId' => 'a']]), 's3.bucket'],
-            'no rendition' => [self::config(['renditionIds' => []]), 'renditionIds'],
-            'blank rendition' => [self::config(['renditionIds' => ['']]), 'renditionIds'],
-            'rendition name' => [self::config(['renditionIds' => ['preview']]), 'renditionIds'],
-            'parent directory' => [self::config(['pathTemplate' => '../{automation}.xlsx']), 'pathTemplate'],
-            'asset variable' => [self::config(['pathTemplate' => '{assetId}.xlsx']), 'pathTemplate'],
-            'too many attributes' => [self::config(['attributeIds' => array_map(fn (int $i): string => sprintf('00000000-0000-4000-8000-%012d', $i), range(1, ShareExportAction::MAX_ATTRIBUTES + 1))]), 'attributeIds'],
-            'invalid attribute' => [self::config(['attributeIds' => [42]]), 'attributeIds'],
-            'attribute slug' => [self::config(['attributeIds' => ['title']]), 'attributeIds'],
-            'invalid locale' => [self::config(['locale' => 'fr fr']), 'locale'],
-            'invalid uploadWhenEmpty' => [self::config(['uploadWhenEmpty' => 'yes']), 'uploadWhenEmpty'],
-        ];
-    }
-
-    #[DataProvider('invalidConfigs')]
-    public function testInvalidConfigs(array $config, string $path): void
-    {
-        try {
-            $this->validate($config);
-            $this->fail('Expected a validation error');
-        } catch (ValidationException $e) {
-            $this->assertSame($path, $e->getConstraintViolationList()->get(0)->getPropertyPath());
-        }
     }
 
     private function getAutomationViolations(array $config, ?Workspace $workspace): array

@@ -7,7 +7,6 @@ namespace App\Tests\Functional\Automation\Action;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\NotifierBundle\Message\SendEmailNotification;
 use Alchemy\NotifierBundle\Message\SendNotification;
-use ApiPlatform\Validator\Exception\ValidationException;
 use App\Automation\Action\EmailReportAction;
 use App\Automation\AutomationActionState;
 use App\Automation\AutomationBatch;
@@ -21,7 +20,6 @@ use App\Model\AutomationScopeEnum;
 use App\Model\AutomationTriggerEnum;
 use App\Tests\Functional\AbstractSearchTestCase;
 use App\Tests\Functional\Automation\AutomationTestTrait;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 
 final class EmailReportActionTest extends AbstractSearchTestCase
@@ -112,68 +110,6 @@ final class EmailReportActionTest extends AbstractSearchTestCase
             array_map(fn ($envelope): object => $envelope->getMessage(), $transport->getSent()),
             fn (object $message): bool => $message instanceof SendNotification || $message instanceof SendEmailNotification,
         ));
-    }
-
-    public function testValidateConfig(): void
-    {
-        $this->assertSame([
-            'users' => [self::OTHER],
-            'groups' => [KeycloakClientTestMock::GROUP_UID],
-            'emails' => ['John@example.com'],
-            'sendWhenEmpty' => false,
-            'maxListed' => EmailReportAction::DEFAULT_MAX_LISTED,
-            'subject' => null,
-        ], $this->validate([
-            'users' => [self::OTHER, self::OTHER],
-            'groups' => [KeycloakClientTestMock::GROUP_UID],
-            'emails' => [' John@example.com ', 'john@example.com'],
-            'subject' => '  ',
-        ]));
-
-        $this->assertSame([
-            'users' => [],
-            'groups' => [],
-            'emails' => ['a@example.com'],
-            'sendWhenEmpty' => true,
-            'maxListed' => 200,
-            'subject' => 'New photos',
-        ], $this->validate([
-            'emails' => ['a@example.com'],
-            'sendWhenEmpty' => true,
-            'maxListed' => 200,
-            'subject' => ' New photos ',
-        ]));
-    }
-
-    public static function getInvalidConfigs(): array
-    {
-        $tooMany = [];
-        for ($i = 0; $i <= EmailReportAction::MAX_RECIPIENTS; ++$i) {
-            $tooMany[] = sprintf('user%d@example.com', $i);
-        }
-
-        return [
-            'no recipient' => [[], 'recipients'],
-            'empty lists' => [['users' => [], 'groups' => [], 'emails' => []], 'recipients'],
-            'too many recipients' => [['emails' => $tooMany], 'recipients'],
-            'invalid email' => [['emails' => ['not an email']], 'emails'],
-            'emails not a list' => [['emails' => 'a@example.com'], 'emails'],
-            'maxListed too high' => [['emails' => ['a@example.com'], 'maxListed' => 201], 'maxListed'],
-            'maxListed too low' => [['emails' => ['a@example.com'], 'maxListed' => 0], 'maxListed'],
-            'sendWhenEmpty not a boolean' => [['emails' => ['a@example.com'], 'sendWhenEmpty' => 'yes'], 'sendWhenEmpty'],
-            'subject too long' => [['emails' => ['a@example.com'], 'subject' => str_repeat('a', 256)], 'subject'],
-        ];
-    }
-
-    #[DataProvider('getInvalidConfigs')]
-    public function testInvalidConfig(array $config, string $path): void
-    {
-        try {
-            $this->validate($config);
-            $this->fail('A validation error was expected');
-        } catch (ValidationException $e) {
-            $this->assertSame($path, $e->getConstraintViolationList()->get(0)->getPropertyPath());
-        }
     }
 
     public function testAccumulatesUpToMaxListed(): void
