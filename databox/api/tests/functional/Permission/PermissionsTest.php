@@ -150,8 +150,10 @@ class PermissionsTest extends AbstractDataboxTestCase
 
             $userId = $case->username;
 
+            // ACEs inserted directly, in a single flush: the voters only read the ACEs, not the audit
+            // log nor the reindexing that PermissionManager::updateOrCreateAce() triggers on each of them.
             $addPerm = function (Asset|Collection|Workspace $object, array $permissions) use (
-                $permissionManager,
+                $em,
                 $userId
             ): void {
                 $mask = 0;
@@ -165,14 +167,14 @@ class PermissionsTest extends AbstractDataboxTestCase
                     }
                 }
 
-                $permissionManager->updateOrCreateAce(
-                    AccessControlEntryInterface::TYPE_USER_VALUE,
-                    $userId,
-                    $object::OBJECT_TYPE,
-                    $object->getId(),
-                    $mask,
-                    $metadata,
-                );
+                $ace = new AccessControlEntry();
+                $ace->setUserType(AccessControlEntryInterface::TYPE_USER_VALUE);
+                $ace->setUserId($userId);
+                $ace->setObjectType($object::OBJECT_TYPE);
+                $ace->setObjectId($object->getId());
+                $ace->setMask($mask);
+                $ace->setMetadata($metadata);
+                $em->persist($ace);
             };
 
             if ($case->inWorkspace) {
@@ -191,6 +193,8 @@ class PermissionsTest extends AbstractDataboxTestCase
             $addPerm($inBRoot, $case->inBRoot);
             $addPerm($inBAlice, $case->inBAlice);
             $addPerm($inBBob, $case->inBBob);
+            $em->flush();
+            $permissionManager->resetCache();
 
             $user = new JwtUser('JWT', $userId, $userId, ['ROLE_USER']);
             $token = new UsernamePasswordToken($user, 'main', $user->getRoles());
