@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ed1abf29dca88709c7588832662c4b93",
+    "content-hash": "e9752a329be7b353597f8f55402681a0",
     "packages": [
         {
             "name": "alchemy/acl-bundle",
@@ -843,61 +843,6 @@
                 "MIT"
             ],
             "description": "Symfony storage bundle",
-            "homepage": "https://www.alchemy.fr/",
-            "transport-options": {
-                "symlink": true,
-                "relative": true
-            }
-        },
-        {
-            "name": "alchemy/test-bundle",
-            "version": "dev-main",
-            "dist": {
-                "type": "path",
-                "url": "../../lib/php/test-bundle",
-                "reference": "7e462bd07d4789b91ce2f2e0da2897c4ec286c36"
-            },
-            "require": {
-                "doctrine/dbal": "^4.0",
-                "doctrine/doctrine-bundle": "^3.0",
-                "php": "^8.5",
-                "symfony/framework-bundle": "^7.4 || ^8.0"
-            },
-            "require-dev": {
-                "friendsofphp/php-cs-fixer": "^3.17",
-                "php-parallel-lint/php-var-dump-check": "v0.5",
-                "phpunit/phpunit": "^11.5",
-                "rector/rector": "^2.3.0"
-            },
-            "type": "symfony-bundle",
-            "autoload": {
-                "psr-4": {
-                    "Alchemy\\TestBundle\\": ""
-                },
-                "exclude-from-classmap": [
-                    "/Tests/"
-                ]
-            },
-            "autoload-dev": {
-                "psr-4": {
-                    "Alchemy\\TestBundle\\Tests\\": "/Tests/"
-                }
-            },
-            "scripts": {
-                "rector": [
-                    "vendor/bin/rector"
-                ],
-                "cs": [
-                    "vendor/bin/php-cs-fixer fix"
-                ],
-                "test": [
-                    "vendor/bin/var-dump-check --symfony --exclude vendor ."
-                ]
-            },
-            "license": [
-                "MIT"
-            ],
-            "description": "Symfony test bundle",
             "homepage": "https://www.alchemy.fr/",
             "transport-options": {
                 "symlink": true,
@@ -16536,33 +16481,37 @@
     ],
     "packages-dev": [
         {
-            "name": "alchemy/api-test",
+            "name": "alchemy/test-bundle",
             "version": "dev-main",
             "dist": {
                 "type": "path",
-                "url": "../../lib/php/api-test",
-                "reference": "a92d0cbaef9681d2c6758d33fca025b440884c25"
+                "url": "../../lib/php/test-bundle",
+                "reference": "a8f125905ae57259e56b85d73f3ab8b375d341c5"
             },
             "require": {
+                "doctrine/dbal": "^4.0",
+                "doctrine/doctrine-bundle": "^3.0",
                 "php": "^8.5",
                 "phpunit/phpunit": "^11.5",
-                "symfony/framework-bundle": "^7.4 || ^8.0",
-                "symfony/security-bundle": "^7.4 || ^8.0"
+                "symfony/framework-bundle": "^7.4 || ^8.0"
             },
             "require-dev": {
                 "friendsofphp/php-cs-fixer": "^3.17",
                 "php-parallel-lint/php-var-dump-check": "v0.5",
                 "rector/rector": "^2.3.0"
             },
-            "type": "library",
+            "type": "symfony-bundle",
             "autoload": {
                 "psr-4": {
-                    "Alchemy\\ApiTest\\": "src"
-                }
+                    "Alchemy\\TestBundle\\": ""
+                },
+                "exclude-from-classmap": [
+                    "/Tests/"
+                ]
             },
             "autoload-dev": {
                 "psr-4": {
-                    "Alchemy\\ApiTest\\Tests\\": "tests"
+                    "Alchemy\\TestBundle\\Tests\\": "/Tests/"
                 }
             },
             "scripts": {
@@ -16573,18 +16522,14 @@
                     "vendor/bin/php-cs-fixer fix"
                 ],
                 "test": [
-                    "vendor/bin/var-dump-check --symfony src"
+                    "vendor/bin/var-dump-check --symfony --exclude vendor ."
                 ]
             },
             "license": [
                 "MIT"
             ],
-            "description": "Test helper for API calls",
+            "description": "Symfony test bundle",
             "homepage": "https://www.alchemy.fr/",
-            "keywords": [
-                "API",
-                "test"
-            ],
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -19578,7 +19523,6 @@
     "minimum-stability": "dev",
     "stability-flags": {
         "alchemy/admin-bundle": 20,
-        "alchemy/api-test": 20,
         "alchemy/configurator-bundle": 20,
         "alchemy/core-bundle": 20,
         "alchemy/es-bundle": 20,

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
-use Alchemy\ApiTest\ApiTestTrait;
+use Alchemy\TestBundle\Helper\ApiTestTrait;
 use Alchemy\TestBundle\Helper\FixturesTrait;
 use ApiPlatform\Test\ApiTestCase;
 use Symfony\Component\HttpKernel\KernelInterface;

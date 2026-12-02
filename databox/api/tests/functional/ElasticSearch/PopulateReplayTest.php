@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Functional\ElasticSearch;
 
 use Alchemy\AclBundle\Model\AccessControlEntryInterface;
-use Alchemy\ApiTest\ApiTestTrait;
 use Alchemy\ESBundle\Indexer\IndexPersister;
 use Alchemy\ESBundle\Listener\DeferredIndexListener;
+use Alchemy\TestBundle\Helper\ApiTestTrait;
 use Alchemy\TestBundle\Helper\FixturesTrait;
 use App\Doctrine\Delete\AssetDelete;
 use App\Elasticsearch\PopulateLockManager;

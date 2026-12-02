@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Consumer;
 
-use Alchemy\ApiTest\ApiTestCase;
+use Alchemy\TestBundle\ApiTestCase;
 use App\Consumer\Handler\Download;
 use App\Consumer\Handler\DownloadHandler;
 use PHPUnit\Framework\Attributes\DataProvider;

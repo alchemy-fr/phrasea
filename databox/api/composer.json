@@ -115,13 +115,6 @@
         },
         {
             "type": "path",
-            "url": "../../lib/php/api-test",
-            "options": {
-                "symlink": true
-            }
-        },
-        {
-            "type": "path",
             "url": "../../lib/php/auth-bundle",
             "options": {
                 "symlink": true
@@ -173,7 +166,6 @@
         "alchemy/rendition-factory": "@dev",
         "alchemy/rendition-factory-bundle": "@dev",
         "alchemy/storage-bundle": "*",
-        "alchemy/test-bundle": "@dev",
         "alchemy/track-bundle": "@dev",
         "alchemy/webhook-bundle": "@dev",
         "alchemy/workflow-bundle": "@dev",
@@ -234,8 +226,8 @@
         "symfony/yaml": "^8.1"
     },
     "require-dev": {
+        "alchemy/test-bundle": "@dev",
         "api-platform/test": "^5.0",
-        "alchemy/api-test": "@dev",
         "friendsofphp/php-cs-fixer": "^3.17",
         "justinrainbow/json-schema": "^5.2",
         "lcobucci/clock": "^3.1",
@@ -310,7 +302,7 @@
         ],
         "phpunit:compact": [
             "@pre-phpunit",
-            "php -d memory_limit=1024M ./bin/phpunit --extension 'Alchemy\\ApiTest\\PHPUnit\\CompactResultExtension'"
+            "php -d memory_limit=1024M ./bin/phpunit --extension 'Alchemy\\TestBundle\\PHPUnit\\CompactResultExtension'"
         ],
         "var-dump-check": "vendor/bin/var-dump-check --symfony src",
         "cs:check": "vendor/bin/php-cs-fixer fix --dry-run --diff",

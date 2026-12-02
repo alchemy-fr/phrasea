@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Alchemy\ApiTest\PHPUnit;
+namespace Alchemy\TestBundle\PHPUnit;
 
 use PHPUnit\Event\Test\Errored;
 use PHPUnit\Event\Test\ErroredSubscriber;
@@ -21,7 +21,7 @@ use PHPUnit\TextUI\Configuration\Configuration;
  * output), then a one-line-per-defect recap at the very end so the failing
  * test names survive any log truncation.
  *
- * Enable it with `--extension 'Alchemy\ApiTest\PHPUnit\CompactResultExtension'`.
+ * Enable it with `--extension 'Alchemy\TestBundle\PHPUnit\CompactResultExtension'`.
  */
 final class CompactResultExtension implements Extension
 {

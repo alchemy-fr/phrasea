@@ -5,9 +5,6 @@
     "alchemy/admin-bundle": {
         "version": "dev-ps-248-databox"
     },
-    "alchemy/api-test": {
-        "version": "dev-ps-248-databox"
-    },
     "alchemy/auth-bundle": {
         "version": "dev-ps-248-databox"
     },

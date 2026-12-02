@@ -68,13 +68,6 @@
         },
         {
             "type": "path",
-            "url": "../../lib/php/api-test",
-            "options": {
-                "symlink": true
-            }
-        },
-        {
-            "type": "path",
             "url": "../../lib/php/test-bundle",
             "options": {
                 "symlink": true
@@ -144,7 +137,6 @@
         "symfony/yaml": "^8.1"
     },
     "require-dev": {
-        "alchemy/api-test": "@dev",
         "alchemy/test-bundle": "@dev",
         "friendsofphp/php-cs-fixer": "^3.17",
         "php-parallel-lint/php-var-dump-check": "v0.5",
@@ -216,7 +208,7 @@
         ],
         "phpunit:compact": [
             "@pre-phpunit",
-            "php -d memory_limit=1024M ./bin/phpunit --extension 'Alchemy\\ApiTest\\PHPUnit\\CompactResultExtension'"
+            "php -d memory_limit=1024M ./bin/phpunit --extension 'Alchemy\\TestBundle\\PHPUnit\\CompactResultExtension'"
         ],
         "var-dump-check": "vendor/bin/var-dump-check --symfony src",
         "cs:check": "vendor/bin/php-cs-fixer fix --dry-run --diff",

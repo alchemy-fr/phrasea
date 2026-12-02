@@ -48,3 +48,20 @@ when@test:
             # connections: [default]
             foreign_keys: true
 ```
+
+## API tests
+
+- `Alchemy\TestBundle\ApiTestCase`: a `WebTestCase` whose `request()` sends JSON with an optional bearer token
+  (or an `[authType, token]` pair).
+- `Alchemy\TestBundle\Helper\ApiTestTrait`: `UUID_REGEX`, `assertMatchesUuid()` and `findOneBy()`, on top of
+  `TestServicesTrait` (`getService()`, `getEntityManager()`…). Use it with the `ApiTestCase` of API Platform.
+
+## Compact PHPUnit output
+
+`Alchemy\TestBundle\PHPUnit\CompactResultExtension` drops the per-test progress output, keeps the full defect
+traces and ends with a one-line-per-defect recap, so that a truncated log (`| tail -50`) still names every failing
+test:
+
+```bash
+bin/phpunit --extension 'Alchemy\TestBundle\PHPUnit\CompactResultExtension'
+```

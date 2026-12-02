@@ -29,7 +29,7 @@ trait TestServicesTrait
         self::getContainer()->set($name, $service);
     }
 
-    public function getEntityManager(): EntityManagerInterface
+    public static function getEntityManager(): EntityManagerInterface
     {
         return self::getService(EntityManagerInterface::class);
     }

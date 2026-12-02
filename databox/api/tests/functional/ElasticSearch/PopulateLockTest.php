@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\ElasticSearch;
 
-use Alchemy\ApiTest\ApiTestTrait;
+use Alchemy\TestBundle\Helper\ApiTestTrait;
 use Alchemy\TestBundle\Helper\FixturesTrait;
 use App\Command\ESPopulateUnlockCommand;
 use App\Elasticsearch\Exception\PopulateAlreadyRunningException;
