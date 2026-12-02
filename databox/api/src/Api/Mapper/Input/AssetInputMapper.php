@@ -22,6 +22,7 @@ use App\Service\Clip\ClipFamily;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 #[AsTaggedItem(index: AssetInput::class)]
@@ -86,6 +87,11 @@ class AssetInputMapper extends AbstractFileInputMapper implements InputMapperInt
                     $object = $asset;
                 }
             }
+        }
+
+        // Before anything is stored: completing a multipart upload writes its object on S3.
+        if (null !== $data->expectedSourceId && $object->getSource()?->getId() !== $data->expectedSourceId) {
+            throw new ConflictHttpException('The source file of the asset has changed');
         }
 
         if ($data->trackingId) {

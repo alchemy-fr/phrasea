@@ -35,13 +35,33 @@ class OAuthProxyController extends AbstractController
         return new Response($response->getContent(false), $response->getStatusCode(), $response->getHeaders(false));
     }
 
+    /**
+     * The authorization request parameters forwarded to Keycloak besides the client, the redirect URI
+     * and the state: a native client only knowing the API (the desktop app) signs in with PKCE.
+     */
+    private const array FORWARDED_AUTHORIZE_PARAMS = [
+        'scope',
+        'nonce',
+        'code_challenge',
+        'code_challenge_method',
+    ];
+
     #[Route(path: '/authorize', name: 'authorize', methods: ['GET'])]
     public function authorizeAction(Request $request): Response
     {
+        $extraParams = [];
+        foreach (self::FORWARDED_AUTHORIZE_PARAMS as $name) {
+            $value = $request->query->get($name);
+            if (null !== $value && '' !== $value) {
+                $extraParams[$name] = $value;
+            }
+        }
+
         return $this->redirect($this->urlGenerator->getAuthorizeUrl(
             $request->query->get('client_id', ''),
             $request->query->get('redirect_uri', ''),
-            $request->query->get('state', '')
+            $request->query->get('state', ''),
+            $extraParams,
         ));
     }
 }

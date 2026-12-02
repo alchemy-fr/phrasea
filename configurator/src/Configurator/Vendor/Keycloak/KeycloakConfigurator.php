@@ -219,6 +219,7 @@ final readonly class KeycloakConfigurator implements ConfiguratorInterface
             // The Uploader API forwards the token of the user to Databox
             [EnvHelper::getEnvOrThrow('UPLOADER_CLIENT_ID'), ['uploader', 'databox']],
             [EnvHelper::getEnvOrThrow('DASHBOARD_CLIENT_ID'), ['databox']],
+            [EnvHelper::getEnv('DATABOX_DESKTOP_CLIENT_ID'), ['databox']],
             [EnvHelper::getEnv('INDEXER_DATABOX_CLIENT_ID'), ['databox']],
             [EnvHelper::getEnv('DATABOX_EXPOSE_INTEGRATION_CLIENT_ID'), ['expose']],
             // Created by the "dev" preset
@@ -325,6 +326,29 @@ final readonly class KeycloakConfigurator implements ConfiguratorInterface
                     'serviceAccountsEnabled' => false,
                 ]
             );
+        }
+
+        if ($desktopClientId = EnvHelper::getEnv('DATABOX_DESKTOP_CLIENT_ID')) {
+            // Native app (RFC 8252): authorization code + PKCE in the system browser, redirected to a
+            // loopback port chosen at each login, which Keycloak ignores when matching 127.0.0.1.
+            $clientData = $this->keycloakManager->createClient($desktopClientId, null, null, [
+                'standardFlowEnabled' => true,
+                'implicitFlowEnabled' => false,
+                'directAccessGrantsEnabled' => false,
+                'serviceAccountsEnabled' => false,
+                'webOrigins' => [],
+                'attributes' => [
+                    'pkce.code.challenge.method' => 'S256',
+                ],
+            ], [
+                'http://127.0.0.1/*',
+            ]);
+            foreach ([
+                'openid',
+                'profile',
+            ] as $scope) {
+                $this->keycloakManager->addScopeToClient($scope, $clientData['id'], true);
+            }
         }
 
         if (EnvHelper::getEnv('INDEXER_DATABOX_CLIENT_ID')) {
