@@ -12,9 +12,9 @@ use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\RenditionPolicy;
 use App\Entity\Core\Workspace;
 use App\Model\AssetTypeEnum;
-use App\Tests\Functional\AbstractSearchTestCase;
+use App\Tests\Functional\AbstractDataboxTestCase;
 
-class RenditionDefinitionTest extends AbstractSearchTestCase
+class RenditionDefinitionTest extends AbstractDataboxTestCase
 {
     public function testUpdateRenditionDefinition(): void
     {

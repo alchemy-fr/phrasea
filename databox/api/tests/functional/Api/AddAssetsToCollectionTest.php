@@ -11,9 +11,9 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Entity\Core\CollectionAsset;
 use App\Entity\Core\Workspace;
-use App\Tests\Functional\AbstractSearchTestCase;
+use App\Tests\Functional\AbstractDataboxTestCase;
 
-class AddAssetsToCollectionTest extends AbstractSearchTestCase
+class AddAssetsToCollectionTest extends AbstractDataboxTestCase
 {
     public function testAddAssetsToCollectionRequiresAssetCreatePermission(): void
     {

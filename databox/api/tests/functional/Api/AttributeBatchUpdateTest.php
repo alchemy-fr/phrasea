@@ -7,12 +7,12 @@ namespace App\Tests\Functional\Api;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Workspace;
-use App\Tests\Functional\AbstractSearchTestCase;
+use App\Tests\Functional\AbstractDataboxTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
-class AttributeBatchUpdateTest extends AbstractSearchTestCase
+class AttributeBatchUpdateTest extends AbstractDataboxTestCase
 {
     public function testAttributesBatchUpdateWithInvalidValue(): void
     {

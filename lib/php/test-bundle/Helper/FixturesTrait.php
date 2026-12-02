@@ -61,6 +61,49 @@ trait FixturesTrait
         return static::$kernel;
     }
 
+    /**
+     * Copies of the database saved by saveDatabaseSnapshot(), by name.
+     *
+     * @var array<string, string>
+     */
+    private static array $databaseSnapshots = [];
+
+    /**
+     * Saves the database as it is now, so that the next tests of a class restore the data set
+     * built by the first one instead of building it again.
+     */
+    protected static function saveDatabaseSnapshot(string $name): void
+    {
+        $dbPath = static::getContainer()->getParameter('alchemy_test.db_path');
+        if (!$dbPath) {
+            throw new \LogicException('Database snapshots require the alchemy_test.db_path parameter');
+        }
+
+        $snapshotPath = preg_replace('#\.db$#', '', $dbPath).'.snapshot.'.md5($name).'.db';
+        copy($dbPath, $snapshotPath);
+        self::$databaseSnapshots[$name] = $snapshotPath;
+    }
+
+    /**
+     * Replaces the database of the booted kernel by the copy saved under this name.
+     *
+     * @return bool false when nothing has been saved under this name yet
+     */
+    protected static function restoreDatabaseSnapshot(string $name): bool
+    {
+        if (!isset(self::$databaseSnapshots[$name])) {
+            return false;
+        }
+
+        $container = static::getContainer();
+        $container->get('doctrine')->getManager()->clear();
+        // The file is opened again by the next query
+        $container->get('doctrine')->getConnection()->close();
+        copy(self::$databaseSnapshots[$name], $container->getParameter('alchemy_test.db_path'));
+
+        return true;
+    }
+
     public static function enableFixtures(): void
     {
         self::$withFixtures = true;

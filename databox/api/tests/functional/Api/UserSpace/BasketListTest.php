@@ -26,7 +26,7 @@ final class BasketListTest extends AbstractSearchTestCase
     {
         $active = $this->createBasket(['name' => 'Active', 'ownerId' => self::USER]);
         $archived = $this->createArchivedBasket('Archived', self::USER);
-        self::populateSearchIndices();
+        $this->reindex();
 
         $this->assertSame([$active->getId()], $this->memberIds($this->apiJson('GET', '/baskets', self::USER)));
 
@@ -50,7 +50,7 @@ final class BasketListTest extends AbstractSearchTestCase
     public function testArchivingThroughApiMovesBasketToArchivedList(): void
     {
         $basket = $this->createBasket(['name' => 'Soon archived', 'ownerId' => self::USER]);
-        self::populateSearchIndices();
+        $this->reindex();
         $this->assertSame([$basket->getId()], $this->memberIds($this->apiJson('GET', '/baskets', self::USER)));
 
         $this->apiJson('POST', '/baskets/'.$basket->getId().'/archive', self::USER, []);
@@ -76,7 +76,7 @@ final class BasketListTest extends AbstractSearchTestCase
         $shared = $this->createBasket(['name' => 'Shared', 'ownerId' => self::USER]);
         $this->createBasket(['name' => 'Private', 'ownerId' => self::USER]);
         $this->grantUserOnObject(self::OTHER, $shared, PermissionInterface::VIEW);
-        self::populateSearchIndices();
+        $this->reindex();
 
         $ids = $this->memberIds($this->apiJson('GET', '/baskets', self::OTHER));
         sort($ids);
@@ -99,7 +99,7 @@ final class BasketListTest extends AbstractSearchTestCase
         $own = $this->createBasket(['name' => 'A', 'ownerId' => self::ADMIN]);
         $shared = $this->createBasket(['name' => 'Shared', 'ownerId' => self::USER]);
         $this->grantUserOnObject(self::ADMIN, $shared, PermissionInterface::VIEW);
-        self::populateSearchIndices();
+        $this->reindex();
 
         $ids = $this->memberIds($this->apiJson('GET', '/baskets', self::ADMIN));
         sort($ids);
@@ -119,7 +119,7 @@ final class BasketListTest extends AbstractSearchTestCase
             $shared->getId(),
             PermissionInterface::VIEW,
         );
-        self::populateSearchIndices();
+        $this->reindex();
 
         foreach ([self::OTHER, self::ADMIN] as $userId) {
             $this->assertSame([$shared->getId()], $this->memberIds($this->apiJson('GET', '/baskets', $userId)), $userId);
@@ -131,7 +131,7 @@ final class BasketListTest extends AbstractSearchTestCase
         $byName = $this->createBasket(['name' => 'Holidays pictures', 'ownerId' => self::USER]);
         $byDescription = $this->createBasket(['name' => 'Misc', 'description' => 'Selection for holidays', 'ownerId' => self::USER]);
         $this->createBasket(['name' => 'Work', 'ownerId' => self::USER]);
-        self::populateSearchIndices();
+        $this->reindex();
 
         $data = $this->apiJson('GET', '/baskets', self::USER, query: ['query' => 'holidays']);
         $ids = $this->memberIds($data);
@@ -155,7 +155,7 @@ final class BasketListTest extends AbstractSearchTestCase
         for ($i = 0; $i < 3; ++$i) {
             $this->createBasket(['name' => 'B'.$i, 'ownerId' => self::USER]);
         }
-        self::populateSearchIndices();
+        $this->reindex();
 
         $data = $this->apiJson('GET', '/baskets', self::USER, query: ['limit' => 2]);
         $this->assertCount(2, $this->members($data));
@@ -168,7 +168,7 @@ final class BasketListTest extends AbstractSearchTestCase
     public function testDeletedBasketDisappearsFromList(): void
     {
         $basket = $this->createBasket(['name' => 'Deleted', 'ownerId' => self::USER]);
-        self::populateSearchIndices();
+        $this->reindex();
         $this->assertSame([$basket->getId()], $this->memberIds($this->apiJson('GET', '/baskets', self::USER)));
 
         $this->apiJson('DELETE', '/baskets/'.$basket->getId(), self::USER, expectedStatus: 204);
@@ -185,5 +185,11 @@ final class BasketListTest extends AbstractSearchTestCase
         self::getEntityManager()->flush();
 
         return $basket;
+    }
+
+    private function reindex(): void
+    {
+        self::forceNewEntitiesToBeIndexed();
+        self::waitForESIndex('basket');
     }
 }
