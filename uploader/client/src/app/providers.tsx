@@ -2,7 +2,6 @@
 
 import {PropsWithChildren, Suspense, useState} from 'react';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
-import {ThemeProvider} from 'next-themes';
 import {Tooltip} from 'radix-ui';
 import {ConfigProvider} from '@/lib/config/ConfigProvider';
 import type {AppConfig} from '@/lib/config/types';
@@ -13,7 +12,7 @@ import {isApiError} from '@/lib/api/http';
 import {FullPageLoader} from '@alchemy/ui/ui/loader';
 import {ModalProvider} from '@alchemy/ui/modals/ModalProvider';
 import {SessionExpiredDialog} from '@/lib/auth/SessionExpiredDialog';
-import {ThemeManager} from '@alchemy/theme/ThemeManager';
+import {ThemeRoot} from '@alchemy/theme/ThemeRoot';
 import {UnsavedChangesGuard} from '@alchemy/ui/modals/UnsavedChangesGuard';
 import {Toaster} from '@alchemy/ui/ui/toaster';
 import {MatomoTracker} from '@/lib/analytics/MatomoTracker';
@@ -58,14 +57,11 @@ export function Providers({config, language, nonce, children}: Props) {
                 redactUrl={redactUrl}
             />
             <I18nProvider language={language}>
-                <ThemeProvider
-                    attribute="class"
-                    defaultTheme="system"
-                    enableSystem
-                    disableTransitionOnChange
+                <ThemeRoot
+                    meta={config.theme}
                     nonce={nonce}
+                    cookieDomain={config.cookieDomain}
                 >
-                    <ThemeManager meta={config.theme} nonce={nonce} />
                     <QueryClientProvider client={queryClient}>
                         <Suspense fallback={<FullPageLoader />}>
                             <AuthProvider>
@@ -80,7 +76,7 @@ export function Providers({config, language, nonce, children}: Props) {
                         </Suspense>
                         <Toaster />
                     </QueryClientProvider>
-                </ThemeProvider>
+                </ThemeRoot>
             </I18nProvider>
         </ConfigProvider>
     );
