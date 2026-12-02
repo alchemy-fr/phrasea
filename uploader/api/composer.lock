@@ -243,7 +243,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../lib/php/core-bundle",
-                "reference": "4eabe87bad8bde23eb729147e0f7a758c3e07751"
+                "reference": "8cd7484ed872ba2775204702b19b260e8eb05f54"
             },
             "require": {
                 "php": "^8.5",
@@ -263,6 +263,7 @@
                 "pusher/pusher-php-server": "^7.2.4",
                 "rector/rector": "^2.3.0",
                 "symfony/http-client": "^7.4 || ^8.0",
+                "symfony/messenger": "^7.4 || ^8.0",
                 "symfony/scheduler": "^7.4 || ^8.0"
             },
             "suggest": {
@@ -12764,9 +12765,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../lib/php/test-bundle",
-                "reference": "250e6c728912c7aa75b8b19a0b121d1650147027"
+                "reference": "7e462bd07d4789b91ce2f2e0da2897c4ec286c36"
             },
             "require": {
+                "doctrine/dbal": "^4.0",
+                "doctrine/doctrine-bundle": "^3.0",
                 "php": "^8.5",
                 "symfony/framework-bundle": "^7.4 || ^8.0"
             },
