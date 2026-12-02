@@ -38,6 +38,9 @@
     "alchemy/storage-bundle": {
         "version": "dev-main"
     },
+    "alchemy/test-bundle": {
+        "version": "dev-main"
+    },
     "api-platform/core": {
         "version": "3.4",
         "recipe": {
