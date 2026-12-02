@@ -40,6 +40,7 @@ each upgrade (`bin/migrate.sh`, Keycloak synchronization):
 | Expose client                                  | `EXPOSE_CLIENT_ID`                                     | `expose-api`                   |
 | Uploader client                                | `UPLOADER_CLIENT_ID`                                   | `uploader-api`, `databox-api`: the Uploader API forwards the user's token to read Databox |
 | Dashboard                                      | `DASHBOARD_CLIENT_ID`                                  | `databox-api` (groups management) |
+| Desktop app (opens and edits assets locally)   | `DATABOX_DESKTOP_CLIENT_ID` (public, PKCE S256, redirect `http://127.0.0.1/*`, any port) | `databox-api` |
 | Databox indexer                                | `INDEXER_DATABOX_CLIENT_ID` (client credentials)       | `databox-api`                  |
 | Expose integration of Databox                  | `DATABOX_EXPOSE_INTEGRATION_CLIENT_ID`                 | `expose-api`                   |
 | Expose integration of Databox                  | the clients created from Databox (`POST /oauth-clients`, Keycloak attribute `phrasea.created_by=databox`) | `expose-api` |
@@ -52,7 +53,9 @@ it again to every client carrying the `phrasea.created_by=databox` attribute.
 
 These do not go through the access tokens, and are not affected: upload links of the Uploader
 (`UploadLink` scheme), commits sent by the Uploader to Databox (`ApiKey`), signed URLs, one-time tokens.
-`/oauth/v2/authorize` and `/oauth/v2/token` of the APIs only forward to Keycloak.
+`/oauth/v2/authorize` and `/oauth/v2/token` of the APIs only forward to Keycloak (`authorize` passes on
+`scope`, `nonce` and the PKCE parameters as well, for a native client only knowing the API such as the
+desktop app).
 
 ## Allowing a new client
 
