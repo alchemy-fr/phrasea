@@ -43,7 +43,7 @@ Set in the `.env` of Docker Compose (overridden in `.env.local`), then passed to
 | `EXPOSE_ALLOWED_FILE_TYPES`                                     | `ALLOWED_FILE_TYPES`                     | Types and extensions accepted, see [File types](../Storage/03_file_types.md); it must cover what Databox publishes, renditions included                     |
 | `URI_JWT_TTL`                                                   | same                                     | Validity of the `?jwt=` signed URLs, in seconds (86400). Not passed by `docker-compose.yml`: add it to the environment of the service to change it          |
 | `NOTIFICATIONS_ENABLED`                                         | same                                     | `0` disables every email, the download links by email included                                                                                              |
-| `TRUSTED_PROXIES`                                               | same                                     | Proxies whose `X-Forwarded-For` is trusted: the rate limits are counted by client IP                                                                        |
+| `TRUSTED_PROXIES`                                               | same                                     | Proxies whose `X-Forwarded-For` is trusted: the rate limits are counted by client IP, and the nginx access log shows it                                     |
 
 The S3 settings shared by every application (`S3_ENDPOINT`, `S3_REGION`, multipart limits…)
 are described in [S3 Storage](../Storage/01_s3.md).

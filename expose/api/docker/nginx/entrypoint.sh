@@ -29,6 +29,10 @@ else
 fi
 export FPM_PASS
 
+# Client IP from X-Forwarded-For when the request comes from a proxy listed in TRUSTED_PROXIES
+# (same list as Symfony): the access log shows the client instead of the proxy.
+ps-real-ip > /etc/nginx/conf.d/00-real-ip.conf
+
 envsubst '${FPM_PASS},${UPLOAD_MAX_FILE_SIZE},${DASHBOARD_CLIENT_URL},${PS_CLIENT_ORIGIN_MAP_ENTRY}' < /etc/nginx/tpl/default.conf > /etc/nginx/conf.d/default.conf
 
 exec "$@"

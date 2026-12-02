@@ -352,6 +352,8 @@ services:
         - network.host
     environment:
       - UPLOAD_MAX_FILE_SIZE
+      # Proxies whose X-Forwarded-For gives the client IP in the access log (same list as the APIs)
+      - TRUSTED_PROXIES
     networks:
       proxy:
         aliases:
@@ -558,6 +560,8 @@ services:
       - expose-api-php
     environment:
       - UPLOAD_MAX_FILE_SIZE
+      # Proxies whose X-Forwarded-For gives the client IP in the access log (same list as the APIs)
+      - TRUSTED_PROXIES
       # The origin the proxy cache keeps apart (without it, the requests of the client bypass the cache)
       - EXPOSE_CLIENT_URL
     labels:
@@ -1031,6 +1035,8 @@ services:
           - databox-api
     environment:
       - UPLOAD_MAX_FILE_SIZE
+      # Proxies whose X-Forwarded-For gives the client IP in the access log (same list as the APIs)
+      - TRUSTED_PROXIES
     depends_on:
       - databox-api-php
     labels:
