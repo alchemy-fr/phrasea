@@ -235,7 +235,7 @@ jobs:
       - name: Indexer end-to-end
         if: false
         run: |
-          bin/ci-pull-images.sh --profile indexer databox-indexer
+          COMPOSE_PROFILES="${COMPOSE_PROFILES},indexer" bin/ci-pull-images.sh databox-indexer
           bin/dev/test-indexer-e2e.sh --timeout 300
 
       - name: Extract error output
@@ -289,7 +289,7 @@ jobs:
           REGISTRY_ALIAS: b2s9z7l1
         run: |
           ECR_REGISTRY="${{ steps.login-ecr-public.outputs.registry }}/${REGISTRY_ALIAS}"
-          bin/ci-pull-images.sh --profile indexer databox-indexer
+          COMPOSE_PROFILES="${COMPOSE_PROFILES},indexer" bin/ci-pull-images.sh databox-indexer
           docker image ls --filter "reference=${{ env.REGISTRY_NAMESPACE }}*:${{ env.DOCKER_TAG }}" --format "{{.Repository}}" | while IFS= read -r repo; do
             # Extract image name after ps- prefix
             image_name="${repo##*/ps-}"
