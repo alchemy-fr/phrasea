@@ -9,13 +9,13 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Entity\Core\CollectionAsset;
 use App\Entity\Core\Workspace;
-use App\Tests\Functional\AbstractSearchTestCase;
+use App\Tests\Functional\AbstractDataboxTestCase;
 
 /**
  * POST /assets/move: an asset is moved within its workspace only (its
  * reference collection changes, the workspace never does).
  */
-class MoveAssetsTest extends AbstractSearchTestCase
+class MoveAssetsTest extends AbstractDataboxTestCase
 {
     public function testMoveAssetsToACollectionOfTheirWorkspace(): void
     {

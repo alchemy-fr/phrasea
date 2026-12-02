@@ -21,7 +21,8 @@ final class CollectionEsDocumentTest extends AbstractSearchTestCase
         $workspace = $this->createTestWorkspace(['ownerId' => self::USER]);
         $root = $this->createCollection(['workspace' => $workspace, 'name' => 'Root']);
         $child = $this->createCollection(['workspace' => $workspace, 'name' => 'Child', 'parent' => $root]);
-        self::populateSearchIndices();
+        self::forceNewEntitiesToBeIndexed();
+        self::waitForESIndex('collection');
 
         $response = $this->request('GET', '/collections/'.$child->getId().'/es-document', self::ADMIN);
         $this->assertResponseStatusCodeSame(200);
@@ -118,7 +119,8 @@ final class CollectionEsDocumentTest extends AbstractSearchTestCase
     {
         $workspace = $this->createTestWorkspace(['ownerId' => self::USER]);
         $collection = $this->createCollection(['workspace' => $workspace, 'name' => 'Before']);
-        self::populateSearchIndices();
+        self::forceNewEntitiesToBeIndexed();
+        self::waitForESIndex('collection');
 
         // Changed behind the indexer's back
         self::getEntityManager()->getConnection()->executeStatement(

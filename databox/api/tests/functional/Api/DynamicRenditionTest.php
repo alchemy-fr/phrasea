@@ -9,11 +9,11 @@ use Alchemy\MessengerBundle\Transport\TestTransport;
 use App\Consumer\Handler\Rendition\BuildDynamicRendition;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Workspace;
-use App\Tests\Functional\AbstractSearchTestCase;
+use App\Tests\Functional\AbstractDataboxTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 
-class DynamicRenditionTest extends AbstractSearchTestCase
+class DynamicRenditionTest extends AbstractDataboxTestCase
 {
     private const string BUILD_DEFINITION = <<<'YAML'
 image:

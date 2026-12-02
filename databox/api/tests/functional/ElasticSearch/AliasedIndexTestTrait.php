@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\ElasticSearch;
 
+use App\Elasticsearch\Mapping\IndexSyncState;
 use FOS\ElasticaBundle\Configuration\IndexConfig;
 use FOS\ElasticaBundle\Configuration\ManagerInterface;
 use FOS\ElasticaBundle\Elastica\Client;
@@ -23,6 +24,29 @@ trait AliasedIndexTestTrait
 
         // the alias takes the name of the plain index
         $this->getEsClient()->indices()->delete(['index' => $this->getAliasName($indexName), 'ignore_unavailable' => true]);
+    }
+
+    /**
+     * Points the alias to a dated physical index with the configured mapping, as a previous
+     * populate leaves it, without running one. Dated in the past, it cannot have the name of
+     * the index a populate builds now.
+     *
+     * @return string the physical index
+     */
+    private function createAliasedIndex(string $indexName): string
+    {
+        $alias = $this->getAliasName($indexName);
+        $physical = $alias.'_1999-01-01-000000';
+        $client = $this->getEsClient();
+        $client->indices()->create([
+            'index' => $physical,
+            'body' => static::getContainer()->get(IndexSyncState::class)->getCurrentConfigMapping($indexName),
+        ]);
+        $client->indices()->updateAliases(['body' => ['actions' => [
+            ['add' => ['index' => $physical, 'alias' => $alias]],
+        ]]]);
+
+        return $physical;
     }
 
     private function restorePlainIndex(string $indexName): void

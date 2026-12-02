@@ -587,10 +587,7 @@ class PopulateLockTest extends KernelTestCase
         $this->useAlias(self::INDEX);
         $this->aliased = true;
         // the alias points to a first dated index
-        $this->assertSame(0, $this->populate());
-        $this->deletePasses();
-        // the dated index name has a precision of one second: the next populate needs another one
-        sleep(1);
+        $this->createAliasedIndex(self::INDEX);
     }
 
     private function createPhysicalIndex(string $name): void

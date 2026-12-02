@@ -10,6 +10,7 @@ use App\Attribute\AttributeInterface;
 use App\Elasticsearch\Mapping\FieldNameResolver;
 use App\Tests\Functional\AbstractSearchTestCase;
 use Elastica\Query\Term;
+use FOS\ElasticaBundle\Index\Resetter;
 
 /**
  * The attribute fields of the asset index, shared by every workspace, are mapped dynamically:
@@ -17,6 +18,13 @@ use Elastica\Query\Term;
  */
 class AssetIndexFieldLimitTest extends AbstractSearchTestCase
 {
+    protected function tearDown(): void
+    {
+        // The settings changed by a test must not outlive it
+        self::getContainer()->get(Resetter::class)->resetIndex('asset');
+        parent::tearDown();
+    }
+
     public function testTheIndexBoundsItsFieldsWithoutRejectingDocuments(): void
     {
         self::bootKernel();
@@ -28,7 +36,6 @@ class AssetIndexFieldLimitTest extends AbstractSearchTestCase
 
     public function testAnAssetBringingFieldsBeyondTheLimitIsStillIndexedWithItsPermissions(): void
     {
-        // Booting populates the indices, recreating them with the configured settings
         self::bootKernel();
         $index = self::$documentIndices['asset'];
         // No new field may be mapped any more

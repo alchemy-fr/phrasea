@@ -11,14 +11,13 @@ use App\Entity\Core\AttributeEntity;
 use App\Entity\Core\File;
 use App\Entity\Core\ImageSet;
 use App\Service\Storage\FileManager;
-use App\Tests\Functional\AbstractSearchTestCase;
+use App\Tests\Functional\AbstractDataboxTestCase;
 
 /**
  * Database side effects of POST /entity-lists/{id}/clear and PUT /attribute-entities/{id}/merge.
- * Both handlers also patch the Elasticsearch documents (covered by Attribute\AttributeEntityTest),
- * hence the search test case.
+ * Both handlers also patch the Elasticsearch documents (covered by Attribute\AttributeEntityTest).
  */
-final class EntityListClearAndMergeTest extends AbstractSearchTestCase
+final class EntityListClearAndMergeTest extends AbstractDataboxTestCase
 {
     use AttributeApiTestTrait;
 
