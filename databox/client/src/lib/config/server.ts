@@ -95,5 +95,6 @@ export function getServerConfig(): AppConfig {
             env.MAPBOX_TOKEN && env.MAPBOX_TOKEN !== 'define-me'
                 ? {token: env.MAPBOX_TOKEN}
                 : undefined,
+        cookieDomain: env.PHRASEA_COOKIE_DOMAIN || undefined,
     };
 }

@@ -5,15 +5,63 @@ import {useTheme} from 'next-themes';
 import {useTranslation} from 'react-i18next';
 import {useAuth} from '@/lib/auth/AuthProvider';
 import {usePreferencesStore} from './store';
+import {resolveSharedThemeChoice} from './sharedTheme';
 import {FullPageLoader} from '@alchemy/ui/ui/loader';
 import {setApiLocales} from '@/lib/api/http';
 import {useThemeStore} from '@alchemy/theme/themeStore';
+import {readThemeCookies} from '@alchemy/theme/themeCookies';
 import {useProfileStore} from '@/features/profiles/profileStore';
 import {hydrateDefinitions} from '@/features/attributes/definitionsCache';
 
+const sharedAppearance = () => readThemeCookies().appearance;
+const sharedPalette = () => readThemeCookies().theme;
+
+/**
+ * Applies a theme preference (`theme`: appearance, `palette`: theme) once the
+ * preferences are loaded. The choice shared by the apps wins at first (see
+ * resolveSharedThemeChoice); the later changes of the preference (theme
+ * menu, display profile…) are applied as they come.
+ */
+function useThemePreference(
+    loaded: boolean,
+    name: 'theme' | 'palette',
+    shared: () => string | undefined,
+    apply: (value: string) => void
+) {
+    const preference = usePreferencesStore(s => s.preferences[name]);
+    const updatePreference = usePreferencesStore(s => s.updatePreference);
+    // Each value is handled once: next-themes's setTheme changes identity
+    // with the current theme, re-running this effect would revert a change
+    // made on purpose without the preference (e.g. a preview). Null until
+    // the shared choice is resolved.
+    const handled = useRef<string | null>(null);
+    useEffect(() => {
+        if (!loaded) {
+            return;
+        }
+        if (handled.current === null) {
+            const choice = resolveSharedThemeChoice(shared(), preference);
+            handled.current = choice.persist ?? preference ?? '';
+            if (choice.persist) {
+                void updatePreference(name, choice.persist);
+            }
+            if (choice.apply) {
+                apply(choice.apply);
+            }
+
+            return;
+        }
+        if (preference && preference !== handled.current) {
+            handled.current = preference;
+            apply(preference);
+        }
+    }, [loaded, name, preference, shared, apply, updatePreference]);
+}
+
 /**
  * Loads server-side user preferences once the session is known, then applies
- * the persisted theme / data locale before rendering the app, and loads the
+ * the persisted theme (unless another one was chosen in an app of the stack
+ * meanwhile) / data locale before rendering the app, and loads the
  * display profile they select (the attribute lists, grid cards and default
  * search filters follow it) before the first search. The attribute
  * definitions cached in the tab are restored first too, so that the first
@@ -57,28 +105,9 @@ export function UserPreferencesGate({children}: PropsWithChildren) {
         }
     }, [loaded, definitionsUser, language]);
 
-    // Each persisted value is applied once: next-themes's setTheme changes
-    // identity with the current theme, re-running these effects would revert
-    // a change made on purpose without the preference (e.g. a preview).
-    const appliedTheme = useRef<string>(undefined);
-    useEffect(() => {
-        if (preferences.theme && preferences.theme !== appliedTheme.current) {
-            appliedTheme.current = preferences.theme;
-            setTheme(preferences.theme);
-        }
-    }, [preferences.theme, setTheme]);
-
     const setPalette = useThemeStore(s => s.setTheme);
-    const appliedPalette = useRef<string>(undefined);
-    useEffect(() => {
-        if (
-            preferences.palette &&
-            preferences.palette !== appliedPalette.current
-        ) {
-            appliedPalette.current = preferences.palette;
-            setPalette(preferences.palette);
-        }
-    }, [preferences.palette, setPalette]);
+    useThemePreference(loaded, 'theme', sharedAppearance, setTheme);
+    useThemePreference(loaded, 'palette', sharedPalette, setPalette);
 
     useEffect(() => {
         setApiLocales({data: preferences.dataLocale});

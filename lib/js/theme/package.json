@@ -15,10 +15,12 @@
         "./googleFonts": "./src/googleFonts.ts",
         "./keycloakTheme": "./src/keycloakTheme.ts",
         "./presets": "./src/presets.ts",
+        "./themeCookies": "./src/themeCookies.ts",
         "./themeScript": "./src/themeScript.ts",
         "./themeStore": "./src/themeStore.ts",
         "./ThemeManager": "./src/ThemeManager.tsx",
         "./ThemeMenu": "./src/ThemeMenu.tsx",
+        "./ThemeRoot": "./src/ThemeRoot.tsx",
         "./styles/*": "./styles/*"
     },
     "scripts": {
