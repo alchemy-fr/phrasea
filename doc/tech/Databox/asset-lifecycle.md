@@ -84,7 +84,9 @@ Replacing the source file of an asset keeps the previous one as an
 its `versionName` or its date (`v-Y-m-d_H-i-s`).
 
 - The source is replaced with `PATCH /assets/{id}` (`sourceFile` or `sourceFileId`); the
-  renditions are generated again.
+  renditions are generated again. With `expectedSourceId` (the ID of the source the client last
+  read), the request answers `409 Conflict`, and nothing is changed, when the asset has another
+  source since: a client editing a local copy never overwrites a newer file.
 - `POST /assets/{id}/add-as-version` makes the file of a quarantined asset the new source of
   another asset (`App\Api\Processor\AddAsAssetVersionProcessor`, see [quarantine](./quarantine.md)).
 - `GET /asset-file-versions?assetId=…`, `GET` and `DELETE /asset-file-versions/{id}` follow the
