@@ -7,7 +7,7 @@ script that runs the same way locally (in Docker) and in GitHub Actions.
 |---|---|---|---|---|
 | **quick** | every push on every branch (`quick.yaml`); pull requests from forks | static checks and unit tests | none | < 8 min |
 | **standard** | pull requests and pushes on `master` and `release/**`, `workflow_dispatch` (`ci.yaml`) | image builds, full PHP suites, Cypress smoke, GHCR/ECR push | full | ≈ 20 min |
-| **release** | tags, nightly on `master` (weekdays 03:00 UTC, skipped when `master` has not moved since the last successful release run), `workflow_dispatch` (`release.yaml`) | standard + Doctrine migrations replay + indexer end-to-end; Docker Hub publication on tags only | full + `indexer` profile | ≈ 30 min |
+| **release** | tags, nightly on `master` (weekdays 03:00 UTC, skipped when `master` has not moved since the last successful release run), `workflow_dispatch` (`release.yaml`) | standard + Doctrine migrations replay (+ indexer end-to-end, disabled for now); Docker Hub publication on tags only | full + `indexer` profile | ≈ 30 min |
 
 ## What each tier runs
 
@@ -141,7 +141,8 @@ configuration, or the ECR Public quotas in Service Quotas (us-east-1).
   until the current mapping/migrations drift is fixed.
 - `bin/dev/test-indexer-e2e.sh`: provisions a fixture tree, indexes it through
   the real databox API, checks the result, indexes again and checks
-  idempotence (up to 5 minutes).
+  idempotence (up to 5 minutes). Not run by `ci.yaml` for now: the assets of
+  the first indexation come out without their `indexer://` key.
 
 ## Running locally
 
