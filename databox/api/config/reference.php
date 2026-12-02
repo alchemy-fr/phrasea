@@ -2220,6 +2220,11 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     db_path?: scalar|Param|null, // Default: "%kernel.cache_dir%/data.db"
  *     db_filled_path?: scalar|Param|null, // Default: "%kernel.cache_dir%/data.filled.db"
  *     db_empty_path?: scalar|Param|null, // Default: "%kernel.cache_dir%/data.empty.db"
+ *     sqlite_middleware?: bool|array{
+ *         enabled?: bool|Param, // Default: true
+ *         connections?: list<scalar|Param|null>,
+ *         foreign_keys?: bool|Param, // Default: false
+ *     },
  * }
  * @psalm-type DebugConfig = array{
  *     max_items?: int|Param, // Max number of displayed items past the first level, -1 means no limit. // Default: 2500
