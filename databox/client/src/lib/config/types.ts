@@ -32,6 +32,8 @@ export type AppConfig = {
         autoConnectIdP?: string;
     };
     dashboardUrl?: string;
+    /** `DATABOX_DESKTOP_APP_URL`: where the desktop app is downloaded */
+    desktopAppUrl?: string;
     displayServicesMenu: boolean;
     devMode: boolean;
     requestSignatureTtl?: number;
