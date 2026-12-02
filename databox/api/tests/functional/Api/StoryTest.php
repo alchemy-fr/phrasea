@@ -7,9 +7,9 @@ namespace App\Tests\Functional\Api;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use ApiPlatform\Test\Client;
 use App\Entity\Core\Workspace;
-use App\Tests\Functional\AbstractSearchTestCase;
+use App\Tests\Functional\AbstractDataboxTestCase;
 
-class StoryTest extends AbstractSearchTestCase
+class StoryTest extends AbstractDataboxTestCase
 {
     public function testCreateStory(): void
     {

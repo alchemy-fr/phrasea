@@ -62,7 +62,11 @@ final class JsonLdSnapshotTest extends AbstractSearchTestCase
     #[DataProvider('getEndpoints')]
     public function testResponseShape(string $uri, string $accept = 'application/ld+json'): void
     {
-        $this->createScene();
+        // The same scene for every endpoint: built by the first test, restored by the next ones
+        if (!self::restoreDatabaseSnapshot(self::class)) {
+            $this->createScene();
+            self::saveDatabaseSnapshot(self::class);
+        }
         static::populateSearchIndices();
 
         $uri = preg_replace_callback('/\{(\w+)\}/', static fn (array $m): string => self::IDS[$m[1]], $uri);

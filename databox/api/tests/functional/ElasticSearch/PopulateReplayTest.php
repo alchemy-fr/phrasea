@@ -72,12 +72,9 @@ final class PopulateReplayTest extends KernelTestCase
         $grantedId = $this->createAsset(['name' => 'Granted', 'workspace' => $workspace])->getId();
         $em->clear();
 
-        $this->assertSame(0, $this->populate());
-        $this->deletePasses();
-        // the dated index name has a precision of one second: the next populate needs another one
-        sleep(1);
-        $aliasedBefore = $this->getAliasedIndex(self::INDEX);
-        $this->assertNotNull($aliasedBefore);
+        $aliasedBefore = $this->createAliasedIndex(self::INDEX);
+        // the old index holds the documents of the assets
+        static::getContainer()->get(DeferredIndexListener::class)->flush();
 
         $written = false;
         // after the last page: every document is copied to the new index, with its former state
@@ -142,9 +139,8 @@ final class PopulateReplayTest extends KernelTestCase
     public function testNothingIsReplayedWithoutWritesDuringThePopulate(): void
     {
         $this->createAsset(['name' => 'Quiet']);
-        $this->assertSame(0, $this->populate());
-        $this->deletePasses();
-        sleep(1);
+        $this->createAliasedIndex(self::INDEX);
+        static::getContainer()->get(DeferredIndexListener::class)->flush();
 
         // written before the populate: already in the database it copies
         static::getContainer()->get(AclAssetIndexUpdateService::class)

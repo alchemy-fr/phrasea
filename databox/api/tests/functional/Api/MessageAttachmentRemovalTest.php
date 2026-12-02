@@ -10,14 +10,14 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\File;
 use App\Entity\Discussion\Message;
 use App\File\OrphanFileRemover;
-use App\Tests\Functional\AbstractSearchTestCase;
+use App\Tests\Functional\AbstractDataboxTestCase;
 
 /**
  * Removing attachments when editing a message (`PUT /messages/{id}`). The
  * attachments are annotations, or a file from a completed upload: linked to
  * its message while attached, deleted with its removal.
  */
-class MessageAttachmentRemovalTest extends AbstractSearchTestCase
+class MessageAttachmentRemovalTest extends AbstractDataboxTestCase
 {
     use MultipartUploadTestTrait;
 

@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Api\Collection;
 
 use Alchemy\AclBundle\Security\PermissionInterface;
-use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use App\Entity\Core\Collection;
 use App\Entity\Core\Workspace;
 use App\Entity\Core\WorkspaceItemPrivacyInterface as Privacy;
 use App\Tests\Functional\AbstractSearchTestCase;
-use App\Util\NaturalSortKey;
 use Elastica\Document;
 
 /**
@@ -19,19 +17,7 @@ use Elastica\Document;
  */
 final class CollectionListTest extends AbstractSearchTestCase
 {
-    use CollectionTestTrait;
-
-    private const string GROUP = KeycloakClientTestMock::GROUP_UID;
-
-    /**
-     * Created in this order, see SORTED_NAMES.
-     */
-    private const array NAMES = ['Lot 10', 'lot 2', 'Lot 1', 'Été 2024', 'ete 2023', 'Zèbre', 'apple', 'Äpfel', 'B', '  Beta  ', '_misc', '10 ans', '9 vies'];
-
-    /**
-     * Natural order, case and accent insensitive ("_" is between the digits and the letters).
-     */
-    private const array SORTED_NAMES = ['9 vies', '10 ans', '_misc', 'Äpfel', 'apple', 'B', '  Beta  ', 'ete 2023', 'Été 2024', 'Lot 1', 'lot 2', 'Lot 10', 'Zèbre'];
+    use CollectionListTestTrait;
 
     public function testAdminListsRootCollectionsWithTheirChildren(): void
     {
@@ -42,7 +28,7 @@ final class CollectionListTest extends AbstractSearchTestCase
             $child = $this->createCollection(['workspace' => $workspace, 'name' => $name, 'parent' => $a]);
         }
         $this->createCollection(['workspace' => $workspace, 'name' => 'Deep', 'parent' => $child]);
-        self::populateSearchIndices();
+        $this->reindex();
 
         $response = $this->request('GET', '/collections', self::ADMIN);
         $this->assertResponseStatusCodeSame(200);
@@ -139,7 +125,7 @@ final class CollectionListTest extends AbstractSearchTestCase
         $source = $this->createCollection(['workspace' => $workspace, 'name' => 'Source']);
         $moved = $this->createCollection(['workspace' => $workspace, 'name' => 'Moved', 'parent' => $source]);
         $target = $this->createCollection(['workspace' => $workspace, 'name' => 'Target']);
-        self::populateSearchIndices();
+        $this->reindex();
 
         return [$source, $moved, $target];
     }
@@ -181,46 +167,6 @@ final class CollectionListTest extends AbstractSearchTestCase
         $this->assertSame(['In 1'], array_column($response->toArray()['member'], 'name'));
     }
 
-    public function testWorkspacesFilterOnUserRootCollections(): void
-    {
-        $ws1 = $this->createTestWorkspace(['members' => [self::USER]]);
-        $ws2 = $this->createTestWorkspace(['members' => [self::USER]]);
-        $c1 = $this->createCollection(['workspace' => $ws1, 'name' => 'In 1', 'ownerId' => self::USER]);
-        $c2 = $this->createCollection(['workspace' => $ws2, 'name' => 'In 2', 'ownerId' => self::USER]);
-        // collection_access is not computed on SQLite
-        $this->createCollectionAccess($c1, self::USER, Privacy::SECRET);
-        $this->createCollectionAccess($c2, self::USER, Privacy::SECRET);
-
-        $this->assertSame(['In 1', 'In 2'], $this->listOrderedNames(self::USER, []));
-
-        $response = $this->request('GET', '/collections', self::USER, [
-            'query' => ['workspaces' => [$ws2->getId()]],
-        ]);
-        $this->assertSame(['In 2'], array_column($response->toArray()['member'], 'name'));
-
-        // Workspaces the user is not allowed in are ignored
-        $ws3 = $this->createTestWorkspace();
-        $c3 = $this->createCollection(['workspace' => $ws3, 'name' => 'In 3', 'ownerId' => self::USER]);
-        $this->createCollectionAccess($c3, self::USER, Privacy::SECRET);
-        $response = $this->request('GET', '/collections', self::USER, [
-            'query' => ['workspaces' => [$ws3->getId()]],
-        ]);
-        $this->assertSame([], $response->toArray()['member']);
-    }
-
-    public function testScalarWorkspacesFilterOnUserRootCollections(): void
-    {
-        $ws1 = $this->createTestWorkspace(['members' => [self::USER]]);
-        $ws2 = $this->createTestWorkspace(['members' => [self::USER]]);
-        $c1 = $this->createCollection(['workspace' => $ws1, 'name' => 'In 1', 'ownerId' => self::USER]);
-        $c2 = $this->createCollection(['workspace' => $ws2, 'name' => 'In 2', 'ownerId' => self::USER]);
-        $this->createCollectionAccess($c1, self::USER, Privacy::SECRET);
-        $this->createCollectionAccess($c2, self::USER, Privacy::SECRET);
-
-        // A plain string is accepted on the root listing (no Elasticsearch) as well
-        $this->assertSame(['In 2'], $this->listNames(self::USER, ['workspaces' => $ws2->getId()]));
-    }
-
     public function testDeepListsTheDescendantsOfTheParent(): void
     {
         $workspace = $this->createTestWorkspace(['ownerId' => self::USER]);
@@ -244,7 +190,7 @@ final class CollectionListTest extends AbstractSearchTestCase
         $child = $this->createCollection(['workspace' => $workspace, 'name' => 'Child', 'parent' => $root]);
         $this->createCollection(['workspace' => $workspace, 'name' => 'Grand child', 'parent' => $child]);
         $this->createCollection(['workspace' => $workspace, 'name' => 'Other root']);
-        self::populateSearchIndices();
+        $this->reindex();
 
         $response = $this->request('GET', '/collections', self::USER, [
             'query' => ['parent' => $root->getId()],
@@ -593,106 +539,6 @@ final class CollectionListTest extends AbstractSearchTestCase
         $this->assertSame(array_slice(self::SORTED_NAMES, 5, 5), $this->listOrderedNames(self::ADMIN, ['limit' => 5, 'page' => 2]));
     }
 
-    public function testOwnerRootsAreInNaturalOrder(): void
-    {
-        $workspace = $this->createTestWorkspace(['members' => [self::USER]]);
-        foreach ($this->createNamedCollections($workspace, ['ownerId' => self::USER]) as $collection) {
-            // collection_access is not computed on SQLite
-            $this->createCollectionAccess($collection, self::USER, Privacy::SECRET);
-        }
-
-        $members = $this->list(self::USER, []);
-        $this->assertSame(self::SORTED_NAMES, array_column($members, 'name'));
-        $this->assertOrderedByDisplayName($members);
-    }
-
-    public function testRootsSharedWithUserOrGroupAreInNaturalOrder(): void
-    {
-        $workspace = $this->createTestWorkspace(['members' => [self::USER, self::OTHER]]);
-        foreach ($this->createNamedCollections($workspace) as $i => $collection) {
-            if (0 === $i % 2) {
-                $this->grantUserOnObject(self::USER, $collection, PermissionInterface::VIEW);
-                $this->createCollectionAccess($collection, self::USER, Privacy::SECRET);
-            } else {
-                $this->grantGroupOnObject(self::GROUP, $collection, PermissionInterface::VIEW);
-                $this->createCollectionAccess($collection, self::GROUP, Privacy::SECRET);
-            }
-        }
-        [$sharedWithUser, $sharedWithGroup] = self::splitSharedNames();
-
-        $this->assertSame($sharedWithUser, $this->listOrderedNames(self::USER, [], ['groups' => []]));
-        $this->assertSame($sharedWithGroup, $this->listOrderedNames(self::OTHER, [], ['groups' => [self::GROUP]]));
-        $this->assertSame(self::SORTED_NAMES, $this->listOrderedNames(self::USER, [], ['groups' => [self::GROUP]]));
-    }
-
-    public function testPublicRootsAreInNaturalOrderForAnonymous(): void
-    {
-        $workspace = $this->createTestWorkspace(['public' => true]);
-        foreach ($this->createNamedCollections($workspace, ['public' => true]) as $collection) {
-            $this->createCollectionAccess($collection, null, Privacy::PUBLIC);
-        }
-
-        $members = $this->list(self::ANONYMOUS, []);
-        $this->assertSame(self::SORTED_NAMES, array_column($members, 'name'));
-        $this->assertOrderedByDisplayName($members);
-    }
-
-    public function testTrashedRootIsNotListedForUsers(): void
-    {
-        $workspace = $this->createTestWorkspace(['members' => [self::USER]]);
-        $kept = $this->createCollection(['workspace' => $workspace, 'name' => 'Kept', 'ownerId' => self::USER]);
-        $trashed = $this->createCollection(['workspace' => $workspace, 'name' => 'Trashed', 'ownerId' => self::USER]);
-        $shared = $this->createCollection(['workspace' => $workspace, 'name' => 'Shared trashed']);
-        $this->grantUserOnObject(self::USER, $shared, PermissionInterface::VIEW);
-        foreach ([$kept, $trashed, $shared] as $collection) {
-            $this->createCollectionAccess($collection, self::USER, Privacy::SECRET);
-        }
-        $this->assertSame(['Kept', 'Shared trashed', 'Trashed'], $this->listOrderedNames(self::USER, []));
-
-        foreach ([$trashed->getId(), $shared->getId()] as $id) {
-            $this->findCollection($id)->setDeletedAt(new \DateTimeImmutable());
-            self::getEntityManager()->flush();
-        }
-
-        $this->assertSame(['Kept'], $this->listOrderedNames(self::USER, []));
-    }
-
-    public function testTrashedPublicRootIsNotListedForAnonymous(): void
-    {
-        $workspace = $this->createTestWorkspace(['public' => true]);
-        $kept = $this->createCollection(['workspace' => $workspace, 'name' => 'Kept', 'public' => true]);
-        $trashed = $this->createCollection(['workspace' => $workspace, 'name' => 'Trashed', 'public' => true]);
-        foreach ([$kept, $trashed] as $collection) {
-            $this->createCollectionAccess($collection, null, Privacy::PUBLIC);
-        }
-        $this->assertSame(['Kept', 'Trashed'], $this->listOrderedNames(self::ANONYMOUS, []));
-
-        $this->findCollection($trashed->getId())->setDeletedAt(new \DateTimeImmutable());
-        self::getEntityManager()->flush();
-
-        $this->assertSame(['Kept'], $this->listOrderedNames(self::ANONYMOUS, []));
-    }
-
-    /**
-     * Same thresholds as the READ of CollectionVoter: below "public", a collection
-     * is only listed to authenticated users.
-     */
-    public function testAnonymousOnlyListsPublicRoots(): void
-    {
-        $workspace = $this->createTestWorkspace(['public' => true, 'members' => [self::USER]]);
-        foreach ([Privacy::PRIVATE_IN_WORKSPACE, Privacy::PUBLIC_IN_WORKSPACE, Privacy::PRIVATE, Privacy::PUBLIC_FOR_USERS, Privacy::PUBLIC] as $privacy) {
-            $collection = $this->createCollection(['workspace' => $workspace, 'name' => Privacy::KEYS[$privacy], 'no_flush' => true]);
-            $collection->setPrivacy($privacy);
-            $this->createCollectionAccess($collection, null, $privacy);
-        }
-
-        $this->assertSame(['public'], $this->listNames(self::ANONYMOUS, []));
-        $this->assertSame(
-            ['private', 'private_in_workspace', 'public', 'public_for_users', 'public_in_workspace'],
-            $this->listNames(self::USER, []),
-        );
-    }
-
     public function testChildrenAreInNaturalOrder(): void
     {
         $workspace = $this->createTestWorkspace(['members' => [self::USER, self::OTHER]]);
@@ -876,55 +722,6 @@ final class CollectionListTest extends AbstractSearchTestCase
         self::waitForESIndex('collection');
     }
 
-    private function list(string $userId, array $query, array $headers = []): array
-    {
-        $response = $this->request('GET', '/collections', $userId, [
-            'query' => $query,
-            'headers' => $headers,
-        ]);
-        $this->assertResponseStatusCodeSame(200);
-
-        return $response->toArray()['member'];
-    }
-
-    /**
-     * @return string[] sorted names
-     */
-    private function listNames(string $userId, array $query): array
-    {
-        $response = $this->request('GET', '/collections', $userId, [
-            'query' => $query,
-        ]);
-        $this->assertResponseStatusCodeSame(200);
-
-        $names = array_column($response->toArray()['member'], 'name');
-        sort($names);
-
-        return $names;
-    }
-
-    /**
-     * @return Collection[] the collections of NAMES, in this order
-     */
-    private function createNamedCollections(Workspace $workspace, array $options = []): array
-    {
-        return array_map(fn (string $name): Collection => $this->createCollection([
-            ...$options,
-            'workspace' => $workspace,
-            'name' => $name,
-        ]), self::NAMES);
-    }
-
-    /**
-     * @return array{0: string[], 1: string[]} the sorted names of the even (shared with USER) and odd (with GROUP) NAMES
-     */
-    private static function splitSharedNames(): array
-    {
-        $odd = array_values(array_filter(self::SORTED_NAMES, static fn (string $name): bool => 1 === array_search($name, self::NAMES, true) % 2));
-
-        return [array_values(array_diff(self::SORTED_NAMES, $odd)), $odd];
-    }
-
     /**
      * Creates the same collections as roots (readable by USER through collection_access) and as children of a "Root".
      *
@@ -958,48 +755,6 @@ final class CollectionListTest extends AbstractSearchTestCase
         $this->reindex();
 
         return $root;
-    }
-
-    /**
-     * @return string[] names, in the order of the response
-     */
-    private function listOrderedNames(string $userId, array $query, array $options = []): array
-    {
-        $response = $this->request('GET', '/collections', $userId, [
-            ...$options,
-            'query' => $query,
-        ]);
-        $this->assertResponseStatusCodeSame(200);
-
-        return array_column($response->toArray()['member'], 'name');
-    }
-
-    /**
-     * The members in the order of CollectionSorter, CollectionSearch and the client:
-     * natural order of the displayed name, then creation date, then ID.
-     */
-    private function sortLikeTheClient(array $members): array
-    {
-        $rows = array_map(fn (array $m): array => [
-            $m,
-            NaturalSortKey::fromString($m['displayName'] ?? $m['name'] ?? ''),
-            isset($m['createdAt'])
-                ? (new \DateTimeImmutable($m['createdAt']))->getTimestamp()
-                : self::getEntityManager()->find(Collection::class, $m['id'])->getCreatedAt()->getTimestamp(),
-        ], $members);
-        usort($rows, static fn (array $a, array $b): int => NaturalSortKey::compare($a[1], $b[1])
-            ?: $a[2] <=> $b[2]
-            ?: strcmp($a[0]['id'], $b[0]['id']) <=> 0);
-
-        return array_column($rows, 0);
-    }
-
-    private function assertOrderedByDisplayName(array $members, string $message = ''): void
-    {
-        $this->assertNotEmpty($members);
-        $expected = $this->sortLikeTheClient($members);
-        $this->assertSame(array_column($expected, 'displayName'), array_column($members, 'displayName'), $message);
-        $this->assertSame(array_column($expected, 'id'), array_column($members, 'id'), $message);
     }
 
     /**

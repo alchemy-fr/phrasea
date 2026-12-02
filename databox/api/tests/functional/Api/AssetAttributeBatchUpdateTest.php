@@ -8,11 +8,11 @@ use Alchemy\ApiTest\ApiTestCase as AlchemyApiTestCase;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use App\Attribute\Type\DateTimeAttributeType;
 use App\Entity\Core\Asset;
-use App\Tests\Functional\AbstractSearchTestCase;
+use App\Tests\Functional\AbstractDataboxTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
-class AssetAttributeBatchUpdateTest extends AbstractSearchTestCase
+class AssetAttributeBatchUpdateTest extends AbstractDataboxTestCase
 {
     private static array $defaultAttributes = [
         'Description' => 'This is a description test.',
