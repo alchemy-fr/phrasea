@@ -2,24 +2,23 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Functional\Metadata;
+namespace App\Tests\Unit\Metadata;
 
 use Alchemy\MetadataManipulatorBundle\MetadataManipulator;
 use App\Service\Metadata\MetadataNormalizer;
 use PHPExiftool\Driver\Metadata\Metadata;
 use PHPExiftool\Driver\Metadata\MetadataBag;
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use PHPUnit\Framework\TestCase;
 
-class MetadataNormalizerTest extends KernelTestCase
+class MetadataNormalizerTest extends TestCase
 {
     private MetadataManipulator $manipulator;
     private MetadataNormalizer $normalizer;
 
     protected function setUp(): void
     {
-        self::bootKernel();
-        $this->manipulator = static::getContainer()->get(MetadataManipulator::class);
-        $this->normalizer = static::getContainer()->get(MetadataNormalizer::class);
+        $this->manipulator = MetadataNormalizerTestFactory::createManipulator();
+        $this->normalizer = MetadataNormalizerTestFactory::create($this->manipulator);
     }
 
     public function testNormalizeGroupsByNamespaceAndUnwrapsValues(): void

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Functional\Asset\Attribute;
+namespace App\Tests\Unit\Asset\Attribute;
 
-use App\Attribute\AttributeTypeRegistry;
 use App\Attribute\Type\AssetStatusAttributeType;
 use App\Attribute\Type\AttributeTypeChangeService;
+use App\Attribute\Type\AttributeTypeInterface;
 use App\Attribute\Type\BooleanAttributeType;
 use App\Attribute\Type\CodeAttributeType;
 use App\Attribute\Type\CollectionPathAttributeType;
@@ -27,16 +27,16 @@ use App\Attribute\Type\PrivacyAttributeType;
 use App\Attribute\Type\TextareaAttributeType;
 use App\Attribute\Type\TextAttributeType;
 use App\Attribute\Type\WebVttAttributeType;
-use App\Tests\Functional\AbstractDataboxTestCase;
+use PHPUnit\Framework\TestCase;
 
-class AttributeTypeChangeTest extends AbstractDataboxTestCase
+class AttributeTypeChangeTest extends TestCase
 {
     public function testAttributeTypeChange(): void
     {
-        $attributeTypeRegistry = self::getService(AttributeTypeRegistry::class);
-        $changer = self::getService(AttributeTypeChangeService::class);
+        $changer = new AttributeTypeChangeService();
 
-        $allTypes = $attributeTypeRegistry->getTypes();
+        $allTypes = self::getAllTypeNames();
+        $this->assertContains(TextAttributeType::NAME, $allTypes);
 
         $strictFormats = [
             BooleanAttributeType::NAME,
@@ -133,10 +133,8 @@ class AttributeTypeChangeTest extends AbstractDataboxTestCase
             ],
         ];
 
-        foreach ($allTypes as $t1) {
-            foreach ($allTypes as $t2) {
-                $t1Name = $t1->getName();
-                $t2Name = $t2->getName();
+        foreach ($allTypes as $t1Name) {
+            foreach ($allTypes as $t2Name) {
                 if ($t1Name === $t2Name) {
                     continue;
                 }
@@ -151,5 +149,25 @@ class AttributeTypeChangeTest extends AbstractDataboxTestCase
                 }
             }
         }
+    }
+
+    /**
+     * Every attribute type of the application (the container registers each of them).
+     *
+     * @return string[]
+     */
+    private static function getAllTypeNames(): array
+    {
+        $names = [];
+        foreach (glob(dirname(__DIR__, 4).'/src/Attribute/Type/*AttributeType.php') as $file) {
+            $class = new \ReflectionClass('App\\Attribute\\Type\\'.basename($file, '.php'));
+            if ($class->isInstantiable() && $class->implementsInterface(AttributeTypeInterface::class)) {
+                /** @var class-string<AttributeTypeInterface> $typeClass */
+                $typeClass = $class->getName();
+                $names[] = $typeClass::getName();
+            }
+        }
+
+        return $names;
     }
 }

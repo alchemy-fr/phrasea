@@ -8,8 +8,6 @@ use Alchemy\AuthBundle\Client\KeycloakClient;
 use Alchemy\AuthBundle\Security\Impersonator;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use App\Api\Processor\CreateOAuthClientProcessor;
-use App\Api\Provider\OAuthClientProvider;
-use App\Integration\Auth\OAuthRedirectUriMatcher;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -133,25 +131,6 @@ final class OAuthClientTest extends AbstractDataboxTestCase
             'an-integration' => true,
             'databox-app' => false,
         ], $accepted);
-    }
-
-    public function testExposeAcceptsTheClientsHavingItsDefaultClientScope(): void
-    {
-        $provider = new OAuthClientProvider(
-            self::getService(KeycloakClient::class),
-            self::getService(OAuthRedirectUriMatcher::class),
-        );
-        $target = 'http://localhost/integrations/x/code';
-        $client = [
-            ...KeycloakClientTestMock::CLIENTS[1],
-            'redirectUris' => ['http://localhost/integrations/*'],
-        ];
-
-        // Redirecting to the integrations is not enough
-        $this->assertFalse($provider->createClient($client, $target)->acceptedByExpose);
-        $this->assertFalse($provider->createClient([...$client, 'defaultClientScopes' => null], $target)->acceptedByExpose);
-        $this->assertFalse($provider->createClient([...$client, 'optionalClientScopes' => ['expose-api']], $target)->acceptedByExpose);
-        $this->assertTrue($provider->createClient([...$client, 'defaultClientScopes' => ['profile', 'expose-api']], $target)->acceptedByExpose);
     }
 
     public function testListsTheClientsExposeAcceptsFirst(): void

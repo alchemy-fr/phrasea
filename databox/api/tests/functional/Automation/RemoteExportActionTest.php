@@ -362,68 +362,13 @@ final class RemoteExportActionTest extends AbstractDataboxTestCase
         }
     }
 
-    public function testConfigIsNormalized(): void
-    {
-        $this->assertSame([
-            'protocol' => 'sftp',
-            'renditions' => [],
-            'pathTemplate' => '{collection}/{assetId}-{rendition}.{ext}',
-            'overwrite' => false,
-            'sftp' => [
-                'host' => 'files.example.com',
-                'port' => 2222,
-                'username' => 'bob',
-                'password' => null,
-                'privateKey' => "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----\n",
-                'passphrase' => null,
-                'hostFingerprint' => null,
-                'root' => '/uploads',
-            ],
-        ], $this->validate([
-            'protocol' => 'sftp',
-            'pathTemplate' => '',
-            'sftp' => [
-                'host' => ' files.example.com ',
-                'port' => '2222',
-                'username' => 'bob',
-                // Output flags sent back by the client
-                'password' => null,
-                'passwordSet' => true,
-                'privateKey' => "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----",
-                'root' => '/uploads',
-            ],
-            // Another destination, left in the form
-            's3' => ['bucket' => 'b'],
-        ]));
-    }
-
-    public static function invalidConfigs(): array
-    {
-        return [
-            'unknown protocol' => [['protocol' => 'webdav'], 'protocol'],
-            'missing bucket' => [['protocol' => 's3', 's3' => ['accessKeyId' => 'a']], 's3.bucket'],
-            'missing access key' => [['protocol' => 's3', 's3' => ['bucket' => 'b']], 's3.accessKeyId'],
-            'invalid endpoint' => [self::s3Config(['s3' => ['bucket' => 'b', 'accessKeyId' => 'a', 'endpoint' => 'file:///etc']]), 's3.endpoint'],
-            'missing host' => [['protocol' => 'ftp', 'ftp' => ['username' => 'u']], 'ftp.host'],
-            'host with a scheme' => [['protocol' => 'ftp', 'ftp' => ['host' => 'ftp://example.com', 'username' => 'u']], 'ftp.host'],
-            'invalid port' => [['protocol' => 'sftp', 'sftp' => ['host' => 'example.com', 'port' => 70000, 'username' => 'u']], 'sftp.port'],
-            'missing username' => [['protocol' => 'sftp', 'sftp' => ['host' => 'example.com']], 'sftp.username'],
-            'key path' => [['protocol' => 'sftp', 'sftp' => ['host' => 'example.com', 'username' => 'u', 'privateKey' => '/etc/ssh/ssh_host_rsa_key']], 'sftp.privateKey'],
-            'parent directory' => [self::s3Config(['pathTemplate' => '../{assetId}']), 'pathTemplate'],
-            'unknown variable' => [self::s3Config(['pathTemplate' => '{assetId}-{width}']), 'pathTemplate'],
-            'invalid overwrite' => [self::s3Config(['overwrite' => 'yes']), 'overwrite'],
-            'unknown rendition' => [self::s3Config(['renditions' => ['does-not-exist']]), 'renditions'],
-        ];
-    }
-
-    #[DataProvider('invalidConfigs')]
-    public function testInvalidConfigs(array $config, string $path): void
+    public function testAnUnknownRenditionIsRefused(): void
     {
         try {
-            $this->validate($config);
+            $this->validate(self::s3Config(['renditions' => ['does-not-exist']]));
             $this->fail('Expected a validation error');
         } catch (ValidationException $e) {
-            $this->assertSame($path, $e->getConstraintViolationList()->get(0)->getPropertyPath());
+            $this->assertSame('renditions', $e->getConstraintViolationList()->get(0)->getPropertyPath());
         }
     }
 

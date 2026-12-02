@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Functional\Metadata;
+namespace App\Tests\Unit\Metadata;
 
 use App\Entity\Core\Asset;
 use App\Entity\Core\File;
 use App\Service\Metadata\FileMetadataEmbedder;
 use PHPExiftool\Driver\Metadata\Metadata;
 use PHPExiftool\Driver\Metadata\MetadataBag;
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use PHPUnit\Framework\TestCase;
 
-class FileMetadataEmbedderTest extends KernelTestCase
+class FileMetadataEmbedderTest extends TestCase
 {
     private const array READ = [
         'IPTC' => [
@@ -24,8 +24,7 @@ class FileMetadataEmbedderTest extends KernelTestCase
 
     protected function setUp(): void
     {
-        self::bootKernel();
-        $this->embedder = static::getContainer()->get(FileMetadataEmbedder::class);
+        $this->embedder = new FileMetadataEmbedder(MetadataNormalizerTestFactory::create());
     }
 
     public function testNothingIsBuiltWithoutFile(): void

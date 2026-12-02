@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Rendition;
+namespace App\Tests\Unit\Rendition;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
@@ -11,7 +11,7 @@ final class PreviewRawConfigTest extends TestCase
 {
     public function testRawPreviewsAreExtractedBeforeOrientationAndResizing(): void
     {
-        $config = Yaml::parseFile(__DIR__.'/../../src/Service/Workspace/renditions/preview.yaml');
+        $config = Yaml::parseFile(__DIR__.'/../../../src/Service/Workspace/renditions/preview.yaml');
         $transformations = $config['image']['transformations'];
 
         self::assertSame('extract_embedded_preview', $transformations[0]['module']);

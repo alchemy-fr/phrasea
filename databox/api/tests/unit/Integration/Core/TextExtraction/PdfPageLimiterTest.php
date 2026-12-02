@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Functional\Integration\Core\TextExtraction;
+namespace App\Tests\Unit\Integration\Core\TextExtraction;
 
 use App\Integration\Core\TextExtraction\PdfPageLimiter;
 use App\Service\Storage\TemporaryFiles;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 /**
- * Runs the Ghostscript of the API image.
+ * Runs the Ghostscript of the API image, skipped where it is not installed.
  */
 class PdfPageLimiterTest extends TestCase
 {
@@ -19,6 +20,10 @@ class PdfPageLimiterTest extends TestCase
 
     protected function setUp(): void
     {
+        if (null === (new ExecutableFinder())->find('gs')) {
+            $this->markTestSkipped('Ghostscript is not installed');
+        }
+
         $this->directory = sys_get_temp_dir().'/pdf-limiter-'.bin2hex(random_bytes(6));
         mkdir($this->directory);
         $this->limiter = new PdfPageLimiter(new TemporaryFiles($this->directory.'/tmp'));
@@ -26,6 +31,10 @@ class PdfPageLimiterTest extends TestCase
 
     protected function tearDown(): void
     {
+        if (!isset($this->directory)) {
+            return;
+        }
+
         array_map(unlink(...), glob($this->directory.'/{,tmp/}*.pdf', GLOB_BRACE) ?: []);
         @rmdir($this->directory.'/tmp');
         @rmdir($this->directory);

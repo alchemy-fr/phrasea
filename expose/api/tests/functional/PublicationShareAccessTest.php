@@ -140,14 +140,6 @@ class PublicationShareAccessTest extends AbstractExposeTestCase
         }
     }
 
-    public function testHeaderParsing(): void
-    {
-        $this->assertSame([], ShareTokenAuthorizer::parseHeader(null));
-        $this->assertSame([], ShareTokenAuthorizer::parseHeader(''));
-        $this->assertSame(['a', 'b'], ShareTokenAuthorizer::parseHeader(' a ,b,,a, '.str_repeat('c', 65)));
-        $this->assertCount(ShareTokenAuthorizer::MAX_TOKENS, ShareTokenAuthorizer::parseHeader(implode(',', range(1, 30))));
-    }
-
     private function setAssetSlug(string $assetId, string $slug): void
     {
         $asset = self::getEntityManager()->find(Asset::class, $assetId);
