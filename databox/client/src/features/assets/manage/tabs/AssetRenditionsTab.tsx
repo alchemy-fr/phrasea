@@ -6,6 +6,7 @@ import {
     DownloadIcon,
     ImagePlusIcon,
     LockIcon,
+    MonitorIcon,
     RefreshCwIcon,
     SaveIcon,
     Trash2Icon,
@@ -33,6 +34,9 @@ import {assetChannel, RENDITION_UPDATE_EVENT} from '@/lib/realtime/channels';
 import {UploadRenditionDialog} from '../dialogs/UploadRenditionDialog';
 import {CreateDynamicRenditionDialog} from '../dialogs/CreateDynamicRenditionDialog';
 import {SaveAsDialog} from '@/features/assets/actions/SaveAsDialog';
+import {OpenLocallyDialog} from '@/features/assets/actions/OpenLocallyDialog';
+import {buildOpenLocallyUrl} from '@/features/assets/openLocally';
+import {useConfig} from '@/lib/config/ConfigProvider';
 import {cn} from '@alchemy/ui/utils/cn';
 
 export function AssetRenditionsTab({
@@ -169,6 +173,7 @@ function RenditionCard({
 }) {
     const {t} = useTranslation();
     const {openModal} = useModals();
+    const {apiUrl} = useConfig();
     const file = rendition.file;
 
     return (
@@ -243,6 +248,36 @@ function RenditionCard({
                             >
                                 <DownloadIcon />{' '}
                                 {t('asset.actions.download', 'Download')}
+                            </a>
+                        </Button>
+                    ) : null}
+                    {file?.url ? (
+                        <Button variant="ghost" size="sm" asChild>
+                            {/* A link followed by the user's click: the browser hands it to the app */}
+                            <a
+                                href={buildOpenLocallyUrl(
+                                    apiUrl,
+                                    asset.id,
+                                    rendition.id
+                                )}
+                                onClick={() =>
+                                    openModal(OpenLocallyDialog, {
+                                        asset,
+                                        launched: {
+                                            label:
+                                                rendition.displayName ??
+                                                rendition.name,
+                                            renditionId: rendition.id,
+                                            file,
+                                        },
+                                    })
+                                }
+                            >
+                                <MonitorIcon />{' '}
+                                {t(
+                                    'asset.open_locally.title',
+                                    'Open on my computer'
+                                )}
                             </a>
                         </Button>
                     ) : null}
