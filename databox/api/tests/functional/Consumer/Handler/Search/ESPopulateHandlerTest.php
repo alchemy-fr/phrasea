@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Consumer\Handler\Search;
 
-use Alchemy\ApiTest\ApiTestTrait;
+use Alchemy\TestBundle\Helper\ApiTestTrait;
 use Alchemy\TestBundle\Helper\FixturesTrait;
 use App\Consumer\Handler\Search\ESPopulate;
 use App\Consumer\Handler\Search\ESPopulateHandler;

@@ -5,9 +5,6 @@
     "alchemy/admin-bundle": {
         "version": "dev-main"
     },
-    "alchemy/api-test": {
-        "version": "dev-expose"
-    },
     "alchemy/auth-bundle": {
         "version": "dev-main"
     },
