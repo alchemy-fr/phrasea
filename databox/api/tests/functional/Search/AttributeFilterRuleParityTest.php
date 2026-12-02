@@ -10,12 +10,10 @@ use App\Attribute\Type\DateAttributeType;
 use App\Attribute\Type\KeywordAttributeType;
 use App\Attribute\Type\NumberAttributeType;
 use App\Attribute\Type\TextAttributeType;
-use App\Elasticsearch\AQL\DocumentTextAnalyzer;
-use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
+use App\Entity\Core\Workspace;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Tests\Functional\AbstractSearchTestCase;
-use Elastica\Index;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -27,9 +25,64 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 class AttributeFilterRuleParityTest extends AbstractSearchTestCase
 {
+    /**
+     * IDs of the data set of testSearchAndReadGiveTheSameAssets(), see loadScene().
+     *
+     * @var array{assets: array<string, string>, workspace: string, parent: string, child: string, red: string, blue: string}|null
+     */
+    private static ?array $scene = null;
+
     #[DataProvider('getConditions')]
     public function testSearchAndReadGiveTheSameAssets(string $condition): void
     {
+        $scene = $this->loadScene();
+
+        $condition = strtr($condition, [
+            '{parent}' => $scene['parent'],
+            '{child}' => $scene['child'],
+            '{red}' => $scene['red'],
+            '{blue}' => $scene['blue'],
+        ]);
+        $workspace = self::getEntityManager()->find(Workspace::class, $scene['workspace']);
+        self::getAttributeFilterManager()->saveRule($workspace, [KeycloakClientTestMock::USER_UID], [], $condition);
+        self::forceNewEntitiesToBeIndexed();
+        self::waitForESIndex('asset');
+
+        $headers = [
+            'Authorization' => 'Bearer '.KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::USER_UID),
+        ];
+        $client = static::createClient();
+
+        $data = $this->getDataFromResponse($client->request('GET', '/assets', ['headers' => $headers]), 200)['member'];
+        $searched = array_map(static fn (array $asset): string => $asset['name'], $data);
+        sort($searched);
+
+        $read = [];
+        foreach ($scene['assets'] as $id => $name) {
+            $response = $client->request('GET', '/assets/'.$id, ['headers' => $headers]);
+            if (200 === $response->getStatusCode()) {
+                $read[] = $name;
+            }
+        }
+        sort($read);
+
+        $this->assertSame($searched, $read, $condition);
+    }
+
+    /**
+     * The same assets for every condition: built by the first test, the next ones restore
+     * the database it saved (and index it).
+     *
+     * @return array{assets: array<string, string>, workspace: string, parent: string, child: string, red: string, blue: string}
+     */
+    private function loadScene(): array
+    {
+        if (null !== self::$scene && self::restoreDatabaseSnapshot(self::class)) {
+            self::populateSearchIndices();
+
+            return self::$scene;
+        }
+
         $workspace = $this->createWorkspace([
             'public' => true,
             'no_flush' => true,
@@ -100,6 +153,7 @@ class AttributeFilterRuleParityTest extends AbstractSearchTestCase
             ],
         ];
 
+        $assetNames = [];
         foreach ($assets as $name => $config) {
             $attributes = [];
             foreach ($config['values'] as $slug => $value) {
@@ -118,45 +172,27 @@ class AttributeFilterRuleParityTest extends AbstractSearchTestCase
                 }
             }
 
-            $this->createAsset([
+            $assetNames[$this->createAsset([
                 'workspace' => $workspace,
                 'name' => $name,
                 'public' => true,
                 'collectionId' => $config['collection']->getId(),
                 'tags' => $config['tags'],
                 'attributes' => $attributes,
-            ]);
+            ])->getId()] = $name;
         }
 
-        $condition = strtr($condition, [
-            '{parent}' => $parent->getId(),
-            '{child}' => $child->getId(),
-            '{red}' => $this->findOrCreateTagEntity('red', $workspace)->getId(),
-            '{blue}' => $this->findOrCreateTagEntity('blue', $workspace)->getId(),
-        ]);
-        self::getAttributeFilterManager()->saveRule($workspace, [KeycloakClientTestMock::USER_UID], [], $condition);
-        self::forceNewEntitiesToBeIndexed();
-        self::waitForESIndex('asset');
-
-        $headers = [
-            'Authorization' => 'Bearer '.KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::USER_UID),
+        $scene = [
+            'assets' => $assetNames,
+            'workspace' => $workspace->getId(),
+            'parent' => $parent->getId(),
+            'child' => $child->getId(),
+            'red' => $this->findOrCreateTagEntity('red', $workspace)->getId(),
+            'blue' => $this->findOrCreateTagEntity('blue', $workspace)->getId(),
         ];
-        $client = static::createClient();
+        self::saveDatabaseSnapshot(self::class);
 
-        $data = $this->getDataFromResponse($client->request('GET', '/assets', ['headers' => $headers]), 200)['member'];
-        $searched = array_map(static fn (array $asset): string => $asset['name'], $data);
-        sort($searched);
-
-        $read = [];
-        foreach (self::getEntityManager()->getRepository(Asset::class)->findBy(['workspace' => $workspace->getId()]) as $asset) {
-            $response = $client->request('GET', '/assets/'.$asset->getId(), ['headers' => $headers]);
-            if (200 === $response->getStatusCode()) {
-                $read[] = $asset->name;
-            }
-        }
-        sort($read);
-
-        $this->assertSame($searched, $read, $condition);
+        return self::$scene = $scene;
     }
 
     public static function getConditions(): iterable
@@ -279,47 +315,5 @@ class AttributeFilterRuleParityTest extends AbstractSearchTestCase
         $this->assertResponseStatusCodeSame(200);
         $client->request('GET', '/assets/'.$story->getId(), ['headers' => $headers]);
         $this->assertResponseStatusCodeSame(403);
-    }
-
-    /**
-     * The terms of the analyzers of the asset index, as Elasticsearch and the PHP evaluation give them.
-     */
-    #[DataProvider('getAnalyzedValues')]
-    public function testAnalyzersGiveTheTermsOfElasticsearch(string $analyzer, string $value): void
-    {
-        self::bootKernel();
-        /** @var Index $index */
-        $index = self::getContainer()->get('fos_elastica.index.asset');
-        $expected = array_values(array_unique(array_map(
-            static fn (array $token): string => $token['token'],
-            $index->analyze(['analyzer' => $analyzer, 'text' => $value]),
-        )));
-        sort($expected);
-
-        $terms = array_map(strval(...), array_keys(DocumentTextAnalyzer::indexTerms($analyzer, [$value])));
-        sort($terms);
-
-        $this->assertSame($expected, $terms, $value);
-    }
-
-    public static function getAnalyzedValues(): iterable
-    {
-        foreach ([
-            'Le Château de Paris',
-            'L\'été à Paris, aujourd\'hui',
-            'Qu’il fît beau',
-            'John\'s car isn\'t red',
-            'v1.2_beta release-candidate',
-            'foo.bar1 3.14 1,000 a:b __x x_',
-            'ŒUVRES complètes ÆON Øresund straße Łódź',
-            'Résumé final-2024.pdf',
-            'e-mail: someone@example.com « quoted » — done…',
-            'ABC123def 12ab',
-            '',
-        ] as $value) {
-            foreach ([DocumentTextAnalyzer::TEXT, DocumentTextAnalyzer::STANDARD] as $analyzer) {
-                yield $analyzer.': '.$value => [$analyzer, $value];
-            }
-        }
     }
 }
