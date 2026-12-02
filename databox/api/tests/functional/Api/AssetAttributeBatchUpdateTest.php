@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Api;
 
-use Alchemy\ApiTest\ApiTestCase as AlchemyApiTestCase;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
+use Alchemy\TestBundle\ApiTestCase as AlchemyApiTestCase;
 use App\Attribute\Type\DateTimeAttributeType;
 use App\Entity\Core\Asset;
 use App\Tests\Functional\AbstractDataboxTestCase;

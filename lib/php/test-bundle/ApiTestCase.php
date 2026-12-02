@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Alchemy\ApiTest;
+namespace Alchemy\TestBundle;
 
+use Alchemy\TestBundle\Helper\ApiTestTrait;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\BrowserKit\AbstractBrowser;
 use Symfony\Component\HttpFoundation\Response;
