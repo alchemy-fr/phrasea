@@ -252,6 +252,15 @@ The three clients follow the Databox client (see above): same images
   `REPORT_API_URL`, `SAML_URL` nor `SAML2_URL`.
 - The `nginx-client-base` image is no longer built nor used.
 
+### Theme shared between the clients
+
+The theme and the light / dark appearance chosen in one client apply to the
+others, through cookies set on their common parent domain,
+`PHRASEA_COOKIE_DOMAIN` (`${PHRASEA_DOMAIN}` by default in docker-compose).
+Deployments that do not use the bundled `.env` (Helm…) must pass
+`PHRASEA_COOKIE_DOMAIN` to the four clients; without it, each client keeps its
+own choice.
+
 ### Scheduler containers replace the cron jobs
 
 The periodic tasks of databox, expose and uploader are now planned by Symfony

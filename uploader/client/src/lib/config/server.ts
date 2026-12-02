@@ -114,5 +114,6 @@ export function getServerConfig(
             allowedTypes: parseAllowedTypes(env.ALLOWED_FILE_TYPES),
         },
         logo: logoFrom(stackConfig, uploader),
+        cookieDomain: env.PHRASEA_COOKIE_DOMAIN || undefined,
     };
 }

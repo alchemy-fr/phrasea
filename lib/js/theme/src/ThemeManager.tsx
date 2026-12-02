@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useMemo} from 'react';
+import {useEffect, useRef} from 'react';
 import {useTheme} from 'next-themes';
 import {
     applyThemeVars,
@@ -8,43 +8,55 @@ import {
     themeToCssVars,
     type ClientThemeMeta,
 } from './customTheme';
-import {
-    CUSTOM_THEME_ID,
-    DEFAULT_THEME_ID,
-    isKnownThemeId,
-    themePresets,
-} from './presets';
+import {CUSTOM_THEME_ID, DEFAULT_THEME_ID, isKnownThemeId} from './presets';
 import {useThemeStore} from './themeStore';
-import {buildPrepaintScript, prepaintOptionsFor} from './themeScript';
-
-const presetIds = themePresets.map(p => p.id);
+import {
+    APPEARANCE_COOKIE,
+    APPEARANCE_STORAGE_KEY,
+    APPEARANCES,
+    readThemeCookies,
+    THEME_COOKIE,
+    writeThemeCookie,
+} from './themeCookies';
 
 const previewFontsId = 'client-theme-preview-fonts';
+
+/** Whether the user chose an appearance: next-themes only stores it once set */
+function hasChosenAppearance(): boolean {
+    try {
+        return localStorage.getItem(APPEARANCE_STORAGE_KEY) !== null;
+    } catch {
+        return false;
+    }
+}
 
 /**
  * Applies the selected theme next to next-themes (which handles the light /
  * dark / system appearance with the `dark` class): sets `data-theme` on
  * <html>, applies the draft previewed by a theme editor as inline custom
- * properties for the current appearance, and renders the pre-paint script so
- * that reloads do not flash the base palette. `meta` is the organisation
- * theme of the page, when one is defined; `nonce` the one of the Content
- * Security Policy of the response, without which the script is blocked.
+ * properties for the current appearance, shares the choices with the other
+ * apps of the stack (cookies of `cookieDomain`, see ./themeCookies.ts) and
+ * follows the ones made there when the page gets the focus back. `meta` is
+ * the organisation theme of the page, when one is defined. Renders nothing:
+ * see ThemeRoot.
  */
 export function ThemeManager({
     meta,
-    nonce,
+    cookieDomain,
 }: {
     meta?: ClientThemeMeta;
-    nonce?: string;
+    cookieDomain?: string;
 }) {
-    const {resolvedTheme} = useTheme();
+    const {
+        theme: appearance,
+        setTheme: setAppearance,
+        resolvedTheme,
+    } = useTheme();
     const theme = useThemeStore(s => s.theme);
     const setTheme = useThemeStore(s => s.setTheme);
     const preview = useThemeStore(s => s.preview);
-    const script = useMemo(
-        () => buildPrepaintScript(prepaintOptionsFor(meta, presetIds)),
-        [meta]
-    );
+    // A value set by this page, not chosen by the user: not to be shared
+    const autoReset = useRef<string>(undefined);
 
     // The effective theme: the stored choice, else the organisation default
     const effective =
@@ -53,9 +65,68 @@ export function ThemeManager({
     useEffect(() => {
         if (!isKnownThemeId(effective, !!meta)) {
             // The organisation theme was removed, or a stale value
+            autoReset.current = DEFAULT_THEME_ID;
             setTheme(DEFAULT_THEME_ID);
         }
     }, [effective, meta, setTheme]);
+
+    // Only the explicit choices are shared: before one, next-themes says
+    // `system` and the store has no theme, which would override the choice
+    // made in another app
+    useEffect(() => {
+        if (
+            appearance &&
+            APPEARANCES.includes(appearance) &&
+            hasChosenAppearance() &&
+            readThemeCookies().appearance !== appearance
+        ) {
+            writeThemeCookie(APPEARANCE_COOKIE, appearance, cookieDomain);
+        }
+    }, [appearance, cookieDomain]);
+
+    useEffect(() => {
+        if (!theme || !isKnownThemeId(theme, !!meta)) {
+            return;
+        }
+        if (theme === autoReset.current) {
+            autoReset.current = undefined;
+
+            return;
+        }
+        if (readThemeCookies().theme !== theme) {
+            writeThemeCookie(THEME_COOKIE, theme, cookieDomain);
+        }
+    }, [theme, meta, cookieDomain]);
+
+    // A tab left open follows the choice made meanwhile in another app. The
+    // callbacks of the theme menu are not called: the application finds the
+    // shared choice on its next load.
+    useEffect(() => {
+        const sync = () => {
+            if (document.visibilityState === 'hidden') {
+                return;
+            }
+            const shared = readThemeCookies();
+            if (shared.appearance && shared.appearance !== appearance) {
+                setAppearance(shared.appearance);
+            }
+            if (
+                shared.theme &&
+                isKnownThemeId(shared.theme, !!meta) &&
+                shared.theme !==
+                    (useThemeStore.getState().theme ?? DEFAULT_THEME_ID)
+            ) {
+                setTheme(shared.theme);
+            }
+        };
+        window.addEventListener('focus', sync);
+        document.addEventListener('visibilitychange', sync);
+
+        return () => {
+            window.removeEventListener('focus', sync);
+            document.removeEventListener('visibilitychange', sync);
+        };
+    }, [appearance, setAppearance, meta, setTheme]);
 
     useEffect(() => {
         const el = document.documentElement;
@@ -99,13 +170,5 @@ export function ThemeManager({
         style.textContent = css;
     }, [preview]);
 
-    // The browser hides the nonce of the elements from the DOM once parsed:
-    // rendered on the server only, like next-themes does
-    return (
-        <script
-            nonce={typeof window === 'undefined' ? nonce : ''}
-            suppressHydrationWarning
-            dangerouslySetInnerHTML={{__html: script}}
-        />
-    );
+    return null;
 }
