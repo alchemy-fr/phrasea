@@ -80,4 +80,10 @@ class AssetInput extends AbstractOwnerIdInput
      */
     #[Assert\Valid]
     public ?MediaClipInput $roi = null;
+
+    /**
+     * ID of the source file the client last read: the request is refused with a 409 Conflict
+     * when the asset has another source since, so that a stale copy never replaces a newer file.
+     */
+    public ?string $expectedSourceId = null;
 }
