@@ -2192,5 +2192,15 @@
     "attribute_suggestions.error": "La suggestion n'a pas pu être traitée",
     "attribute_suggestions.title": "Suggestions IA",
     "audit_log.action.attribute_suggestion_accepted": "Suggestion IA acceptée",
-    "audit_log.action.attribute_suggestion_declined": "Suggestion IA refusée"
+    "audit_log.action.attribute_suggestion_declined": "Suggestion IA refusée",
+    "asset.open_locally.title": "Ouvrir sur mon ordinateur",
+    "asset.open_locally.source": "Fichier source",
+    "asset.open_locally.launched": "Databox Desktop ouvre « {{name}} ».",
+    "asset.open_locally.help_owner": "Le fichier source est renvoyé dans Databox à chaque enregistrement. Les rendus s'ouvrent en lecture seule.",
+    "asset.open_locally.help": "Les rendus s'ouvrent en lecture seule : seul le propriétaire de l'asset peut modifier son fichier source.",
+    "asset.open_locally.nothing_opened": "Rien ne s'est ouvert ?",
+    "asset.open_locally.install": "Installer l'application de bureau",
+    "asset.open_locally.download": "Télécharger le fichier",
+    "asset.open_locally.none": "Aucun fichier de cet asset ne peut être ouvert.",
+    "asset.open_locally.help_no_source": "Cet asset n'a pas de fichier source. Les rendus s'ouvrent en lecture seule."
 }

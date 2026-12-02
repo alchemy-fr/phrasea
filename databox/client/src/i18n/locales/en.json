@@ -2192,5 +2192,15 @@
     "attribute_suggestions.error": "The suggestion could not be reviewed",
     "attribute_suggestions.title": "AI suggestions",
     "audit_log.action.attribute_suggestion_accepted": "AI suggestion accepted",
-    "audit_log.action.attribute_suggestion_declined": "AI suggestion declined"
+    "audit_log.action.attribute_suggestion_declined": "AI suggestion declined",
+    "asset.open_locally.title": "Open on my computer",
+    "asset.open_locally.source": "Source file",
+    "asset.open_locally.launched": "Databox Desktop opens \"{{name}}\".",
+    "asset.open_locally.help_owner": "The source file is sent back to Databox each time you save it. Renditions open read-only.",
+    "asset.open_locally.help": "Renditions open read-only: only the owner of the asset can edit its source file.",
+    "asset.open_locally.nothing_opened": "Nothing opened?",
+    "asset.open_locally.install": "Install the desktop app",
+    "asset.open_locally.download": "Download the file",
+    "asset.open_locally.none": "No file of this asset can be opened.",
+    "asset.open_locally.help_no_source": "This asset has no source file. Renditions open read-only."
 }

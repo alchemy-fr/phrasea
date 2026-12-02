@@ -68,6 +68,7 @@ export function getServerConfig(): AppConfig {
             autoConnectIdP: env.AUTO_CONNECT_IDP || undefined,
         },
         dashboardUrl: env.DASHBOARD_CLIENT_URL || undefined,
+        desktopAppUrl: env.DATABOX_DESKTOP_APP_URL || undefined,
         displayServicesMenu: envBool(env.DISPLAY_SERVICES_MENU),
         devMode: envBool(env.DEV_MODE),
         requestSignatureTtl: int(env.S3_REQUEST_SIGNATURE_TTL),

@@ -79,6 +79,7 @@ describe('useAssetActions', () => {
             'info',
             'download',
             'save-as',
+            'open-locally',
             'edit',
             'share',
             'move',
@@ -102,12 +103,20 @@ describe('useAssetActions', () => {
         expect(actions.edit.disabled).toBe(true);
         expect(actions.download.disabled).toBe(true);
         expect(actions['save-as'].disabled).toBe(true);
+        // Its renditions may still be opened
+        expect(actions['open-locally'].disabled).toBeFalsy();
         expect(actions.share.disabled).toBeFalsy();
     });
 
     it('greys out single-asset actions on a selection', () => {
         const actions = actionsOf([asset('a'), asset('b')]);
-        for (const id of ['open', 'info', 'save-as', 'replace']) {
+        for (const id of [
+            'open',
+            'info',
+            'save-as',
+            'open-locally',
+            'replace',
+        ]) {
             expect(actions[id].disabled, id).toBe(true);
         }
         for (const id of [
