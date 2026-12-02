@@ -2,22 +2,27 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Functional\Metadata;
+namespace App\Tests\Unit\Metadata;
 
 use App\Entity\Core\RenditionDefinition;
 use App\Service\Metadata\RenditionDefinitionMetadataEmbedder;
+use App\Service\Metadata\WritableMetadataPolicy;
 use PHPExiftool\Driver\Metadata\Metadata;
 use PHPExiftool\Driver\Metadata\MetadataBag;
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 
-class RenditionDefinitionMetadataEmbedderTest extends KernelTestCase
+class RenditionDefinitionMetadataEmbedderTest extends TestCase
 {
     private RenditionDefinitionMetadataEmbedder $embedder;
 
     protected function setUp(): void
     {
-        self::bootKernel();
-        $this->embedder = static::getContainer()->get(RenditionDefinitionMetadataEmbedder::class);
+        $this->embedder = new RenditionDefinitionMetadataEmbedder(
+            MetadataNormalizerTestFactory::createManipulator(),
+            new WritableMetadataPolicy(),
+            new NullLogger(),
+        );
     }
 
     public function testTheHardcodedMetadataAreEmbedded(): void

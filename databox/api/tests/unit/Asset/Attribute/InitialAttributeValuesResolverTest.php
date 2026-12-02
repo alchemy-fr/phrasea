@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Functional\Asset\Attribute;
+namespace App\Tests\Unit\Asset\Attribute;
 
+use Alchemy\NotifierBundle\Manager\NotifierManager;
+use Alchemy\NotifierBundle\NotifierState;
+use Alchemy\NotifierBundle\Subscriber\UserDirectoryRegistry;
+use Alchemy\NotifierBundle\Topic\TopicRegistry;
 use App\Attribute\AttributeAssigner;
 use App\Attribute\AttributeTypeRegistry;
 use App\Attribute\Type\TextAttributeType;
@@ -12,24 +16,36 @@ use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
 use App\Entity\Core\File;
 use App\Entity\Core\Workspace;
+use App\Integration\IntegrationRegistry;
 use App\Notification\ExceptionNotifier;
 use App\Repository\Core\AttributeDefinitionRepository;
+use App\Repository\Core\AttributeRepository;
 use App\Service\Asset\Attribute\AttributeValueResolver;
 use App\Service\Asset\Attribute\InitialAttributeValuesResolver;
 use App\Service\Asset\Attribute\TemplateResolver;
+use App\Service\ErrorDisableHandler;
+use App\Tests\Unit\Attribute\Type\AttributeTypeRegistryTestFactory;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\Persistence\ManagerRegistry;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\Nonstandard\Uuid;
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Yaml\Yaml;
 
-class InitialAttributeValuesResolverTest extends KernelTestCase
+class InitialAttributeValuesResolverTest extends TestCase
 {
     private AttributeAssigner $attributeAssigner;
 
     public function setUp(): void
     {
-        self::bootKernel();
-        $this->attributeAssigner = static::getContainer()->get(AttributeAssigner::class);
+        $this->attributeAssigner = new AttributeAssigner(
+            AttributeTypeRegistryTestFactory::create(),
+            $this->createStub(AttributeRepository::class),
+            $this->createStub(EntityManagerInterface::class),
+        );
     }
 
     public static function dataProvider(): array
@@ -133,7 +149,7 @@ class InitialAttributeValuesResolverTest extends KernelTestCase
             $attributeValueResolver,
             $adr,
             $this->attributeAssigner,
-            static::getContainer()->get(ExceptionNotifier::class),
+            $this->createExceptionNotifier(),
         );
 
         $result = [];
@@ -147,6 +163,28 @@ class InitialAttributeValuesResolverTest extends KernelTestCase
         }
 
         $this->assertEquals($this->normalizeExpected($expected), $result);
+    }
+
+    private function createExceptionNotifier(): ExceptionNotifier
+    {
+        $bus = $this->createStub(MessageBusInterface::class);
+        $bus->method('dispatch')->willReturnCallback(fn (object $message): Envelope => new Envelope($message));
+
+        $em = $this->createStub(EntityManagerInterface::class);
+        $em->method('isOpen')->willReturn(true);
+
+        return new ExceptionNotifier(
+            new NotifierManager(
+                $bus,
+                new TopicRegistry(['user:exception' => ['channels' => ['email', 'in_app'], 'importance' => 'normal', 'user_configurable' => true]]),
+                new NotifierState(true),
+                $em,
+                new UserDirectoryRegistry([]),
+                $this->createStub(Security::class),
+            ),
+            new ErrorDisableHandler($em, $this->createStub(ManagerRegistry::class)),
+            new IntegrationRegistry([]),
+        );
     }
 
     private function normalizeExpected(array $expected): array
