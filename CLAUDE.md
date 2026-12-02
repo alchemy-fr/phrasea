@@ -109,11 +109,11 @@ dc run --rm databox-api-php su app -c "composer phpunit:compact"   # same, agent
 ```
 
 **Prefer `composer phpunit:compact`** (databox, expose, uploader): same run as
-`composer phpunit` but with the `Alchemy\ApiTest\PHPUnit\CompactResultExtension`
+`composer phpunit` but with the `Alchemy\TestBundle\PHPUnit\CompactResultExtension`
 PHPUnit extension — no per-test dot progress, full error/failure traces, and a
 final one-line-per-defect recap, so even `| tail -50` shows the counts and every
 failing test name. For a direct `bin/phpunit` call, add
-`--extension 'Alchemy\ApiTest\PHPUnit\CompactResultExtension'`.
+`--extension 'Alchemy\TestBundle\PHPUnit\CompactResultExtension'`.
 
 PHPUnit is 11.5: data providers are `public static` methods referenced with
 `#[DataProvider('name')]` (no `@dataProvider` annotation), and abstract test base

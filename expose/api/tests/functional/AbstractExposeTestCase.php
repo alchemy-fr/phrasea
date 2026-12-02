@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
-use Alchemy\ApiTest\ApiTestCase;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\StorageBundle\Storage\FileStorageManager;
 use Alchemy\StorageBundle\Storage\PathGeneratorInterface;
+use Alchemy\TestBundle\ApiTestCase;
 use App\Entity\Asset;
 use App\Entity\Publication;
 use App\Entity\PublicationProfile;
