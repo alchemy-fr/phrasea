@@ -3,6 +3,7 @@ FROM nginx:1.17.10-alpine AS api-nginx
 RUN apk add curl
 
 COPY entrypoint.sh /entrypoint.sh
+COPY ps-real-ip /usr/local/bin/ps-real-ip
 COPY tpl /etc/nginx/tpl
 
 ENTRYPOINT ["/entrypoint.sh"]

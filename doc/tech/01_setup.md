@@ -188,7 +188,10 @@ address space`). Run `dc down` (the volumes are kept) then `dc up -d`.
 (`extra_hosts` → `PS_GATEWAY_IP`), from `proxy` or `egress`. Traefik gets the fixed address
 `PS_TRAEFIK_IP` (`10.230.255.254`) in it, and `TRUSTED_PROXIES` defaults to that address: the APIs
 and Keycloak only honour the `X-Forwarded-*` headers sent by Traefik, so that no other container can
-spoof the client IP, host or scheme.
+spoof the client IP, host or scheme. The nginx containers of the APIs get the same list: their access
+log shows the client IP taken from `X-Forwarded-For` instead of the address of Traefik, while PHP still
+gets the address of the connection as `REMOTE_ADDR` (Symfony reads the client IP itself). An empty
+`TRUSTED_PROXIES` leaves the access log on the address of the connection.
 
 To run another stack on the same host, give it its own `PS_SUBNET` and change `PS_GATEWAY_IP` and
 `PS_TRAEFIK_IP` along with it, e.g. in its `.env.local`:
