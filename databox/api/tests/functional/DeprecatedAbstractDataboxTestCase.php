@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
-use Alchemy\ApiTest\ApiTestCase;
+use Alchemy\TestBundle\ApiTestCase;
 use Alchemy\TestBundle\Helper\FixturesTrait;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Input\ArrayInput;

@@ -46,13 +46,6 @@
         },
         {
             "type": "path",
-            "url": "../../lib/php/api-test",
-            "options": {
-                "symlink": true
-            }
-        },
-        {
-            "type": "path",
             "url": "../../lib/php/report-bundle",
             "options": {
                 "symlink": true
@@ -147,7 +140,6 @@
     "require-dev": {
         "api-platform/test": "^5.0",
         "ext-json": "*",
-        "alchemy/api-test": "@dev",
         "alchemy/test-bundle": "*",
         "colinodell/psr-testlogger": "*",
         "friendsofphp/php-cs-fixer": "^3.17",
@@ -222,7 +214,7 @@
         ],
         "phpunit:compact": [
             "@pre-phpunit",
-            "php -d memory_limit=1024M ./bin/phpunit --extension 'Alchemy\\ApiTest\\PHPUnit\\CompactResultExtension'"
+            "php -d memory_limit=1024M ./bin/phpunit --extension 'Alchemy\\TestBundle\\PHPUnit\\CompactResultExtension'"
         ],
         "var-dump-check": "vendor/bin/var-dump-check --symfony src",
         "cs:check": "vendor/bin/php-cs-fixer fix --dry-run --diff",
