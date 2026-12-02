@@ -27,5 +27,6 @@ export function getServerConfig(): AppConfig {
         analytics: analyticsConfigFromEnv(env, {mediaPlugin: true}),
         sentry: sentryClientConfigFromEnv(env),
         logo: env.APP_LOGO_SRC ? {src: env.APP_LOGO_SRC} : undefined,
+        cookieDomain: env.PHRASEA_COOKIE_DOMAIN || undefined,
     };
 }

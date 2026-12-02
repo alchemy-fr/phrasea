@@ -2,7 +2,6 @@
 
 import {PropsWithChildren, Suspense, useState} from 'react';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
-import {ThemeProvider} from 'next-themes';
 import {Tooltip} from 'radix-ui';
 import {ConfigProvider} from '@/lib/config/ConfigProvider';
 import type {AppConfig} from '@/lib/config/types';
@@ -11,7 +10,7 @@ import {I18nProvider} from '@/i18n/I18nProvider';
 import type {LanguageCode} from '@/i18n/config';
 import {FullPageLoader} from '@alchemy/ui/ui/loader';
 import {SessionExpiredDialog} from '@/lib/auth/SessionExpiredDialog';
-import {ThemeManager} from '@alchemy/theme/ThemeManager';
+import {ThemeRoot} from '@alchemy/theme/ThemeRoot';
 import {Toaster} from '@alchemy/ui/ui/toaster';
 import {ModalProvider} from '@alchemy/ui/modals/ModalProvider';
 import {MatomoTracker} from '@/lib/analytics/MatomoTracker';
@@ -47,14 +46,11 @@ export function Providers({config, language, nonce, children}: Props) {
                 appName="dashboard"
             />
             <I18nProvider language={language}>
-                <ThemeProvider
-                    attribute="class"
-                    defaultTheme="system"
-                    enableSystem
-                    disableTransitionOnChange
+                <ThemeRoot
+                    meta={config.theme}
                     nonce={nonce}
+                    cookieDomain={config.cookieDomain}
                 >
-                    <ThemeManager meta={config.theme} nonce={nonce} />
                     <QueryClientProvider client={queryClient}>
                         <Suspense fallback={<FullPageLoader />}>
                             <AuthProvider>
@@ -68,7 +64,7 @@ export function Providers({config, language, nonce, children}: Props) {
                         </Suspense>
                         <Toaster />
                     </QueryClientProvider>
-                </ThemeProvider>
+                </ThemeRoot>
             </I18nProvider>
         </ConfigProvider>
     );
