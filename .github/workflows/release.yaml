@@ -61,7 +61,9 @@ jobs:
   publish-dockerhub:
     name: 'Publish to Docker Hub'
     needs: pipeline
-    if: startsWith(github.ref, 'refs/tags/')
+    # A skipped job inside the called workflow (the documentation trigger on a
+    # tag) makes GitHub skip this job under the implicit success() condition.
+    if: ${{ !cancelled() && !failure() && startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
