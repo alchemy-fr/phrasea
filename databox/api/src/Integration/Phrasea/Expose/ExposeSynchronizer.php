@@ -63,13 +63,19 @@ final class ExposeSynchronizer
     private function doSynchronize(IntegrationData $basketData, LockInterface $lock): void
     {
         $config = $this->integrationManager->getIntegrationConfiguration($basketData->getIntegration());
-        $token = $this->integrationTokenRepository->getLastValidUserToken($config->getIntegrationId(), $basketData->getUserId());
-        if (!$token) {
-            throw new MissingIntegrationTokenException($basketData->getUserId(), ExposeIntegration::getDisplayName(), 'Your Expose access has expired: the basket synchronization was stopped. Please authenticate again from the Expose integration panel and run a synchronization.');
-        }
-
         /** @var Basket $basket */
         $basket = $basketData->getObject();
+        $token = $this->integrationTokenRepository->getLastValidUserToken($config->getIntegrationId(), $basketData->getUserId());
+        if (!$token) {
+            $exception = new MissingIntegrationTokenException($basketData->getUserId(), ExposeIntegration::getDisplayName(), 'Your Expose access has expired: the basket synchronization was stopped. Please authenticate again from the Expose integration panel and run a synchronization.');
+            // The integrations tab of the basket, where the user authorizes Expose again
+            $exception->setUri(sprintf('/baskets/%s/manage/integrations', $basket->getId()));
+            $exception->setAction('edit_integration');
+            $exception->addDetail('basket', $basket->getName());
+
+            throw $exception;
+        }
+
         /** @var BasketAsset[] $basketAssets */
         $basketAssets = $basket->getAssets()->toArray();
         // Before any call to Expose: an unavailable user leaves the publication untouched
