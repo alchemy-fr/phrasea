@@ -1,6 +1,7 @@
 import type {TFunction} from 'i18next';
 import {
     AQLQuery,
+    type AttributeEntity,
     AttributeDefinitionOrBuiltIn,
     AttributeType,
     Facet,
@@ -52,6 +53,24 @@ export type ValueSuggestion = {
     /** The AQL condition applying this value */
     query: string;
     definition: AttributeDefinitionOrBuiltIn;
+    /** An entity of a hierarchical list, browsed level by level */
+    hierarchy?: {
+        entity: AttributeEntity;
+        /** Its ancestors, among the matches of a search */
+        path?: string;
+        /** A placeholder (empty level) only opens its level */
+        selectable: boolean;
+        /** Its level can be opened */
+        canOpen: boolean;
+    };
+};
+
+/** Back to the upper level of a hierarchy being browsed */
+export type UpSuggestion = {
+    kind: 'up';
+    field: string;
+    /** The opened levels, from the top */
+    label: string;
 };
 
 export type RawSuggestion = {
@@ -65,7 +84,11 @@ export type RawSuggestion = {
 export type TextSuggestion = {kind: 'text'; suggestion: SearchSuggestion};
 
 export type SuggestionItem =
-    FieldSuggestion | ValueSuggestion | RawSuggestion | TextSuggestion;
+    | FieldSuggestion
+    | ValueSuggestion
+    | RawSuggestion
+    | TextSuggestion
+    | UpSuggestion;
 
 const FIELD_INPUT = /^(@?[a-zA-Z_][\w-]*):(.*)$/;
 const FIELD_TOKEN = /^@?[\w-]*$/;

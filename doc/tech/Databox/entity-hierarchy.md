@@ -80,6 +80,11 @@ In the attribute editor, a field bound to a hierarchical list (or to depths of a
 entity opens its level (its arrow, or a click on it when its depth is not accepted), and the button above the list
 (or Backspace in the empty search) goes back up; the levels below the deepest accepted depth are not opened.
 A field already filled opens on the level of its value (its ancestors, placeholders included), highlighted.
+
+The suggestions of the search bar browse such a field the same way (`useSearchSuggestions`, `fetchHierarchyValues`):
+after `field:`, the top level, an arrow (or Right) opening the level of a value and a first row (or Left) going back
+up; with a value typed, the matches in the order of the hierarchy, with their path. Any level may be picked there, a
+parent matching the values of its descendants; an empty level (placeholder) is only opened.
 With a search, it lists every match the definition accepts, in the order of the hierarchy, with its path.
 
 ## API

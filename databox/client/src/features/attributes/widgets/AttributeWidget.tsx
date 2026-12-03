@@ -15,6 +15,7 @@ import {assetStatusLabels} from '@/features/attributes/types/registry';
 import {idFromIri} from '@/lib/utils/iri';
 import {cn} from '@alchemy/ui/utils/cn';
 import {HierarchyEntitySelect} from '@/features/attributes/hierarchy/HierarchyEntitySelect';
+import {isHierarchyEntityField} from '@/features/attributes/hierarchy/hierarchyField';
 import {ColorInput} from '@/components/ui/color-input';
 
 export type AttributeWidgetProps = {
@@ -223,11 +224,7 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                     ? (value as any).id
                     : String(value)
                 : undefined;
-            if (
-                hierarchical ||
-                (typeof definition.entityList === 'object' &&
-                    definition.entityList?.isHierarchy)
-            ) {
+            if (isHierarchyEntityField(definition)) {
                 return (
                     <HierarchyEntitySelect
                         id={id}

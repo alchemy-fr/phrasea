@@ -1,9 +1,14 @@
-import {AttributeDefinitionOrBuiltIn, AttributeType} from '@/types/api';
+import {
+    type AttributeEntity,
+    AttributeDefinitionOrBuiltIn,
+    AttributeType,
+} from '@/types/api';
 import {getSearchSuggestions} from '@/lib/api/assets';
 import {getCollections} from '@/lib/api/collections';
 import {getAttributeEntities} from '@/lib/api/metadata';
 import {idFromIri} from '@/lib/utils/iri';
 import {Candidate, isApiSuggestable} from './filterSuggestions';
+import {isHierarchyEntityField} from '@/features/attributes/hierarchy/hierarchyField';
 
 const LIMIT = 10;
 
@@ -18,7 +23,11 @@ export function hasRemoteValues(
         case AttributeType.CollectionPath:
             return true;
         case AttributeType.Entity:
-            return !!entityListId(definition);
+            // A hierarchy is browsed instead (fetchHierarchyValues)
+            return (
+                !!entityListId(definition) &&
+                !isHierarchyEntityField(definition)
+            );
         default:
             return isApiSuggestable(definition);
     }
@@ -88,4 +97,40 @@ export async function fetchRemoteValues({
         label: item.name,
         hl: item.hl,
     }));
+}
+
+/**
+ * Entities of a hierarchical field: the children of `parent` (the top level
+ * without it) in their order, or, with a prefix, the matches in the order of
+ * the hierarchy. Any level may be searched: an entity matches its descendants.
+ */
+export async function fetchHierarchyValues({
+    definition,
+    parent,
+    prefix,
+}: {
+    definition: AttributeDefinitionOrBuiltIn;
+    parent?: string;
+    prefix: string;
+}): Promise<AttributeEntity[]> {
+    const list = entityListId(definition);
+    const query = prefix.trim();
+    const page = await getAttributeEntities(
+        query
+            ? {
+                  list,
+                  query,
+                  placeholder: false,
+                  order: {hierarchy: 'asc'},
+                  limit: 50,
+              }
+            : {
+                  list,
+                  ...(parent ? {parent} : {depth: 0}),
+                  order: {position: 'asc', value: 'asc'},
+                  limit: 100,
+              }
+    );
+
+    return page.items;
 }

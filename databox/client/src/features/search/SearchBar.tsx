@@ -3,6 +3,8 @@
 import {FormEvent, ReactNode, useEffect, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {
+    ArrowLeftIcon,
+    ChevronRightIcon,
     CornerDownLeftIcon,
     FilterIcon,
     FolderIcon,
@@ -26,14 +28,20 @@ import {Highlight} from '@/components/ui/highlight';
 import type {SearchSuggestion} from '@/types/api';
 import {AttributeType} from '@/types/api';
 import {useBrowserLocation} from '@/hooks/useBrowserLocation';
-import {useSearchSuggestions} from './suggest/useSearchSuggestions';
+import {
+    HierarchyLevel,
+    useSearchSuggestions,
+} from './suggest/useSearchSuggestions';
 import {
     findConditionId,
     findExactValue,
     isEntityField,
+    parseSearchInput,
     SuggestionItem,
     ValueSuggestion,
 } from './suggest/filterSuggestions';
+import type {AttributeEntity} from '@/types/api';
+import {entityLabel} from '@/features/attributes/types/registry';
 
 export function SearchBar() {
     const {t} = useTranslation();
@@ -51,10 +59,39 @@ export function SearchBar() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [search.query]);
 
-    const {mode, items, valuePrefix} = useSearchSuggestions(value, {
+    // The levels opened in the hierarchy of the field being typed
+    const [browse, setBrowse] = useState<{
+        field: string;
+        levels: HierarchyLevel[];
+    }>();
+    const parsed = parseSearchInput(value);
+    const field = parsed.mode === 'field' ? parsed.field : undefined;
+    const levels =
+        field !== undefined && browse?.field === field ? browse.levels : [];
+
+    const {mode, hierarchy, items, valuePrefix} = useSearchSuggestions(value, {
         enabled: focused,
         facets,
+        levels,
     });
+    const openLevel = (entity: AttributeEntity) => {
+        if (field === undefined) {
+            return;
+        }
+        setBrowse({
+            field,
+            levels: [...levels, {id: entity.id, label: entityLabel(entity)}],
+        });
+        setActiveIndex(-1);
+        inputRef.current?.focus();
+    };
+    const goUp = () => {
+        if (field !== undefined) {
+            setBrowse({field, levels: levels.slice(0, -1)});
+        }
+        setActiveIndex(-1);
+        inputRef.current?.focus();
+    };
     const showSuggestions = focused && items.length > 0;
 
     const submit = (e?: FormEvent) => {
@@ -95,8 +132,20 @@ export function SearchBar() {
                 setInput(item.text);
                 inputRef.current?.focus();
                 break;
+            case 'up':
+                goUp();
+                break;
             case 'value':
             case 'raw':
+                if (
+                    item.kind === 'value' &&
+                    item.hierarchy &&
+                    !item.hierarchy.selectable
+                ) {
+                    openLevel(item.hierarchy.entity);
+                    break;
+                }
+                setBrowse(undefined);
                 search.upsertCondition({
                     id: findConditionId(search.conditions, item.definition),
                     query: item.query,
@@ -165,6 +214,31 @@ export function SearchBar() {
                         if (!showSuggestions) {
                             return;
                         }
+                        if (hierarchy) {
+                            // Right: opens the level of the highlighted value;
+                            // left, before any value typed: the upper level
+                            const active = items[activeIndex];
+                            if (
+                                e.key === 'ArrowRight' &&
+                                active?.kind === 'value' &&
+                                active.hierarchy?.canOpen
+                            ) {
+                                e.preventDefault();
+                                openLevel(active.hierarchy.entity);
+
+                                return;
+                            }
+                            if (
+                                e.key === 'ArrowLeft' &&
+                                !valuePrefix &&
+                                levels.length > 0
+                            ) {
+                                e.preventDefault();
+                                goUp();
+
+                                return;
+                            }
+                        }
                         if (e.key === 'ArrowDown') {
                             e.preventDefault();
                             setActiveIndex(i =>
@@ -212,6 +286,13 @@ export function SearchBar() {
                                 }
                                 onHover={() => setActiveIndex(i)}
                                 onSelect={() => applyItem(item)}
+                                onOpen={
+                                    item.kind === 'value' &&
+                                    item.hierarchy?.canOpen
+                                        ? () =>
+                                              openLevel(item.hierarchy!.entity)
+                                        : undefined
+                                }
                             />
                         ))}
                     </ul>
@@ -273,6 +354,8 @@ function itemKey(item: SuggestionItem): string {
             return `value-${item.field}-${String(item.value)}`;
         case 'raw':
             return `raw-${item.field}`;
+        case 'up':
+            return `up-${item.field}`;
     }
 }
 
@@ -282,12 +365,15 @@ function SuggestionRow({
     separated,
     onHover,
     onSelect,
+    onOpen,
 }: {
     item: SuggestionItem;
     active: boolean;
     separated: boolean;
     onHover: () => void;
     onSelect: () => void;
+    /** Opens the level of a hierarchy value */
+    onOpen?: () => void;
 }) {
     const {t} = useTranslation();
     const ref = useRef<HTMLLIElement>(null);
@@ -338,6 +424,49 @@ function SuggestionRow({
                 );
             main = <Highlight text={item.hl || item.label} />;
             aside = item.definition.displayName;
+            if (item.hierarchy) {
+                const {path, selectable} = item.hierarchy;
+                main = (
+                    <span
+                        className={cn(!selectable && 'text-muted-foreground')}
+                    >
+                        {main}
+                        {path ? (
+                            <span className="ml-2 text-xs text-muted-foreground">
+                                {path}
+                            </span>
+                        ) : null}
+                    </span>
+                );
+                title = path ? `${item.label} (${path})` : item.label;
+                if (onOpen) {
+                    const openLabel = t(
+                        'form.entity.hierarchy_open',
+                        'Show the values under {{value}}',
+                        {value: item.label}
+                    );
+                    aside = (
+                        <button
+                            type="button"
+                            className="rounded-sm p-0.5 hover:bg-foreground/10"
+                            aria-label={openLabel}
+                            title={openLabel}
+                            onClick={e => {
+                                e.stopPropagation();
+                                onOpen();
+                            }}
+                        >
+                            <ChevronRightIcon className="size-4" />
+                        </button>
+                    );
+                }
+            }
+            break;
+        case 'up':
+            icon = <ArrowLeftIcon className={ICON_CLASS} />;
+            main = <span className="text-muted-foreground">{item.label}</span>;
+            title = t('form.entity.hierarchy_up', 'Upper level');
+            aside = title;
             break;
         case 'raw':
             icon = <CornerDownLeftIcon className={ICON_CLASS} />;
