@@ -75,6 +75,13 @@ The columns menu of the toolbar (`EntityColumnsMenu`) hides the path, the note, 
 locale; one option hides the synonyms of every locale, and those of a hidden locale are hidden with it.
 The choice is remembered per list on the device.
 
+In the attribute editor, a field bound to a hierarchical list (or to depths of a hierarchy) picks its value with
+`HierarchyEntitySelect`. With an empty search, it browses the hierarchy one level at a time, as a flat list: an
+entity opens its level (its arrow, or a click on it when its depth is not accepted), and the button above the list
+(or Backspace in the empty search) goes back up; the levels below the deepest accepted depth are not opened.
+A field already filled opens on the level of its value (its ancestors, placeholders included), highlighted.
+With a search, it lists every match the definition accepts, in the order of the hierarchy, with its path.
+
 ## API
 
 - `POST /attribute-entities` `{"list": …, "value": …, "parent": "/attribute-entities/{id}", "placeholder": false}`.
@@ -89,6 +96,9 @@ The choice is remembered per list on the device.
   `placeholder`, `childCount`, `ancestorIds` (from the parent up, placeholders included) and `path`
   (the ancestors, placeholders left out), which tells
   homonyms apart: "Rue Victor Hugo — 16e / Paris / Île-de-France".
+  With `query`, `order[hierarchy]=asc` lists the matches in the order of the hierarchy (each entity before its
+  children, the siblings by position) instead of their relevance: the IDs of the first 10000 matches are sorted in
+  SQL (`AttributeEntityRepository::sortInHierarchyOrder()`), then each page loads its entities.
 - `POST /entity-lists/{id}/hierarchy-import` `{"data": "<csv>", "dryRun": true}`: places the entities
   from a CSV `entity_external_id,parent_external_id` (empty parent: the top level). An unknown entity is created,
   its key becoming its external ID: a `value` is then required, or `placeholder` at 1 for an empty level; a parent

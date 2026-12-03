@@ -297,7 +297,14 @@ export function clearEntityList(listId: string): Promise<void> {
 }
 
 export type AttributeEntitySortField =
-    'value' | 'status' | 'note' | 'position' | 'createdAt' | 'updatedAt';
+    | 'value'
+    | 'status'
+    | 'note'
+    | 'position'
+    | 'createdAt'
+    | 'updatedAt'
+    /** With `query` only: each entity before its children, the siblings in their order */
+    | 'hierarchy';
 
 export async function getAttributeEntities(options: {
     list?: string;

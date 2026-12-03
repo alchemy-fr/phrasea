@@ -14,6 +14,7 @@ import {PrivacyField} from '@/components/form/PrivacyField';
 import {assetStatusLabels} from '@/features/attributes/types/registry';
 import {idFromIri} from '@/lib/utils/iri';
 import {cn} from '@alchemy/ui/utils/cn';
+import {HierarchyEntitySelect} from '@/features/attributes/hierarchy/HierarchyEntitySelect';
 import {ColorInput} from '@/components/ui/color-input';
 
 export type AttributeWidgetProps = {
@@ -217,6 +218,30 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                     ? definition.entityList?.allowNewValues
                     : true);
 
+            const entityValue = value
+                ? typeof value === 'object'
+                    ? (value as any).id
+                    : String(value)
+                : undefined;
+            if (
+                hierarchical ||
+                (typeof definition.entityList === 'object' &&
+                    definition.entityList?.isHierarchy)
+            ) {
+                return (
+                    <HierarchyEntitySelect
+                        id={id}
+                        listId={listId}
+                        definitionId={hierarchical ? definition.id : undefined}
+                        depthMin={definition.entityHierarchyDepthMin}
+                        depthMax={definition.entityHierarchyDepthMax}
+                        disabled={disabled || readOnly}
+                        value={entityValue}
+                        onChange={(v, entity) => onChange(v, entity)}
+                    />
+                );
+            }
+
             return (
                 <AttributeEntitySelect
                     id={id}
@@ -224,13 +249,7 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                     definitionId={hierarchical ? definition.id : undefined}
                     allowNewValues={allowNew}
                     disabled={disabled || readOnly}
-                    value={
-                        value
-                            ? typeof value === 'object'
-                                ? (value as any).id
-                                : String(value)
-                            : undefined
-                    }
+                    value={entityValue}
                     onChange={(v, entity) => onChange(v, entity)}
                 />
             );

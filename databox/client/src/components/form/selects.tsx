@@ -274,7 +274,7 @@ export function entityPathLabel(e: AttributeEntity): string | undefined {
         .join(' / ');
 }
 
-function entityOption(e: AttributeEntity): ComboOption<AttributeEntity> {
+export function entityOption(e: AttributeEntity): ComboOption<AttributeEntity> {
     const path = entityPathLabel(e);
 
     return {

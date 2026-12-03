@@ -1,0 +1,337 @@
+'use client';
+
+import {useCallback, useRef, useState} from 'react';
+import {useTranslation} from 'react-i18next';
+import {useInfiniteQuery, useQuery} from '@tanstack/react-query';
+import {
+    ArrowLeftIcon,
+    CheckIcon,
+    ChevronRightIcon,
+    ChevronsUpDownIcon,
+} from 'lucide-react';
+import type {AttributeEntity} from '@/types/api';
+import {getAttributeEntities, loadAttributeEntity} from '@/lib/api/metadata';
+import {entityOption} from '@/components/form/selects';
+import {entityLabel} from '@/features/attributes/types/registry';
+import {Button} from '@alchemy/ui/ui/button';
+import {Popover, PopoverContent, PopoverTrigger} from '@alchemy/ui/ui/overlays';
+import {
+    Command,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+} from '@alchemy/ui/ui/command';
+import {Spinner} from '@alchemy/ui/ui/loader';
+import {useDebouncedValue} from '@alchemy/ui/hooks/useDebouncedValue';
+import {useInfiniteScroll} from '@alchemy/ui/hooks/useInfiniteScroll';
+import {cn} from '@alchemy/ui/utils/cn';
+
+type Props = {
+    listId: string | undefined;
+    /** The search only lists the entities this attribute definition accepts */
+    definitionId?: string;
+    /** Depths of the selectable entities, bounds included (null: open bound) */
+    depthMin?: number | null;
+    depthMax?: number | null;
+    value: string | undefined;
+    onChange: (value: string | undefined, entity?: AttributeEntity) => void;
+    disabled?: boolean;
+    id?: string;
+    placeholder?: string;
+};
+
+/** An entity opened while browsing: its children are listed */
+type Level = {id: string; label: string};
+
+/**
+ * Picks an entity of a hierarchical list: without search, the levels of the
+ * hierarchy are browsed one at a time, as a flat list; with a search, all the
+ * matches are listed in the order of the hierarchy.
+ */
+export function HierarchyEntitySelect({
+    listId,
+    definitionId,
+    depthMin,
+    depthMax,
+    value,
+    onChange,
+    disabled,
+    id,
+    placeholder,
+}: Props) {
+    const {t} = useTranslation();
+    const [open, setOpen] = useState(false);
+    const [search, setSearch] = useState('');
+    const query = useDebouncedValue(search, 250).trim();
+    // The opened entities, from the top; undefined: the level of the value
+    const [browsed, setBrowsed] = useState<Level[]>();
+    const listRef = useRef<HTMLDivElement>(null);
+    // The value is scrolled to once per opening
+    const revealRef = useRef(false);
+    const revealValue = useCallback((el: HTMLDivElement | null) => {
+        if (el && revealRef.current) {
+            revealRef.current = false;
+            el.scrollIntoView({block: 'nearest'});
+        }
+    }, []);
+
+    const selected = useQuery({
+        queryKey: ['attribute-entities', 'item', value],
+        queryFn: () => loadAttributeEntity(value!),
+        enabled: !!value,
+        staleTime: 30_000,
+    });
+    // The levels down to the value (placeholders included), to open on it
+    const ancestorIds = selected.data?.ancestorIds;
+    const valueLevels = useQuery({
+        queryKey: ['attribute-entities', 'ancestors', value, ancestorIds],
+        queryFn: async (): Promise<Level[]> =>
+            (
+                await Promise.all(
+                    [...(ancestorIds ?? [])].reverse().map(loadAttributeEntity)
+                )
+            ).map(e => ({id: e.id, label: entityLabel(e)})),
+        enabled: !!selected.data,
+        staleTime: 30_000,
+    });
+    const levels: Level[] | undefined =
+        browsed ??
+        // The top level when the value cannot be placed
+        (value && !selected.isError && !valueLevels.isError
+            ? valueLevels.data
+            : []);
+    const parent = levels?.[levels.length - 1];
+
+    const pages = useInfiniteQuery({
+        queryKey: [
+            'attribute-entities',
+            listId,
+            'hierarchy-select',
+            query ? {query, definitionId} : {parent: parent?.id ?? null},
+        ],
+        queryFn: ({pageParam}) =>
+            getAttributeEntities(
+                query
+                    ? {
+                          list: listId,
+                          definition: definitionId,
+                          query,
+                          order: {hierarchy: 'asc'},
+                          url: pageParam,
+                      }
+                    : {
+                          list: listId,
+                          ...(parent ? {parent: parent.id} : {depth: 0}),
+                          order: {position: 'asc', value: 'asc'},
+                          url: pageParam,
+                      }
+            ),
+        initialPageParam: undefined as string | undefined,
+        getNextPageParam: last => last.next ?? undefined,
+        enabled: open && !!listId && (!!query || !!levels),
+        staleTime: 30_000,
+    });
+    const {hasNextPage, isFetchingNextPage, fetchNextPage} = pages;
+    const entities = pages.data?.pages.flatMap(p => p.items) ?? [];
+    const sentinelRef = useInfiniteScroll(
+        listRef,
+        () => void fetchNextPage(),
+        open && !!hasNextPage && !isFetchingNextPage
+    );
+
+    const selectable = (e: AttributeEntity) =>
+        !e.placeholder &&
+        (depthMin == null || (e.hierarchyDepth ?? 0) >= depthMin) &&
+        (depthMax == null || (e.hierarchyDepth ?? 0) <= depthMax);
+    // Below the deepest accepted level, nothing more can be picked
+    const openable = (e: AttributeEntity) =>
+        (e.childCount ?? 0) > 0 &&
+        (depthMax == null || (e.hierarchyDepth ?? 0) < depthMax);
+
+    const select = (e: AttributeEntity) => {
+        onChange(e.id === value ? undefined : e.id, e);
+        setOpen(false);
+        setSearch('');
+    };
+    const openLevel = (e: AttributeEntity) => {
+        setBrowsed([...(levels ?? []), {id: e.id, label: entityLabel(e)}]);
+        if (listRef.current) {
+            listRef.current.scrollTop = 0;
+        }
+    };
+    const goUp = () => setBrowsed((levels ?? []).slice(0, -1));
+
+    const selectedEntity = value && selected.data ? selected.data : undefined;
+
+    return (
+        <Popover
+            open={open}
+            onOpenChange={o => {
+                setOpen(o);
+                // Each opening shows the level of the value
+                if (o) {
+                    setBrowsed(undefined);
+                    revealRef.current = true;
+                }
+            }}
+        >
+            <PopoverTrigger asChild>
+                <Button
+                    id={id}
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    disabled={disabled || !listId}
+                    className="h-auto min-h-9 w-full justify-between font-normal"
+                >
+                    <span className="flex min-w-0 flex-1 text-left">
+                        {selectedEntity ? (
+                            <span className="truncate">
+                                {entityOption(selectedEntity).render}
+                            </span>
+                        ) : value ? (
+                            <Spinner />
+                        ) : (
+                            <span className="truncate text-muted-foreground">
+                                {placeholder ??
+                                    t(
+                                        'form.entity.placeholder',
+                                        'Select a value…'
+                                    )}
+                            </span>
+                        )}
+                    </span>
+                    <ChevronsUpDownIcon className="shrink-0 opacity-50" />
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent
+                className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0"
+                align="start"
+            >
+                <Command shouldFilter={false} defaultValue={value}>
+                    <CommandInput
+                        value={search}
+                        onValueChange={setSearch}
+                        onKeyDown={e => {
+                            // Back to the upper level, as the button does
+                            if (e.key === 'Backspace' && !search && parent) {
+                                e.preventDefault();
+                                goUp();
+                            }
+                        }}
+                        placeholder={t('common.search', 'Search…')}
+                    />
+                    {!query && parent ? (
+                        <div className="flex items-center gap-1 border-b px-1 py-1">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={goUp}
+                                aria-label={t(
+                                    'form.entity.hierarchy_up',
+                                    'Upper level'
+                                )}
+                                title={t(
+                                    'form.entity.hierarchy_up',
+                                    'Upper level'
+                                )}
+                            >
+                                <ArrowLeftIcon />
+                            </Button>
+                            <span
+                                className="truncate text-xs text-muted-foreground"
+                                data-testid="hierarchy-level"
+                            >
+                                {(levels ?? []).map(l => l.label).join(' / ')}
+                            </span>
+                        </div>
+                    ) : null}
+                    <CommandList ref={listRef}>
+                        {pages.isLoading || (!query && !levels) ? (
+                            <div className="flex justify-center py-4">
+                                <Spinner />
+                            </div>
+                        ) : (
+                            <CommandEmpty>
+                                {query
+                                    ? t('common.no_match', 'No match')
+                                    : t(
+                                          'form.entity.hierarchy_empty',
+                                          'No value'
+                                      )}
+                            </CommandEmpty>
+                        )}
+                        <CommandGroup>
+                            {entities.map(e => {
+                                const canSelect = selectable(e);
+                                const canOpen = !query && openable(e);
+
+                                return (
+                                    <CommandItem
+                                        key={e.id}
+                                        ref={
+                                            e.id === value
+                                                ? revealValue
+                                                : undefined
+                                        }
+                                        value={e.id}
+                                        disabled={!canSelect && !canOpen}
+                                        onSelect={() =>
+                                            canSelect ? select(e) : openLevel(e)
+                                        }
+                                        className={cn(
+                                            !canSelect &&
+                                                'text-muted-foreground'
+                                        )}
+                                    >
+                                        <CheckIcon
+                                            className={cn(
+                                                'size-4',
+                                                e.id === value
+                                                    ? 'opacity-100'
+                                                    : 'opacity-0'
+                                            )}
+                                        />
+                                        <span className="min-w-0 flex-1 truncate">
+                                            {query
+                                                ? entityOption(e).render
+                                                : entityLabel(e)}
+                                        </span>
+                                        {canOpen ? (
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                className="size-6"
+                                                aria-label={t(
+                                                    'form.entity.hierarchy_open',
+                                                    'Show the values under {{value}}',
+                                                    {value: entityLabel(e)}
+                                                )}
+                                                onClick={ev => {
+                                                    ev.stopPropagation();
+                                                    openLevel(e);
+                                                }}
+                                            >
+                                                <ChevronRightIcon />
+                                            </Button>
+                                        ) : null}
+                                    </CommandItem>
+                                );
+                            })}
+                        </CommandGroup>
+                        <div ref={sentinelRef} className="h-px" />
+                        {isFetchingNextPage ? (
+                            <div className="flex justify-center py-2">
+                                <Spinner />
+                            </div>
+                        ) : null}
+                    </CommandList>
+                </Command>
+            </PopoverContent>
+        </Popover>
+    );
+}

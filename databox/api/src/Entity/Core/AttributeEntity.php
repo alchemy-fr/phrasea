@@ -153,6 +153,11 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
                 'order[status]' => new QueryParameter(filter: new OrmSortFilter(), property: 'status', castToArray: false),
                 'order[note]' => new QueryParameter(filter: new OrmSortFilter(), property: 'note', castToArray: false),
                 'order[position]' => new QueryParameter(filter: new OrmSortFilter(), property: 'position', castToArray: false),
+                'order[hierarchy]' => new QueryParameter(
+                    schema: ['type' => 'string', 'enum' => ['asc']],
+                    description: 'On a "query" search only: the matches in the order of the hierarchy (each entity before its children, the siblings in their order), up to the first 10000',
+                    castToArray: false,
+                ),
                 'parent' => new QueryParameter(
                     schema: ['type' => 'string'],
                     description: 'Direct children of this entity (ID), ordered by position',

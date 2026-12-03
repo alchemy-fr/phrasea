@@ -89,6 +89,59 @@ class AttributeEntityRepository extends ServiceEntityRepository
     }
 
     /**
+     * The given entities in the order of their hierarchy: each one before its children, the siblings by position
+     * (then value, as the tree shows those never moved).
+     *
+     * @param string[] $ids
+     *
+     * @return string[]
+     */
+    public function sortInHierarchyOrder(array $ids): array
+    {
+        if (empty($ids)) {
+            return [];
+        }
+
+        // The rank of each entity among its siblings, for the given entities and each of their ancestors
+        $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'WITH RECURSIVE ranked AS (
+                SELECT id, parent_id, ROW_NUMBER() OVER (PARTITION BY list_id, parent_id ORDER BY position, value, id) AS sibling_rank
+                FROM attribute_entity
+                WHERE list_id IN (SELECT list_id FROM attribute_entity WHERE id IN (:ids))
+            ), up(start_id, ancestor_id, sibling_rank, level) AS (
+                SELECT id, parent_id, sibling_rank, 0 FROM ranked WHERE id IN (:ids)
+                UNION ALL
+                SELECT up.start_id, r.parent_id, r.sibling_rank, up.level + 1 FROM ranked r INNER JOIN up ON r.id = up.ancestor_id
+                WHERE up.level < 100
+            )
+            SELECT start_id, sibling_rank, level, ancestor_id FROM up',
+            ['ids' => $ids],
+            ['ids' => ArrayParameterType::STRING],
+        );
+
+        // The ranks from the root down: a key sorting each entity before its children
+        $ranks = [];
+        $rooted = [];
+        foreach ($rows as $row) {
+            $ranks[$row['start_id']][(int) $row['level']] = (int) $row['sibling_rank'];
+            if (null === $row['ancestor_id']) {
+                $rooted[$row['start_id']] = true;
+            }
+        }
+        $keys = [];
+        foreach ($ranks as $id => $levels) {
+            if (isset($rooted[$id])) {
+                krsort($levels);
+                $keys[$id] = implode('/', array_map(fn (int $rank): string => sprintf('%010d', $rank), $levels));
+            }
+        }
+        asort($keys, SORT_STRING);
+
+        // An entity whose root was not reached comes last
+        return array_values(array_unique(array_merge(array_map(strval(...), array_keys($keys)), $ids)));
+    }
+
+    /**
      * Sets the depth of the entity and shifts the depth of its whole subtree accordingly
      * (null unclassifies the subtree).
      */
