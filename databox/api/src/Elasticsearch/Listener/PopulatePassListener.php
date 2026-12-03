@@ -11,6 +11,7 @@ use App\Elasticsearch\Exception\PopulateMemoryExceededException;
 use App\Elasticsearch\Mapping\IndexSyncState;
 use App\Elasticsearch\PopulateIndexGuard;
 use App\Elasticsearch\PopulateLockManager;
+use App\Elasticsearch\PopulateMode;
 use App\Elasticsearch\PopulatePageTracker;
 use App\Elasticsearch\PopulateWriteJournal;
 use App\Elasticsearch\PopulateWriteReplayer;
@@ -21,6 +22,7 @@ use FOS\ElasticaBundle\Event\PostIndexPopulateEvent;
 use FOS\ElasticaBundle\Event\PostIndexResetEvent;
 use FOS\ElasticaBundle\Event\PostTransformEvent;
 use FOS\ElasticaBundle\Event\PreIndexPopulateEvent;
+use FOS\ElasticaBundle\Index\Resetter;
 use FOS\ElasticaBundle\Persister\Event\OnExceptionEvent;
 use FOS\ElasticaBundle\Persister\Event\PostInsertObjectsEvent;
 use FOS\ElasticaBundle\Persister\Event\PreFetchObjectsEvent;
@@ -50,6 +52,13 @@ use Symfony\Component\Lock\LockInterface;
  * The memory of every page is recorded on the pass (see PopulatePageTracker): the stats
  * of the page being indexed are written before its insertion, so that a process killed
  * by an out-of-memory error leaves its page on the pass.
+ *
+ * With --switch-first (see PopulateMode), the new index is created and the alias switched
+ * to it before it is filled: FOS Elastica then fills it in place, without a second switch
+ * (which would delete it, being the aliased index). The writes are still journaled and
+ * replayed at the end: a page read from the database before a live write and sent after it
+ * would overwrite the document with its former state. A failure leaves the partial index
+ * behind the alias, until the next populate.
  */
 class PopulatePassListener implements EventSubscriberInterface
 {
@@ -75,6 +84,9 @@ class PopulatePassListener implements EventSubscriberInterface
     /** @var array<string, class-string> index name => indexed entity */
     private array $models = [];
 
+    /** @var array<string, true> index name => the alias was switched before the index got filled */
+    private array $switchedFirst = [];
+
     private float $lastHeartbeat = 0;
 
     public function __construct(
@@ -87,6 +99,8 @@ class PopulatePassListener implements EventSubscriberInterface
         private readonly PopulateIndexGuard $indexGuard,
         private readonly PopulateWriteJournal $writeJournal,
         private readonly PopulateWriteReplayer $writeReplayer,
+        private readonly PopulateMode $populateMode,
+        private readonly Resetter $resetter,
         /**
          * Share of the memory limit that the memory left after a page must not exceed.
          */
@@ -97,6 +111,10 @@ class PopulatePassListener implements EventSubscriberInterface
     public function preIndexPopulate(PreIndexPopulateEvent $event): void
     {
         $indexName = $event->getIndex();
+
+        if ($this->populateMode->isSwitchFirst() && !$event->isReset()) {
+            throw new \InvalidArgumentException(\sprintf('Populate of index "%s" refused: --switch-first switches the alias to a new index, which --no-reset does not create', $indexName));
+        }
 
         // PopulateLockManager inspects / force-releases these locks
         $lock = $this->lockFactory->createLock($this->lockManager->getLockName($indexName), self::LOCK_TTL);
@@ -158,11 +176,45 @@ class PopulatePassListener implements EventSubscriberInterface
             $this->pendingPasses[$indexName] = $populatePass->getId();
             $this->owners[$indexName]['passId'] = $populatePass->getId();
             $this->heartbeat($indexName);
+
+            if ($this->populateMode->isSwitchFirst()) {
+                try {
+                    $this->switchFirst($event);
+                } catch (\Throwable $e) {
+                    $this->fail($indexName, $populatePass, $e);
+
+                    throw $e;
+                }
+            }
         } catch (\Throwable $e) {
             $this->release($indexName);
 
             throw $e;
         }
+    }
+
+    /**
+     * Creates the new index and switches the alias to it right away: FOS Elastica fills it
+     * in place, through the Index service renamed to it.
+     */
+    private function switchFirst(PreIndexPopulateEvent $event): void
+    {
+        $indexName = $event->getIndex();
+
+        // records the created index in the owner (see postIndexReset)
+        $this->resetter->resetIndex($indexName, populating: true);
+
+        // null when the index has no alias: it was just recreated in place, there is nothing to switch
+        $builtIndex = $this->owners[$indexName]['index'] ?? null;
+        if (null !== $builtIndex) {
+            $this->heartbeat($indexName);
+            $this->indexGuard->assertReadyToSwitch($indexName, $builtIndex);
+            $this->resetter->switchIndexAlias($indexName, (bool) $event->getOption('delete'));
+        }
+
+        // without reset, FOS Elastica does not switch the alias again (which would delete the index it points to)
+        $event->setReset(false);
+        $this->switchedFirst[$indexName] = true;
     }
 
     /**
@@ -202,7 +254,7 @@ class PopulatePassListener implements EventSubscriberInterface
 
         $populatePass->setProgress($populatePass->getDocumentCount());
         $populatePass->setEndedAt(new \DateTimeImmutable());
-        $populatePass->setStats($this->pageTracker->getStats());
+        $populatePass->setStats($this->getPassStats($indexName));
         $this->em->persist($populatePass);
 
         $this->indexSyncState->snapshotStateMapping($indexName);
@@ -211,7 +263,7 @@ class PopulatePassListener implements EventSubscriberInterface
 
         $this->pageTracker->finish($indexName);
 
-        if (!$event->isReset() || null === $builtIndex) {
+        if (null === $builtIndex || (!$event->isReset() && !isset($this->switchedFirst[$indexName]))) {
             // populated in place: the live writes reached it
             $this->writeJournal->reset($indexName);
             $this->release($indexName);
@@ -219,8 +271,9 @@ class PopulatePassListener implements EventSubscriberInterface
     }
 
     /**
-     * Runs once FOS Elastica has switched the alias to the new index: the writes made to the
-     * old one during the populate are replayed on the new one.
+     * Runs once FOS Elastica has switched the alias to the new index (or after the populate
+     * of an index the alias was switched to first): the writes made during the populate are
+     * replayed on the new index.
      */
     public function afterAliasSwitched(PostIndexPopulateEvent $event): void
     {
@@ -299,12 +352,13 @@ class PopulatePassListener implements EventSubscriberInterface
             }
         }
 
-        $stats = $this->pageTracker->pageStarted(
+        $this->pageTracker->pageStarted(
             $indexName,
             $event->getPager()->getCurrentPage(),
             (int) ($options['max_per_page'] ?? $event->getPager()->getMaxPerPage()),
             $ids,
         );
+        $stats = $this->getPassStats($indexName);
 
         // No row updated: the pass has been deleted, which the progress update of the page cancels
         $this->em->createQuery(sprintf('UPDATE %s p SET p.stats = :s WHERE p.id = :id', PopulatePass::class))
@@ -444,12 +498,26 @@ class PopulatePassListener implements EventSubscriberInterface
     {
         $populatePass->setError(substr($error->getMessage(), 0, 255));
         $populatePass->setEndedAt(new \DateTimeImmutable());
-        $populatePass->setStats($this->pageTracker->getStats());
+        $populatePass->setStats($this->getPassStats($indexName));
         $this->em->persist($populatePass);
         $this->em->flush();
 
+        // the index the alias was switched to stays: only an unaliased one is removed
         $this->removeBuiltIndex($indexName);
         $this->release($indexName);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function getPassStats(string $indexName): array
+    {
+        $stats = $this->pageTracker->getStats();
+        if (isset($this->switchedFirst[$indexName])) {
+            $stats['switchedFirst'] = true;
+        }
+
+        return $stats;
     }
 
     /**
@@ -512,7 +580,7 @@ class PopulatePassListener implements EventSubscriberInterface
 
     private function release(string $indexName): void
     {
-        unset($this->pendingPasses[$indexName], $this->models[$indexName]);
+        unset($this->pendingPasses[$indexName], $this->models[$indexName], $this->switchedFirst[$indexName]);
         if (isset($this->locks[$indexName])) {
             $this->locks[$indexName]->release();
             unset($this->locks[$indexName]);
