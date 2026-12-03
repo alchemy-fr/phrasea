@@ -184,11 +184,17 @@ export function HierarchyEntitySelect({
                     variant="outline"
                     role="combobox"
                     disabled={disabled || !listId}
-                    className="h-auto min-h-9 w-full justify-between font-normal"
+                    // Never wider than its field: the value is cut, whole in the tooltip
+                    className="h-auto min-h-9 w-full max-w-full min-w-0 justify-between overflow-hidden font-normal"
+                    title={
+                        selectedEntity
+                            ? entityOption(selectedEntity).label
+                            : undefined
+                    }
                 >
-                    <span className="flex min-w-0 flex-1 text-left">
+                    <span className="flex min-w-0 flex-1 overflow-hidden text-left">
                         {selectedEntity ? (
-                            <span className="truncate">
+                            <span className="flex min-w-0 flex-1 overflow-hidden">
                                 {entityOption(selectedEntity).render}
                             </span>
                         ) : value ? (
