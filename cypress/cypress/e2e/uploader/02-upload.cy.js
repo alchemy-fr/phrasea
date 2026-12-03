@@ -70,9 +70,10 @@ describe('Uploader upload without form', () => {
     });
 
     it('refuses a file of a type not accepted', () => {
-        selectFiles({contents: Cypress.Buffer.from('Not an image'), fileName: 'e2e-notes.txt', mimeType: 'text/plain'});
+        // Outside every family of the default ALLOWED_FILE_TYPES (image, application, text, video, audio)
+        selectFiles({contents: Cypress.Buffer.from('Not an image'), fileName: 'e2e-font.woff2', mimeType: 'font/woff2'});
 
-        expectToastText('e2e-notes.txt is not an accepted file type.');
+        expectToastText('e2e-font.woff2 is not an accepted file type.');
         cy.getBySel('upload-constraints').should('contain', 'Accepted types');
         cy.getBySel('accepted-types-info').should('not.exist');
         cy.getBySel('file-list').should('not.exist');
