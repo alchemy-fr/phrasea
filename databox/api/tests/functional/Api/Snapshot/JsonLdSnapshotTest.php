@@ -132,12 +132,14 @@ final class JsonLdSnapshotTest extends AbstractSearchTestCase
         $em->persist($file);
         $em->flush();
 
-        $asset = $this->createPinnedAsset('asset', 'Photo', $workspace, $em->find(Collection::class, self::IDS['child']));
+        // Distinct creation dates: the asset list is sorted by createdAt, whose ties have no stable order
+        $now = floor(microtime(true));
+        $asset = $this->createPinnedAsset('asset', 'Photo', $workspace, $em->find(Collection::class, self::IDS['child']), $now);
         $asset->setSource($file);
         $this->addAttribute($asset, $title, 'Hello');
         $this->addAttribute($asset, $keywords, 'first', 0);
         $this->addAttribute($asset, $keywords, 'second', 1);
-        $other = $this->createPinnedAsset('other', 'Other', $workspace, $root);
+        $other = $this->createPinnedAsset('other', 'Other', $workspace, $root, $now - 1);
         $em->flush();
 
         $basket = new Basket(self::IDS['basket']);
@@ -172,11 +174,11 @@ final class JsonLdSnapshotTest extends AbstractSearchTestCase
         return $definition;
     }
 
-    private function createPinnedAsset(string $key, string $name, Workspace $workspace, Collection $collection): Asset
+    private function createPinnedAsset(string $key, string $name, Workspace $workspace, Collection $collection, float $createdAt): Asset
     {
         $em = self::getEntityManager();
 
-        $asset = new Asset();
+        $asset = new Asset($createdAt);
         self::forceEntityId($asset, self::IDS[$key]);
         $asset->name = $name;
         $asset->setWorkspace($workspace);
