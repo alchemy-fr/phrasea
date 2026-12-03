@@ -6,7 +6,6 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useInfiniteQuery} from '@tanstack/react-query';
 import {
-    BellIcon,
     ChevronRightIcon,
     FileInputIcon,
     FolderIcon,
@@ -15,8 +14,6 @@ import {
     ImagePlusIcon,
     LayersIcon,
     MoreVerticalIcon,
-    PencilIcon,
-    RotateCcwIcon,
     ShieldAlertIcon,
     Trash2Icon,
     BookOpenIcon,
@@ -25,7 +22,7 @@ import {
     PinIcon,
     UsersIcon,
 } from 'lucide-react';
-import type {Workspace} from '@/types/api';
+import type {Collection, Workspace} from '@/types/api';
 import {
     useCollectionStore,
     pagerKey,
@@ -41,6 +38,7 @@ import {BuiltInAttribute, quoteAQL} from '@/features/search/searchState';
 import {quarantineCondition} from '@/features/assets/quarantine/analysis';
 import {Button} from '@alchemy/ui/ui/button';
 import {Input} from '@alchemy/ui/ui/input';
+import {Toggle} from '@alchemy/ui/ui/controls';
 import {
     ContextMenu,
     ContextMenuContent,
@@ -62,16 +60,14 @@ import {useAuth} from '@/lib/auth/AuthProvider';
 import {UploadDialog} from '@/features/upload/UploadDialog';
 import {ImportAssetsDialog} from '@/features/import/ImportAssetsDialog';
 import {CreateCollectionDialog} from '../CreateCollectionDialog';
-import {
-    DeleteCollectionDialog,
-    RestoreCollectionDialog,
-} from '../CollectionDialogs';
 import {getCollections} from '@/lib/api/collections';
 import {useDebouncedValue} from '@alchemy/ui/hooks/useDebouncedValue';
 import {Highlight} from '@/components/ui/highlight';
 import {WorkspaceChip} from '@/components/chips';
 import {PanelSection} from '@/components/layout/PanelSection';
 import {usePinAsSavedSearch} from '@/features/saved-searches/usePinAsSavedSearch';
+import {CollectionMenuItems, collectionSearchQueryKey} from './CollectionMenu';
+import {collectionSearchQuery} from './collectionSearchQuery';
 
 export function CollectionsPanel() {
     const {t} = useTranslation();
@@ -84,20 +80,22 @@ export function CollectionsPanel() {
     const workspacesNext = useCollectionStore(s => s.workspacesNext);
     const loadWorkspaces = useCollectionStore(s => s.loadWorkspaces);
     const loadMoreWorkspaces = useCollectionStore(s => s.loadMoreWorkspaces);
-    const [query, setQuery] = useState('');
-    const debounced = useDebouncedValue(query, 250);
+    const [text, setText] = useState('');
+    const [showDeleted, setShowDeleted] = useState(false);
+    const debounced = useDebouncedValue(text, 250);
+    const query = collectionSearchQuery(debounced, showDeleted);
 
     useEffect(() => {
         void loadWorkspaces();
     }, [loadWorkspaces]);
 
     const results = useInfiniteQuery({
-        queryKey: ['collections', 'search', debounced],
+        queryKey: [...collectionSearchQueryKey, query],
         queryFn: ({pageParam}) =>
-            getCollections({query: debounced, limit: 50, url: pageParam}),
+            getCollections({query, limit: 50, url: pageParam}),
         initialPageParam: undefined as string | undefined,
         getNextPageParam: last => last.next,
-        enabled: debounced.trim().length > 0,
+        enabled: query.length > 0,
     });
     const found = results.data?.pages.flatMap(p => p.items);
 
@@ -114,15 +112,32 @@ export function CollectionsPanel() {
             title={t('collections.panel.title', 'Workspaces & collections')}
             icon={<LayersIcon />}
         >
-            <div className="px-2 pb-2">
+            <div className="flex items-center gap-1 px-2 pb-2">
                 <Input
-                    value={query}
-                    onChange={e => setQuery(e.target.value)}
+                    value={text}
+                    onChange={e => setText(e.target.value)}
                     placeholder={t('collections.search', 'Search collections…')}
                     className="h-8"
                 />
+                <Toggle
+                    size="sm"
+                    pressed={showDeleted}
+                    onPressedChange={setShowDeleted}
+                    className="shrink-0 text-muted-foreground data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
+                    title={t(
+                        'collections.show_deleted',
+                        'Show deleted collections'
+                    )}
+                    aria-label={t(
+                        'collections.show_deleted',
+                        'Show deleted collections'
+                    )}
+                    data-testid="collection-search-show-deleted"
+                >
+                    <Trash2Icon />
+                </Toggle>
             </div>
-            {debounced ? (
+            {query ? (
                 <ul className="pb-2">
                     {results.isLoading ? (
                         <li className="px-3 py-2">
@@ -135,40 +150,7 @@ export function CollectionsPanel() {
                         </li>
                     ) : null}
                     {found?.map(c => (
-                        <li key={c.id}>
-                            <button
-                                type="button"
-                                data-testid="collection-search-result"
-                                className={cn(
-                                    'flex w-full flex-col gap-0.5 px-3 py-1.5 text-left text-sm hover:bg-accent',
-                                    search?.collections.includes(c.id) &&
-                                        'bg-primary/10'
-                                )}
-                                onClick={() =>
-                                    search?.selectCollection(c.id, c)
-                                }
-                            >
-                                <span className="flex items-center gap-1.5 truncate">
-                                    <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
-                                    <Highlight
-                                        text={
-                                            c.nameHighlight ||
-                                            c.displayName ||
-                                            c.name
-                                        }
-                                    />
-                                </span>
-                                <span className="flex items-center gap-1 pl-5 text-[11px] text-muted-foreground">
-                                    <WorkspaceChip workspace={c.workspace} />
-                                    {c.absoluteDisplayName &&
-                                    c.absoluteDisplayName !== c.displayName ? (
-                                        <span className="truncate">
-                                            {c.absoluteDisplayName}
-                                        </span>
-                                    ) : null}
-                                </span>
-                            </button>
-                        </li>
+                        <CollectionSearchResult key={c.id} collection={c} />
                     ))}
                     {results.hasNextPage ? (
                         <li className="px-2">
@@ -284,6 +266,92 @@ export function CollectionsPanel() {
                 </div>
             )}
         </PanelSection>
+    );
+}
+
+function CollectionSearchResult({collection: c}: {collection: Collection}) {
+    const search = useOptionalSearch();
+
+    const menu = (
+        Item: typeof DropdownMenuItem,
+        Sep: typeof DropdownMenuSeparator
+    ) => (
+        <CollectionMenuItems
+            collection={c}
+            workspaceId={c.workspace.id}
+            Item={Item}
+            Sep={Sep}
+        />
+    );
+
+    return (
+        <li>
+            <ContextMenu>
+                <ContextMenuTrigger asChild>
+                    <div
+                        className={cn(
+                            'group/res flex items-center pr-1 hover:bg-accent',
+                            search?.collections.includes(c.id) &&
+                                'bg-primary/10',
+                            // A menu open (context or ⋮): the item it acts on
+                            'data-[state=open]:bg-accent has-[>[data-state=open]]:bg-accent'
+                        )}
+                    >
+                        <button
+                            type="button"
+                            data-testid="collection-search-result"
+                            data-collection-id={c.id}
+                            className="flex min-w-0 flex-1 flex-col gap-0.5 py-1.5 pr-1 pl-3 text-left text-sm"
+                            onClick={() => search?.selectCollection(c.id, c)}
+                        >
+                            <span className="flex items-center gap-1.5 truncate">
+                                <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
+                                <span
+                                    className={cn(
+                                        'truncate',
+                                        c.deleted && 'line-through opacity-60'
+                                    )}
+                                >
+                                    <Highlight
+                                        text={
+                                            c.nameHighlight ||
+                                            c.displayName ||
+                                            c.name
+                                        }
+                                    />
+                                </span>
+                            </span>
+                            <span className="flex items-center gap-1 pl-5 text-[11px] text-muted-foreground">
+                                <WorkspaceChip workspace={c.workspace} />
+                                {c.absoluteDisplayName &&
+                                c.absoluteDisplayName !== c.displayName ? (
+                                    <span className="truncate">
+                                        {c.absoluteDisplayName}
+                                    </span>
+                                ) : null}
+                            </span>
+                        </button>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    className="opacity-0 group-hover/res:opacity-100 data-[state=open]:opacity-100"
+                                >
+                                    <MoreVerticalIcon />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                {menu(DropdownMenuItem, DropdownMenuSeparator)}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                </ContextMenuTrigger>
+                <ContextMenuContent>
+                    {menu(ContextMenuItem as any, ContextMenuSeparator as any)}
+                </ContextMenuContent>
+            </ContextMenu>
+        </li>
     );
 }
 
@@ -530,11 +598,7 @@ function CollectionItem({
     onlyChild: boolean;
 }) {
     const {t} = useTranslation();
-    const router = useRouter();
     const search = useOptionalSearch();
-    const {openModal} = useModals();
-    const {isAuthenticated} = useAuth();
-    const pin = usePinAsSavedSearch();
     const {pagers, collections, loadChildren, loadMore} = useCollectionStore();
     const key = pagerKey(collection.workspaceId, collection.id);
     const pager = pagers[key];
@@ -557,119 +621,12 @@ function CollectionItem({
         Item: typeof DropdownMenuItem,
         Sep: typeof DropdownMenuSeparator
     ) => (
-        <>
-            {isAuthenticated ? (
-                <>
-                    <Item
-                        data-testid="pin-collection"
-                        onSelect={() =>
-                            pin(
-                                collection.displayName ?? collection.name,
-                                collectionFilter(collection)
-                            )
-                        }
-                    >
-                        <PinIcon /> {t('collections.menu.pin', 'Pin')}
-                    </Item>
-                    <Sep />
-                </>
-            ) : null}
-            <Item
-                onSelect={() =>
-                    router.push(
-                        routes.collectionManage(collection.id, 'notifications')
-                    )
-                }
-            >
-                <BellIcon />{' '}
-                {t('collections.menu.notifications', 'Notifications')}
-            </Item>
-            {collection.capabilities.createAsset ? (
-                <Item
-                    onSelect={() =>
-                        openModal(
-                            UploadDialog,
-                            {
-                                workspaceId: collection.workspaceId,
-                                collectionId: collection.id,
-                            },
-                            {key: 'upload', keepOnNavigate: true}
-                        )
-                    }
-                >
-                    <ImagePlusIcon />{' '}
-                    {t('collections.menu.add_asset', 'Add asset')}
-                </Item>
-            ) : null}
-            {collection.capabilities.createAsset ? (
-                <Item
-                    data-testid="import-assets-collection"
-                    onSelect={() =>
-                        openModal(
-                            ImportAssetsDialog,
-                            {
-                                workspaceId: collection.workspaceId,
-                                collectionId: collection.id,
-                            },
-                            {key: 'import-assets'}
-                        )
-                    }
-                >
-                    <FileInputIcon />{' '}
-                    {t('collections.menu.import_assets', 'Import assets…')}
-                </Item>
-            ) : null}
-            {collection.capabilities.createCollection ? (
-                <Item
-                    onSelect={() =>
-                        openModal(CreateCollectionDialog, {
-                            workspaceId: collection.workspaceId,
-                            parent: collection,
-                        })
-                    }
-                >
-                    <FolderPlusIcon />{' '}
-                    {t(
-                        'collections.menu.add_sub_collection',
-                        'Create sub-collection'
-                    )}
-                </Item>
-            ) : null}
-            {collection.capabilities.edit ? (
-                <Item
-                    onSelect={() =>
-                        router.push(
-                            routes.collectionManage(collection.id, 'edit')
-                        )
-                    }
-                >
-                    <PencilIcon /> {t('common.edit', 'Edit')}
-                </Item>
-            ) : null}
-            {collection.capabilities.delete ? (
-                <>
-                    <Sep />
-                    {collection.deleted ? (
-                        <Item
-                            onSelect={() =>
-                                openModal(RestoreCollectionDialog, {collection})
-                            }
-                        >
-                            <RotateCcwIcon /> {t('common.restore', 'Restore')}
-                        </Item>
-                    ) : (
-                        <Item
-                            variant="destructive"
-                            onSelect={() =>
-                                openModal(DeleteCollectionDialog, {collection})
-                            }
-                        >
-                            <Trash2Icon /> {t('common.delete', 'Delete')}
-                        </Item>
-                    )}
-                </>
-            ) : null}
-        </>
+        <CollectionMenuItems
+            collection={collection}
+            workspaceId={collection.workspaceId}
+            Item={Item}
+            Sep={Sep}
+        />
     );
 
     const Icon = collection.storyAsset
@@ -819,24 +776,4 @@ function CollectionItem({
             ) : null}
         </div>
     );
-}
-
-export function collectionCondition(id: string): string {
-    return `${BuiltInAttribute.Collection} = ${quoteAQL(id)}`;
-}
-
-/**
- * The condition filtering on a collection, as `selectCollection` builds it: a
- * story collection is searched through its story asset.
- */
-function collectionFilter(collection: CollectionNode) {
-    return collection.storyAsset
-        ? {
-              id: BuiltInAttribute.Story,
-              query: `${BuiltInAttribute.Story} IS ${quoteAQL(collection.storyAsset.id)}`,
-          }
-        : {
-              id: BuiltInAttribute.Collection,
-              query: collectionCondition(collection.id),
-          };
 }

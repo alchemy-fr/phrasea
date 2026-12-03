@@ -86,8 +86,14 @@ export function moveCollection(
     );
 }
 
-export function deleteCollections(ids: string[]): Promise<void> {
-    return api.post(`/${EntityName.Collection}/delete-multiple`, {ids});
+export function deleteCollections(
+    ids: string[],
+    {hardDelete = false}: {hardDelete?: boolean} = {}
+): Promise<void> {
+    return api.post(`/${EntityName.Collection}/delete-multiple`, {
+        ids,
+        hardDelete,
+    });
 }
 
 export function restoreCollections(ids: string[]): Promise<void> {

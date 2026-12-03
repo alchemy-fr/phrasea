@@ -72,3 +72,47 @@ export function RestoreCollectionDialog({
         />
     );
 }
+
+export function PermanentlyDeleteCollectionDialog({
+    collection,
+    onDeleted,
+    ...modal
+}: ModalProps & {collection: Collection; onDeleted?: () => void}) {
+    const {t} = useTranslation();
+    const remove = useCollectionStore(s => s.removeCollection);
+
+    return (
+        <ConfirmDialog
+            {...modal}
+            destructive
+            title={t(
+                'collections.delete_permanently.title',
+                'Permanently delete collection "{{name}}"?',
+                {name: collection.displayName ?? collection.name}
+            )}
+            description={t(
+                'collections.delete_permanently.description',
+                'The collection, its sub-collections and the assets it holds will be permanently deleted. This cannot be undone.'
+            )}
+            textToType={collection.displayName ?? collection.name}
+            confirmLabel={t(
+                'asset.actions.delete_permanently',
+                'Delete permanently'
+            )}
+            onConfirm={async () => {
+                await deleteCollections([collection.id], {hardDelete: true});
+                track(EventCategory.Collection, CollectionEvent.Delete, {
+                    name: 'permanent',
+                });
+                remove(collection.id);
+                toast.success(
+                    t(
+                        'collections.deleted_permanently',
+                        'Collection permanently deleted'
+                    )
+                );
+                onDeleted?.();
+            }}
+        />
+    );
+}
