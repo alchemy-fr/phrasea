@@ -107,7 +107,7 @@ function useTaskTypes(): TaskType[] {
             label: t('tasks.index_assets', 'Index assets'),
             description: t(
                 'tasks.index_assets_desc',
-                'Re-index the assets in Elasticsearch.'
+                'Re-index the assets in Elasticsearch and remove from the index the documents of assets that no longer exist.'
             ),
             fields: [
                 {
