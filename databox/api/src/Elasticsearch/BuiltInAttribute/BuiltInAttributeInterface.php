@@ -49,5 +49,14 @@ interface BuiltInAttributeInterface
      */
     public function normalizeValueForSearch(mixed $value, array $options = []): mixed;
 
+    /**
+     * Normalizes the values of a list in a condition at once, with the same rules as
+     * normalizeValueForSearch() applied to each value.
+     *
+     * @param array $values  the values, keys preserved in their order
+     * @param array $options the search options (see AQLToESQuery::OPT_TRUSTED_CONDITIONS)
+     */
+    public function normalizeValuesForSearch(array $values, array $options = []): array;
+
     public function isEnabled(): bool;
 }

@@ -596,7 +596,7 @@ class AssetSearch extends AbstractSearch
     private function resolveCollectionPaths(array|string $collectionIds): array
     {
         $collections = array_filter(
-            DoctrineUtil::getFromIds($this->collectionRepository, self::toIdList($collectionIds)),
+            $this->collectionRepository->findByIdsWithAncestors(self::toIdList($collectionIds)),
             fn (Collection $collection): bool => $this->isGranted(AbstractVoter::READ, $collection),
         );
         $paths = array_values(array_map(fn (Collection $collection): string => $collection->getAbsolutePath(), $collections));
