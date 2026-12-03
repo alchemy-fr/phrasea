@@ -46,6 +46,7 @@ use App\Elasticsearch\SimilarAssetSearch;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Repository\Core\AssetRepository;
+use App\Repository\Core\CollectionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -463,7 +464,9 @@ class AQLDocumentEvaluatorTest extends TestCase
         $typeRegistry = $this->createTypeRegistry();
 
         $em = $this->createStub(EntityManagerInterface::class);
-        $em->method('find')->willReturnCallback(fn (string $class, mixed $id): ?Collection => $this->createCollectionStub($class, $id));
+        $collectionRepository = $this->createStub(CollectionRepository::class);
+        $collectionRepository->method('findByIdsWithAncestors')->willReturnCallback($this->findCollectionStubs(...));
+        $em->method('getRepository')->willReturn($collectionRepository);
         $translator = $this->createStub(TranslatorInterface::class);
         $security = $this->createStub(Security::class);
 
@@ -524,16 +527,23 @@ class AQLDocumentEvaluatorTest extends TestCase
         return $attribute;
     }
 
-    private function createCollectionStub(string $class, mixed $id): ?Collection
+    /**
+     * @return array<string, Collection>
+     */
+    private function findCollectionStubs(array $ids): array
     {
-        if (Collection::class !== $class || !isset(self::COLLECTION_PATHS[$id])) {
-            return null;
+        $collections = [];
+        foreach ($ids as $id) {
+            if (!isset(self::COLLECTION_PATHS[$id])) {
+                continue;
+            }
+
+            $collection = $this->createStub(Collection::class);
+            $collection->method('getId')->willReturn($id);
+            $collection->method('getAbsolutePath')->willReturn(self::COLLECTION_PATHS[$id]);
+            $collections[$id] = $collection;
         }
 
-        $collection = $this->createStub(Collection::class);
-        $collection->method('getId')->willReturn($id);
-        $collection->method('getAbsolutePath')->willReturn(self::COLLECTION_PATHS[$id]);
-
-        return $collection;
+        return $collections;
     }
 }
