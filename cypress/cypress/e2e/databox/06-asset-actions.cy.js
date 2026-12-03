@@ -2,7 +2,7 @@
  * Feature 6 — Asset management (side panel of the asset view) and actions:
  * copy, move, delete, restore, export, rename.
  */
-import {deleteWorkspace, getAsset, seedWorkspace, waitForAsset, waitForIndexed} from './lib/api';
+import {deleteWorkspace, getAsset, searchAssets, seedWorkspace, waitForAsset, waitForIndexed} from './lib/api';
 import {assetItem, assetPanelTab, assetView, expandTreePickerWorkspace, expectToastText, login, openAssetContextMenu, openAssetEditor, pickTreeNode, visitAssetView, visitWorkspace, waitForResults} from './lib/app';
 import {databoxUrl} from '../lib/urls';
 
@@ -126,6 +126,11 @@ describe('Asset actions', () => {
         });
         expectToastText('moved to trash');
         cy.waitUntil(() => getAsset(ctx.assets[3].id).then(a => !!a.deletedAt || a.deleted === true), {message: 'asset in trash'});
+        // The trash lists the search index, updated after the database
+        cy.waitUntil(
+            () => searchAssets({'workspaces[]': ctx.workspace.id}).then(body => !(body.member ?? []).some(a => a.id === ctx.assets[3].id)),
+            {timeout: 90000, message: 'asset deletion indexed'}
+        );
 
         // Trash view (left panel > Navigation > Trash)
         cy.getBySel('left-panel').find('[role=tab][aria-label="Navigation"]').click();
