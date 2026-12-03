@@ -118,3 +118,4 @@ user:
             integration: 'Integration'
             integration_type: 'Integrationstyp'
             attribute_definition: 'Attribut'
+            basket: 'Korb'

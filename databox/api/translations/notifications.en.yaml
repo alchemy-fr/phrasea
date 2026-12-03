@@ -134,3 +134,4 @@ user:
             integration: 'Integration'
             integration_type: 'Integration type'
             attribute_definition: 'Attribute'
+            basket: 'Basket'

@@ -134,3 +134,4 @@ user:
             integration: 'Intégration'
             integration_type: 'Type d''intégration'
             attribute_definition: 'Attribut'
+            basket: 'Panier'
