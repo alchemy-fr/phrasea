@@ -50,10 +50,12 @@ operators (and their aliases `=`, `!=`, `IN`, `NOT IN`, `IS MISSING`, `EXISTS`, 
 @directCollection IS ANY OF ("<id1>", "<id2>") AND @createdAt >= "2026-01-01"
 ```
 
-The `directCollections[]` query parameter is strictly equivalent to
-`conditions[]=@directCollection IS ANY OF (…)` and, like `parents[]`, answers `404` when
-none of the requested collections exists. An unusable value passed to
-`@directCollection` (not a UUID, or an unknown collection) answers `400`.
+The `directCollections[]` query parameter is equivalent to
+`conditions[]=@directCollection IS ANY OF (…)`, except that, like `parents[]`, it answers
+`404` when none of the requested collections exists or is readable. In a condition
+(`@collection` or `@directCollection`), a collection that does not exist or that the
+caller cannot read matches no asset (`IS` returns nothing, `IS NOT` every asset), and a
+value that is not a UUID answers `400`.
 
 ## Notes
 

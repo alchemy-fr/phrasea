@@ -28,6 +28,11 @@ abstract class AbstractCollectionBuiltInAttribute extends AbstractBuiltInAttribu
 {
     use UserLocaleTrait;
 
+    /**
+     * Indexed paths are made of collection UUIDs: this one matches no asset.
+     */
+    private const string NO_COLLECTION_PATH = '/none';
+
     public function __construct(
         protected readonly EntityManagerInterface $em,
         protected readonly Security $security,
@@ -149,13 +154,20 @@ abstract class AbstractCollectionBuiltInAttribute extends AbstractBuiltInAttribu
         }
 
         $collection = $this->em->find(Collection::class, $value);
-        // A collection the user cannot read is answered like an unknown one: it would otherwise reveal
-        // which of the readable assets belong to it. Attribute filter rules are written by an
-        // administrator and apply whatever the collections their users can read.
-        if (!$collection
-            || (true !== ($options[AQLToESQuery::OPT_TRUSTED_CONDITIONS] ?? false) && !$this->security->isGranted(AbstractVoter::READ, $collection))
-        ) {
-            throw new NotFoundHttpException('Collection not found');
+        // Attribute filter rules are written by an administrator and apply whatever the collections their
+        // users can read; one naming an unknown collection cannot be applied and hides the workspace.
+        if (true === ($options[AQLToESQuery::OPT_TRUSTED_CONDITIONS] ?? false)) {
+            if (!$collection) {
+                throw new NotFoundHttpException('Collection not found');
+            }
+
+            return $collection->getAbsolutePath();
+        }
+
+        // In a search, an unknown collection matches no asset, and so does one the user cannot read:
+        // it would otherwise reveal which of the readable assets belong to it.
+        if (!$collection || !$this->security->isGranted(AbstractVoter::READ, $collection)) {
+            return self::NO_COLLECTION_PATH;
         }
 
         return $collection->getAbsolutePath();

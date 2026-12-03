@@ -124,29 +124,23 @@ class AQLToESQueryTest extends TestCase
     }
 
     /**
-     * A collection the user cannot read is answered exactly like an unknown one.
+     * A collection the user cannot read matches no asset, exactly like an unknown one.
      */
     #[DataProvider('getUnreadableCollectionCases')]
-    public function testUnreadableCollectionIsAnsweredLikeAnUnknownOne(string $attribute): void
+    public function testUnreadableCollectionMatchesNoAssetLikeAnUnknownOne(string $attribute, string $field): void
     {
-        $messages = [];
         foreach ([self::COLL_SECRET, '2b2c8b1e-0000-4000-8000-0000000000ff'] as $id) {
-            try {
-                $this->convert(sprintf('%s = "%s"', $attribute, $id));
-                $this->fail('The condition must be refused');
-            } catch (BadRequestHttpException $e) {
-                $messages[] = $e->getMessage();
-            }
+            $this->assertSame(
+                ['term' => [$field => '/none']],
+                $this->convert(sprintf('%s = "%s"', $attribute, $id)),
+            );
         }
-
-        $this->assertStringEndsWith(': Collection not found', $messages[0]);
-        $this->assertSame($messages[0], $messages[1]);
     }
 
     public static function getUnreadableCollectionCases(): iterable
     {
-        yield 'recursive' => ['@collection'];
-        yield 'direct' => ['@directCollection'];
+        yield 'recursive' => ['@collection', 'collectionPaths'];
+        yield 'direct' => ['@directCollection', 'collectionPaths.raw'];
     }
 
     /**
@@ -158,6 +152,17 @@ class AQLToESQueryTest extends TestCase
             ['term' => ['collectionPaths' => '/'.self::COLL_SECRET]],
             $this->convert(sprintf('@collection = "%s"', self::COLL_SECRET), options: [AQLToESQuery::OPT_TRUSTED_CONDITIONS => true]),
         );
+    }
+
+    /**
+     * An attribute filter rule naming an unknown collection cannot be applied (fail-closed).
+     */
+    public function testUnknownCollectionIsRefusedInTrustedConditions(): void
+    {
+        $this->expectException(BadRequestHttpException::class);
+        $this->expectExceptionMessage('Invalid value for built-in field "collectionPaths": Collection not found');
+
+        $this->convert('@collection = "2b2c8b1e-0000-4000-8000-0000000000ff"', options: [AQLToESQuery::OPT_TRUSTED_CONDITIONS => true]);
     }
 
     /**
@@ -498,7 +503,9 @@ class AQLToESQueryTest extends TestCase
                 'exists' => ['field' => 'collectionPaths.raw'],
             ]],
             ['@directCollection = "not-an-uuid"', 'Invalid collection ID'],
-            ['@directCollection = "2b2c8b1e-0000-4000-8000-0000000000ff"', 'Collection not found'],
+            ['@directCollection IN ("'.self::COLL_A.'", "2b2c8b1e-0000-4000-8000-0000000000ff")', [
+                'terms' => ['collectionPaths.raw' => ['/'.self::COLL_A, '/none']],
+            ]],
             ['@directCollection CONTAINS "foo"', 'Operator "CONTAINS" not supported for field type "collection_path"'],
             ['@similar = "fa2a50ea-ec37-45a1-8fbc-227344e25e9d"', [
                 'knn' => [
