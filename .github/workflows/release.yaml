@@ -1,6 +1,6 @@
 # Tier "release": the standard pipeline plus the heavy suites (Doctrine
 # migrations replay, indexer end-to-end), then the Docker Hub publication when
-# the ref is a tag. Also played every weekday night on master (unless master has
+# the ref is a tag. Also played every weekday night on main (unless main has
 # not moved since the last successful run), and on demand.
 # See doc/tech/Development/ci.md for the three tiers.
 name: Release
@@ -9,7 +9,7 @@ on:
   push:
     tags: ['**']
   schedule:
-    # 03:00 UTC, Monday to Friday, on the default branch (master)
+    # 03:00 UTC, Monday to Friday, on the default branch (main)
     - cron: '0 3 * * 1-5'
   workflow_dispatch:
 
@@ -18,9 +18,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The nightly is skipped when master has not moved since the last successful
+  # The nightly is skipped when main has not moved since the last successful
   # release run on it (nightly or workflow_dispatch). A failed run does not
-  # count, so an unchanged master keeps being retried until it goes green.
+  # count, so an unchanged main keeps being retried until it goes green.
   changes:
     name: 'Changes since last release run'
     if: github.event_name == 'schedule'

@@ -6,7 +6,7 @@
 #                          (composer test:quick per API and lib, pnpm test:quick)
 #   bin/test.sh standard   the full PHP suites inside the API images, with
 #                          db/redis/elasticsearch/minio up (default; what CI
-#                          runs on every pull request to master)
+#                          runs on every pull request to main)
 #   bin/test.sh release    standard + Doctrine migrations replay + indexer e2e
 #                          (needs the whole stack up: bin/setup.sh first)
 #

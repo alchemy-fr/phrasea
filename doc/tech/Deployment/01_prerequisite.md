@@ -37,7 +37,7 @@ Enables rapid deployment of Phrasea in development or local environments. The st
   
 The Docker Compose file is included in the Phrasea GitHub repository to facilitate deployment in development environments:
 
-* [**Docker Compose Deployment**](https://github.com/alchemy-fr/phrasea/blob/master/docker-compose.yml)
+* [**Docker Compose Deployment**](https://github.com/alchemy-fr/phrasea/blob/main/docker-compose.yml)
 
 You can also refer to the environment variable description [page](../Configuration/env_var#app_env) for information about available environment variables.
 

@@ -6,8 +6,8 @@ script that runs the same way locally (in Docker) and in GitHub Actions.
 | Tier | When (GitHub Actions) | Content | Stack | Budget |
 |---|---|---|---|---|
 | **quick** | every push on every branch (`quick.yaml`); pull requests from forks | static checks and unit tests | none | < 8 min |
-| **standard** | pull requests and pushes on `master` and `release/**`, `workflow_dispatch` (`ci.yaml`) | image builds, full PHP suites, Cypress smoke, GHCR/ECR push | full | ≈ 20 min |
-| **release** | tags, nightly on `master` (weekdays 03:00 UTC, skipped when `master` has not moved since the last successful release run), `workflow_dispatch` (`release.yaml`) | standard + Doctrine migrations replay (+ indexer end-to-end, disabled for now); Docker Hub publication on tags only | full + `indexer` profile | ≈ 30 min |
+| **standard** | pull requests and pushes on `main`, `master` and `release/**`, `workflow_dispatch` (`ci.yaml`) | image builds, full PHP suites, Cypress smoke, GHCR/ECR push | full | ≈ 20 min |
+| **release** | tags, nightly on `main` (weekdays 03:00 UTC, skipped when `main` has not moved since the last successful release run), `workflow_dispatch` (`release.yaml`) | standard + Doctrine migrations replay (+ indexer end-to-end, disabled for now); Docker Hub publication on tags only | full + `indexer` profile | ≈ 30 min |
 
 ## What each tier runs
 
@@ -88,7 +88,7 @@ The API images (`*-api-php`, `*-worker`) carry their version in
 | Build | `PHRASEA_VERSION` | `PHRASEA_COMMIT` |
 |---|---|---|
 | tag (`release.yaml` calls `ci.yaml`, `github.ref_type` is `tag`) | the tag name (`5.0.0`, `5.0.0-rc1`) | `github.sha` |
-| branch push, nightly | `<branch>@<sha 7 characters>` (`next@34886e8`) | `github.sha` |
+| branch push, nightly | `<branch>@<sha 7 characters>` (`main@34886e8`) | `github.sha` |
 | pull request | `<source branch>@<head sha 7 characters>` | the head of the source branch (the merge commit is on no branch) |
 | local build without the build args | `dev` | empty |
 
@@ -203,7 +203,7 @@ through). The builder pulls the images it reads `/srv/app/doc` from (`databox`,
 commit sha, and checks out the branch for `doc/` (so the branch name cannot
 contain a `/`). It runs:
 
-- on every push on `next`;
+- on every push on `main`;
 - on a push on `master` or `release/**` whose commits contain `[documentation]`;
 - on a pull request from this repository when one of its commits contains
   `[documentation]` (on each update of the pull request);
