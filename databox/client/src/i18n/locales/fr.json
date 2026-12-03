@@ -1793,7 +1793,7 @@
     "tasks.import_files": "Importer les fichiers",
     "tasks.import_files_desc": "Récupère chaque fichier d'un espace de travail encore référencé par URL et le stocke sur le stockage principal.",
     "tasks.index_assets": "Indexer les assets",
-    "tasks.index_assets_desc": "Réindexe les assets dans Elasticsearch.",
+    "tasks.index_assets_desc": "Réindexe les assets dans Elasticsearch et retire de l'index les documents des assets qui n'existent plus.",
     "tasks.ingest": "Ingérer les assets de l'espace de travail",
     "tasks.ingest_desc": "Relance le workflow d'ingestion sur chaque asset d'un espace de travail.",
     "tasks.items": "Éléments",

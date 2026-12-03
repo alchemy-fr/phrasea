@@ -3,6 +3,7 @@
 namespace App\OperationTask\Task;
 
 use App\Elasticsearch\AssetIndexer;
+use App\Elasticsearch\AssetIndexOrphanCleaner;
 use App\OperationTask\OperationTaskInterface;
 use App\OperationTask\RunContext;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
@@ -14,6 +15,7 @@ final readonly class IndexAssetsTask implements OperationTaskInterface
 
     public function __construct(
         private AssetIndexer $assetIndexer,
+        private AssetIndexOrphanCleaner $orphanCleaner,
     ) {
     }
 
@@ -28,10 +30,13 @@ final readonly class IndexAssetsTask implements OperationTaskInterface
 
     public function handle(array $payload, RunContext $context): void
     {
-        $this->assetIndexer->index(
-            $context,
-            $payload['assetId'] ?? null,
-            $payload['workspaceId'] ?? null
-        );
+        $assetId = $payload['assetId'] ?? null;
+        $workspaceId = $payload['workspaceId'] ?? null;
+
+        $this->assetIndexer->index($context, $assetId, $workspaceId);
+
+        // Also when the database has no asset left in the scope (deleted workspace)
+        $removed = $this->orphanCleaner->removeOrphans($assetId, $workspaceId);
+        $context->getOutput()->writeln(sprintf('<info>Removed %d orphan document(s) from the index.</info>', $removed));
     }
 }
