@@ -14,6 +14,8 @@ import {PrivacyField} from '@/components/form/PrivacyField';
 import {assetStatusLabels} from '@/features/attributes/types/registry';
 import {idFromIri} from '@/lib/utils/iri';
 import {cn} from '@alchemy/ui/utils/cn';
+import {HierarchyEntitySelect} from '@/features/attributes/hierarchy/HierarchyEntitySelect';
+import {isHierarchyEntityField} from '@/features/attributes/hierarchy/hierarchyField';
 import {ColorInput} from '@/components/ui/color-input';
 
 export type AttributeWidgetProps = {
@@ -207,24 +209,44 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                     ? idFromIri(definition.entityList)
                     : definition.entityList.id
                 : undefined;
+            const hierarchical =
+                definition.entityHierarchyDepthMin != null ||
+                definition.entityHierarchyDepthMax != null;
+            // A new value would not be placed in the hierarchy
             const allowNew =
-                typeof definition.entityList === 'object'
+                !hierarchical &&
+                (typeof definition.entityList === 'object'
                     ? definition.entityList?.allowNewValues
-                    : true;
+                    : true);
+
+            const entityValue = value
+                ? typeof value === 'object'
+                    ? (value as any).id
+                    : String(value)
+                : undefined;
+            if (isHierarchyEntityField(definition)) {
+                return (
+                    <HierarchyEntitySelect
+                        id={id}
+                        listId={listId}
+                        definitionId={hierarchical ? definition.id : undefined}
+                        depthMin={definition.entityHierarchyDepthMin}
+                        depthMax={definition.entityHierarchyDepthMax}
+                        disabled={disabled || readOnly}
+                        value={entityValue}
+                        onChange={(v, entity) => onChange(v, entity)}
+                    />
+                );
+            }
 
             return (
                 <AttributeEntitySelect
                     id={id}
                     listId={listId}
+                    definitionId={hierarchical ? definition.id : undefined}
                     allowNewValues={allowNew}
                     disabled={disabled || readOnly}
-                    value={
-                        value
-                            ? typeof value === 'object'
-                                ? (value as any).id
-                                : String(value)
-                            : undefined
-                    }
+                    value={entityValue}
                     onChange={(v, entity) => onChange(v, entity)}
                 />
             );

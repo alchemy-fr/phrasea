@@ -289,7 +289,7 @@ export function AttributeField({
             <div className="space-y-2">
                 {list.map((item, i) => (
                     <div key={item.id} className="flex items-start gap-2">
-                        <div className="flex-1" data-attr-stop>
+                        <div className="min-w-0 flex-1" data-attr-stop>
                             <InvalidWrapper
                                 item={item}
                                 onCorrect={() =>
