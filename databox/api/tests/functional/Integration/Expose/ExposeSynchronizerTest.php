@@ -16,6 +16,7 @@ use App\Entity\Core\File;
 use App\Entity\Core\Workspace;
 use App\Entity\Integration\IntegrationData;
 use App\Entity\Integration\WorkspaceIntegration;
+use App\Integration\Auth\MissingIntegrationTokenException;
 use App\Integration\IntegrationManager;
 use App\Integration\Phrasea\Expose\ExposeIntegration;
 use App\Integration\Phrasea\Expose\ExposeSynchronizer;
@@ -360,6 +361,26 @@ final class ExposeSynchronizerTest extends AbstractDataboxTestCase
 
         $this->assertSame([], $this->api->requests);
         $this->assertSame(['former.jpg'], array_column(array_values($this->api->getPublicationAssets($this->publicationId)), 'title'));
+    }
+
+    public function testAMissingTokenLeadsToTheIntegrationsOfTheBasket(): void
+    {
+        $data = $this->createBasketData(
+            [$this->createPublishableAsset($this->workspace, self::OWNER, 'photo.jpg')],
+            'user-without-token',
+        );
+        $basketId = $data->getObject()->getId();
+
+        try {
+            $this->synchronize($data);
+            $this->fail('The synchronization should have failed');
+        } catch (MissingIntegrationTokenException $e) {
+            $this->assertSame(sprintf('/baskets/%s/manage/integrations', $basketId), $e->getUri());
+            $this->assertSame('edit_integration', $e->getAction());
+            $this->assertSame(['basket' => 'Selection'], $e->getDetails());
+        }
+
+        $this->assertSame([], $this->api->requests);
     }
 
     /**
