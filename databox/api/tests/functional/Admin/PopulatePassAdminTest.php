@@ -71,6 +71,29 @@ class PopulatePassAdminTest extends AbstractDataboxAdminTestCase
 
         $crawler = $this->client->followRedirect();
         $this->assertStringContainsString('Populate of 2 index(es) was triggered: asset, collection', $crawler->filter('#flash-messages')->text());
+        $this->assertSame([false, false], array_map(static fn (ESPopulate $m): bool => $m->switchFirst, $messages), 'the alias is switched at the end by default');
+    }
+
+    public function testTheAliasCanBeSwitchedFirst(): void
+    {
+        $crawler = $this->loadAddPage();
+        $this->assertCount(1, $crawler->filter('input[type="checkbox"][name="switch_first"]'));
+        $form = $crawler->selectButton('Start populate')->form();
+        $token = $form->get('token')->getValue();
+
+        $this->client->request('POST', $form->getUri(), ['token' => $token, 'scope' => 'selected', 'indices' => ['asset', 'collection'], 'switch_first' => '1']);
+        $this->assertResponseRedirects();
+        $messages = $this->getPopulateMessages();
+        $this->assertSame([true, true], array_map(static fn (ESPopulate $m): bool => $m->switchFirst, $messages));
+        $crawler = $this->client->followRedirect();
+        $this->assertStringContainsString('(alias switched first)', $crawler->filter('#flash-messages')->text());
+
+        $this->client->request('POST', $form->getUri(), ['token' => $token, 'scope' => 'all', 'switch_first' => '1']);
+        $this->assertResponseRedirects();
+        $messages = $this->getPopulateMessages();
+        $this->assertCount(1, $messages);
+        $this->assertNull($messages[0]->index);
+        $this->assertTrue($messages[0]->switchFirst);
     }
 
     public function testSelectedScopeWithoutAnyIndexIsRejected(): void

@@ -135,6 +135,8 @@ class PopulatePassCrudController extends AbstractAdminCrudController
             }
 
             $running = $this->getRunningIndices($indices);
+            $switchFirst = $request->request->getBoolean('switch_first');
+            $mode = $switchFirst ? ' (alias switched first)' : '';
 
             if ('all' === $request->request->get('scope', 'all')) {
                 if ([] !== $running) {
@@ -143,8 +145,8 @@ class PopulatePassCrudController extends AbstractAdminCrudController
                     return $this->redirect($this->getIndexUrl());
                 }
 
-                $this->bus->dispatch(new ESPopulate());
-                $this->addFlash('info', 'Populate of all indices was triggered');
+                $this->bus->dispatch(new ESPopulate(switchFirst: $switchFirst));
+                $this->addFlash('info', 'Populate of all indices was triggered'.$mode);
 
                 return $this->redirect($this->getIndexUrl());
             }
@@ -171,9 +173,9 @@ class PopulatePassCrudController extends AbstractAdminCrudController
 
             // one message per index: passes run independently and can be spread across workers
             foreach ($selected as $index) {
-                $this->bus->dispatch(new ESPopulate($index));
+                $this->bus->dispatch(new ESPopulate($index, $switchFirst));
             }
-            $this->addFlash('info', \sprintf('Populate of %d index(es) was triggered: %s', \count($selected), implode(', ', $selected)));
+            $this->addFlash('info', \sprintf('Populate of %d index(es) was triggered: %s', \count($selected), implode(', ', $selected)).$mode);
 
             return $this->redirect($this->getIndexUrl());
         }

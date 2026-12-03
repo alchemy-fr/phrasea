@@ -91,6 +91,7 @@ use Ramsey\Uuid\UuidInterface;
     order: ['createdAt' => 'ASC'],
 )]
 #[ORM\Table]
+#[ORM\Index(columns: ['created_at', 'id'], name: 'message_created_at_id_idx')]
 #[ORM\Entity(repositoryClass: MessageRepository::class)]
 class Message extends AbstractUuidEntity
 {

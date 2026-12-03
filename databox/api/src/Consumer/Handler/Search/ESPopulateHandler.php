@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Consumer\Handler\Search;
 
+use App\Elasticsearch\Listener\PopulateSwitchFirstOptionListener;
 use App\Elasticsearch\PopulateLockManager;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -48,6 +49,9 @@ final readonly class ESPopulateHandler
         ];
         if (null !== $message->index) {
             $command[] = '--index='.$message->index;
+        }
+        if ($message->switchFirst) {
+            $command[] = '--'.PopulateSwitchFirstOptionListener::OPTION;
         }
 
         // The passes of the child are recorded with this run id: if it dies, only they are closed

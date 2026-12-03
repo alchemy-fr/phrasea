@@ -170,7 +170,9 @@ These screens list what the client and the workers create; they create and edit 
 
 - **Populate Passes**: the populate runs, per index (progress, duration, memory, document count,
   error). **Add Populate** queues a populate of all indices or of the selected ones (`ESPopulate`
-  messages on the `task` transport), refused while one of them is still running; the same page
+  messages on the `task` transport), refused while one of them is still running; its **Switch the
+  alias first** box makes the new, empty index replace the current one before it is filled
+  (`--switch-first`, see [Switch first](./es_populate.md#switch-first)); the same page
   force-releases the lock of an index left by a dead worker. See [Populate](./es_populate.md).
 - **ES Indices & Aliases** (`Alchemy\ESBundle\Controller\Admin\ESIndexAdminController`): the
   logical indices of the FOS Elastica configuration, the physical indices (health, status,

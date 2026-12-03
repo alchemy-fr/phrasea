@@ -10,6 +10,38 @@ the database. FOS Elastica creates a new physical index (`<prefix><index>_<env>_
 copies the entities into it page by page, then switches the alias (`<prefix><index>_<env>`)
 to it and deletes the old one. On a large instance, this takes hours.
 
+## Order of the documents
+
+Every index is filled from the most recent items to the oldest (`created_at DESC, id ASC`, the
+`getESQueryBuilder()` of each repository, paginated by `AbstractPagerProvider`), except `face`
+(the attributes with an embedding, by `id`). Each page is served by a composite index on
+`(created_at DESC, id ASC)`: `asset_created_at_id_idx`, `collection_created_at_id_idx`,
+`basket_created_at_id_idx`, `message_created_at_id_idx` and `attribute_entity_created_at_id_idx`
+(the asset data templates and workspace templates are too few to need one). The pages are still
+read with `LIMIT` / `OFFSET`: a page far in a large table costs more than the first ones.
+
+## Switch first
+
+With `--switch-first` (or the **Switch the alias first** box of "Add Populate"), the populate
+creates the new physical index, switches the alias to it right away (the old index is deleted,
+or closed with `--no-delete`), then fills it. It is meant for an old index that cannot be used
+any more (outdated mapping, broken index): the searches see an index with the right mapping
+that fills up, the most recent items first, instead of the wrong one for hours.
+
+- The searches are incomplete until the end of the populate.
+- The writes made during the populate reach the new index through the alias, and are still
+  journaled and replayed at the end (see below): a page read from the database before a write
+  and sent after it would bring the former state of its documents back.
+- The mapping of the new index is checked before the switch, the existence of the index before
+  every page; there is no second switch at the end.
+- A failure after the switch (page in error, memory exceeded, lost lock, pass deleted from the
+  admin) ends the pass in error and leaves the partial index behind the alias: populate again.
+  There is no way back to the old index.
+- `--switch-first` is refused with `--no-reset`. On an index without alias (the test
+  environment), the index is recreated in place before being filled, as without the option.
+
+The pass records the mode in its stats (`switchedFirst`).
+
 ## Writes made during a populate
 
 Meanwhile, the searches and the live writes go through the alias, to the old index: an

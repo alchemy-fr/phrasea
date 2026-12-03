@@ -69,6 +69,20 @@ final class ESPopulateHandlerTest extends KernelTestCase
         $this->assertFalse(static::getContainer()->get(PopulateLockManager::class)->isLocked(self::INDEX));
     }
 
+    public function testTheSwitchFirstModeIsPassedToTheChildProcess(): void
+    {
+        $this->findOrCreateTagEntity('Red', $this->getOrCreateDefaultWorkspace());
+
+        $this->getHandler()(new ESPopulate(self::INDEX, switchFirst: true));
+
+        $em = self::getEntityManager();
+        $em->clear();
+        $passes = $em->getRepository(PopulatePass::class)->findBy(['indexName' => self::INDEX]);
+        $this->assertCount(1, $passes);
+        $this->assertNull($passes[0]->getError());
+        $this->assertTrue($passes[0]->getStats()['switchedFirst'] ?? null);
+    }
+
     public function testAFailedProcessIsNotRetried(): void
     {
         try {

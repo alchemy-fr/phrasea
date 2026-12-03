@@ -156,6 +156,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     output: BasketOutput::class,
     provider: BasketCollectionProvider::class,
 )]
+#[ORM\Index(columns: ['created_at', 'id'], name: 'basket_created_at_id_idx')]
 #[ORM\Entity(repositoryClass: BasketRepository::class)]
 class Basket extends AbstractUuidEntity implements AuditableInterface, WithOwnerIdInterface, AclObjectInterface, ESIndexableInterface, HighlightableModelInterface, \Stringable
 {

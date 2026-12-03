@@ -177,6 +177,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[ORM\Entity(repositoryClass: AttributeEntityRepository::class)]
 #[ORM\Index(columns: ['list_id'], name: 'entity_list_idx')]
+#[ORM\Index(columns: ['created_at', 'id'], name: 'attribute_entity_created_at_id_idx')]
 #[SameWorkspaceConstraint(
     properties: ['workspace', 'list.workspace'],
 )]

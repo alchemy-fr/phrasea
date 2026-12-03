@@ -218,6 +218,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 )]
 #[ORM\Table]
 #[ORM\UniqueConstraint(name: 'uniq_coll_ws_key', columns: ['workspace_id', 'key'])]
+#[ORM\Index(columns: ['created_at', 'id'], name: 'collection_created_at_id_idx')]
 #[ORM\Entity(repositoryClass: CollectionRepository::class)]
 class Collection extends AbstractUuidEntity implements AuditableInterface, FollowableInterface, WithOwnerIdInterface, AclObjectInterface, TranslatableInterface, ESIndexableDependencyInterface, ESIndexableDeleteDependencyInterface, ESIndexableInterface, HighlightableModelInterface, ObjectDisplayableNameInterface, \Stringable
 {
