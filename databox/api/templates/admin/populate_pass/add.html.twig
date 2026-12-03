@@ -54,6 +54,17 @@
             {% endfor %}
         </div>
 
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="switch_first" value="1" id="populate-switch-first">
+            <label class="form-check-label" for="populate-switch-first"><strong>Switch the alias first</strong></label>
+            <div class="text-muted small">
+                The new, empty index replaces the current one right away, then gets filled, most recent items first:
+                useful when the current index is broken or its mapping is outdated.
+                Searches are incomplete until the populate ends, and the current index is deleted from the start.
+                If the populate fails, the partial index stays in use until the next populate.
+            </div>
+        </div>
+
         <button type="submit" class="btn btn-primary"><i class="fa fa-play"></i> Start populate</button>
         <a href="{{ indexUrl }}" class="btn btn-secondary">Cancel</a>
     </form>
