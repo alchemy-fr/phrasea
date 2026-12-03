@@ -57,6 +57,9 @@ Notes:
 - On an attribute of type `entity` (an entity list), the values are the entity IDs:
   `tags IS "<entity ID>"`, `tags IN ("<ID>", "<ID>")`, `tags HAS ALL OF (…)`,
   `tags IS NOT "<entity ID>"`.
+- The list of `IS ANY OF`, `IS NONE OF` and `HAS ALL OF` holds at most 100 values,
+  attribute filter rules included: a longer list is refused (400). The collections of an
+  `@collection` / `@directCollection` list are loaded at once, with their ancestors.
 - After `IS`, the words `EMPTY`, `MISSING`, `ANY`, `NONE` and `NOT` are keywords and
   cannot be used as field names.
 - The radius of `WITHIN CIRCLE` is a number of meters or an Elasticsearch distance

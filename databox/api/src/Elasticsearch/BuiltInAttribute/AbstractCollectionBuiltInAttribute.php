@@ -11,6 +11,7 @@ use App\Elasticsearch\AQL\AQLToESQuery;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Entity\Core\CollectionAsset;
+use App\Repository\Core\CollectionRepository;
 use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Ramsey\Uuid\Nonstandard\Uuid;
@@ -145,15 +146,38 @@ abstract class AbstractCollectionBuiltInAttribute extends AbstractBuiltInAttribu
     #[\Override]
     public function normalizeValueForSearch(mixed $value, array $options = []): mixed
     {
-        if (!$value || !is_string($value)) {
-            return null;
+        return $this->normalizeValuesForSearch([$value], $options)[0];
+    }
+
+    #[\Override]
+    public function normalizeValuesForSearch(array $values, array $options = []): array
+    {
+        $ids = [];
+        foreach ($values as $value) {
+            if (!$value || !is_string($value)) {
+                continue;
+            }
+            if (!Uuid::isValid($value)) {
+                throw new NotFoundHttpException('Invalid collection ID');
+            }
+            $ids[] = $value;
         }
 
-        if (!Uuid::isValid($value)) {
-            throw new NotFoundHttpException('Invalid collection ID');
-        }
+        /** @var CollectionRepository $repository */
+        $repository = $this->em->getRepository(Collection::class);
+        $collections = $repository->findByIdsWithAncestors($ids);
 
-        $collection = $this->em->find(Collection::class, $value);
+        return array_map(function (mixed $value) use ($collections, $options): ?string {
+            if (!$value || !is_string($value)) {
+                return null;
+            }
+
+            return $this->resolveCollectionPath($collections[strtolower($value)] ?? null, $options);
+        }, $values);
+    }
+
+    private function resolveCollectionPath(?Collection $collection, array $options): string
+    {
         // Attribute filter rules are written by an administrator and apply whatever the collections their
         // users can read; one naming an unknown collection cannot be applied and hides the workspace.
         if (true === ($options[AQLToESQuery::OPT_TRUSTED_CONDITIONS] ?? false)) {

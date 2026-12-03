@@ -449,7 +449,17 @@ final readonly class AQLConditionResolver
             } elseif ('value_expression' === $type) {
                 $data = $this->resolveValueExpression($data);
             } elseif (isset($data[0])) {
-                return array_map(fn (mixed $data) => $this->resolveValue($data, $builtInAttribute, $options), $data);
+                if (count($data) > AQLToESQuery::MAX_LIST_VALUES) {
+                    throw new InvalidAQLException(sprintf('A list of values is limited to %d items', AQLToESQuery::MAX_LIST_VALUES));
+                }
+
+                $values = array_map(fn (mixed $data) => $this->resolveValue($data, null, $options), $data);
+                if (null === $builtInAttribute) {
+                    return $values;
+                }
+
+                // In one go: a built-in attribute may load an entity for each value.
+                return $this->normalizeBuiltInValue($builtInAttribute, fn (): array => $builtInAttribute->normalizeValuesForSearch($values, $options));
             }
         }
 
@@ -460,13 +470,21 @@ final readonly class AQLConditionResolver
         $v = $data['literal'] ?? $data;
 
         if (null !== $builtInAttribute) {
-            try {
-                $v = $builtInAttribute->normalizeValueForSearch($v, $options);
-            } catch (NotFoundHttpException $e) {
-                throw new BadRequestHttpException(sprintf('Invalid value for built-in field "%s": %s', $builtInAttribute::getName(), $e->getMessage()), $e);
-            }
+            $v = $this->normalizeBuiltInValue($builtInAttribute, fn (): mixed => $builtInAttribute->normalizeValueForSearch($v, $options));
         }
 
         return $v;
+    }
+
+    /**
+     * @param \Closure(): mixed $normalize
+     */
+    private function normalizeBuiltInValue(BuiltInAttributeInterface $builtInAttribute, \Closure $normalize): mixed
+    {
+        try {
+            return $normalize();
+        } catch (NotFoundHttpException $e) {
+            throw new BadRequestHttpException(sprintf('Invalid value for built-in field "%s": %s', $builtInAttribute::getName(), $e->getMessage()), $e);
+        }
     }
 }

@@ -17,6 +17,7 @@ use App\Elasticsearch\AQL\AQLToESQuery;
 use App\Elasticsearch\AQL\DateNormalizer;
 use App\Elasticsearch\AQL\Function\AQLFunctionRegistry;
 use App\Elasticsearch\AQL\Function\SubstringFunction;
+use App\Elasticsearch\AQL\InvalidAQLException;
 use App\Elasticsearch\BuiltInAttribute\AssetStatusBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\BuiltInAttributeRegistry;
 use App\Elasticsearch\BuiltInAttribute\CollectionBuiltInAttribute;
@@ -32,6 +33,7 @@ use App\Elasticsearch\SimilarAssetSearch;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Repository\Core\AssetRepository;
+use App\Repository\Core\CollectionRepository;
 use App\Tests\Unit\Attribute\Type\AttributeTypeRegistryTestFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -198,6 +200,61 @@ class AQLToESQueryTest extends TestCase
         yield 'ends with too long' => ['field DOES NOT END WITH "'.str_repeat('a', AQLToESQuery::MAX_WILDCARD_VALUE_LENGTH + 1).'"', sprintf('The value of operator "NOT_ENDS_WITH" is limited to %d characters', AQLToESQuery::MAX_WILDCARD_VALUE_LENGTH)];
     }
 
+    #[DataProvider('getListLimitCases')]
+    public function testListOfValuesIsLimited(string $field, \Closure $value, array $options): void
+    {
+        $list = static fn (int $count): string => implode(', ', array_map($value, range(1, $count)));
+
+        $query = $this->convert(sprintf('%s IN (%s)', $field, $list(AQLToESQuery::MAX_LIST_VALUES)), options: $options);
+        $this->assertCount(AQLToESQuery::MAX_LIST_VALUES, array_first($query['terms']));
+
+        $this->expectException(InvalidAQLException::class);
+        $this->expectExceptionMessage(sprintf('A list of values is limited to %d items', AQLToESQuery::MAX_LIST_VALUES));
+
+        $this->convert(sprintf('%s IN (%s)', $field, $list(AQLToESQuery::MAX_LIST_VALUES + 1)), options: $options);
+    }
+
+    public static function getListLimitCases(): iterable
+    {
+        $collectionId = static fn (int $i): string => sprintf('"2b2c8b1e-0000-4000-8000-%012d"', $i);
+
+        yield 'built-in attribute' => ['@collection', $collectionId, []];
+        yield 'attribute definition' => ['number', static fn (int $i): string => (string) $i, []];
+        // Attribute filter rules are no exception.
+        yield 'trusted conditions' => ['number', static fn (int $i): string => (string) $i, [AQLToESQuery::OPT_TRUSTED_CONDITIONS => true]];
+    }
+
+    public function testTrustedCollectionListIsLimited(): void
+    {
+        $this->expectException(InvalidAQLException::class);
+        $this->expectExceptionMessage(sprintf('A list of values is limited to %d items', AQLToESQuery::MAX_LIST_VALUES));
+
+        $this->convert(
+            sprintf('@collection IN (%s)', implode(', ', array_fill(0, AQLToESQuery::MAX_LIST_VALUES + 1, '"'.self::COLL_A.'"'))),
+            options: [AQLToESQuery::OPT_TRUSTED_CONDITIONS => true],
+        );
+    }
+
+    /**
+     * The collections of a list are loaded at once, not one query per value.
+     */
+    public function testCollectionListIsLoadedInOneCall(): void
+    {
+        $collectionRepository = $this->createMock(CollectionRepository::class);
+        $collectionRepository->expects($this->once())
+            ->method('findByIdsWithAncestors')
+            ->with([self::COLL_A, self::COLL_B, self::COLL_SECRET])
+            ->willReturnCallback($this->findCollectionStubs(...));
+
+        $this->assertSame(
+            ['terms' => ['collectionPaths' => [self::COLLECTION_PATHS[self::COLL_A], self::COLLECTION_PATHS[self::COLL_B], '/none']]],
+            $this->convert(
+                sprintf('@collection IN ("%s", "%s", "%s")', self::COLL_A, self::COLL_B, self::COLL_SECRET),
+                collectionRepository: $collectionRepository,
+            ),
+        );
+    }
+
     public function testWildcardValueUpToTheLimitIsAccepted(): void
     {
         $value = str_repeat('é', AQLToESQuery::MAX_WILDCARD_VALUE_LENGTH);
@@ -327,13 +384,17 @@ class AQLToESQueryTest extends TestCase
             .sprintf('return %s;', $expression);
     }
 
-    private function convert(string $expression, ?string $locale = null, array $options = []): array
+    private function convert(string $expression, ?string $locale = null, array $options = [], ?CollectionRepository $collectionRepository = null): array
     {
         $parser = new AQLParser();
         $result = $parser->parse($expression);
         $this->assertIsArray($result, 'Parse error');
-        $em = $this->createMock(EntityManagerInterface::class);
-        $em->method('find')->willReturnCallback(fn (string $class, mixed $id): ?Collection => $this->createCollectionStub($class, $id));
+        if (null === $collectionRepository) {
+            $collectionRepository = $this->createStub(CollectionRepository::class);
+            $collectionRepository->method('findByIdsWithAncestors')->willReturnCallback($this->findCollectionStubs(...));
+        }
+        $em = $this->createStub(EntityManagerInterface::class);
+        $em->method('getRepository')->willReturn($collectionRepository);
         $translator = $this->createStub(TranslatorInterface::class);
         $security = $this->createStub(Security::class);
         $collectionSecurity = $this->createStub(Security::class);
@@ -445,17 +506,24 @@ class AQLToESQueryTest extends TestCase
         return $attribute;
     }
 
-    private function createCollectionStub(string $class, mixed $id): ?Collection
+    /**
+     * @return array<string, Collection>
+     */
+    private function findCollectionStubs(array $ids): array
     {
-        if (Collection::class !== $class || !isset(self::COLLECTION_PATHS[$id])) {
-            return null;
+        $collections = [];
+        foreach ($ids as $id) {
+            if (!isset(self::COLLECTION_PATHS[$id])) {
+                continue;
+            }
+
+            $collection = $this->createStub(Collection::class);
+            $collection->method('getId')->willReturn($id);
+            $collection->method('getAbsolutePath')->willReturn(self::COLLECTION_PATHS[$id]);
+            $collections[$id] = $collection;
         }
 
-        $collection = $this->createMock(Collection::class);
-        $collection->method('getId')->willReturn($id);
-        $collection->method('getAbsolutePath')->willReturn(self::COLLECTION_PATHS[$id]);
-
-        return $collection;
+        return $collections;
     }
 
     public static function getCases(): array

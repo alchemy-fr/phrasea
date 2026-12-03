@@ -6,6 +6,7 @@ namespace App\Repository\Core;
 
 use App\Entity\Core\Collection;
 use App\Entity\Core\CollectionAccess;
+use App\Entity\Core\Workspace;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
@@ -21,6 +22,9 @@ class CollectionRepository extends ServiceEntityRepository
         parent::__construct($registry, Collection::class);
     }
 
+    /**
+     * @return Collection[]
+     */
     public function findByIds(array $ids): array
     {
         return $this->createQueryBuilder('t')
@@ -29,6 +33,75 @@ class CollectionRepository extends ServiceEntityRepository
             ->setParameter('ids', $ids)
             ->getQuery()
             ->getResult();
+    }
+
+    /**
+     * Loads the collections with their ancestors and workspaces, so that walking up their
+     * hierarchy (voters, absolute paths) does not lazy-load one parent at a time: one query
+     * for the collections, one per level of depth, and one for the workspaces.
+     *
+     * @return array<string, Collection> indexed by ID, the unknown IDs left out
+     */
+    public function findByIdsWithAncestors(array $ids): array
+    {
+        // An empty or non-scalar id reaches Postgres as an invalid uuid literal
+        // and aborts the whole query, so drop those before querying.
+        $ids = array_values(array_unique(array_map(
+            static fn ($v): string => (string) $v,
+            array_filter($ids, static fn ($v): bool => \is_scalar($v) && '' !== (string) $v),
+        )));
+        if (empty($ids)) {
+            return [];
+        }
+
+        $unitOfWork = $this->getEntityManager()->getUnitOfWork();
+
+        $collections = [];
+        foreach ($this->findByIds($ids) as $collection) {
+            $collections[$collection->getId()] = $collection;
+        }
+
+        $all = $collections;
+        $level = $collections;
+        while (!empty($level)) {
+            $next = [];
+            $parentIds = [];
+            foreach ($level as $collection) {
+                $parent = $collection->getParent();
+                // Reading the ID of a proxy does not initialize it.
+                if (null === $parent || isset($all[$parentId = $parent->getId()])) {
+                    continue;
+                }
+                if ($unitOfWork->isUninitializedObject($parent)) {
+                    $parentIds[$parentId] = true;
+                } else {
+                    $next[$parentId] = $parent;
+                }
+            }
+
+            if (!empty($parentIds)) {
+                // Hydrating them initializes the proxies held by the identity map.
+                foreach ($this->findByIds(array_keys($parentIds)) as $parent) {
+                    $next[$parent->getId()] = $parent;
+                }
+            }
+
+            $all += $next;
+            $level = $next;
+        }
+
+        $workspaceIds = [];
+        foreach ($all as $collection) {
+            $workspace = $collection->getWorkspace();
+            if (null !== $workspace && $unitOfWork->isUninitializedObject($workspace)) {
+                $workspaceIds[$workspace->getId()] = true;
+            }
+        }
+        if (!empty($workspaceIds)) {
+            $this->getEntityManager()->getRepository(Workspace::class)->findBy(['id' => array_keys($workspaceIds)]);
+        }
+
+        return $collections;
     }
 
     public function findByKey(string $key, string $workspaceId): ?Collection

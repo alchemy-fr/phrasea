@@ -153,6 +153,11 @@ abstract class AbstractBuiltInAttribute implements BuiltInAttributeInterface
         return $value;
     }
 
+    public function normalizeValuesForSearch(array $values, array $options = []): array
+    {
+        return array_map(fn (mixed $value): mixed => $this->normalizeValueForSearch($value, $options), $values);
+    }
+
     public function isEnabled(): bool
     {
         return true;
