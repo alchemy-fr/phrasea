@@ -26,11 +26,13 @@ on:
         default: standard
         type: string
 
-# A branch push pushes images: never cancel it. PR runs are superseded by the
-# next push. The Release workflow owns its own group when it calls this one.
+# A new push supersedes the running pipeline of the same branch or PR; the
+# images push to ECR shields itself from that cancellation. Called by the
+# Release workflow, the github context is the caller's: github.workflow keeps
+# that run in its own group, never cancelled.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.workflow == 'CI' }}
 
 env:
   COMPOSE_PROJECT_NAME: build
@@ -265,6 +267,7 @@ jobs:
           docker compose down --volumes
 
       - name: Compute image tag from ref
+        id: image-tag
         env:
           # On a pull request, ref_name is "<number>/merge": tag with the source branch.
           REF_NAME: ${{ github.head_ref || github.ref_name }}
@@ -284,7 +287,13 @@ jobs:
           echo "Ref \"$REF_NAME\" -> image tag \"$TAG\""
           echo "IMAGE_TAG=$TAG" >> $GITHUB_ENV
 
+      # On a cancellation, the runner re-evaluates the condition of the running
+      # step and lets it finish when it still holds: with always(), a started
+      # push completes instead of leaving the branch tag with images of two
+      # commits. A cancellation before the tests end skips image-tag, so the
+      # push with it.
       - name: Push images to AWS ECR
+        if: ${{ always() && steps.image-tag.outcome == 'success' }}
         env:
           REGISTRY_ALIAS: b2s9z7l1
         run: |
