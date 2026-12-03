@@ -1,7 +1,7 @@
 /**
  * Feature 10 — Collections tree and collection management.
  */
-import {apiRequest, createCollection, deleteWorkspace, seedWorkspace, uniqueName} from './lib/api';
+import {apiRequest, createCollection, deleteWorkspace, seedWorkspace, uniqueName, waitForIndexed} from './lib/api';
 import {dialogTab, expandTreePickerWorkspace, expandTreeWorkspace, expectToastText, login, openLeftPanelTab, routeDialog, treeCollection, treeWorkspace, visitWorkspace, waitForResults} from './lib/app';
 import {databoxUrl} from '../lib/urls';
 
@@ -125,6 +125,13 @@ describe('Collections', () => {
         });
         cy.dialog('last').contains('button', /Restore|Confirm/).click();
         expectToastText('Collection restored');
+
+        // Restored asynchronously too: the next tests expect its assets listed again
+        cy.waitUntil(
+            () => apiRequest({path: `/collections/${ctx.entertainment.id}`}).then(c => c.deleted === false),
+            {timeout: 60000, message: 'collection restored'}
+        );
+        waitForIndexed({'workspaces[]': ctx.workspace.id}, 4);
     });
 
     /**
