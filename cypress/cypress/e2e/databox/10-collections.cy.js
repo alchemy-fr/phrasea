@@ -151,11 +151,18 @@ describe('Collections', () => {
 
     const searchResult = id => cy.get(`[data-testid=collection-search-result][data-collection-id="${id}"]`, {timeout: 20000});
 
+    // The search is debounced: until the final query is answered, the results
+    // of an intermediate one are replaced, closing a menu opened on them.
+    const interceptDeletedSearch = name =>
+        cy.intercept({method: 'GET', pathname: '/collections', query: {query: `${name} in:all`}}).as('deletedSearch');
+
     it('lists the deleted collections in the collection search and restores one', () => {
         trashedCollection('Trashed').then(({id, name}) => {
+            interceptDeletedSearch(name);
             cy.get('input[placeholder="Search collections…"]').type(name);
             searchResult(id).should('not.exist');
             cy.getBySel('collection-search-show-deleted').click().should('have.attr', 'aria-pressed', 'true');
+            cy.wait('@deletedSearch');
             searchResult(id).find('.line-through').should('contain', name);
 
             searchResult(id).rightclick();
@@ -170,8 +177,10 @@ describe('Collections', () => {
 
     it('permanently deletes a collection of the trash', () => {
         trashedCollection('Purged').then(({id, name}) => {
+            interceptDeletedSearch(name);
             cy.getBySel('collection-search-show-deleted').click();
             cy.get('input[placeholder="Search collections…"]').type(name);
+            cy.wait('@deletedSearch');
             searchResult(id).rightclick();
             cy.get('[role=menu]').should('be.visible');
             cy.menuItem('Delete permanently').click();
