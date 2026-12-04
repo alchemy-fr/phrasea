@@ -3,7 +3,8 @@
 # Install the stack (see doc/tech/Deployment/migrate.md). Running it again on
 # an installed stack upgrades it.
 #
-# Usage: bin/setup.sh [preset...]   (presets of the configurator, e.g. "test" or "dev")
+# Usage: bin/setup.sh [preset...]   (presets of the configurator, e.g. "test" or "dev";
+#                                    CONFIGURATOR_PRESETS without any argument)
 
 set -e
 
@@ -17,7 +18,9 @@ if [ -n "${REPORT_API_URL}" ]; then
     COMPOSE_PROFILES="${COMPOSE_PROFILES},report"
 fi
 
-export CONFIGURATOR_PRESETS="$*"
+if [ $# -gt 0 ]; then
+    export CONFIGURATOR_PRESETS="$*"
+fi
 
 if ! run_migrate; then
     echo "Setup failed." >&2

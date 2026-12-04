@@ -129,8 +129,8 @@ is replaced: fix the cause and run the script again.
 
 The two scripts only differ by their settings: `bin/setup.sh` sets
 `COMPOSE_PROFILES` itself, with every infrastructure profile, and passes its
-arguments to the configurator as `CONFIGURATOR_PRESETS`; `bin/migrate.sh` keeps
-your `COMPOSE_PROFILES`.
+arguments, when it has any, to the configurator as `CONFIGURATOR_PRESETS`;
+`bin/migrate.sh` keeps your `COMPOSE_PROFILES`.
 
 Running `bin/migrate.sh` on an up-to-date stack migrates nothing (the CI checks
 it right after `bin/setup.sh test`). The one-shot containers are removed once
