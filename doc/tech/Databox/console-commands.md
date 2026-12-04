@@ -181,7 +181,7 @@ values are public: change them in production). See [Audit log](./audit-log.md),
 | `alchemy:core:documentation:dump` | Writes the code-generated documentation to a directory                                       | `destination`         |
 
 The install and upgrade script (`databox/api/bin/migrate.sh`) chains the framework commands:
-`doctrine:database:create` and `app:database:configure`, then `doctrine:schema:update`,
+`doctrine:database:create` and `app:database:configure`, then `doctrine:schema:create`,
 `fos:elastica:reset` and `fos:elastica:populate` on a fresh database, or
 `doctrine:migrations:migrate` on an installed one. See [Configuration](./configuration.md) and
 [Install and upgrade](../Deployment/migrate.md).

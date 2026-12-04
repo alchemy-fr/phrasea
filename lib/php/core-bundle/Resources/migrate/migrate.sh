@@ -3,9 +3,10 @@
 # Install and upgrade steps shared by the applications (see doc/tech/Deployment/migrate.md),
 # sourced by the bin/migrate.sh of each application.
 #
-# It converges: it detects the state of the database, installs an empty one and
-# migrates an installed one, so it can be run again safely before the workloads
-# of every new version start.
+# It converges: it detects the state of the database, installs an empty one,
+# resumes an interrupted installation and migrates an installed one, so it can
+# be run again safely before the workloads of every new version start. It never
+# drops anything: the schema of an installation is created, never updated.
 #
 # Set by the sourcing bin/migrate.sh:
 # - MIGRATE_APP: name of the application, in the logs;
@@ -16,8 +17,9 @@
 # The application adds its own steps by defining any of these functions, which
 # can use CONSOLE (the Symfony console), log and wait_for:
 # - migrate_prepare: after the database creation, before the state detection;
-# - migrate_install: on a fresh database, between the schema creation and the
-#   migrations being marked as executed;
+# - migrate_install: on an installation (fresh or resumed), between the schema
+#   creation and the migrations being marked as executed; it runs again when an
+#   interrupted installation is resumed;
 # - migrate_upgrade: on an installed database, before the migrations run.
 
 set -e
@@ -55,6 +57,15 @@ run_step() {
     fi
 }
 
+# The end of an installation, on a schema that matches the mapping. The
+# migrations are only marked as executed at the very end: until then the
+# database stays "partial", and the next run resumes the installation.
+complete_install() {
+    "${CONSOLE}" doctrine:migrations:sync-metadata-storage
+    run_step install
+    "${CONSOLE}" doctrine:migrations:version --add --all -n
+}
+
 is_postgres_ready() {
     # PHP code, not shell expansions.
     # shellcheck disable=SC2016
@@ -90,11 +101,19 @@ log "database state: ${state}"
 
 case "${state}" in
     fresh)
-        # The only path that resets anything: no migration is recorded yet.
-        "${CONSOLE}" doctrine:schema:update -f
-        "${CONSOLE}" doctrine:migrations:sync-metadata-storage
-        run_step install
-        "${CONSOLE}" doctrine:migrations:version --add --all -n
+        "${CONSOLE}" doctrine:schema:create
+        complete_install
+        ;;
+    partial)
+        # Tables but no recorded migration: only an installation interrupted after the schema
+        # creation is resumed. Anything else (a database restored without its migrations table,
+        # an older schema, the tables of another application) is left untouched.
+        if ! "${CONSOLE}" doctrine:schema:validate --skip-mapping; then
+            echo "[migrate] ${MIGRATE_APP}: tables but no recorded migration, and a schema that does not match the mapping: refusing to install over them" >&2
+            exit 1
+        fi
+        log "resuming an interrupted installation"
+        complete_install
         ;;
     installed)
         "${CONSOLE}" doctrine:migrations:sync-metadata-storage

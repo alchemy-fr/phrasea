@@ -67,6 +67,42 @@ class MigrateStateCommandTest extends TestCase
         $this->assertState(MigrateStateCommand::STATE_INSTALLED, $configuredTable);
     }
 
+    #[DataProvider('tableNameProvider')]
+    public function testInstalledWithOtherTables(?string $configuredTable, string $table): void
+    {
+        $this->createMigrationsTable($table);
+        $this->connection->insert($table, [
+            'version' => 'DoctrineMigrations\\Version20240101000000',
+        ]);
+        $this->createOtherTable();
+
+        $this->assertState(MigrateStateCommand::STATE_INSTALLED, $configuredTable);
+    }
+
+    #[DataProvider('tableNameProvider')]
+    public function testPartialWithOtherTablesAndEmptyMigrationsTable(?string $configuredTable, string $table): void
+    {
+        $this->createMigrationsTable($table);
+        $this->createOtherTable();
+
+        $this->assertState(MigrateStateCommand::STATE_PARTIAL, $configuredTable);
+    }
+
+    #[DataProvider('tableNameProvider')]
+    public function testPartialWithOtherTablesWithoutMigrationsTable(?string $configuredTable, string $table): void
+    {
+        $this->createOtherTable();
+
+        $this->assertState(MigrateStateCommand::STATE_PARTIAL, $configuredTable);
+    }
+
+    public function testMigrationsTableNameIsCaseInsensitive(): void
+    {
+        $this->createMigrationsTable('Migration_Versions');
+
+        $this->assertState(MigrateStateCommand::STATE_FRESH, 'migration_versions');
+    }
+
     public function testIgnoresAnotherMigrationsTable(): void
     {
         $this->createMigrationsTable('doctrine_migration_versions');
@@ -74,7 +110,13 @@ class MigrateStateCommandTest extends TestCase
             'version' => 'DoctrineMigrations\\Version20240101000000',
         ]);
 
-        $this->assertState(MigrateStateCommand::STATE_FRESH, 'migration_versions');
+        // The migrations of another configuration are a table like any other.
+        $this->assertState(MigrateStateCommand::STATE_PARTIAL, 'migration_versions');
+    }
+
+    private function createOtherTable(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE asset (id VARCHAR(36) NOT NULL PRIMARY KEY)');
     }
 
     private function createMigrationsTable(string $table): void

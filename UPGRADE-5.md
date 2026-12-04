@@ -556,8 +556,9 @@ Every image (`configurator`, `databox-api-php`, `expose-api-php`,
 `uploader-api-php`) now exposes a single `bin/migrate.sh`, without any argument
 (see [Install and upgrade](doc/tech/Deployment/migrate.md)). It detects whether
 its database is installed, then installs or upgrades it, so it can be run again
-safely; the destructive install steps only run on a database without any
-recorded migration.
+safely. It installs only on a database without any table, and refuses a
+database that has tables but no recorded migration, unless its schema matches
+the mapping (an interrupted installation, which it resumes).
 
 - `bin/setup.sh` is removed from the images, and their `bin/migrate.sh` now also
   installs an empty database: a deployment that calls `bin/setup.sh` must run

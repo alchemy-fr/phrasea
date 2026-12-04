@@ -266,7 +266,7 @@ jobs:
           bin/setup.sh test
 
       # Upgrading an up-to-date stack must converge without migrating or breaking anything:
-      # every database must be detected as installed, never sent down the destructive install path.
+      # every database must be detected as installed, never sent down the install path.
       - name: Upgrade (idempotence)
         if: "!contains(github.event.head_commit.message || '', '[skip test]')"
         run: |
