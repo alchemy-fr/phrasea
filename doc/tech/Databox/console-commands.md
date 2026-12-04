@@ -176,14 +176,15 @@ values are public: change them in production). See [Audit log](./audit-log.md),
 
 | Command                           | Purpose                                                                                      | Arguments and options |
 | --------------------------------- | -------------------------------------------------------------------------------------------- | --------------------- |
-| `app:database:configure`          | Creates the PostgreSQL `ltree` extension (run by `databox/api/bin/setup.sh` before the schema) | none                  |
+| `app:database:configure`          | Creates the PostgreSQL `ltree` extension (run by `databox/api/bin/migrate.sh` before the schema) | none                  |
 | `configurator:push-to-bucket`     | Writes the global configuration to the configurator bucket, like **Push Configuration** in the admin | none                  |
 | `alchemy:core:documentation:dump` | Writes the code-generated documentation to a directory                                       | `destination`         |
 
-The setup (`databox/api/bin/setup.sh`) and upgrade (`databox/api/bin/migrate.sh`) scripts chain
-the framework commands: `doctrine:database:create`, `app:database:configure`,
-`doctrine:schema:update`, `fos:elastica:reset` and `fos:elastica:populate` on install,
-`doctrine:migrations:migrate` on upgrade. See [Configuration](./configuration.md).
+The install and upgrade script (`databox/api/bin/migrate.sh`) chains the framework commands:
+`doctrine:database:create` and `app:database:configure`, then `doctrine:schema:update`,
+`fos:elastica:reset` and `fos:elastica:populate` on a fresh database, or
+`doctrine:migrations:migrate` on an installed one. See [Configuration](./configuration.md) and
+[Install and upgrade](../Deployment/migrate.md).
 
 ## Periodic tasks
 

@@ -42,7 +42,7 @@ final readonly class DatabaseConfigurator implements ConfiguratorInterface
         foreach ($databases as $connectionName => $database) {
             $role = $roles[$database['rolePrefix']];
             if (null === $role) {
-                // Without a role of its own, an API creates its database in its bin/setup.sh.
+                // Without a role of its own, an API creates its database in its bin/migrate.sh.
                 if (!$database['api']) {
                     $output->writeln(sprintf('Creating database for connection "%s"...', $connectionName));
                     $this->databaseManager->createDatabase($connectionName);
