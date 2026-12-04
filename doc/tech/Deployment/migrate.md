@@ -27,7 +27,8 @@ it runs, as a one-shot container of the new image.
   Keycloak, and Elasticsearch for a Databox installation). The script waits for
   it by itself, within a time limit (`MIGRATE_WAIT_TIMEOUT`).
 - **Exit code:** non-zero on failure, `64` with the usage when an argument is
-  given. No partial state prevents running it again.
+  given. No partial state prevents running it again, except an installation
+  killed during the schema creation itself (see [Known limits](#known-limits)).
 - **Configuration:** environment variables only (see
   [Environment variables](#environment-variables)).
 
@@ -38,21 +39,28 @@ Each component detects its own state with the `alchemy:migrate:state` command
 Doctrine migrations configuration (`doctrine_migration_versions` for databox
 and the configurator, `migration_versions` for expose and uploader):
 
-- `installed` when the migrations table exists and holds at least one row;
-- `fresh` otherwise (no table, or an empty one).
+- `installed` when the migrations table holds at least one row;
+- `fresh` when no migration is recorded and the database has no other table
+  than the migrations one;
+- `partial` when no migration is recorded but other tables exist.
 
 The script converges on that state, so it can always be run again safely:
 
 - on a **fresh** database it installs (a new stack, or an app added to the stack
   by an upgrade);
+- on a **partial** database it resumes an installation interrupted after the
+  schema creation, once `doctrine:schema:validate --skip-mapping` confirmed
+  that the schema matches the mapping; otherwise (a database restored without
+  its migrations table, an older schema, the tables of another application) it
+  fails without touching anything;
 - on an **installed** database it migrates (an upgrade, a database restored
   before a new installation, or a second run that then changes nothing).
 
-The destructive install path (`fos:elastica:reset`, `doctrine:schema:update -f`,
-`doctrine:migrations:version --add --all`) is only reachable when no migration
-is recorded. An install interrupted before its last step leaves the database
-`fresh`: the next run completes the partial schema and marks the migrations
-only at the very end.
+The script never drops anything: an installation creates the schema
+(`doctrine:schema:create`, which fails rather than alter an existing table),
+and the migrations are only marked as executed at the very end, so an
+interrupted installation stays `partial` until the next run completes it. The
+install path also resets the Databox index (`fos:elastica:reset`).
 
 ## Steps per component
 
@@ -69,9 +77,12 @@ component,
 2. `doctrine:database:create --if-not-exists`;
 3. the `prepare` step of the component;
 4. `alchemy:migrate:state`, then:
-    - `fresh`: `doctrine:schema:update -f`,
+    - `fresh`: `doctrine:schema:create`,
       `doctrine:migrations:sync-metadata-storage`, the `install` step of the
       component, `doctrine:migrations:version --add --all`;
+    - `partial`: `doctrine:schema:validate --skip-mapping`, then the same steps
+      as `fresh` without the schema creation, or a failure when the schema does
+      not match the mapping;
     - `installed`: `doctrine:migrations:sync-metadata-storage`, the `upgrade`
       step of the component, `doctrine:migrations:migrate`.
 
@@ -196,6 +207,10 @@ configurator presets (`configurator.presets`) reach the Job through
 - **Restore:** Elasticsearch is not repopulated when a restored database is
   detected as `installed`. Run `bin/console fos:elastica:populate` in
   `databox-api-php` yourself.
+- **Interrupted schema creation:** `doctrine:schema:create` is not
+  transactional. An installation killed while it runs leaves an incomplete
+  schema, which the next run refuses as `partial`: drop the database (it holds
+  no data yet) and run the script again.
 - **Chart hooks not migrated:** `create-databox-target`, the fixtures, the
   indexer and `es-index-cleanup` keep their own Jobs.
 - **Ops scripts derived from the chart** (`bin/ops/configurator-configure.sh`,

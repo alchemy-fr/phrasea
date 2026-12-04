@@ -3,7 +3,7 @@
 # Replay every Doctrine migration of each Symfony API on an empty PostgreSQL
 # database, then check that the resulting schema matches the entity mapping.
 #
-# bin/setup.sh never replays migrations: it runs `doctrine:schema:update -f`
+# bin/setup.sh never replays migrations: it runs `doctrine:schema:create`
 # and marks them all as executed. This is the only place where a migration is
 # proven to run on a fresh install, and where mapping/migrations drift shows.
 #

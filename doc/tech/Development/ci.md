@@ -200,7 +200,7 @@ new attempt keeps the layers already pulled.
 
 - `bin/dev/test-migrations.sh`: replays every Doctrine migration of each API on
   an empty PostgreSQL database and runs `doctrine:schema:validate`.
-  `bin/setup.sh` never replays migrations (it uses `doctrine:schema:update`),
+  `bin/setup.sh` never replays migrations (it uses `doctrine:schema:create`),
   so this is the only proof that a fresh install works. Non-blocking in CI
   until the current mapping/migrations drift is fixed.
 - `bin/dev/test-indexer-e2e.sh`: provisions a fixture tree, indexes it through
