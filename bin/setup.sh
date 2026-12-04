@@ -1,6 +1,7 @@
 #!/bin/bash
 #
-# Install the stack (see doc/tech/Deployment/lifecycle.md).
+# Install the stack (see doc/tech/Deployment/migrate.md). Running it again on
+# an installed stack upgrades it.
 #
 # Usage: bin/setup.sh [preset...]   (presets of the configurator, e.g. "test" or "dev")
 
@@ -18,26 +19,11 @@ fi
 
 export CONFIGURATOR_PRESETS="$*"
 
-APPS=(uploader-api-php expose-api-php databox-api-php)
-
-fail() {
+if ! run_migrate; then
     echo "Setup failed." >&2
     exit 1
-}
-
-docker compose up -d $(infra_services)
-
-setup_elasticsearch_users || fail
-
-run_phase pre-install configurator || fail
-
-setup_minio_users || fail
-
-run_phase pre-install "${APPS[@]}" || fail
+fi
 
 docker compose up -d $(compose_up_services)
-
-run_phase post-install configurator || fail
-run_phase post-install "${APPS[@]}" || fail
 
 echo "Done."

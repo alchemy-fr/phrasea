@@ -550,35 +550,36 @@ see [Sockudo replaces Soketi](#sockudo-replaces-soketi)), and enable the securit
 of the Elasticsearch it deploys, with a dedicated user for the applications (see
 [Elasticsearch authentication](#elasticsearch-authentication)).
 
-### Lifecycle scripts (`bin/lifecycle.sh`)
+### Install and upgrade script of the images (`bin/migrate.sh`)
 
 Every image (`configurator`, `databox-api-php`, `expose-api-php`,
-`uploader-api-php`) now exposes `bin/lifecycle.sh <phase>`, with the phases
-`pre-install`, `post-install`, `pre-upgrade` and `post-upgrade` (see
-[Install and upgrade lifecycle](doc/tech/Deployment/lifecycle.md)). Each phase
-detects whether its database is installed and converges, so it can be run again
+`uploader-api-php`) now exposes a single `bin/migrate.sh`, without any argument
+(see [Install and upgrade](doc/tech/Deployment/migrate.md)). It detects whether
+its database is installed, then installs or upgrades it, so it can be run again
 safely; the destructive install steps only run on a database without any
 recorded migration.
 
-- The Helm chart must call `bin/lifecycle.sh` instead of `bin/setup.sh` and
-  `bin/migrate.sh`, which remain in the images as deprecated wrappers. The
-  configurator presets move from the `bin/setup.sh` arguments to
+- `bin/setup.sh` is removed from the images, and their `bin/migrate.sh` now also
+  installs an empty database: a deployment that calls `bin/setup.sh` must run
+  `bin/migrate.sh` instead, once per component (the configurator first), before
+  the workloads of the new version start. The Helm chart does it from its 3.0
+  version. The configurator presets move from the `bin/setup.sh` arguments to
   `CONFIGURATOR_PRESETS`.
-- The configurator now runs in `pre-upgrade`, **before** the APIs (it used to run
-  in `post-upgrade`, after them): it creates the resources the new version of
-  the APIs depends on. On an upgrade it runs the full `configure` (RabbitMQ
-  vhosts, buckets, databases, Keycloak roles, scopes and clients), but no longer
-  creates the default admin user.
+- The configurator now runs **before** the APIs on an upgrade (it used to run
+  after them): it creates the resources the new version of the APIs depends on.
+  On an upgrade it runs the full `configure` (RabbitMQ vhosts, buckets,
+  databases, Keycloak roles, scopes and clients), but no longer creates the
+  default admin user.
 - The configurator `synchronize` command is removed.
 - `CONFIGURATOR_CONFIGURE_<NAME>` now defaults to `false` everywhere, the
   Keycloak migrations included (they defaulted to `true`).
 
 ## Database migrations
 
-Run the migrations with `bin/migrate.sh` only (it runs
-`bin/lifecycle.sh pre-upgrade`, that is
-`doctrine:migrations:sync-metadata-storage` then `doctrine:migrations:migrate -n`
-for each app, after the configurator):
+Run the migrations with the root `bin/migrate.sh` only (it runs the
+`bin/migrate.sh` of each image, that is
+`doctrine:migrations:sync-metadata-storage` then
+`doctrine:migrations:migrate -n` for each app, after the configurator):
 
 ```bash
 bin/migrate.sh

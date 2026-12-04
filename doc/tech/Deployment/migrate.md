@@ -1,0 +1,206 @@
+# Install and upgrade
+
+Every image that owns persistent state (`configurator`, `databox-api-php`,
+`expose-api-php`, `uploader-api-php`) exposes the same entry point, without any
+argument:
+
+```bash
+bin/migrate.sh
+```
+
+It brings the state of the component to the version of its image: it installs
+an empty database and upgrades an installed one. There is no separate install
+and upgrade command, and nothing to tell the script: the orchestrators (the
+root [`bin/setup.sh`](@phrasea-repo/bin/setup.sh) and
+[`bin/migrate.sh`](@phrasea-repo/bin/migrate.sh) for Docker Compose, the Jobs of
+the `alchemy-fr/phrasea-helm-charts` chart for Kubernetes) only decide **when**
+it runs, as a one-shot container of the new image.
+
+## Contract
+
+- **When:** before the workloads of a new version start, at the installation
+  and at every upgrade. The previous version may still be running: the
+  migrations of a release stay compatible with the version it replaces.
+- **Order between components:** the configurator first, then the APIs. The APIs
+  are independent from each other and can run in parallel.
+- **Preconditions:** the infrastructure is reachable (PostgreSQL, RabbitMQ, S3,
+  Keycloak, and Elasticsearch for a Databox installation). The script waits for
+  it by itself, within a time limit (`MIGRATE_WAIT_TIMEOUT`).
+- **Exit code:** non-zero on failure, `64` with the usage when an argument is
+  given. No partial state prevents running it again.
+- **Configuration:** environment variables only (see
+  [Environment variables](#environment-variables)).
+
+## State detection
+
+Each component detects its own state with the `alchemy:migrate:state` command
+(`alchemy/core-bundle`), which reads the connection and the table of its
+Doctrine migrations configuration (`doctrine_migration_versions` for databox
+and the configurator, `migration_versions` for expose and uploader):
+
+- `installed` when the migrations table exists and holds at least one row;
+- `fresh` otherwise (no table, or an empty one).
+
+The script converges on that state, so it can always be run again safely:
+
+- on a **fresh** database it installs (a new stack, or an app added to the stack
+  by an upgrade);
+- on an **installed** database it migrates (an upgrade, a database restored
+  before a new installation, or a second run that then changes nothing).
+
+The destructive install path (`fos:elastica:reset`, `doctrine:schema:update -f`,
+`doctrine:migrations:version --add --all`) is only reachable when no migration
+is recorded. An install interrupted before its last step leaves the database
+`fresh`: the next run completes the partial schema and marks the migrations
+only at the very end.
+
+## Steps per component
+
+### Common steps
+
+The `bin/migrate.sh` of each image only runs `composer install` when
+`vendor/` is missing (development), then sources the script shared by every
+component,
+[`lib/php/core-bundle/Resources/migrate/migrate.sh`](@phrasea-repo/lib/php/core-bundle/Resources/migrate/migrate.sh)
+(shipped with `alchemy/core-bundle`, next to `alchemy:migrate:state`):
+
+1. wait for PostgreSQL (`DATABASE_URL`, `CONFIGURATOR_DATABASE_URL` for the
+   configurator, else `POSTGRES_HOST`/`POSTGRES_PORT`);
+2. `doctrine:database:create --if-not-exists`;
+3. the `prepare` step of the component;
+4. `alchemy:migrate:state`, then:
+    - `fresh`: `doctrine:schema:update -f`,
+      `doctrine:migrations:sync-metadata-storage`, the `install` step of the
+      component, `doctrine:migrations:version --add --all`;
+    - `installed`: `doctrine:migrations:sync-metadata-storage`, the `upgrade`
+      step of the component, `doctrine:migrations:migrate`.
+
+### Steps of a component
+
+A component adds its own steps by defining `migrate_prepare`,
+`migrate_install` or `migrate_upgrade` in its `bin/migrate.sh`, before
+sourcing the common script. They can use `CONSOLE` (the Symfony console), `log`
+and `wait_for <description> <command...>`; a failing command fails the run.
+
+| Component    | Step      | What it does                                                                                |
+|--------------|-----------|---------------------------------------------------------------------------------------------|
+| databox      | `prepare` | `app:database:configure` (idempotent PostgreSQL extensions)                                 |
+| databox      | `install` | wait for Elasticsearch (`ELASTICSEARCH_URL`), `fos:elastica:reset`, `fos:elastica:populate` |
+| configurator | `install` | `configure --install` with the `CONFIGURATOR_PRESETS`                                       |
+| configurator | `upgrade` | `configure` with the `CONFIGURATOR_PRESETS`                                                 |
+
+Expose and uploader have no step of their own. An upgrade does not need
+Elasticsearch: the migrations are plain SQL, so databox only waits for it on an
+install. `configure --install` builds the current state of every service, so the
+Keycloak migrations are not replayed on a new installation: they are marked as
+executed with the others.
+
+`configure` provisions every enabled service (`CONFIGURATOR_CONFIGURE_<NAME>`):
+databases, RabbitMQ vhosts, S3 buckets, Minio notifications, then the Keycloak
+realm, roles, scopes and clients. It runs in both cases, so a resource added by
+a new version is created on upgrade. Only `--install` creates the default admin
+user (`DEFAULT_ADMIN_USERNAME`): on an upgrade, an admin deleted by the
+operator is not created again with the default password.
+
+## Docker Compose
+
+The migration of each component is a one-shot service of `docker-compose.yml`,
+running `bin/migrate.sh` in the image the stack is about to run:
+`configurator` (profile `configurator`), `databox-migrate`,
+`expose-migrate` and `uploader-migrate` (profile `migrate`, same image and
+environment as `<app>-api-php`). Their `depends_on` start the infrastructure
+services of the active profiles: a service whose profile is not active (an
+external database, search engine or bucket) is left out. A plain
+`docker compose up` never starts them.
+
+The root `bin/setup.sh [preset...]` and `bin/migrate.sh` both run the same
+steps, the first two in the foreground (`docker compose up
+--abort-on-container-failure`) while the containers of the previous version
+keep running:
+
+1. what provisions the stack: `configurator`, plus `minio-setup` and
+   `elasticsearch-setup` with the `minio` and `elasticsearch` profiles. Keycloak
+   is started first unless `CONFIGURATOR_CONFIGURE_KEYCLOAK=false`;
+2. the migration of the three APIs, in parallel;
+3. `docker compose up -d`, which replaces the containers.
+
+A failing service stops the others of its step and the script, before anything
+is replaced: fix the cause and run the script again.
+
+The two scripts only differ by their settings: `bin/setup.sh` sets
+`COMPOSE_PROFILES` itself, with every infrastructure profile, and passes its
+arguments to the configurator as `CONFIGURATOR_PRESETS`; `bin/migrate.sh` keeps
+your `COMPOSE_PROFILES`.
+
+Running `bin/migrate.sh` on an up-to-date stack migrates nothing (the CI checks
+it right after `bin/setup.sh test`). The one-shot containers are removed once
+they all succeeded; after a failure they are kept: read them with
+`docker compose logs configurator databox-migrate`.
+
+## Helm
+
+The chart runs one Job per component, named `<component>-migrate`, with
+`args: ["bin/migrate.sh"]`. The same Job serves both operations:
+
+| Operation      | Helm hook      | configurator weight | apps weight |
+|----------------|----------------|---------------------|-------------|
+| `helm install` | `post-install` | 0                   | 1           |
+| `helm upgrade` | `pre-upgrade`  | 0                   | 1           |
+| `helm upgrade` | `post-upgrade` | 0                   | (not run)   |
+
+On install it is a Helm `post-install` hook: a real Helm `pre-install` hook
+runs before any resource of the release exists, so it cannot reach the
+infrastructure the chart embeds (PostgreSQL, RabbitMQ, Minio, Keycloak,
+Elasticsearch). The workloads therefore start before their database is
+installed, and only answer once the Jobs are done. The weights stay above
+`elasticsearch-setup` (-5), below the other install hooks
+(`create-databox-target` at 10, fixtures at 15).
+
+On upgrade a `pre-upgrade` hook still reads the ConfigMaps and Secrets of the
+previous release: Helm only replaces them once those hooks are done. The
+configurator therefore runs a second time as a `post-upgrade` hook, which pushes
+the values changed by the upgrade (URLs, mailer, credentials...) to Keycloak,
+RabbitMQ and the buckets. Docker Compose has no such delay: its one-shot
+containers read the current environment.
+
+The Jobs run on install when `stack.running` and `stack.runSetups` are true, on
+upgrade when `stack.running` and `stack.runMigrations` are true. The
+configurator presets (`configurator.presets`) reach the Job through
+`CONFIGURATOR_PRESETS`.
+
+## Environment variables
+
+| Variable                             | Used by      | Default | Description                                                                                                  |
+|--------------------------------------|--------------|---------|--------------------------------------------------------------------------------------------------------------|
+| `MIGRATE_WAIT_TIMEOUT`             | all          | `300`   | Seconds the script waits for PostgreSQL (and Elasticsearch for a databox install) before failing.            |
+| `CONFIGURATOR_PRESETS`               | configurator | (empty) | Space-separated presets of `configure` (`test`, `dev`).                                                      |
+| `CONFIGURATOR_SERVICE_WAIT_TIMEOUT`  | configurator |         | Still applies to the waits of `configure` itself (RabbitMQ, S3, Minio, Keycloak).                            |
+| `CONFIGURATOR_CONFIGURE_<NAME>`      | configurator | `false` | Enables a configurator (`DATABASE`, `KEYCLOAK`, `MINIO`, `RABBITMQ`, `S3`). The Keycloak migrations are skipped (and not recorded) while `CONFIGURATOR_CONFIGURE_KEYCLOAK` is not true. |
+
+## Known limits
+
+- **Keycloak start order with Compose:** Keycloak starts before the
+  configurator created its database; it only recovers thanks to
+  `restart: on-failure`.
+- **Overwritten on every run:** the policy of the configurator bucket, the Minio
+  notifications and the realm settings (as `synchronize` already did).
+- **Retries and errors:** the configurator retries 4xx answers but not the S3
+  or DBAL errors; `S3Manager` swallows every 409; bucket creation sends no
+  `LocationConstraint`.
+- **Hard-coded values:** the lists of apps and scopes duplicated in the Keycloak
+  migrations, the `s3events` vhost, `server_version: '11.2'`.
+- **Keycloak enabled after the installation:** the migrations are marked as
+  executed on a fresh install even when `CONFIGURATOR_CONFIGURE_KEYCLOAK` is
+  false. Enabling it later configures Keycloak through `configure`, but without
+  `--install`, so the default admin user is not created.
+- **Restore:** Elasticsearch is not repopulated when a restored database is
+  detected as `installed`. Run `bin/console fos:elastica:populate` in
+  `databox-api-php` yourself.
+- **Chart hooks not migrated:** `create-databox-target`, the fixtures, the
+  indexer and `es-index-cleanup` keep their own Jobs.
+- **Ops scripts derived from the chart** (`bin/ops/configurator-configure.sh`,
+  `bin/ops/configurator-migrate.sh`, `bin/ops/run-k8s-configurator-shell.sh`)
+  point to chart templates or values that no longer exist.
+- **Dead code:** `Migration20230807Command` (2.x to 3.0 migration) is left as is.
+- **Miscellaneous:** the `CONFIG_IS_PUBLIC` logic of `get-config.sh` looks
+  inverted, and nothing creates `/docker/worker-ready`.

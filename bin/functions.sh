@@ -135,100 +135,40 @@ function setup_minio_users {
   fi
 }
 
-# The infrastructure services the lifecycle phases need (see
-# doc/tech/Deployment/lifecycle.md), started before pre-install and pre-upgrade.
-# Keycloak is left out when its configuration is disabled, and so is every service
-# whose profile is not active (an external database, search engine or bucket):
-# naming a service on the command line would start it whatever COMPOSE_PROFILES says.
-# Usage: docker compose up -d $(infra_services)
-function infra_services {
-  local wanted="traefik minio rabbitmq db redis elasticsearch"
-  if [ "${CONFIGURATOR_CONFIGURE_KEYCLOAK}" != "false" ]; then
-    wanted="${wanted} keycloak"
-  fi
-
-  local enabled
+# Install or upgrade the stack (see doc/tech/Deployment/migrate.md) as
+# one-shot services of the images the stack is about to run, while the previous
+# version may still be running: what provisions the stack first (the
+# configurator, the users of the bundled MinIO and Elasticsearch), then the APIs
+# in parallel. Compose starts the infrastructure of the active profiles along
+# with them, stops them on Ctrl+C and, when one fails, stops the others.
+# Returns non-zero if any of them failed, leaving their containers for
+# `docker compose logs`.
+# Usage: run_migrate
+function run_migrate {
+  local enabled provisioning="configurator" apis="uploader-migrate expose-migrate databox-migrate"
   enabled=$(docker compose config --services)
 
-  local service
-  local services=""
-  for service in ${wanted}; do
-    if printf '%s\n' "${enabled}" | grep -qx "${service}"; then
-      services="${services} ${service}"
-    fi
-  done
-  echo "${services}"
-}
+  # Without the `minio` or `elasticsearch` profile the service is external, and so are its users.
+  if grep -qx minio <<< "${enabled}"; then
+    provisioning="${provisioning} minio-setup"
+  fi
+  if grep -qx elasticsearch-setup <<< "${enabled}"; then
+    provisioning="${provisioning} elasticsearch-setup"
+  fi
 
-LIFECYCLE_PIDS=()
-LIFECYCLE_CONTAINERS=()
+  # The profiles of these services are not active, so `docker compose down` leaves their exited
+  # containers behind, attached to networks it removed: Compose would fail to start them again.
+  docker compose rm -f ${provisioning} ${apis} > /dev/null 2>&1
 
-# Force-remove the containers started by run_phase: killing the
-# "docker compose run" client is not enough, the container keeps running.
-function lifecycle_remove_containers {
-  local name
-  for name in "${LIFECYCLE_CONTAINERS[@]}"; do
-    docker rm -f "${name}" >/dev/null 2>&1 || true
-  done
-  LIFECYCLE_CONTAINERS=()
-}
+  # Keycloak has no profile, so a service cannot depend on it only when it is enabled.
+  if [ "${CONFIGURATOR_CONFIGURE_KEYCLOAK}" != "false" ]; then
+    docker compose up -d keycloak || return
+  fi
 
-function lifecycle_interrupt {
-  # A second Ctrl+C gives up on the cleanup instead of being ignored.
-  trap 'echo "Forced exit."; exit 130' INT TERM
+  docker compose up --abort-on-container-failure ${provisioning} || return
+  docker compose up --abort-on-container-failure ${apis} || return
 
-  echo
-  echo "Interrupted, stopping lifecycle tasks..."
-
-  local pid
-  for pid in "${LIFECYCLE_PIDS[@]}"; do
-    kill -TERM "${pid}" 2>/dev/null || true
-  done
-
-  lifecycle_remove_containers
-
-  wait 2>/dev/null || true
-
-  exit 130
-}
-
-# Run a lifecycle phase (bin/lifecycle.sh <phase>) in one-off containers of the
-# given services, so with the image the stack is about to run, in parallel.
-# Returns non-zero if any of them failed.
-# Usage: run_phase <phase> <service...>
-function run_phase {
-  local phase="$1"
-  shift
-
-  local env_args=()
-  local var
-  for var in CONFIGURATOR_PRESETS LIFECYCLE_WAIT_TIMEOUT; do
-    if [ -n "${!var+x}" ]; then
-      env_args+=(-e "${var}")
-    fi
-  done
-
-  trap lifecycle_interrupt INT TERM
-
-  local service name
-  for service in "$@"; do
-    name="phrasea-lifecycle-$$-${service}"
-    LIFECYCLE_CONTAINERS+=("${name}")
-    docker compose run --rm -T --name "${name}" "${env_args[@]}" "${service}" su app -c "bin/lifecycle.sh ${phase}" &
-    LIFECYCLE_PIDS+=($!)
-  done
-
-  local status=0
-  local pid
-  for pid in "${LIFECYCLE_PIDS[@]}"; do
-    wait "${pid}" || status=$?
-  done
-  LIFECYCLE_PIDS=()
-
-  lifecycle_remove_containers
-  trap - INT TERM
-
-  return ${status}
+  docker compose rm -f ${provisioning} ${apis} > /dev/null 2>&1
 }
 
 # execute a shell command in a container defined in docker-compose.yml

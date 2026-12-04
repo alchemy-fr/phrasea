@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Alchemy\CoreBundle\Tests\Command;
 
-use Alchemy\CoreBundle\Command\LifecycleStateCommand;
+use Alchemy\CoreBundle\Command\MigrateStateCommand;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\Migrations\Configuration\Configuration;
@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
-class LifecycleStateCommandTest extends TestCase
+class MigrateStateCommandTest extends TestCase
 {
     private Connection $connection;
 
@@ -45,7 +45,7 @@ class LifecycleStateCommandTest extends TestCase
     #[DataProvider('tableNameProvider')]
     public function testFreshWithoutMigrationsTable(?string $configuredTable, string $table): void
     {
-        $this->assertState(LifecycleStateCommand::STATE_FRESH, $configuredTable);
+        $this->assertState(MigrateStateCommand::STATE_FRESH, $configuredTable);
     }
 
     #[DataProvider('tableNameProvider')]
@@ -53,7 +53,7 @@ class LifecycleStateCommandTest extends TestCase
     {
         $this->createMigrationsTable($table);
 
-        $this->assertState(LifecycleStateCommand::STATE_FRESH, $configuredTable);
+        $this->assertState(MigrateStateCommand::STATE_FRESH, $configuredTable);
     }
 
     #[DataProvider('tableNameProvider')]
@@ -64,7 +64,7 @@ class LifecycleStateCommandTest extends TestCase
             'version' => 'DoctrineMigrations\\Version20240101000000',
         ]);
 
-        $this->assertState(LifecycleStateCommand::STATE_INSTALLED, $configuredTable);
+        $this->assertState(MigrateStateCommand::STATE_INSTALLED, $configuredTable);
     }
 
     public function testIgnoresAnotherMigrationsTable(): void
@@ -74,7 +74,7 @@ class LifecycleStateCommandTest extends TestCase
             'version' => 'DoctrineMigrations\\Version20240101000000',
         ]);
 
-        $this->assertState(LifecycleStateCommand::STATE_FRESH, 'migration_versions');
+        $this->assertState(MigrateStateCommand::STATE_FRESH, 'migration_versions');
     }
 
     private function createMigrationsTable(string $table): void
@@ -99,7 +99,7 @@ class LifecycleStateCommandTest extends TestCase
             new ExistingConnection($this->connection),
         );
 
-        $tester = new CommandTester(new LifecycleStateCommand($dependencyFactory));
+        $tester = new CommandTester(new MigrateStateCommand($dependencyFactory));
 
         $this->assertSame(Command::SUCCESS, $tester->execute([]));
         $this->assertSame($expected, trim($tester->getDisplay()));

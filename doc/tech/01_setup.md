@@ -96,8 +96,8 @@ nothing):
 bin/migrate.sh
 ```
 
-Both scripts run the `bin/lifecycle.sh` phases of each image, see
-[Install and upgrade lifecycle](./Deployment/lifecycle.md).
+Both scripts run the `bin/migrate.sh` of each image, see
+[Install and upgrade](./Deployment/migrate.md).
 
 ### Configure Let's Encrypt
 
