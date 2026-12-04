@@ -67,7 +67,6 @@ final class SeveralGroupsPermissionTest extends AbstractSearchTestCase
     {
         $workspace = $this->createWorkspace(['public' => true]);
         $assets = $this->createCategorizedAssets($workspace);
-        self::populateSearchIndices();
 
         $rules = self::getAttributeFilterManager();
         $rules->saveRule($workspace, [], [self::GROUP_A], 'category IN ("press", "internal")');
@@ -75,6 +74,8 @@ final class SeveralGroupsPermissionTest extends AbstractSearchTestCase
         // Disjoint conditions: the members of both groups see nothing
         $rules->saveRule($workspace, [], [self::GROUP_C], 'category = "press"');
         $rules->saveRule($workspace, [], [self::GROUP_D], 'category = "legal"');
+        // Last: indexing clears the entity manager, which the rules are saved with
+        self::populateSearchIndices();
 
         $cases = [
             'no group' => [[], ['Press', 'Internal', 'Legal']],
