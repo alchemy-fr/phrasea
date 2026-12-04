@@ -8,12 +8,12 @@ The first time the stack is deployed we need to initialize some things:
 - Create the S3 buckets and the Keycloak realm, roles and clients
 - etc.
 
-Each image does it through its `bin/lifecycle.sh <phase>` script, which also
-provisions what a new version adds and runs the migrations on an upgrade. The
-phases, their order and their mapping to Docker Compose
+Each image does it through its `bin/migrate.sh` script, which also
+provisions what a new version adds and runs the migrations on an upgrade. Its
+steps, the order between the components and how Docker Compose
 ([`/bin/setup.sh`](@phrasea-repo/bin/setup.sh),
-[`/bin/migrate.sh`](@phrasea-repo/bin/migrate.sh)) and to the Helm chart hooks
-are described in [Install and upgrade lifecycle](./lifecycle.md).
+[`/bin/migrate.sh`](@phrasea-repo/bin/migrate.sh)) and the Helm chart hooks run
+it are described in [Install and upgrade](./migrate.md).
 
 The configurator `configure` command, run on every upgrade, also replays the RabbitMQ configuration
 (vhosts, permissions, `s3events` exchange, queue and binding): a missing vhost (renamed in the configuration, RabbitMQ

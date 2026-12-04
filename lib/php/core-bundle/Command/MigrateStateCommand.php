@@ -12,7 +12,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Tells bin/lifecycle.sh whether the application database is already installed.
+ * Tells bin/migrate.sh whether the application database is already installed.
  *
  * "installed" as soon as one migration is recorded, "fresh" otherwise: the
  * destructive install path (schema creation, migrations marked as executed)
@@ -22,8 +22,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * configuration (the table name differs between the applications). The
  * database must exist (doctrine:database:create runs first).
  */
-#[AsCommand('alchemy:lifecycle:state', description: 'Print "installed" or "fresh" depending on the recorded Doctrine migrations')]
-class LifecycleStateCommand extends Command
+#[AsCommand('alchemy:migrate:state', description: 'Print "installed" or "fresh" depending on the recorded Doctrine migrations')]
+class MigrateStateCommand extends Command
 {
     public const string STATE_INSTALLED = 'installed';
     public const string STATE_FRESH = 'fresh';

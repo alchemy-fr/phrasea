@@ -2,7 +2,7 @@
 
 ## Vendor configuration changes go in the configure step, never in a Doctrine migration
 
-At each install and each upgrade, `bin/lifecycle.sh` runs `bin/console configure` (with `--install`
+At each install and each upgrade, `bin/migrate.sh` runs `bin/console configure` (with `--install`
 on a fresh database only) before the Doctrine migrations: every `ConfiguratorInterface::configure()`
 is replayed against the existing stack. A change to the Keycloak realm, roles, clients or scopes (or
 to RabbitMQ, the buckets…) therefore reaches existing installs through that step:
@@ -13,4 +13,4 @@ to RabbitMQ, the buckets…) therefore reaches existing installs through that st
 - do **not** add a Doctrine migration (`KeycloakMigrationInterface` / `KeycloakMigrationTrait`) to
   apply it to existing realms. The existing ones are history; new ones are not written.
 
-See doc/tech/Deployment/lifecycle.md.
+See doc/tech/Deployment/migrate.md.
