@@ -103,13 +103,28 @@ function check_default_secrets {
   exit 1
 }
 
+# Whether CONFIGURATOR_CONFIGURE_<NAME> is enabled, read like
+# ConfiguratorFlags::isEnabled() of the configurator so that the scripts and the
+# configurator agree: only 1, true, on or yes (any case) enable it; unset, empty
+# or any other value disables it.
+# Usage: is_configurator_enabled <name>
+function is_configurator_enabled {
+  local var value
+  var="CONFIGURATOR_CONFIGURE_$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')"
+  value=$(printf '%s' "${!var}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+  case "${value}" in
+    1|true|on|yes) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # The services to pass to `docker compose up -d`: none (= every service of the
 # active profiles) unless Keycloak configuration is disabled. Keycloak has no
 # profile, so the other services are then listed explicitly, which keeps
 # Compose from pulling or starting it.
 # Usage: docker compose up -d $(compose_up_services)
 function compose_up_services {
-  if [ "${CONFIGURATOR_CONFIGURE_KEYCLOAK}" = "false" ]; then
+  if ! is_configurator_enabled keycloak; then
     docker compose config --services | grep -vx keycloak
   fi
 }
@@ -161,7 +176,7 @@ function run_migrate {
   docker compose rm -f ${provisioning} ${apis} > /dev/null 2>&1
 
   # Keycloak has no profile, so a service cannot depend on it only when it is enabled.
-  if [ "${CONFIGURATOR_CONFIGURE_KEYCLOAK}" != "false" ]; then
+  if is_configurator_enabled keycloak; then
     docker compose up -d keycloak || return
   fi
 
