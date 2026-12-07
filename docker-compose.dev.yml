@@ -66,10 +66,6 @@ services:
       - ./expose/api:/srv/app
       - ./lib/php:/lib/php
 
-  expose-migrate:
-    extends:
-      service: expose-api-php
-
   expose-api-nginx:
     volumes:
       - ./expose/api/public:/srv/app/public
@@ -114,10 +110,6 @@ services:
       - ./uploader/api:/srv/app
       - ./lib/php:/lib/php
 
-  uploader-migrate:
-    extends:
-      service: uploader-api-php
-
   uploader-api-nginx:
     volumes:
       - ./uploader/api/public:/srv/app/public
@@ -134,10 +126,6 @@ services:
       - ./databox/api:/srv/app
       - ./lib/php:/lib/php
       - ./tmp:/srv/app/tmp
-
-  databox-migrate:
-    extends:
-      service: databox-api-php
 
   databox-api-nginx:
     volumes:

@@ -150,40 +150,98 @@ function setup_minio_users {
   fi
 }
 
-# Install or upgrade the stack (see doc/tech/Deployment/migrate.md) as
-# one-shot services of the images the stack is about to run, while the previous
-# version may still be running: what provisions the stack first (the
-# configurator, the users of the bundled MinIO and Elasticsearch), then the APIs
-# in parallel. Compose starts the infrastructure of the active profiles along
-# with them, stops them on Ctrl+C and, when one fails, stops the others.
-# Returns non-zero if any of them failed, leaving their containers for
-# `docker compose logs`.
+# The infrastructure services the migrations need, among those of the active
+# profiles: naming a service on the command line would start it whatever
+# COMPOSE_PROFILES says (an external database, search engine or bucket).
+# Keycloak has no profile: it is left out when its configuration is disabled.
+# Usage: docker compose up -d $(migrate_infra_services)
+function migrate_infra_services {
+  local enabled service
+  enabled=$(docker compose config --services)
+  for service in traefik minio rabbitmq db redis elasticsearch; do
+    if grep -qx "${service}" <<< "${enabled}"; then
+      echo "${service}"
+    fi
+  done
+  if is_configurator_enabled keycloak; then
+    echo keycloak
+  fi
+}
+
+MIGRATE_PIDS=()
+MIGRATE_CONTAINERS=()
+
+# Force-remove the containers of the background migrations: killing the
+# `docker compose run` client is not enough, the container keeps running.
+function migrate_remove_containers {
+  local name
+  for name in "${MIGRATE_CONTAINERS[@]}"; do
+    docker rm -f "${name}" > /dev/null 2>&1 || true
+  done
+}
+
+function migrate_interrupted {
+  # A second Ctrl+C gives up on the cleanup instead of being ignored.
+  trap 'echo "Forced exit." >&2; exit 130' INT TERM
+
+  echo >&2
+  echo "Interrupted, stopping the migrations..." >&2
+
+  local pid
+  for pid in "${MIGRATE_PIDS[@]}"; do
+    kill -TERM "${pid}" 2>/dev/null || true
+  done
+  migrate_remove_containers
+  wait 2>/dev/null || true
+
+  exit 130
+}
+
+# Install or upgrade the stack (see doc/tech/Deployment/migrate.md) with
+# one-off containers (`docker compose run`) of the images the stack is about to
+# run, while the previous version may still be running: the infrastructure of
+# the active profiles is started, then what provisions the stack (the users of
+# the bundled Elasticsearch, the configurator, the users of the bundled MinIO),
+# then the bin/migrate.sh of the APIs in parallel, their output prefixed by
+# their service.
+# Returns non-zero as soon as a provisioning step fails, or once the APIs are
+# done if any of them failed.
 # Usage: run_migrate
 function run_migrate {
-  local enabled provisioning="configurator" apis="uploader-migrate expose-migrate databox-migrate"
-  enabled=$(docker compose config --services)
+  local options=() presets=() service status=0 pid
 
-  # Without the `minio` or `elasticsearch` profile the service is external, and so are its users.
-  if grep -qx minio <<< "${enabled}"; then
-    provisioning="${provisioning} minio-setup"
+  if [ -n "${MIGRATE_WAIT_TIMEOUT}" ]; then
+    options+=(-e "MIGRATE_WAIT_TIMEOUT=${MIGRATE_WAIT_TIMEOUT}")
   fi
-  if grep -qx elasticsearch-setup <<< "${enabled}"; then
-    provisioning="${provisioning} elasticsearch-setup"
+  if [ -n "${CONFIGURATOR_PRESETS}" ]; then
+    presets+=(-e "CONFIGURATOR_PRESETS=${CONFIGURATOR_PRESETS}")
   fi
 
-  # The profiles of these services are not active, so `docker compose down` leaves their exited
-  # containers behind, attached to networks it removed: Compose would fail to start them again.
-  docker compose rm -f ${provisioning} ${apis} > /dev/null 2>&1
+  # shellcheck disable=SC2046
+  docker compose up -d $(migrate_infra_services) || return
 
-  # Keycloak has no profile, so a service cannot depend on it only when it is enabled.
-  if is_configurator_enabled keycloak; then
-    docker compose up -d keycloak || return
-  fi
+  setup_elasticsearch_users || return
+  docker compose run --rm -T "${options[@]}" "${presets[@]}" configurator su app -c bin/migrate.sh || return
+  setup_minio_users || return
 
-  docker compose up --abort-on-container-failure ${provisioning} || return
-  docker compose up --abort-on-container-failure ${apis} || return
+  MIGRATE_PIDS=()
+  MIGRATE_CONTAINERS=()
+  trap migrate_interrupted INT TERM
 
-  docker compose rm -f ${provisioning} ${apis} > /dev/null 2>&1
+  for service in uploader-api-php expose-api-php databox-api-php; do
+    MIGRATE_CONTAINERS+=("phrasea-migrate-$$-${service}")
+    docker compose run --rm -T --name "phrasea-migrate-$$-${service}" "${options[@]}" "${service}" su app -c bin/migrate.sh \
+      > >(awk -v prefix="${service} | " '{ print prefix $0; fflush() }') 2>&1 &
+    MIGRATE_PIDS+=($!)
+  done
+
+  for pid in "${MIGRATE_PIDS[@]}"; do
+    wait "${pid}" || status=1
+  done
+
+  trap - INT TERM
+
+  return ${status}
 }
 
 # execute a shell command in a container defined in docker-compose.yml

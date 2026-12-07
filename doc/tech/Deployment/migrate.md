@@ -115,38 +115,38 @@ operator is not created again with the default password.
 
 ## Docker Compose
 
-The migration of each component is a one-shot service of `docker-compose.yml`,
-running `bin/migrate.sh` in the image the stack is about to run:
-`configurator` (profile `configurator`), `databox-migrate`,
-`expose-migrate` and `uploader-migrate` (profile `migrate`, same image and
-environment as `<app>-api-php`). Their `depends_on` start the infrastructure
-services of the active profiles: a service whose profile is not active (an
-external database, search engine or bucket) is left out. A plain
-`docker compose up` never starts them.
+There is no service dedicated to the migrations: the root
+[`bin/setup.sh [preset...]`](@phrasea-repo/bin/setup.sh) and
+[`bin/migrate.sh`](@phrasea-repo/bin/migrate.sh) run the `bin/migrate.sh` of
+each image in a one-off container (`docker compose run --rm`) of its usual
+service, `configurator` and `<app>-api-php`, so with the image the stack is
+about to run, while the containers of the previous version keep running
+(`run_migrate` in [`bin/functions.sh`](@phrasea-repo/bin/functions.sh)):
 
-The root `bin/setup.sh [preset...]` and `bin/migrate.sh` both run the same
-steps, the first two in the foreground (`docker compose up
---abort-on-container-failure`) while the containers of the previous version
-keep running:
+1. `docker compose up -d` of the infrastructure services of the active profiles
+   (`traefik`, `minio`, `rabbitmq`, `db`, `redis`, `elasticsearch`): a service
+   whose profile is not active (an external database, search engine or bucket)
+   is left out. Keycloak is started too when `CONFIGURATOR_CONFIGURE_KEYCLOAK`
+   is true;
+2. what provisions the stack, one after the other: `elasticsearch-setup` with
+   the `elasticsearch` profile, the configurator, `minio-setup` with the `minio`
+   profile;
+3. the migration of the three APIs, in parallel, each line of their output
+   prefixed by their service;
+4. `docker compose up -d`, which replaces the containers.
 
-1. what provisions the stack: `configurator`, plus `minio-setup` and
-   `elasticsearch-setup` with the `minio` and `elasticsearch` profiles. Keycloak
-   is started first unless `CONFIGURATOR_CONFIGURE_KEYCLOAK=false`;
-2. the migration of the three APIs, in parallel;
-3. `docker compose up -d`, which replaces the containers.
-
-A failing service stops the others of its step and the script, before anything
-is replaced: fix the cause and run the script again.
+A failing provisioning step stops the script; a failing API lets the other two
+finish, then stops it. Nothing is replaced in both cases: fix the cause and run
+the script again. Ctrl+C stops and removes the containers of the migrations.
 
 The two scripts only differ by their settings: `bin/setup.sh` sets
 `COMPOSE_PROFILES` itself, with every infrastructure profile, and passes its
 arguments, when it has any, to the configurator as `CONFIGURATOR_PRESETS`;
-`bin/migrate.sh` keeps your `COMPOSE_PROFILES`.
+`bin/migrate.sh` keeps your `COMPOSE_PROFILES`. Both pass `MIGRATE_WAIT_TIMEOUT`
+and `CONFIGURATOR_PRESETS` to the containers when they are set.
 
 Running `bin/migrate.sh` on an up-to-date stack migrates nothing (the CI checks
-it right after `bin/setup.sh test`). The one-shot containers are removed once
-they all succeeded; after a failure they are kept: read them with
-`docker compose logs configurator databox-migrate`.
+it right after `bin/setup.sh test`).
 
 ## Helm
 

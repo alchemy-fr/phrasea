@@ -31,20 +31,6 @@ x-logging: &default-logging
     max-size: ${DOCKER_LOG_MAX_SIZE}
     max-file: "${DOCKER_LOG_MAX_FILE}"
 
-# The infrastructure started along with the migrate services (see
-# doc/tech/Deployment/migrate.md), which wait for it by themselves. A service
-# whose profile is not active (an external database, search engine or bucket)
-# is left out. Keycloak has no profile: bin/setup.sh and bin/migrate.sh start it.
-x-migrate-infra: &migrate-infra
-  traefik: &migrate-optional
-    condition: service_started
-    required: false
-  minio: *migrate-optional
-  rabbitmq: *migrate-optional
-  db: *migrate-optional
-  redis: *migrate-optional
-  elasticsearch: *migrate-optional
-
 services:
   traefik:
     logging: *default-logging
@@ -326,22 +312,6 @@ services:
       - ${PHRASEANET_DOMAIN}:${PS_GATEWAY_IP}
       - api-databox.${PHRASEA_DOMAIN}:${PS_GATEWAY_IP}
 
-  # One-shot: installs or upgrades the database of the API (bin/migrate.sh),
-  # with the image the stack is about to run. Started by bin/setup.sh and
-  # bin/migrate.sh only, once the configurator is done, never by a plain
-  # `docker compose up`.
-  uploader-migrate:
-    logging: *default-logging
-    extends:
-      service: uploader-api-php
-    profiles: !override
-      - migrate
-    build: !reset null
-    command: ["su", "app", "-c", "bin/migrate.sh"]
-    environment:
-      - MIGRATE_WAIT_TIMEOUT
-    depends_on: *migrate-infra
-
   uploader-worker:
     logging: *default-logging
     extends:
@@ -543,22 +513,6 @@ services:
     extra_hosts:
       - phraseanet.${PHRASEA_DOMAIN}:${PS_GATEWAY_IP}
 
-  # One-shot: installs or upgrades the database of the API (bin/migrate.sh),
-  # with the image the stack is about to run. Started by bin/setup.sh and
-  # bin/migrate.sh only, once the configurator is done, never by a plain
-  # `docker compose up`.
-  expose-migrate:
-    logging: *default-logging
-    extends:
-      service: expose-api-php
-    profiles: !override
-      - migrate
-    build: !reset null
-    command: ["su", "app", "-c", "bin/migrate.sh"]
-    environment:
-      - MIGRATE_WAIT_TIMEOUT
-    depends_on: *migrate-infra
-
   expose-worker:
     logging: *default-logging
     extends:
@@ -725,8 +679,8 @@ services:
   # Creates or updates, as the root user, the MinIO user of each consumer whose
   # *_S3_ACCESS_KEY/*_S3_SECRET_KEY pair is set, restricted to its bucket, then
   # exits (nothing to do without any pair). It waits for MinIO but does not start
-  # it. bin/setup.sh and bin/migrate.sh run it before the migration of the APIs,
-  # bin/test.sh with setup_minio_users, when the `minio` profile is active.
+  # it. bin/setup.sh, bin/migrate.sh and bin/test.sh run it (setup_minio_users)
+  # when the `minio` profile is active.
   minio-setup:
     logging: *default-logging
     profiles:
@@ -1019,22 +973,6 @@ services:
       - webhook-endpoint.${PHRASEA_DOMAIN}:${PS_GATEWAY_IP}
       - matomo.${PHRASEA_DOMAIN}:${PS_GATEWAY_IP}
 
-  # One-shot: installs or upgrades the database of the API (bin/migrate.sh),
-  # with the image the stack is about to run. Started by bin/setup.sh and
-  # bin/migrate.sh only, once the configurator is done, never by a plain
-  # `docker compose up`.
-  databox-migrate:
-    logging: *default-logging
-    extends:
-      service: databox-api-php
-    profiles: !override
-      - migrate
-    build: !reset null
-    command: ["su", "app", "-c", "bin/migrate.sh"]
-    environment:
-      - MIGRATE_WAIT_TIMEOUT
-    depends_on: *migrate-infra
-
   databox-worker:
     logging: *default-logging
     extends:
@@ -1208,9 +1146,8 @@ services:
 
   # Creates or updates the user of the applications (ELASTICSEARCH_USERNAME) and
   # its role, restricted to the ELASTICSEARCH_INDEX_PREFIX indices, then exits.
-  # Run at every `up`; bin/setup.sh and bin/migrate.sh run it in the foreground
-  # before the migration of the APIs, bin/test.sh (setup_elasticsearch_users)
-  # before its suites.
+  # Run at every `up`; bin/setup.sh, bin/migrate.sh and bin/test.sh run it in the
+  # foreground (setup_elasticsearch_users) before anything uses Elasticsearch.
   elasticsearch-setup:
     logging: *default-logging
     profiles:
@@ -1419,11 +1356,7 @@ services:
       - egress
     profiles:
       - configurator
-    command: ["su", "app", "-c", "bin/migrate.sh"]
-    depends_on: *migrate-infra
     environment:
-      - CONFIGURATOR_PRESETS
-      - MIGRATE_WAIT_TIMEOUT
       - CONFIGURATOR_SERVICE_WAIT_TIMEOUT
       - CONFIGURATOR_CONFIGURE_DATABASE
       - CONFIGURATOR_CONFIGURE_KEYCLOAK
