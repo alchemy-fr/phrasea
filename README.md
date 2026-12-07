@@ -262,7 +262,7 @@ Please do not report vulnerabilities in public issues; see the [security policy]
 
 ## Upgrading
 
-Upgrade notes are in [`UPGRADE-5.md`](./UPGRADE-5.md) and [`UPGRADE-3.0.md`](./UPGRADE-3.0.md);
+Upgrade notes are in [`UPGRADE-6.md`](./UPGRADE-6.md) (upcoming 6.0), [`UPGRADE-5.md`](./UPGRADE-5.md) and [`UPGRADE-3.0.md`](./UPGRADE-3.0.md);
 changes of each version are listed on the [releases page](https://github.com/alchemy-fr/phrasea/releases).
 
 ## License
