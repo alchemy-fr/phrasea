@@ -1438,8 +1438,28 @@ export type Facet = {
 
 export type Facets = Record<string, Facet>;
 
+/** Durations of a search, in milliseconds */
+export type ESTimings = {
+    /** The Elasticsearch requests, then the loading and the access check of the hits */
+    search: number;
+    /** The HTTP round trips to Elasticsearch */
+    es: number;
+    /** What Elasticsearch reports having spent on the requests */
+    took: number | null;
+};
+
+/** The asset search request that returned the debug, to replay it */
+export type ESDebugRequest = {
+    url?: string;
+    params?: Record<string, unknown>;
+};
+
 export type ESDebug = {
     query: object;
-    esQueryTime: number;
+    timings: ESTimings;
+    /** The whole response as seen by the browser, in milliseconds */
     totalResponseTime: number;
+    /** The Elasticsearch profile, when the search was profiled */
+    profile?: object;
+    request: ESDebugRequest;
 };

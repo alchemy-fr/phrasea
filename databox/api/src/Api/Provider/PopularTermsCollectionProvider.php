@@ -37,7 +37,7 @@ class PopularTermsCollectionProvider implements ProviderInterface
         $groupIds = $user?->getGroups() ?? [];
 
         try {
-            [$result, $queryJson, $searchTime] = $this->suggestionSearch->popular($userId, $groupIds, self::getParameterValues($operation));
+            [$result, $queryJson, $timings] = $this->suggestionSearch->popular($userId, $groupIds, self::getParameterValues($operation));
         } catch (NoWorkspaceAllowedException) {
             return [];
         } catch (MissingSearchIndexException $e) {
@@ -47,7 +47,7 @@ class PopularTermsCollectionProvider implements ProviderInterface
         }
 
         $response = new ApiMetaWrapperOutput(new PagerFantaApiPlatformPaginator($result));
-        $this->searchDebugMeta->apply($response, $queryJson, $searchTime);
+        $this->searchDebugMeta->apply($response, $queryJson, $timings);
 
         return $response;
     }

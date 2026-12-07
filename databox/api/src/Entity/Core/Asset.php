@@ -390,6 +390,12 @@ use Symfony\Component\Validator\Constraints as Assert;
                     schema: ['type' => 'integer'],
                     castToArray: false,
                 ),
+                AssetCollectionProvider::PROFILE_PARAMETER => new QueryParameter(
+                    schema: ['type' => 'boolean'],
+                    description: 'Debug: Elasticsearch profiles the query, returned in "debug:es" (technical users only)',
+                    castToArray: false,
+                    castToNativeType: true,
+                ),
             ]
         ),
         new Post(

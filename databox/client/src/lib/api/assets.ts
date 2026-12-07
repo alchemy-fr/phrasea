@@ -12,7 +12,9 @@ import {
     DuplicateAsset,
     EntityName,
     ESDebug,
+    ESDebugRequest,
     ESDocumentState,
+    ESTimings,
     Facets,
     HydraCollection,
     MatomoMediaMetrics,
@@ -53,41 +55,78 @@ export type SearchAssetsResult = Page<Asset> & {
     scores?: Record<string, number>;
 };
 
+type ApiESDebug = {query: object; timings: ESTimings; profile?: object};
+
+function toESDebug(
+    debug: ApiESDebug | undefined,
+    request: ESDebugRequest,
+    started: number
+): ESDebug | undefined {
+    return debug
+        ? {
+              query: debug.query,
+              timings: debug.timings,
+              profile: debug.profile,
+              totalResponseTime: performance.now() - started,
+              request,
+          }
+        : undefined;
+}
+
 export async function searchAssets(
     {url, ...params}: SearchAssetsOptions,
     signal?: AbortSignal
 ): Promise<SearchAssetsResult> {
     const started = performance.now();
+    const request: ESDebugRequest = url ? {url} : {params};
     const res = await api.get<
         HydraCollection<
             Asset,
             {
                 'facets': Facets;
-                'debug:es'?: {query: object; time: number};
+                'debug:es'?: ApiESDebug;
                 'scores'?: Record<string, number>;
             }
         >
-    >(url ?? `/${EntityName.Asset}`, {
-        params: url ? undefined : params,
+    >(request.url ?? `/${EntityName.Asset}`, {
+        params: request.params,
         signal,
     });
 
     const page = toPage(res);
-    const debug = res['debug:es'];
 
     return {
         ...page,
         facets: res.facets ?? {},
         // An empty PHP array is serialized as a JSON list
         scores: Array.isArray(res.scores) ? {} : res.scores,
-        debug: debug
-            ? {
-                  query: debug.query,
-                  esQueryTime: debug.time,
-                  totalResponseTime: Math.round(performance.now() - started),
-              }
-            : undefined,
+        debug: toESDebug(res['debug:es'], request, started),
     };
+}
+
+/**
+ * Replays the asset search that returned `request` with the Elasticsearch
+ * profile (technical users only).
+ */
+export async function profileSearchAssets(
+    request: ESDebugRequest,
+    signal?: AbortSignal
+): Promise<ESDebug> {
+    const started = performance.now();
+    const res = await api.get<{'debug:es'?: ApiESDebug}>(
+        request.url ?? `/${EntityName.Asset}`,
+        {
+            params: {...request.params, profile: true},
+            signal,
+        }
+    );
+
+    const debug = toESDebug(res['debug:es'], request, started);
+    if (!debug?.profile) {
+        throw new Error('The search returned no profile');
+    }
+
+    return debug;
 }
 
 /**

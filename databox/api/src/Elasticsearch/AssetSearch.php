@@ -121,6 +121,7 @@ class AssetSearch extends AbstractSearch
         private readonly BuiltInAttributeRegistry $builtInAttributeRegistry,
         private readonly AssetSimilarityScorer $assetSimilarityScorer,
         private readonly AssetAttributeFilterChecker $attributeFilterChecker,
+        private readonly EsRequestRecorder $esRequestRecorder,
         private readonly AssetHighlight $assetHighlight,
     ) {
     }
@@ -140,13 +141,18 @@ class AssetSearch extends AbstractSearch
     }
 
     /**
-     * Returns the results, the facets, the ES query, the search time and, for a `@similar`
+     * Returns the results, the facets, the ES query, the search timings and, for a `@similar`
      * search, the similarity score of each asset of the page by asset ID (null otherwise).
+     *
+     * @param bool $profile whether Elasticsearch profiles the query, returned in the timings
+     *
+     * @return array{0: Pagerfanta, 1: array, 2: array, 3: SearchTimings, 4: array<string, float>|null}
      */
     public function search(
         ?string $userId,
         array $groupIds,
         array $options = [],
+        bool $profile = false,
     ): array {
         [$query, $maxLimit, $options] = $this->buildQuery($userId, $groupIds, $options);
         [$limit, $page] = self::resolvePagination($options, $maxLimit);
@@ -166,6 +172,10 @@ class AssetSearch extends AbstractSearch
         $this->facetHandler->addBuiltInFacets($query);
         $this->attributeSearch->buildFacets($query, $userId, $groupIds, $options);
 
+        if ($profile) {
+            $query->setParam('profile', true);
+        }
+
         /** @var FantaPaginatorAdapter $adapter */
         $adapter = $this->finder->findPaginated($query)->getAdapter();
         // Without a locale, the query applied the attribute filter rules of the user as AssetVoter::READ does
@@ -182,10 +192,8 @@ class AssetSearch extends AbstractSearch
             $result->setAllowOutOfRangePages(true);
             $result->setCurrentPage($page);
         }
-        $start = microtime(true);
         // Force query to ensure adapter will run it just once.
-        $this->executeSearch($result->getCurrentPageResults(...));
-        $searchTime = microtime(true) - $start;
+        [, $timings] = $this->esRequestRecorder->record(fn () => $this->executeSearch($result->getCurrentPageResults(...)));
 
         $facets = $adapter->getAggregations();
         $facets = $this->facetHandler->normalizeBuckets($facets);
@@ -204,7 +212,7 @@ class AssetSearch extends AbstractSearch
             ));
         }
 
-        return [$result, $facets, $esQuery, $searchTime, $scores];
+        return [$result, $facets, $esQuery, $timings, $scores];
     }
 
     /**
