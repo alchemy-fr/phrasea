@@ -219,6 +219,10 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                     ? definition.entityList?.allowNewValues
                     : true);
 
+            // A typed value is added at the root of the list
+            const freeValueDefinitionId = definition.allowInvalid
+                ? definition.id
+                : undefined;
             const entityValue = value
                 ? typeof value === 'object'
                     ? (value as any).id
@@ -232,6 +236,7 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                         definitionId={hierarchical ? definition.id : undefined}
                         depthMin={definition.entityHierarchyDepthMin}
                         depthMax={definition.entityHierarchyDepthMax}
+                        freeValueDefinitionId={freeValueDefinitionId}
                         disabled={disabled || readOnly}
                         value={entityValue}
                         onChange={(v, entity) => onChange(v, entity)}
@@ -245,6 +250,7 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                     listId={listId}
                     definitionId={hierarchical ? definition.id : undefined}
                     allowNewValues={allowNew}
+                    freeValueDefinitionId={freeValueDefinitionId}
                     disabled={disabled || readOnly}
                     value={entityValue}
                     onChange={(v, entity) => onChange(v, entity)}

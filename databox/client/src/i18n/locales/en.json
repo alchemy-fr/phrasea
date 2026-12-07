@@ -1077,6 +1077,8 @@
     "form.entity.hierarchy_up": "Upper level",
     "form.entity.hierarchy_empty": "No value",
     "form.entity.hierarchy_open": "Show the values under {{value}}",
+    "form.entity.add_free_value": "Add \"{{value}}\" to the top level",
+    "form.entity.add_free_value_under": "Add \"{{value}}\" under {{parent}}",
     "form.entity.placeholder_multiple": "Select values…",
     "form.file.drop": "Drop a file here or click to browse",
     "form.file.upload": "Upload",

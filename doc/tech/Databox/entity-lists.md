@@ -42,6 +42,13 @@ A value is **approved** (`0`), **pending** (`1`) or **rejected** (`2`).
 
 - A reader of the list may propose a value when the list accepts new values; it is pending
   unless the list approves new values automatically, or the author may manage the values.
+- An entity definition allowing invalid values (`allowInvalid`) takes typed values whatever
+  the list options: `POST /attribute-entities/free-value` with `{definitionId, parentId, value}`
+  adds the value under `parentId` (the level being browsed; the top level when null). A value
+  of that name already at that level is returned instead, a rejected one refused, and nothing
+  is added at a depth out of the bounds of the definition (422). It is open to whoever may edit
+  the attributes of the definition (its policy) and read the list
+  (`AttributeDefinitionVoter::ADD_FREE_ENTITY`); the value is pending under the same rule.
 - Only the users who manage the values change the status; the author may edit or delete their
   value while it is not approved.
 - A value that is not approved is not indexed on the assets nor suggested, and only its
@@ -117,7 +124,8 @@ keeping their ids (see `UPGRADE-5.md`). The [fixtures](./fixtures.md) and the Ph
   list, reached from the explore page ("Manage values") or the "Manage list" button of the
   attribute editor.
 - In the attribute editor, an entity field offers to create a missing value when the list
-  accepts new values.
+  accepts new values, or when its definition allows invalid values: a hierarchical field adds
+  it under the level being browsed, and only offers it at the levels the field accepts.
 
 ## Administration and templates
 

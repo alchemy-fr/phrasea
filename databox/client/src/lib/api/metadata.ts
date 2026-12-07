@@ -404,6 +404,23 @@ export function postAttributeEntity(
 }
 
 /**
+ * Adds a typed value to the list of an entity definition allowing invalid
+ * values, under `parentId` (the top level without one): a value of that name
+ * already there is returned instead. Refused at a level the definition does
+ * not accept.
+ */
+export function postFreeEntityValue(
+    definitionId: string,
+    value: string,
+    parentId?: string
+): Promise<AttributeEntity> {
+    return api.post<AttributeEntity>(
+        `/${EntityName.AttributeEntity}/free-value`,
+        {definitionId, value, parentId: parentId ?? null}
+    );
+}
+
+/**
  * Moves an entity in the hierarchy of its list (null: the top level), at a
  * position among its new siblings.
  */

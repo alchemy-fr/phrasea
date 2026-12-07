@@ -9,6 +9,7 @@ import {HierarchyEntitySelect} from './HierarchyEntitySelect';
 const api = vi.hoisted(() => ({
     getAttributeEntities: vi.fn(),
     loadAttributeEntity: vi.fn(),
+    postFreeEntityValue: vi.fn(),
 }));
 vi.mock('@/lib/api/metadata', () => api);
 vi.mock('@/components/form/selects', () => ({
@@ -61,7 +62,8 @@ const levels: Record<string, AttributeEntity[]> = {
 function renderSelect(
     depthMin: number | null = 1,
     value?: string,
-    depthMax: number | null = null
+    depthMax: number | null = null,
+    freeValueDefinitionId?: string
 ) {
     const onChange = vi.fn();
     render(
@@ -76,6 +78,7 @@ function renderSelect(
                     definitionId="d1"
                     depthMin={depthMin}
                     depthMax={depthMax}
+                    freeValueDefinitionId={freeValueDefinitionId}
                     value={value}
                     onChange={onChange}
                 />
@@ -255,5 +258,96 @@ describe('HierarchyEntitySelect', () => {
             'mammal',
             expect.objectContaining({id: 'mammal'})
         );
+    });
+
+    it('adds a typed value under the level being browsed', async () => {
+        api.postFreeEntityValue.mockImplementation(
+            async (_definitionId: string, value: string, parentId?: string) =>
+                entity(value, parentId ? 1 : 0, 0, parentId ?? null)
+        );
+        const onChange = renderSelect(null, undefined, null, 'd1');
+        await screen.findByText('plant');
+        const input = screen.getByPlaceholderText('Search…');
+
+        // A homonym of another level does not prevent it
+        fireEvent.change(input, {target: {value: 'Dog'}});
+        await screen.findByText('dog (in mammal)');
+        expect(screen.getByText('Add "Dog" to the top level')).toBeTruthy();
+
+        fireEvent.change(input, {target: {value: ''}});
+        fireEvent.click(
+            await screen.findByRole('button', {
+                name: 'Show the values under animal',
+            })
+        );
+        await screen.findByText('bird');
+
+        // A value of the level: nothing to add
+        fireEvent.change(input, {target: {value: 'Mammal'}});
+        await screen.findByText('mammal (in animal)');
+        expect(screen.queryByTestId('hierarchy-add-free-value')).toBeNull();
+
+        fireEvent.change(input, {target: {value: ' Atlantis '}});
+        fireEvent.click(await screen.findByText('Add "Atlantis" under animal'));
+        await waitFor(() =>
+            expect(onChange).toHaveBeenCalledWith(
+                'Atlantis',
+                expect.objectContaining({parentId: 'animal'})
+            )
+        );
+        expect(api.postFreeEntityValue).toHaveBeenCalledWith(
+            'd1',
+            'Atlantis',
+            'animal'
+        );
+    });
+
+    it('adds no value at a level the field does not accept', async () => {
+        renderSelect(1, undefined, 1, 'd1');
+        await screen.findByText('plant');
+        const input = screen.getByPlaceholderText('Search…');
+
+        // The top level is above the accepted depth
+        fireEvent.change(input, {target: {value: 'Atlantis'}});
+        await screen.findByText('dog (in mammal)');
+        expect(screen.queryByTestId('hierarchy-add-free-value')).toBeNull();
+
+        // Below the deepest accepted level
+        fireEvent.change(input, {target: {value: ''}});
+        fireEvent.click(
+            await screen.findByRole('button', {
+                name: 'Show the values under animal',
+            })
+        );
+        fireEvent.click(
+            await screen.findByRole('button', {
+                name: 'Show the values under mammal',
+            })
+        );
+        await screen.findByText('dog');
+        fireEvent.change(input, {target: {value: 'Atlantis'}});
+        await screen.findByText('dog (in mammal)');
+        expect(screen.queryByTestId('hierarchy-add-free-value')).toBeNull();
+
+        // In the accepted level
+        fireEvent.change(input, {target: {value: ''}});
+        fireEvent.click(
+            await screen.findByRole('button', {name: 'Upper level'})
+        );
+        await screen.findByText('bird');
+        fireEvent.change(input, {target: {value: 'Atlantis'}});
+        expect(
+            await screen.findByText('Add "Atlantis" under animal')
+        ).toBeTruthy();
+    });
+
+    it('adds no value without a definition allowing it', async () => {
+        renderSelect();
+        await screen.findByText('plant');
+        fireEvent.change(screen.getByPlaceholderText('Search…'), {
+            target: {value: 'Atlantis'},
+        });
+        await screen.findByText('dog (in mammal)');
+        expect(screen.queryByTestId('hierarchy-add-free-value')).toBeNull();
     });
 });

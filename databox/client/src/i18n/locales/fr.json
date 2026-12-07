@@ -1077,6 +1077,8 @@
     "form.entity.hierarchy_up": "Niveau supérieur",
     "form.entity.hierarchy_empty": "Aucune valeur",
     "form.entity.hierarchy_open": "Afficher les valeurs sous {{value}}",
+    "form.entity.add_free_value": "Ajouter « {{value}} » au premier niveau",
+    "form.entity.add_free_value_under": "Ajouter « {{value}} » sous {{parent}}",
     "form.entity.placeholder_multiple": "Sélectionner des valeurs…",
     "form.file.drop": "Déposez un fichier ici ou cliquez pour parcourir",
     "form.file.upload": "Téléverser",

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Security\Voter;
 
 use Alchemy\AclBundle\Security\PermissionInterface;
+use App\Attribute\Type\EntityAttributeType;
 use App\Entity\Core\AttributeDefinition;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
@@ -13,6 +14,11 @@ class AttributeDefinitionVoter extends AbstractVoter
 {
     final public const string SCOPE_PREFIX = 'attribute-definition:';
     final public const string VIEW_ATTRIBUTES = 'VIEW_ATTRIBUTES';
+    /**
+     * Types a free value into an entity definition allowing invalid values: the value is added to
+     * its list, whoever may edit the attributes of the definition and read the list.
+     */
+    final public const string ADD_FREE_ENTITY = 'ADD_FREE_ENTITY';
 
     protected function supports(string $attribute, $subject): bool
     {
@@ -40,6 +46,15 @@ class AttributeDefinitionVoter extends AbstractVoter
             self::VIEW_ATTRIBUTES => $subject->getPolicy()->isPublic()
                 || $this->hasAcl(PermissionInterface::VIEW, $subject->getPolicy(), $token),
             self::READ, self::CREATE, self::EDIT, self::DELETE => $this->security->isGranted(self::EDIT, $workspace),
+            self::ADD_FREE_ENTITY => EntityAttributeType::NAME === $subject->getType()
+                && $subject->isAllowInvalid()
+                && $subject->isEditable()
+                && null !== ($list = $subject->getEntityList())
+                && (
+                    $subject->getPolicy()->isEditable()
+                    || $this->hasAcl(PermissionInterface::EDIT, $subject->getPolicy(), $token)
+                )
+                && $this->security->isGranted(self::READ, $list),
             default => false,
         };
     }

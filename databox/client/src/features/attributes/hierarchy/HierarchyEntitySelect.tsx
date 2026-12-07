@@ -2,15 +2,24 @@
 
 import {useCallback, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
-import {useInfiniteQuery, useQuery} from '@tanstack/react-query';
+import {
+    useInfiniteQuery,
+    useQuery,
+    useQueryClient,
+} from '@tanstack/react-query';
 import {
     ArrowLeftIcon,
     CheckIcon,
     ChevronRightIcon,
     ChevronsUpDownIcon,
+    PlusIcon,
 } from 'lucide-react';
 import type {AttributeEntity} from '@/types/api';
-import {getAttributeEntities, loadAttributeEntity} from '@/lib/api/metadata';
+import {
+    getAttributeEntities,
+    loadAttributeEntity,
+    postFreeEntityValue,
+} from '@/lib/api/metadata';
 import {entityOption} from '@/components/form/selects';
 import {entityLabel} from '@/features/attributes/types/registry';
 import {Button} from '@alchemy/ui/ui/button';
@@ -35,6 +44,11 @@ type Props = {
     /** Depths of the selectable entities, bounds included (null: open bound) */
     depthMin?: number | null;
     depthMax?: number | null;
+    /**
+     * A typed value can be added to the list under the level being browsed,
+     * through this definition allowing invalid values
+     */
+    freeValueDefinitionId?: string;
     value: string | undefined;
     onChange: (value: string | undefined, entity?: AttributeEntity) => void;
     disabled?: boolean;
@@ -57,6 +71,7 @@ export function HierarchyEntitySelect({
     definitionId,
     depthMin,
     depthMax,
+    freeValueDefinitionId,
     value,
     onChange,
     disabled,
@@ -64,8 +79,10 @@ export function HierarchyEntitySelect({
     placeholder,
 }: Props) {
     const {t} = useTranslation();
+    const queryClient = useQueryClient();
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
+    const [creating, setCreating] = useState(false);
     const query = useDebouncedValue(search, 250).trim();
     // The opened entities, from the top; undefined: the level of the value
     const [browsed, setBrowsed] = useState<Level[]>();
@@ -161,6 +178,43 @@ export function HierarchyEntitySelect({
         }
     };
     const goUp = () => setBrowsed((levels ?? []).slice(0, -1));
+
+    // The typed value is added under the level being browsed, when the field
+    // accepts its depth and the level does not hold it already
+    const freeValue = search.trim();
+    const freeValueDepth = levels?.length ?? 0;
+    const canAddFreeValue =
+        !!freeValueDefinitionId &&
+        freeValue !== '' &&
+        !!levels &&
+        (depthMin == null || freeValueDepth >= depthMin) &&
+        (depthMax == null || freeValueDepth <= depthMax) &&
+        !entities.some(
+            e =>
+                (e.parentId ?? undefined) === parent?.id &&
+                entityLabel(e).toLowerCase() === freeValue.toLowerCase()
+        );
+    const addFreeValue = async () => {
+        if (!freeValueDefinitionId || creating) {
+            return;
+        }
+        setCreating(true);
+        try {
+            const entity = await postFreeEntityValue(
+                freeValueDefinitionId,
+                freeValue,
+                parent?.id
+            );
+            await queryClient.invalidateQueries({
+                queryKey: ['attribute-entities', listId],
+            });
+            onChange(entity.id, entity);
+            setOpen(false);
+            setSearch('');
+        } finally {
+            setCreating(false);
+        }
+    };
 
     const selectedEntity = value && selected.data ? selected.data : undefined;
 
@@ -353,6 +407,36 @@ export function HierarchyEntitySelect({
                                     </CommandItem>
                                 );
                             })}
+                            {canAddFreeValue ? (
+                                <CommandItem
+                                    value={`__free_${freeValue}`}
+                                    disabled={creating}
+                                    onSelect={addFreeValue}
+                                    data-testid="hierarchy-add-free-value"
+                                >
+                                    {creating ? (
+                                        <Spinner />
+                                    ) : (
+                                        <PlusIcon className="size-4" />
+                                    )}
+                                    <span className="min-w-0 flex-1 truncate">
+                                        {parent
+                                            ? t(
+                                                  'form.entity.add_free_value_under',
+                                                  'Add "{{value}}" under {{parent}}',
+                                                  {
+                                                      value: freeValue,
+                                                      parent: parent.label,
+                                                  }
+                                              )
+                                            : t(
+                                                  'form.entity.add_free_value',
+                                                  'Add "{{value}}" to the top level',
+                                                  {value: freeValue}
+                                              )}
+                                    </span>
+                                </CommandItem>
+                            ) : null}
                         </CommandGroup>
                         <div ref={sentinelRef} className="h-px" />
                         {isFetchingNextPage ? (

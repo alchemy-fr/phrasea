@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity\Core;
 
+use Alchemy\AuthBundle\Security\JwtUser;
 use Alchemy\CoreBundle\Entity\AbstractUuidEntity;
 use Alchemy\CoreBundle\Entity\Traits\CreatedAtTrait;
 use Alchemy\CoreBundle\Entity\Traits\UpdatedAtTrait;
@@ -23,10 +24,12 @@ use App\Api\Filter\ExactSearchFilter;
 use App\Api\Filter\InIdsFilter;
 use App\Api\Filter\PartialSearchFilter;
 use App\Api\Filter\SortFilter;
+use App\Api\Model\Input\AddFreeEntityValueInput;
 use App\Api\Model\Input\MergeAttributeEntitiesInput;
 use App\Api\Model\Output\EntityHierarchyImpactOutput;
 use App\Api\Model\Output\ResolveEntitiesOutput;
 use App\Api\Processor\AddAttributeEntityProcessor;
+use App\Api\Processor\AddFreeEntityValueProcessor;
 use App\Api\Processor\AttributeEntityHierarchyProcessor;
 use App\Api\Processor\DeleteAttributeEntityImageProcessor;
 use App\Api\Processor\DeleteAttributeEntityProcessor;
@@ -197,6 +200,14 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
         new Post(
             securityPostDenormalize: 'is_granted("CREATE", object)',
             processor: AddAttributeEntityProcessor::class,
+        ),
+        // A value typed into a definition allowing invalid values, added at the root of its list
+        new Post(
+            uriTemplate: '/attribute-entities/free-value',
+            security: 'is_granted("'.JwtUser::IS_AUTHENTICATED_FULLY.'")',
+            input: AddFreeEntityValueInput::class,
+            name: 'add_free_value',
+            processor: AddFreeEntityValueProcessor::class,
         ),
         new Put(
             uriTemplate: '/attribute-entities/{id}/merge',
