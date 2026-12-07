@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Api;
 
-use Alchemy\ApiTest\ApiTestCase as AlchemyApiTestCase;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
+use Alchemy\TestBundle\ApiTestCase as AlchemyApiTestCase;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
-use App\Tests\Functional\AbstractSearchTestCase;
+use App\Tests\Functional\AbstractDataboxTestCase;
 
-class AssetPolicyTest extends AbstractSearchTestCase
+class AssetPolicyTest extends AbstractDataboxTestCase
 {
     public function testGetAssetPolicies(): void
     {

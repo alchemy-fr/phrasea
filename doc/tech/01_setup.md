@@ -53,6 +53,24 @@ They often start with `__CHANGE_ME_`. The default `ADMIN_BASIC_AUTH_USER` (basic
 ADMIN_BASIC_AUTH_USER='admin:$apr1$…'
 ```
 
+`bin/ops/validate-env.sh` checks `.env.local` against `.env`: variables unknown to `.env`
+(obsolete or misspelled) and `@change-me` variables left unset, empty, as a `__CHANGE_ME_`
+placeholder or at their default are errors; overrides equal to the `.env` default and variables
+defined twice are warnings.
+
+```bash
+bin/ops/validate-env.sh                 # report only
+bin/ops/validate-env.sh --yes           # also remove every useless line
+bin/ops/validate-env.sh --interactive   # confirm each removal, then set the @change-me variables
+```
+
+`--interactive` creates `.env.local` if needed, then asks for each `@change-me` variable in error:
+it generates the ones that `.env` annotates with `@generate` (random strings, the htpasswd line of
+`ADMIN_BASIC_AUTH_USER`, whose password is shown once, the databox secrets key pair) and lets you
+type the others (`DOCKER_TAG`, `DEFAULT_ADMIN_EMAIL`, `TRUSTED_PROXIES`…). Only generate values for
+a new installation: databases, RabbitMQ, MinIO, Elasticsearch and Keycloak keep the credentials
+they were initialised with. The file is backed up (`.env.backup-<date>.local`) before any change.
+
 Outside a development stack (`APP_ENV=dev`, or `docker-compose.dev.yml` in `COMPOSE_FILE`),
 `bin/setup.sh` and `bin/migrate.sh` refuse to run, before any action, while a variable still starts
 with `__CHANGE_ME_` or `ADMIN_BASIC_AUTH_USER` still has the value of `.env`, and list the
@@ -170,7 +188,10 @@ address space`). Run `dc down` (the volumes are kept) then `dc up -d`.
 (`extra_hosts` → `PS_GATEWAY_IP`), from `proxy` or `egress`. Traefik gets the fixed address
 `PS_TRAEFIK_IP` (`10.230.255.254`) in it, and `TRUSTED_PROXIES` defaults to that address: the APIs
 and Keycloak only honour the `X-Forwarded-*` headers sent by Traefik, so that no other container can
-spoof the client IP, host or scheme.
+spoof the client IP, host or scheme. The nginx containers of the APIs get the same list: their access
+log shows the client IP taken from `X-Forwarded-For` instead of the address of Traefik, while PHP still
+gets the address of the connection as `REMOTE_ADDR` (Symfony reads the client IP itself). An empty
+`TRUSTED_PROXIES` leaves the access log on the address of the connection.
 
 To run another stack on the same host, give it its own `PS_SUBNET` and change `PS_GATEWAY_IP` and
 `PS_TRAEFIK_IP` along with it, e.g. in its `.env.local`:

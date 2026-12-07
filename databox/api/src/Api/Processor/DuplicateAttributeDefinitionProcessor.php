@@ -63,6 +63,7 @@ final class DuplicateAttributeDefinitionProcessor implements ProcessorInterface
         $copy->setEditable($data->isEditable());
         $copy->setEnabled($data->isEnabled());
         $copy->setFillFromName($data->isFillFromName());
+        $copy->setAiPrompt($data->getAiPrompt());
         $copy->setNamePriority($data->getNamePriority());
         $copy->setSearchBoost($data->getSearchBoost());
         $copy->setInitialValues($data->getInitialValues());

@@ -16,6 +16,7 @@ import {
     type Collection,
     EntityName,
     type SavedSearch,
+    type SavedSearchData,
     type SortBy,
     type Workspace,
 } from '@/types/api';
@@ -53,6 +54,11 @@ export type SearchContextValue = SearchState & {
     url: string;
     reloadInc: number;
     hasSearch: boolean;
+    /**
+     * The search of the user as its URL carries it, without the defaults of
+     * the pinned filters
+     */
+    userState: SearchState;
     /** ids of collections / workspaces currently filtered */
     collections: string[];
     /** Story asset ids selected through `@story` conditions */
@@ -77,9 +83,18 @@ export type SearchContextValue = SearchState & {
     /**
      * Filter by collection. A story collection (`storyAsset` set) is
      * searched through its story asset (`@story`) rather than `@collection`.
+     * `reset` replaces the whole search (text, conditions, saved search) by
+     * the collection filter alone; sort, geolocation and the pinned defaults
+     * of the profile still apply.
      */
-    selectCollection: (id: string | undefined, collection?: Collection) => void;
+    selectCollection: (
+        id: string | undefined,
+        collection?: Collection,
+        options?: {reset?: boolean}
+    ) => void;
     loadSavedSearch: (savedSearch: SavedSearch) => void;
+    /** Replays a search: its text, conditions and sort */
+    restoreSearch: (data: SavedSearchData) => void;
     setSearchId: (id: string | undefined) => void;
     reset: () => void;
     reload: () => void;
@@ -189,8 +204,24 @@ export function SearchProvider({
                 | BuiltInAttribute.Workspace
                 | BuiltInAttribute.Collection
                 | BuiltInAttribute.Story,
-            id: string | undefined
+            id: string | undefined,
+            reset = false
         ) => {
+            if (reset && id) {
+                inputQuery.current = '';
+                update({
+                    conditions: [
+                        {
+                            id: attribute,
+                            query: `${attribute} IS ${quoteAQL(id)}`,
+                        },
+                    ],
+                    query: '',
+                    searchId: undefined,
+                });
+
+                return;
+            }
             update(prev => {
                 let conditions = removeConditions(prev.conditions, [
                     BuiltInAttribute.Workspace,
@@ -290,6 +321,7 @@ export function SearchProvider({
             url: searchUrl(basePath, state),
             reloadInc,
             hasSearch,
+            userState: state,
             collections: idsOf(BuiltInAttribute.Collection),
             stories: idsOf(BuiltInAttribute.Story),
             workspaces: idsOf(BuiltInAttribute.Workspace),
@@ -358,7 +390,7 @@ export function SearchProvider({
                 }
                 selectFilter(BuiltInAttribute.Workspace, id);
             },
-            selectCollection: (id, collection) => {
+            selectCollection: (id, collection, options) => {
                 trackSearch(
                     'selectCollection',
                     id
@@ -378,11 +410,15 @@ export function SearchProvider({
                         iri(EntityName.Asset, storyAsset.id),
                         storyAsset as any
                     );
-                    selectFilter(BuiltInAttribute.Story, storyAsset.id);
+                    selectFilter(
+                        BuiltInAttribute.Story,
+                        storyAsset.id,
+                        options?.reset
+                    );
 
                     return;
                 }
-                selectFilter(BuiltInAttribute.Collection, id);
+                selectFilter(BuiltInAttribute.Collection, id, options?.reset);
             },
             loadSavedSearch: saved => {
                 trackSearch('loadSavedSearch');
@@ -393,6 +429,17 @@ export function SearchProvider({
                     query: saved.data.query ?? '',
                     conditions: saved.data.conditions ?? [],
                     sortBy: saved.data.sortBy ?? [],
+                    geolocation: state.geolocation,
+                });
+            },
+            restoreSearch: data => {
+                trackSearch('restoreRecentSearch');
+                inputQuery.current = data.query ?? '';
+                commit({
+                    searchId: undefined,
+                    query: data.query ?? '',
+                    conditions: data.conditions ?? [],
+                    sortBy: data.sortBy ?? [],
                     geolocation: state.geolocation,
                 });
             },

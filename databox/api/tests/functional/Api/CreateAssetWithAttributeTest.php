@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Api;
 
-use Alchemy\ApiTest\ApiTestCase as AlchemyApiTestCase;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
+use Alchemy\TestBundle\ApiTestCase as AlchemyApiTestCase;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Workspace;
-use App\Tests\Functional\AbstractSearchTestCase;
+use App\Tests\Functional\AbstractDataboxTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-class CreateAssetWithAttributeTest extends AbstractSearchTestCase
+class CreateAssetWithAttributeTest extends AbstractDataboxTestCase
 {
     #[DataProvider('getCases')]
     public function testAssetCreateWithAttributes(array $attributes, ?array $expectedValues): void

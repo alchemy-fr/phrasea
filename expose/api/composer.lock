@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5ef2a46450d8dfb9ddaa81282b421654",
+    "content-hash": "647cfc446d463fe107293db323e0eb54",
     "packages": [
         {
             "name": "alchemy/acl-bundle",
@@ -243,7 +243,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../lib/php/core-bundle",
-                "reference": "4eabe87bad8bde23eb729147e0f7a758c3e07751"
+                "reference": "8cd7484ed872ba2775204702b19b260e8eb05f54"
             },
             "require": {
                 "php": "^8.5",
@@ -263,6 +263,7 @@
                 "pusher/pusher-php-server": "^7.2.4",
                 "rector/rector": "^2.3.0",
                 "symfony/http-client": "^7.4 || ^8.0",
+                "symfony/messenger": "^7.4 || ^8.0",
                 "symfony/scheduler": "^7.4 || ^8.0"
             },
             "suggest": {
@@ -13599,33 +13600,37 @@
     ],
     "packages-dev": [
         {
-            "name": "alchemy/api-test",
+            "name": "alchemy/test-bundle",
             "version": "dev-main",
             "dist": {
                 "type": "path",
-                "url": "../../lib/php/api-test",
-                "reference": "a92d0cbaef9681d2c6758d33fca025b440884c25"
+                "url": "../../lib/php/test-bundle",
+                "reference": "a8f125905ae57259e56b85d73f3ab8b375d341c5"
             },
             "require": {
+                "doctrine/dbal": "^4.0",
+                "doctrine/doctrine-bundle": "^3.0",
                 "php": "^8.5",
                 "phpunit/phpunit": "^11.5",
-                "symfony/framework-bundle": "^7.4 || ^8.0",
-                "symfony/security-bundle": "^7.4 || ^8.0"
+                "symfony/framework-bundle": "^7.4 || ^8.0"
             },
             "require-dev": {
                 "friendsofphp/php-cs-fixer": "^3.17",
                 "php-parallel-lint/php-var-dump-check": "v0.5",
                 "rector/rector": "^2.3.0"
             },
-            "type": "library",
+            "type": "symfony-bundle",
             "autoload": {
                 "psr-4": {
-                    "Alchemy\\ApiTest\\": "src"
-                }
+                    "Alchemy\\TestBundle\\": ""
+                },
+                "exclude-from-classmap": [
+                    "/Tests/"
+                ]
             },
             "autoload-dev": {
                 "psr-4": {
-                    "Alchemy\\ApiTest\\Tests\\": "tests"
+                    "Alchemy\\TestBundle\\Tests\\": "/Tests/"
                 }
             },
             "scripts": {
@@ -13636,18 +13641,14 @@
                     "vendor/bin/php-cs-fixer fix"
                 ],
                 "test": [
-                    "vendor/bin/var-dump-check --symfony src"
+                    "vendor/bin/var-dump-check --symfony --exclude vendor ."
                 ]
             },
             "license": [
                 "MIT"
             ],
-            "description": "Test helper for API calls",
+            "description": "Symfony test bundle",
             "homepage": "https://www.alchemy.fr/",
-            "keywords": [
-                "API",
-                "test"
-            ],
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -16827,14 +16828,14 @@
     "minimum-stability": "dev",
     "stability-flags": {
         "alchemy/admin-bundle": 20,
-        "alchemy/api-test": 20,
         "alchemy/configurator-bundle": 20,
         "alchemy/core-bundle": 20,
         "alchemy/mcp-bundle": 20,
         "alchemy/messenger-bundle": 20,
         "alchemy/notifier-bundle": 20,
         "alchemy/report-bundle": 20,
-        "alchemy/storage-bundle": 20
+        "alchemy/storage-bundle": 20,
+        "alchemy/test-bundle": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,

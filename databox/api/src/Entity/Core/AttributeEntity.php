@@ -232,6 +232,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 #[ORM\Index(columns: ['list_id'], name: 'entity_list_idx')]
 #[ORM\Index(columns: ['list_id', 'parent_id', 'position'], name: 'entity_parent_idx')]
 #[ORM\Index(columns: ['list_id', 'hierarchy_depth'], name: 'entity_depth_idx')]
+#[ORM\Index(columns: ['created_at', 'id'], name: 'attribute_entity_created_at_id_idx')]
 #[SameWorkspaceConstraint(
     properties: ['workspace', 'list.workspace'],
 )]

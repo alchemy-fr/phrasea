@@ -7,6 +7,9 @@
     "license": "MIT",
     "require": {
         "php": "^8.5",
+        "doctrine/dbal": "^4.0",
+        "doctrine/doctrine-bundle": "^3.0",
+        "phpunit/phpunit": "^11.5",
         "symfony/framework-bundle": "^7.4 || ^8.0"
     },
     "config": {
@@ -35,7 +38,6 @@
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.17",
         "php-parallel-lint/php-var-dump-check": "v0.5",
-        "phpunit/phpunit": "^11.5",
         "rector/rector": "^2.3.0"
     }
 }

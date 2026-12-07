@@ -125,6 +125,9 @@ class AttributeDefinitionCrudController extends AbstractAdminCrudController
             ->hideOnIndex();
         yield TextareaField::new('initialValuesAll')
             ->hideOnIndex();
+        yield TextareaField::new('aiPrompt', 'AI prompt')
+            ->hideOnIndex()
+            ->setHelp('Instructions given to the AI describer integration to fill this attribute, e.g. "Describe the picture in two or three sentences"');
         yield ArrayField::new('readFromMetadata')
             ->hideOnIndex()
             ->setHelp('Ordered list of metadata tag names to read to initialize the attribute (first found wins), e.g. IPTC:Keywords');

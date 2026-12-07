@@ -30,8 +30,9 @@ The home page shows:
   - **Assets**: the uploaded files, filtered by target, commit, upload link, acknowledgement or whether they are committed.
   - **Multipart Uploads**: the uploads in progress (storage bundle).
 - **Notifications**: broadcasts, subscribers, in-app notifications, digests and preferences of the notifier.
+- **Maintenance**: failed messages, queues (`ROLE_TECH`).
 - **Settings**: the stack configuration (Global Config), see [Configuration](./configuration.md#stack-configuration).
-- **Dev** (`ROLE_TECH`): failed messages, queues, PHP info.
+- **Dev** (`ROLE_TECH`): PHP info.
 
 ## Console commands
 

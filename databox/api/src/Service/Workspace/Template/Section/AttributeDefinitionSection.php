@@ -61,6 +61,7 @@ final class AttributeDefinitionSection extends AbstractTemplateSection
             'guiEdit' => $item->isEditableInGui(),
             'fillFromName' => $item->isFillFromName(),
             'namePriority' => $item->getNamePriority(),
+            'aiPrompt' => $item->getAiPrompt(),
             'required' => $item->isRequired(),
             'maxLength' => $item->getMaxLength(),
             'minLength' => $item->getMinLength(),
@@ -130,6 +131,7 @@ final class AttributeDefinitionSection extends AbstractTemplateSection
             $o->setEditableInGui($item['guiEdit']);
             $o->setFillFromName($item['fillFromName'] ?? false);
             $o->setNamePriority($item['namePriority'] ?? null);
+            $o->setAiPrompt($item['aiPrompt'] ?? null);
             $o->setRequired($item['required'] ?? false);
             $o->setMaxLength($item['maxLength'] ?? null);
             $o->setMinLength($item['minLength'] ?? null);

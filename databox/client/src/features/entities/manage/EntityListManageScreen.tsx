@@ -2,7 +2,7 @@
 
 import {useState} from 'react';
 import Link from 'next/link';
-import {useRouter} from 'next/navigation';
+import {useRouter, useSearchParams} from 'next/navigation';
 import {useTranslation} from 'react-i18next';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {CompassIcon, ListIcon, SettingsIcon} from 'lucide-react';
@@ -29,12 +29,16 @@ import {
 import {usePageTrail} from '@/components/layout/layoutStore';
 import {EntityGrid} from '@/features/workspaces/manage/entities/EntityGrid';
 import {EntityListForm} from '@/features/workspaces/manage/entities/EntityListForm';
+import {isEntityStatusFilter} from '@/features/workspaces/manage/entities/useEntityGridQuery';
 
 /**
  * Full-page management of an entity list, for whoever may manage its values
  * (`capabilities.editValues`), workspace editor or not: the values grid, and
  * the list properties for its operators (`capabilities.edit`). Deleting the
  * list and granting these rights stay in the workspace management.
+ *
+ * `?status=pending|approved|rejected` selects the initial status chip of the
+ * grid (the "awaiting approval" notification opens the pending values).
  */
 export function EntityListManageScreen({listId}: {listId: string}) {
     return (
@@ -47,6 +51,10 @@ export function EntityListManageScreen({listId}: {listId: string}) {
 function ManageList({listId}: {listId: string}) {
     const {t} = useTranslation();
     const router = useRouter();
+    const status = useSearchParams().get('status');
+    const initialStatusFilter = isEntityStatusFilter(status)
+        ? status
+        : undefined;
     const queryClient = useQueryClient();
     const [propertiesOpen, setPropertiesOpen] = useState(false);
     const scope = useUnsavedChangesChildScope();
@@ -157,6 +165,7 @@ function ManageList({listId}: {listId: string}) {
                     list={list.data}
                     workspace={workspace.data}
                     onBack={() => router.push(routes.entityListExplore(listId))}
+                    initialStatusFilter={initialStatusFilter}
                 />
             </div>
             <Dialog

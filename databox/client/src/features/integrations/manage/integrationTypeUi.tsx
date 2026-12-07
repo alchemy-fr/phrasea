@@ -17,8 +17,10 @@ import {
     PuzzleIcon,
     ScanEyeIcon,
     ScanFaceIcon,
+    ScanTextIcon,
     ServerCogIcon,
     ShieldCheckIcon,
+    SparklesIcon,
     StampIcon,
     UploadIcon,
     UserCheckIcon,
@@ -28,6 +30,7 @@ import type {IntegrationCategory, IntegrationType} from '@/types/api';
 import {cn} from '@alchemy/ui/utils/cn';
 
 const icons: Record<string, LucideIcon> = {
+    'ai.describer': SparklesIcon,
     'core.rendition': ImagesIcon,
     'core.read_metadata': FileSearchIcon,
     'core.file_analyzer': ShieldCheckIcon,
@@ -35,6 +38,7 @@ const icons: Record<string, LucideIcon> = {
     'core.webhook': WebhookIcon,
     'core.moderation': UserCheckIcon,
     'core.face_recognition': ScanFaceIcon,
+    'core.text_extraction': ScanTextIcon,
     'core.asset_import': FileInputIcon,
     'blurhash': BlendIcon,
     'aws.rekognition': ScanEyeIcon,

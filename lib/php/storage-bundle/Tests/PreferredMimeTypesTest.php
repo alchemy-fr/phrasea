@@ -34,6 +34,16 @@ class PreferredMimeTypesTest extends TestCase
         yield ['psb', ['image/vnd.adobe.photoshop', 'application/vnd.3gpp.pic-bw-small']];
         yield ['indd', ['application/x-indesign']];
         yield ['indt', ['application/x-indesign']];
+        yield ['ait', ['application/illustrator', 'application/vnd.dvb.ait']];
+        yield ['aep', ['application/vnd.adobe.aftereffects.project', 'application/vnd.audiograph']];
+        yield ['psdt', ['image/vnd.adobe.photoshop']];
+        yield ['idml', ['application/vnd.adobe.indesign-idml-package']];
+        yield ['idms', ['application/vnd.adobe.indesign-idms']];
+        yield ['icml', ['application/vnd.adobe.incopy-icml']];
+        yield ['prproj', ['application/vnd.adobe.premiere-project']];
+        yield ['ppa', ['application/vnd.ms-powerpoint']];
+        yield ['pps', ['application/vnd.ms-powerpoint', 'application/mspowerpoint', 'application/powerpoint', 'application/x-mspowerpoint']];
+        yield ['xlt', ['application/vnd.ms-excel', 'application/msexcel', 'application/x-msexcel', 'zz-application/zz-winassoc-xls']];
         yield ['jpg', ['image/jpeg', 'image/pjpeg']];
         yield ['unknownext', []];
     }

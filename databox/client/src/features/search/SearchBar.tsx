@@ -1,22 +1,16 @@
 'use client';
 
-import {FormEvent, ReactNode, useEffect, useRef, useState} from 'react';
-import {useTranslation} from 'react-i18next';
 import {
-    ArrowLeftIcon,
-    ChevronRightIcon,
-    CornerDownLeftIcon,
-    FilterIcon,
-    FolderIcon,
-    ImageIcon,
-    LayersIcon,
-    ListIcon,
-    LocateFixedIcon,
-    SearchIcon,
-    TagIcon,
-    ToggleLeftIcon,
-    XIcon,
-} from 'lucide-react';
+    ClipboardEvent,
+    FormEvent,
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
+import {useTranslation} from 'react-i18next';
+import {LocateFixedIcon, SearchIcon, XIcon} from 'lucide-react';
 import {useSearch} from './SearchProvider';
 import {useResults} from './ResultProvider';
 import {Button} from '@alchemy/ui/ui/button';
@@ -24,9 +18,7 @@ import {Tooltip} from '@alchemy/ui/ui/overlays';
 import {cn} from '@alchemy/ui/utils/cn';
 import {SearchMoreMenu} from './SearchMoreMenu';
 import {SortByButton} from './sort/SortByButton';
-import {Highlight} from '@/components/ui/highlight';
 import type {SearchSuggestion} from '@/types/api';
-import {AttributeType} from '@/types/api';
 import {useBrowserLocation} from '@/hooks/useBrowserLocation';
 import {
     HierarchyLevel,
@@ -35,13 +27,19 @@ import {
 import {
     findConditionId,
     findExactValue,
-    isEntityField,
     parseSearchInput,
     SuggestionItem,
     ValueSuggestion,
 } from './suggest/filterSuggestions';
 import type {AttributeEntity} from '@/types/api';
 import {entityLabel} from '@/features/attributes/types/registry';
+import {isUuid, resolveEntityId} from './resolvePastedId';
+import {useAssetOpener} from '@/features/assets/useAssetOpener';
+import {useAssetStore} from '@/features/assets/assetStore';
+import {useAuth} from '@/lib/auth/AuthProvider';
+import {useRecentSearches} from './recent/useRecentSearches';
+import {usePopularTerms} from './suggest/usePopularTerms';
+import {SearchMenu, SearchMenuItem} from './SearchMenu';
 
 export function SearchBar() {
     const {t} = useTranslation();
@@ -52,6 +50,26 @@ export function SearchBar() {
     const [activeIndex, setActiveIndex] = useState(-1);
     const inputRef = useRef<HTMLInputElement>(null);
     const {requestLocation, loading: locating} = useBrowserLocation();
+    const openAsset = useAssetOpener();
+    const valueRef = useRef(value);
+    const idResolution = useRef(0);
+    const {isAuthenticated} = useAuth();
+    const menuId = useId();
+    // The input is focused on mount (autoFocus): only a focus of the user
+    // opens the menu
+    const mounted = useRef(false);
+    const [menuUsed, setMenuUsed] = useState(false);
+    if (focused && !menuUsed) {
+        setMenuUsed(true);
+    }
+
+    useEffect(() => {
+        mounted.current = true;
+    }, []);
+
+    useEffect(() => {
+        valueRef.current = value;
+    }, [value]);
 
     useEffect(() => {
         setValue(search.query);
@@ -92,19 +110,116 @@ export function SearchBar() {
         setActiveIndex(-1);
         inputRef.current?.focus();
     };
-    const showSuggestions = focused && items.length > 0;
+    const recent = useRecentSearches({
+        enabled: menuUsed && isAuthenticated,
+        filter: value,
+    });
+    const emptyInput = value.trim() === '';
+    const popular = usePopularTerms({enabled: menuUsed && emptyInput});
 
-    const submit = (e?: FormEvent) => {
-        e?.preventDefault();
-        search.setQuery(value);
-        setFocused(false);
-        inputRef.current?.blur();
-    };
+    // One list in display order (left column first) for the keyboard
+    const menuItems = useMemo((): SearchMenuItem[] => {
+        if (!focused) {
+            return [];
+        }
+        const suggestionItems = items.map((item): SearchMenuItem => ({
+            kind: 'suggestion',
+            item,
+        }));
+        // A `field:` being typed: its values only
+        if (mode === 'field') {
+            return suggestionItems;
+        }
+
+        return [
+            ...recent.items.map((search): SearchMenuItem => ({
+                kind: 'recent',
+                search,
+            })),
+            ...(emptyInput
+                ? popular.map((suggestion): SearchMenuItem => ({
+                      kind: 'popular',
+                      suggestion,
+                  }))
+                : suggestionItems),
+        ];
+    }, [focused, mode, items, recent.items, emptyInput, popular]);
+    const showMenu = menuItems.length > 0;
+    const optionId = (index: number) => `${menuId}-option-${index}`;
 
     const setInput = (next: string) => {
         setValue(next);
         search.setInputQuery(next);
         setActiveIndex(-1);
+    };
+
+    /**
+     * Opens the asset, or filters on the collection / workspace, a bare UUID
+     * belongs to. The result is dropped when the input changed meanwhile, or
+     * when a later resolution started.
+     */
+    const applyId = async (id: string, fallbackQuery?: string) => {
+        const request = ++idResolution.current;
+        const resolved = await resolveEntityId(id);
+        if (
+            request !== idResolution.current ||
+            valueRef.current.trim() !== id
+        ) {
+            return;
+        }
+
+        switch (resolved?.type) {
+            case 'asset':
+                setInput(search.query);
+                useAssetStore.getState().setAssets([resolved.asset]);
+                openAsset(resolved.asset, {siblings: [resolved.asset.id]});
+                break;
+            case 'collection':
+                setInput('');
+                search.selectCollection(
+                    resolved.collection.id,
+                    resolved.collection
+                );
+                break;
+            case 'workspace':
+                setInput('');
+                search.selectWorkspace(
+                    resolved.workspace.id,
+                    resolved.workspace
+                );
+                break;
+            default:
+                if (fallbackQuery === undefined) {
+                    return;
+                }
+                search.setQuery(fallbackQuery);
+        }
+        setFocused(false);
+    };
+
+    const submit = (e?: FormEvent) => {
+        e?.preventDefault();
+        if (isUuid(value)) {
+            applyId(value.trim(), value);
+        } else {
+            search.setQuery(value);
+        }
+        setFocused(false);
+        inputRef.current?.blur();
+    };
+
+    const onPaste = (e: ClipboardEvent<HTMLInputElement>) => {
+        const input = e.currentTarget;
+        const start = input.selectionStart ?? value.length;
+        const end = input.selectionEnd ?? start;
+        const next =
+            value.slice(0, start) +
+            e.clipboardData.getData('text') +
+            value.slice(end);
+        // The paste itself goes on: the input shows the UUID until resolved
+        if (isUuid(next)) {
+            applyId(next.trim());
+        }
     };
 
     const applyTextSuggestion = (s: SearchSuggestion) => {
@@ -120,6 +235,22 @@ export function SearchBar() {
             search.setQuery(q);
         }
         setFocused(false);
+    };
+
+    const applyMenuItem = (item: SearchMenuItem) => {
+        switch (item.kind) {
+            case 'recent':
+                setInput(item.search.data.query ?? '');
+                search.restoreSearch(item.search.data);
+                setFocused(false);
+                break;
+            case 'popular':
+                applyTextSuggestion(item.suggestion);
+                break;
+            case 'suggestion':
+                applyItem(item.item);
+                break;
+        }
     };
 
     const applyItem = (item: SuggestionItem) => {
@@ -170,13 +301,31 @@ export function SearchBar() {
                 <input
                     ref={inputRef}
                     type="search"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={showMenu}
+                    aria-controls={showMenu ? menuId : undefined}
+                    aria-activedescendant={
+                        showMenu && activeIndex >= 0
+                            ? optionId(activeIndex)
+                            : undefined
+                    }
                     data-testid="search-input"
                     value={value}
                     autoFocus
                     placeholder={t('search.placeholder', 'Search assets…')}
                     className="h-10 w-full rounded-lg border bg-card pr-9 pl-9 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/60 [&::-webkit-search-cancel-button]:hidden"
-                    onChange={e => setInput(e.target.value)}
-                    onFocus={() => setFocused(true)}
+                    onChange={e => {
+                        setInput(e.target.value);
+                        setFocused(true);
+                    }}
+                    onPaste={onPaste}
+                    onFocus={() => {
+                        if (mounted.current) {
+                            setFocused(true);
+                        }
+                    }}
+                    onClick={() => setFocused(true)}
                     onBlur={() => setTimeout(() => setFocused(false), 150)}
                     onKeyDown={e => {
                         // Ctrl+A must select the text, not the asset list
@@ -184,9 +333,9 @@ export function SearchBar() {
                             e.stopPropagation();
                         }
                         if (e.key === 'Enter') {
-                            if (showSuggestions && activeIndex >= 0) {
+                            if (showMenu && activeIndex >= 0) {
                                 e.preventDefault();
-                                applyItem(items[activeIndex]);
+                                applyMenuItem(menuItems[activeIndex]);
                             } else if (mode === 'field') {
                                 // A `field:` input is a filter being typed,
                                 // never a text search: apply the typed value,
@@ -211,7 +360,11 @@ export function SearchBar() {
 
                             return;
                         }
-                        if (!showSuggestions) {
+                        if (!showMenu) {
+                            if (e.key === 'ArrowDown') {
+                                setFocused(true);
+                            }
+
                             return;
                         }
                         if (hierarchy) {
@@ -242,7 +395,7 @@ export function SearchBar() {
                         if (e.key === 'ArrowDown') {
                             e.preventDefault();
                             setActiveIndex(i =>
-                                Math.min(items.length - 1, i + 1)
+                                Math.min(menuItems.length - 1, i + 1)
                             );
                         } else if (e.key === 'ArrowUp') {
                             e.preventDefault();
@@ -268,34 +421,24 @@ export function SearchBar() {
                     </button>
                 ) : null}
 
-                {showSuggestions ? (
-                    <ul
-                        className="absolute top-full left-0 z-30 mt-1 max-h-80 w-full overflow-y-auto rounded-md border bg-popover p-1 text-sm shadow-lg animate-in fade-in-0 zoom-in-95"
-                        role="listbox"
-                        data-testid="search-suggestions"
-                    >
-                        {items.map((item, i) => (
-                            <SuggestionRow
-                                key={itemKey(item)}
-                                item={item}
-                                active={i === activeIndex}
-                                separated={
-                                    i > 0 &&
-                                    item.kind === 'text' &&
-                                    items[i - 1].kind === 'field'
-                                }
-                                onHover={() => setActiveIndex(i)}
-                                onSelect={() => applyItem(item)}
-                                onOpen={
-                                    item.kind === 'value' &&
-                                    item.hierarchy?.canOpen
-                                        ? () =>
-                                              openLevel(item.hierarchy!.entity)
-                                        : undefined
-                                }
-                            />
-                        ))}
-                    </ul>
+                {showMenu ? (
+                    <SearchMenu
+                        id={menuId}
+                        items={menuItems}
+                        activeIndex={activeIndex}
+                        optionId={optionId}
+                        onHover={setActiveIndex}
+                        onSelect={applyMenuItem}
+                        onOpen={openLevel}
+                        onRemoveRecent={item => {
+                            setActiveIndex(-1);
+                            recent.remove(item.id);
+                        }}
+                        onClearRecent={() => {
+                            setActiveIndex(-1);
+                            recent.clear();
+                        }}
+                    />
                 ) : null}
             </div>
 
@@ -342,175 +485,4 @@ export function SearchBar() {
             <SearchMoreMenu />
         </form>
     );
-}
-
-function itemKey(item: SuggestionItem): string {
-    switch (item.kind) {
-        case 'text':
-            return `text-${item.suggestion.t}-${item.suggestion.id}`;
-        case 'field':
-            return `field-${item.key}`;
-        case 'value':
-            return `value-${item.field}-${String(item.value)}`;
-        case 'raw':
-            return `raw-${item.field}`;
-        case 'up':
-            return `up-${item.field}`;
-    }
-}
-
-function SuggestionRow({
-    item,
-    active,
-    separated,
-    onHover,
-    onSelect,
-    onOpen,
-}: {
-    item: SuggestionItem;
-    active: boolean;
-    separated: boolean;
-    onHover: () => void;
-    onSelect: () => void;
-    /** Opens the level of a hierarchy value */
-    onOpen?: () => void;
-}) {
-    const {t} = useTranslation();
-    const ref = useRef<HTMLLIElement>(null);
-    // Keyboard navigation: keep the highlighted item visible in the list
-    useEffect(() => {
-        if (active) {
-            ref.current?.scrollIntoView?.({block: 'nearest'});
-        }
-    }, [active]);
-
-    let icon: ReactNode;
-    let main: ReactNode;
-    let aside: ReactNode;
-    let title: string | undefined;
-    switch (item.kind) {
-        case 'text':
-            icon = <SuggestionIcon type={item.suggestion.t} />;
-            main = (
-                <Highlight text={item.suggestion.hl || item.suggestion.name} />
-            );
-            aside = item.suggestion.tName;
-            break;
-        case 'field':
-            icon = <FilterIcon className={ICON_CLASS} />;
-            main = <Highlight text={item.hl} />;
-            aside = (
-                <>
-                    {item.definition.displayName}
-                    <span className="ml-1 opacity-70">
-                        {item.definition.builtIn
-                            ? t('search.condition.built_in', 'Built-in')
-                            : t('search.condition.attributes', 'Attributes')}
-                    </span>
-                </>
-            );
-            title = t('search.suggest.field_hint', 'Filter by {{name}}', {
-                name: item.definition.displayName,
-            });
-            break;
-        case 'value':
-            icon =
-                item.definition.type === AttributeType.Boolean ? (
-                    <ToggleLeftIcon className={ICON_CLASS} />
-                ) : isEntityField(item.definition) ? (
-                    <TagIcon className={ICON_CLASS} />
-                ) : (
-                    <ListIcon className={ICON_CLASS} />
-                );
-            main = <Highlight text={item.hl || item.label} />;
-            aside = item.definition.displayName;
-            if (item.hierarchy) {
-                const {path, selectable} = item.hierarchy;
-                main = (
-                    <span
-                        className={cn(!selectable && 'text-muted-foreground')}
-                    >
-                        {main}
-                        {path ? (
-                            <span className="ml-2 text-xs text-muted-foreground">
-                                {path}
-                            </span>
-                        ) : null}
-                    </span>
-                );
-                title = path ? `${item.label} (${path})` : item.label;
-                if (onOpen) {
-                    const openLabel = t(
-                        'form.entity.hierarchy_open',
-                        'Show the values under {{value}}',
-                        {value: item.label}
-                    );
-                    aside = (
-                        <button
-                            type="button"
-                            className="rounded-sm p-0.5 hover:bg-foreground/10"
-                            aria-label={openLabel}
-                            title={openLabel}
-                            onClick={e => {
-                                e.stopPropagation();
-                                onOpen();
-                            }}
-                        >
-                            <ChevronRightIcon className="size-4" />
-                        </button>
-                    );
-                }
-            }
-            break;
-        case 'up':
-            icon = <ArrowLeftIcon className={ICON_CLASS} />;
-            main = <span className="text-muted-foreground">{item.label}</span>;
-            title = t('form.entity.hierarchy_up', 'Upper level');
-            aside = title;
-            break;
-        case 'raw':
-            icon = <CornerDownLeftIcon className={ICON_CLASS} />;
-            main = <span className="font-mono text-xs">{item.query}</span>;
-            aside = t('search.suggest.press_enter', 'Enter');
-            break;
-    }
-
-    return (
-        <li
-            ref={ref}
-            role="option"
-            aria-selected={active}
-            title={title}
-            data-testid={`search-suggestion-${item.kind}`}
-            className={cn(
-                'flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5',
-                active
-                    ? 'bg-accent text-accent-foreground'
-                    : 'hover:bg-accent/60',
-                separated && 'mt-1 border-t pt-2'
-            )}
-            onMouseDown={e => e.preventDefault()}
-            onMouseEnter={onHover}
-            onClick={onSelect}
-        >
-            {icon}
-            <span className="min-w-0 flex-1 truncate">{main}</span>
-            <span className="shrink-0 text-xs text-muted-foreground">
-                {aside}
-            </span>
-        </li>
-    );
-}
-
-const ICON_CLASS = 'size-4 shrink-0 text-muted-foreground';
-
-function SuggestionIcon({type}: {type: SearchSuggestion['t']}) {
-    switch (type) {
-        case 'collection':
-            return <FolderIcon className={ICON_CLASS} />;
-        case 'workspace':
-            return <LayersIcon className={ICON_CLASS} />;
-        default:
-            return <ImageIcon className={ICON_CLASS} />;
-    }
 }

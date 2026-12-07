@@ -1,0 +1,54 @@
+#!/bin/sh
+# Prints the nginx real_ip directives matching TRUSTED_PROXIES, the proxies Symfony trusts, so that
+# nginx logs the client IP that the reverse proxy (Traefik, ingress controller…) puts in
+# X-Forwarded-For instead of the proxy's own address. Same values as Symfony:
+# - IPs and CIDRs: only these proxies are trusted, and nginx walks X-Forwarded-For from the right,
+#   skipping them (real_ip_recursive);
+# - REMOTE_ADDR: the direct peer is trusted, whatever its address: its own entry, the last one of
+#   X-Forwarded-For, is the client IP;
+# - PRIVATE_SUBNETS (or private_ranges): the private and local ranges of Symfony's IpUtils.
+# Prints nothing when TRUSTED_PROXIES is empty: $remote_addr stays the address of the connection.
+# Invalid entries are skipped with a warning, so that nginx still starts.
+#
+# Kept identical in infra/docker/nginx-fpm-base and infra/docker/nginx-cache-purge
+# (checked by bin/dev/test-nginx-real-ip.sh).
+
+proxies=$(printf '%s' "${TRUSTED_PROXIES:-}" | tr ',' ' ')
+
+trust_peer=0
+ranges=''
+for proxy in ${proxies}; do
+    case "${proxy}" in
+        REMOTE_ADDR)
+            trust_peer=1
+            ;;
+        PRIVATE_SUBNETS|private_ranges)
+            # Symfony\Component\HttpFoundation\IpUtils::PRIVATE_SUBNETS
+            ranges="${ranges} 127.0.0.0/8 10.0.0.0/8 192.168.0.0/16 172.16.0.0/12 169.254.0.0/16 0.0.0.0/8 240.0.0.0/4 ::1/128 fc00::/7 fe80::/10 ::ffff:0:0/96 ::/128"
+            ;;
+        *)
+            if printf '%s' "${proxy}" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}(/[0-9]{1,2})?$|^[0-9A-Fa-f:]*:[0-9A-Fa-f:.]*(/[0-9]{1,3})?$'; then
+                ranges="${ranges} ${proxy}"
+            else
+                echo "TRUSTED_PROXIES: \"${proxy}\" is not an IP, a CIDR, REMOTE_ADDR or PRIVATE_SUBNETS, ignored by nginx" >&2
+            fi
+            ;;
+    esac
+done
+
+if [ "${trust_peer}" = 1 ]; then
+    ranges='0.0.0.0/0 ::/0'
+    recursive=off
+else
+    recursive=on
+fi
+
+[ -n "${ranges}" ] || exit 0
+
+# Only the validated ranges are written: the raw value could hold a line break.
+echo '# Generated from TRUSTED_PROXIES by /usr/local/bin/ps-real-ip'
+for range in ${ranges}; do
+    echo "set_real_ip_from ${range};"
+done
+echo 'real_ip_header X-Forwarded-For;'
+echo "real_ip_recursive ${recursive};"

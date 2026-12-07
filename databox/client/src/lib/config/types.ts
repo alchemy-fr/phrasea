@@ -32,6 +32,8 @@ export type AppConfig = {
         autoConnectIdP?: string;
     };
     dashboardUrl?: string;
+    /** `DATABOX_DESKTOP_APP_URL`: where the desktop app is downloaded */
+    desktopAppUrl?: string;
     displayServicesMenu: boolean;
     devMode: boolean;
     requestSignatureTtl?: number;
@@ -59,4 +61,9 @@ export type AppConfig = {
      * the page, this is what the theme menu needs.
      */
     theme?: ClientThemeMeta;
+    /**
+     * `PHRASEA_COOKIE_DOMAIN`: the parent domain of the clients, on which the
+     * theme and appearance chosen are shared; each app keeps its own without
+     */
+    cookieDomain?: string;
 };

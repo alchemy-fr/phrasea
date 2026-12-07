@@ -141,10 +141,13 @@ export function EntityGrid({
     list,
     workspace,
     onBack,
+    initialStatusFilter = 'all',
 }: {
     list: EntityList;
     workspace: Workspace;
     onBack: () => void;
+    /** The status chip selected on mount */
+    initialStatusFilter?: EntityStatusFilter;
 }) {
     const {t, i18n} = useTranslation();
     const {openModal} = useModals();
@@ -175,7 +178,8 @@ export function EntityGrid({
     const activeSearch = search.trim() ? debouncedSearch : '';
     // The table lists the matches of every level, instead of the tree
     const searching = isHierarchy && activeSearch !== '';
-    const [statusFilter, setStatusFilter] = useState<EntityStatusFilter>('all');
+    const [statusFilter, setStatusFilter] =
+        useState<EntityStatusFilter>(initialStatusFilter);
     const [sorting, setSorting] = useState<SortingState>([
         {id: 'value', desc: false},
     ]);

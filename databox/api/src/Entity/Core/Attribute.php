@@ -14,9 +14,13 @@ use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\QueryParameter;
 use App\Api\Filter\ExactSearchFilter;
+use App\Api\Model\Input\Attribute\AttributeBatchReviewInput;
 use App\Api\Model\Input\Attribute\AttributeBatchUpdateInput;
 use App\Api\Model\Input\Attribute\AttributeInput;
+use App\Api\Model\Input\Attribute\AttributeReviewInput;
 use App\Api\Model\Output\AttributeOutput;
+use App\Api\Processor\AttributeBatchReviewProcessor;
+use App\Api\Processor\AttributeReviewProcessor;
 use App\Api\Processor\BatchAttributeUpdateProcessor;
 use App\Api\Processor\InputMapperProcessor;
 use App\Api\Provider\AttributeCollectionProvider;
@@ -62,6 +66,11 @@ use Symfony\Component\Validator\Constraints as Assert;
                     description: 'Origin of the values, with "definition" only',
                     castToArray: false,
                 ),
+                'status' => new QueryParameter(
+                    schema: ['type' => 'string', 'enum' => ['valid', 'review_pending', 'declined']],
+                    description: 'Status of the values of the asset, without "definition": "valid" (default) for the values of the asset, "review_pending" for the suggestions waiting for a review, "declined" for the declined ones (these two require the right to edit the attributes of the asset)',
+                    castToArray: false,
+                ),
                 'limit' => new QueryParameter(
                     schema: ['type' => 'integer'],
                     description: 'Number of assets per page (max 100), with "definition" only',
@@ -83,6 +92,23 @@ use Symfony\Component\Validator\Constraints as Assert;
             input: AttributeBatchUpdateInput::class,
             name: 'post_batch',
             processor: BatchAttributeUpdateProcessor::class,
+        ),
+        new Post(
+            uriTemplate: '/attributes/review',
+            status: 200,
+            description: 'Accept or decline the suggestions of an asset ("assetId"), or the given ones ("ids")',
+            input: AttributeBatchReviewInput::class,
+            name: 'post_batch_review',
+            processor: AttributeBatchReviewProcessor::class,
+        ),
+        new Post(
+            uriTemplate: '/attributes/{id}/review',
+            status: 200,
+            description: 'Accept or decline a suggestion (a value waiting for a review)',
+            input: AttributeReviewInput::class,
+            name: 'post_review',
+            throwOnNotFound: true,
+            processor: AttributeReviewProcessor::class,
         ),
     ],
     normalizationContext: [

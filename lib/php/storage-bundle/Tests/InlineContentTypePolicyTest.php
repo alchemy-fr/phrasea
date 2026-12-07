@@ -26,6 +26,7 @@ class InlineContentTypePolicyTest extends TestCase
             ['application/pdf', true],
             ['image/svg+xml', false],
             ['IMAGE/SVG+XML', false],
+            ['image/svg+xml-compressed', false],
             ['text/html', false],
             ['application/xhtml+xml', false],
             ['text/xml', false],

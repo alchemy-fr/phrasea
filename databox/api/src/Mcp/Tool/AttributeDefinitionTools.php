@@ -34,6 +34,8 @@ final readonly class AttributeDefinitionTools
 
     private const string WRITE_METADATA = 'Metadata tags its value is written into on export; find the tag names with list_metadata_tags';
 
+    private const string AI_PROMPT = 'Instructions given to the AI describer integration to fill it, e.g. "Describe the picture in two or three sentences"';
+
     private const string WRITE_METADATA_RENDITIONS = 'IDs of the rendition definitions whose files get its value written into ("writeMetadata"); all of them when empty';
 
     public function __construct(
@@ -131,6 +133,8 @@ final readonly class AttributeDefinitionTools
         ?bool $useAsName = null,
         #[Schema(description: 'Among the attributes used as name, the one with the highest priority wins (0 by default)')]
         ?int $namePriority = null,
+        #[Schema(description: self::AI_PROMPT)]
+        ?string $aiPrompt = null,
         #[Schema(definition: self::INITIAL_VALUES)]
         ?array $initialValues = null,
         #[Schema(definition: self::FALLBACK)]
@@ -171,6 +175,7 @@ final readonly class AttributeDefinitionTools
             'fillFromName' => $fillFromName,
             'useAsName' => $useAsName,
             'namePriority' => $namePriority,
+            'aiPrompt' => $aiPrompt,
             'initialValues' => $initialValues,
             'fallback' => $fallback,
             'readFromMetadata' => $readFromMetadata,
@@ -214,6 +219,8 @@ final readonly class AttributeDefinitionTools
         ?bool $fillFromName = null,
         ?bool $useAsName = null,
         ?int $namePriority = null,
+        #[Schema(description: self::AI_PROMPT.', "" to remove it')]
+        ?string $aiPrompt = null,
         #[Schema(definition: self::INITIAL_VALUES)]
         ?array $initialValues = null,
         #[Schema(definition: self::FALLBACK)]
@@ -251,6 +258,7 @@ final readonly class AttributeDefinitionTools
             'fillFromName' => $fillFromName,
             'useAsName' => $useAsName,
             'namePriority' => $namePriority,
+            'aiPrompt' => $aiPrompt,
             'initialValues' => $initialValues,
             'fallback' => $fallback,
             'readFromMetadata' => $readFromMetadata,

@@ -2324,6 +2324,16 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     resource_name?: scalar|Param|null, // Human-readable name of the MCP server, advertised in the OAuth protected resource metadata
  *     api_name?: scalar|Param|null, // Name of the API in the errors reported to the MCP client (defaults to resource_name) // Default: null
  * }
+ * @psalm-type AlchemyTestConfig = array{
+ *     db_path?: scalar|Param|null, // Default: "%kernel.cache_dir%/data.db"
+ *     db_filled_path?: scalar|Param|null, // Default: "%kernel.cache_dir%/data.filled.db"
+ *     db_empty_path?: scalar|Param|null, // Default: "%kernel.cache_dir%/data.empty.db"
+ *     sqlite_middleware?: bool|array{
+ *         enabled?: bool|Param, // Default: true
+ *         connections?: list<scalar|Param|null>,
+ *         foreign_keys?: bool|Param, // Default: false
+ *     },
+ * }
  * @psalm-type ConfigType = array{
  *     imports?: ImportsConfig,
  *     parameters?: ParametersConfig,
@@ -2450,6 +2460,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         twig_extra?: TwigExtraConfig,
  *         mcp?: McpConfig,
  *         alchemy_mcp?: AlchemyMcpConfig,
+ *         alchemy_test?: AlchemyTestConfig,
  *     },
  *     ...<string, ExtensionType|array{ // extra keys must follow the when@%env% pattern or match an extension alias
  *         imports?: ImportsConfig,

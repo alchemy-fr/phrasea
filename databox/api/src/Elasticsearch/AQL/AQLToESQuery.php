@@ -28,6 +28,12 @@ final readonly class AQLToESQuery
      */
     final public const int MAX_WILDCARD_VALUE_LENGTH = 100;
 
+    /**
+     * Most values of a list ("IN", "NOT IN", "HAS ALL OF"…) in a condition, attribute filter
+     * rules included: each value of a collection list is loaded and checked against the rights.
+     */
+    final public const int MAX_LIST_VALUES = 100;
+
     public function __construct(
         private AQLConditionResolver $resolver,
     ) {

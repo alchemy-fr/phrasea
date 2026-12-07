@@ -132,6 +132,9 @@ class AttributeDefinitionInputMapper extends AbstractInputMapper implements Inpu
         if (null !== $data->fillFromName) {
             $object->setFillFromName($data->fillFromName);
         }
+        if (self::hasKey('aiPrompt', $data->aiPrompt, $context)) {
+            $object->setAiPrompt($data->aiPrompt);
+        }
         if (self::hasKey('namePriority', $data->namePriority, $context)) {
             $object->setNamePriority($data->namePriority);
         }

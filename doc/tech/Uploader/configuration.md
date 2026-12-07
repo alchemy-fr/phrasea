@@ -16,7 +16,7 @@ The API, the worker (`uploader-worker`) and the scheduler (`uploader-scheduler`)
 | `UPLOADER_CLIENT_URL` | `UPLOADER_CLIENT_URL` | | Public URL of the client |
 | `DATABOX_API_URL` | `DATABOX_API_URL` | | Databox API, read by the form builder and the entity fields of the forms; its origin is reachable on the private network |
 | `TARGET_PRIVATE_ORIGINS` | `UPLOADER_TARGET_PRIVATE_ORIGINS` | empty | Other origins of targets reachable on the private network, comma separated (see [Targets on the private network](./02_setup.md#targets-on-the-private-network)) |
-| `ALLOWED_FILE_TYPES` | `UPLOADER_ALLOWED_FILE_TYPES` | images, documents, audio and video | Allowed MIME types and extensions (see [File types](#file-types)) |
+| `ALLOWED_FILE_TYPES` | `UPLOADER_ALLOWED_FILE_TYPES` | empty: the shared `ALLOWED_FILE_TYPES` (images, documents, audio, video, Adobe formats) | Allowed MIME types and extensions (see [File types](#file-types)) |
 | `DELETE_ASSET_GRACEFUL_TIME` | `UPLOADER_DELETE_ASSET_GRACEFUL_TIME` | `30` (`0` without Compose) | Seconds to keep the files of an acknowledged commit (see [Retention and cleanup](#retention-and-cleanup)) |
 | `ASSET_DAYS_RETENTION` | not passed by Compose | `31` | Days to keep any uploaded file |
 | `UPLOAD_LINK_MAX_TTL` | `UPLOADER_UPLOAD_LINK_MAX_TTL` | `90` | Longest lifetime of an upload link, in days (see [Upload Links](./upload_links.md#limits)) |

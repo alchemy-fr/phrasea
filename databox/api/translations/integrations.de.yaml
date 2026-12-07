@@ -1,4 +1,6 @@
 # Integration descriptions, keyed by the integration name (IntegrationInterface::getDescription())
+'ai.describer':
+    description: 'Beschreibt die Assets mit einem großen Sprachmodell (OpenAI, Anthropic Claude, Ollama, Mistral, Gemini…): füllt die Attribute mit einem KI-Prompt. Das Bild und die Kontextwerte des Assets werden an den gewählten Anbieter gesendet.'
 'aws.rekognition':
     description: 'Erkennt Objekte, Texte und Gesichter in Bildern mit Amazon Rekognition.'
 'aws.transcribe':
@@ -21,6 +23,8 @@
     description: 'Erzeugt die im Workspace definierten Renditions (Miniaturen, Vorschauen…).'
 'core.similarity':
     description: 'Berechnet Bild-Embeddings, um visuell ähnliche Assets zu suchen.'
+'core.text_extraction':
+    description: 'Extrahiert den Text von Dokumenten (PDF, Office) sowie von gescannten Seiten und Bildern (OCR) in ein durchsuchbares Attribut, mit einem selbst gehosteten Apache-Tika-Server.'
 'core.watermark':
     description: 'Setzt den Wert eines Attributs als Wasserzeichen auf die Renditions.'
 'core.webhook':

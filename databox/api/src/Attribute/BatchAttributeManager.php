@@ -160,6 +160,11 @@ class BatchAttributeManager
                         $changedAttributeDefinitions['*'] = true;
                     }
 
+                    // The values of the asset by default: its suggestions are only reached on demand
+                    $status = null !== $action->status && '' !== $action->status
+                        ? AttributeAssigner::getStatus((string) $action->status)
+                        : Attribute::STATUS_VALID;
+
                     switch ($action->action) {
                         case self::ACTION_ADD:
                             if (!$definition) {
@@ -169,7 +174,7 @@ class BatchAttributeManager
                                 throw new BadRequestHttpException(sprintf('Attribute "%s" is not multi-valued in action #%d', $definition->getName(), $i));
                             }
 
-                            $this->upsertOrRemoveAttribute(null, $this->getAssetsWithoutValue($ids, $definition, $action), $definition, $action);
+                            $this->upsertOrRemoveAttribute(null, $this->getAssetsWithoutValue($ids, $definition, $action, $status), $definition, $action);
                             break;
                         case self::ACTION_DELETE:
                             if (!$definition) {
@@ -182,6 +187,8 @@ class BatchAttributeManager
                                 'origin' => $action->origin,
                                 'originVendor' => $action->originVendor,
                                 'originVendorContext' => $action->originVendorContext,
+                                // The attributes given by ID are deleted whatever their status
+                                'status' => $action->id || $action->ids ? null : $status,
                             ]);
                             break;
                         case self::ACTION_SET:
@@ -208,7 +215,7 @@ class BatchAttributeManager
                                         throw new BadRequestHttpException(sprintf('Attribute "%s" is a multi-valued in action #%d, use add/delete actions for this kind of attribute or pass an array in "value"', $definition->getName(), $i));
                                     }
 
-                                    $this->deleteAttributes($ids, $definition);
+                                    $this->deleteAttributes($ids, $definition, ['status' => $status]);
                                     foreach ($action->value as $value) {
                                         $vAction = clone $action;
                                         $vAction->value = $value;
@@ -220,6 +227,7 @@ class BatchAttributeManager
                                             'definition' => $definition->getId(),
                                             'asset' => $assetId,
                                             'locale' => $action->locale,
+                                            'status' => $status,
                                         ]);
                                         $this->upsertOrRemoveAttribute($attribute, [$assetId], $definition, $action);
                                     }
@@ -243,7 +251,9 @@ class BatchAttributeManager
                             $qb
                                 ->from(Attribute::class, 'a')
                                 ->andWhere('a.asset IN (:assets)')
+                                ->andWhere('a.status = :status')
                                 ->setParameter('assets', $ids)
+                                ->setParameter('status', $status)
                                 ->setParameter('from', $action->value)
                                 ->setParameter('to', $action->replaceWith);
                             if ($definition) {
@@ -435,17 +445,22 @@ class BatchAttributeManager
                 ->andWhere('a.originVendorContext = :ovc')
                 ->setParameter('ovc', $options['originVendorContext']);
         }
+        if (null !== ($options['status'] ?? null)) {
+            $qb
+                ->andWhere('a.status = :status')
+                ->setParameter('status', $options['status']);
+        }
         $qb->getQuery()->execute();
     }
 
     /**
-     * Adding a value an asset already has keeps a single one.
+     * Adding a value an asset already has (with the same status) keeps a single one.
      *
      * @param string[] $assetIds
      *
      * @return string[]
      */
-    private function getAssetsWithoutValue(array $assetIds, AttributeDefinition $definition, AttributeActionInput $action): array
+    private function getAssetsWithoutValue(array $assetIds, AttributeDefinition $definition, AttributeActionInput $action, int $status): array
     {
         if (empty($assetIds) || !is_scalar($action->value)) {
             return $assetIds;
@@ -463,9 +478,11 @@ class BatchAttributeManager
             ->andWhere('a.asset IN (:assets)')
             ->andWhere('a.definition = :def')
             ->andWhere('a.value = :value')
+            ->andWhere('a.status = :status')
             ->setParameter('assets', $assetIds)
             ->setParameter('def', $definition->getId())
-            ->setParameter('value', $value);
+            ->setParameter('value', $value)
+            ->setParameter('status', $status);
         if ($action->locale) {
             $qb
                 ->andWhere('a.locale = :locale')

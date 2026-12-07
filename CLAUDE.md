@@ -109,11 +109,11 @@ dc run --rm databox-api-php su app -c "composer phpunit:compact"   # same, agent
 ```
 
 **Prefer `composer phpunit:compact`** (databox, expose, uploader): same run as
-`composer phpunit` but with the `Alchemy\ApiTest\PHPUnit\CompactResultExtension`
+`composer phpunit` but with the `Alchemy\TestBundle\PHPUnit\CompactResultExtension`
 PHPUnit extension — no per-test dot progress, full error/failure traces, and a
 final one-line-per-defect recap, so even `| tail -50` shows the counts and every
 failing test name. For a direct `bin/phpunit` call, add
-`--extension 'Alchemy\ApiTest\PHPUnit\CompactResultExtension'`.
+`--extension 'Alchemy\TestBundle\PHPUnit\CompactResultExtension'`.
 
 PHPUnit is 11.5: data providers are `public static` methods referenced with
 `#[DataProvider('name')]` (no `@dataProvider` annotation), and abstract test base
@@ -144,8 +144,8 @@ The API images run as root: a `bin/console` or `composer` without `su app` write
 Tests are organised in three tiers, documented in `doc/tech/Development/ci.md`:
 
 - `bin/test.sh quick` — static checks + unit tests, **no service needed**: `composer test:quick` per Symfony project (lint + PHPUnit `--testsuite unit`), `composer test` per PHP lib, `pnpm test:quick` (lint, typecheck, vitest). Runs on every push (`.github/workflows/quick.yaml`).
-- `bin/test.sh standard` (default) — full `composer test` (unit + functional suites) inside the API images with db/redis/elasticsearch/minio up, plus the libs. Runs on PRs to master (`ci.yaml`), followed by `bin/dev/test-cypress.sh`.
-- `bin/test.sh release` — standard + `bin/dev/test-migrations.sh` (migrations replay + `schema:validate`) + `bin/dev/test-indexer-e2e.sh`. Runs on tags, nightly on master and on demand (`release.yaml`).
+- `bin/test.sh standard` (default) — full `composer test` (unit + functional suites) inside the API images with db/redis/elasticsearch/minio up, plus the libs. Runs on PRs to main (`ci.yaml`) through `bin/dev/ci-tests.sh`, at the same time as `bin/dev/test-cypress.sh` (only the specs of the apps the change touches, see `bin/dev/cypress-scope.sh`; every spec on `release/**` and the release tier).
+- `bin/test.sh release` — standard + `bin/dev/test-migrations.sh` (migrations replay + `schema:validate`) + `bin/dev/test-indexer-e2e.sh`. Runs on tags, nightly on main and on demand (`release.yaml`).
 - `bin/dev/run-tests-in-ci-conditions.sh [tier]` — reproduces CI: builds, brings up the stack, runs the tier, then Cypress.
 
 PHPUnit suites are directories: `tests/unit/` (plain `TestCase`, no service, namespace `App\Tests\Unit\`) and `tests/functional/` (kernel/stack, namespace `App\Tests\Functional\`).

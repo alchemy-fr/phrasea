@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\ElasticSearch;
 
-use Alchemy\ApiTest\ApiTestTrait;
+use Alchemy\TestBundle\Helper\ApiTestTrait;
 use Alchemy\TestBundle\Helper\FixturesTrait;
 use App\Elasticsearch\Listener\PopulatePassListener;
 use App\Elasticsearch\Mapping\IndexSyncState;
 use App\Elasticsearch\PopulateIndexGuard;
 use App\Elasticsearch\PopulateLockManager;
+use App\Elasticsearch\PopulateMode;
 use App\Elasticsearch\PopulatePageTracker;
 use App\Elasticsearch\PopulateWriteJournal;
 use App\Elasticsearch\PopulateWriteReplayer;
@@ -25,6 +26,7 @@ use App\Tests\Functional\DataboxTestTrait;
 use Doctrine\ORM\EntityManagerInterface;
 use FOS\ElasticaBundle\Event\PostTransformEvent;
 use FOS\ElasticaBundle\Index\IndexManager;
+use FOS\ElasticaBundle\Index\Resetter;
 use FOS\ElasticaBundle\Persister\Event\PostInsertObjectsEvent;
 use FOS\ElasticaBundle\Persister\Event\PreInsertObjectsEvent;
 use Sentry\Event;
@@ -312,6 +314,8 @@ final class PopulateMemoryTest extends KernelTestCase
             $container->get(PopulateIndexGuard::class),
             $container->get(PopulateWriteJournal::class),
             $container->get(PopulateWriteReplayer::class),
+            $container->get(PopulateMode::class),
+            $container->get(Resetter::class),
             memoryGuardRatio: 0.0001,
         );
         $dispatcher->removeSubscriber($listener);

@@ -17,8 +17,8 @@ use App\Integration\IntegrationConfig;
 use App\Integration\WorkflowHelper;
 use App\Integration\WorkflowIntegrationInterface;
 use App\Notification\EntityDisableNotifyableException;
+use App\Service\Asset\AssetImageFileResolver;
 use App\Service\Storage\RenditionManager;
-use App\Service\Vector\AssetEmbeddingManager;
 use App\Service\Workflow\Event\AssetIngestWorkflowEvent;
 use Symfony\Component\Config\Definition\Builder\NodeBuilder;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
@@ -34,7 +34,7 @@ class SimilarityIntegration extends AbstractIntegration implements FilterNeedInt
 
     public function __construct(
         private readonly RenditionManager $renditionManager,
-        private readonly AssetEmbeddingManager $assetEmbeddingManager,
+        private readonly AssetImageFileResolver $assetImageFileResolver,
     ) {
     }
 
@@ -86,7 +86,7 @@ class SimilarityIntegration extends AbstractIntegration implements FilterNeedInt
             // The thumbnail is the fallback of a rendition that is not an image (document, video)
             $definitionIds = array_unique([
                 $renditionDefinition->getId(),
-                ...$this->assetEmbeddingManager->getFallbackRenditionDefinitionIds($neededIntegrationConfig->getWorkspaceId()),
+                ...$this->assetImageFileResolver->getFallbackRenditionDefinitionIds($neededIntegrationConfig->getWorkspaceId()),
             ]);
 
             return array_values(array_map(

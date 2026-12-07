@@ -347,6 +347,13 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
     #[ORM\Column(type: Types::BOOLEAN, nullable: false)]
     private bool $fillFromName = false;
 
+    /**
+     * Instructions given to the AI describer integration to fill this attribute.
+     */
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    #[Assert\Length(max: 4000)]
+    private ?string $aiPrompt = null;
+
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
     private ?int $searchBoost = null;
 
@@ -959,6 +966,17 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
     public function setFillFromName(bool $fillFromName): void
     {
         $this->fillFromName = $fillFromName;
+    }
+
+    public function getAiPrompt(): ?string
+    {
+        return $this->aiPrompt;
+    }
+
+    public function setAiPrompt(?string $aiPrompt): void
+    {
+        $aiPrompt = null !== $aiPrompt ? trim($aiPrompt) : null;
+        $this->aiPrompt = '' === $aiPrompt ? null : $aiPrompt;
     }
 
     public function getOwnerId(): ?string

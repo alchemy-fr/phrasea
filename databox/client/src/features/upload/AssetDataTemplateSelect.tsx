@@ -1,14 +1,12 @@
 'use client';
 
-import {useCallback, useState} from 'react';
+import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {LayoutTemplateIcon} from 'lucide-react';
-import {toast} from 'sonner';
 import type {AssetDataTemplate} from '@/types/api';
-import {getAssetDataTemplate, getAssetDataTemplates} from '@/lib/api/metadata';
 import {FormRow} from '@alchemy/ui/ui/input';
 import {Chip} from '@alchemy/ui/ui/misc';
-import {AsyncCombobox} from '@alchemy/ui/form/AsyncCombobox';
+import {AssetDataTemplateCombobox} from './AssetDataTemplateCombobox';
 
 /**
  * Applies value templates (privacy, attributes) to the upload form.
@@ -30,64 +28,23 @@ export function AssetDataTemplateSelect({
     // Names of the applied templates, for their chips
     const [names, setNames] = useState<Record<string, string>>({});
 
-    // Fetched at each selection: a template picked again must be applied again
-    const apply = async (id: string) => {
-        try {
-            onApply(await getAssetDataTemplate(id));
-        } catch (e: any) {
-            onChange(value.filter(v => v !== id));
-            toast.error(e?.message);
-        }
-    };
-
-    const load = useCallback(
-        async (query: string, signal: AbortSignal, cursor?: string) => {
-            const page = await getAssetDataTemplates(
-                {
-                    workspace: workspaceId,
-                    collection: collectionId,
-                    query: query || undefined,
-                    url: cursor,
-                },
-                signal
-            );
-
-            return {
-                options: page.items.map(tpl => ({
-                    value: tpl.id,
-                    label: tpl.name,
-                    item: tpl,
-                })),
-                next: page.next,
-            };
-        },
-        [workspaceId, collectionId]
-    );
-
     return (
         <FormRow label={t('upload.templates', 'Value templates')}>
             <div className="space-y-2">
-                <AsyncCombobox<AssetDataTemplate>
-                    queryKey={[
-                        'asset-data-templates',
-                        workspaceId,
-                        collectionId,
-                    ]}
-                    loadPage={load}
-                    value={undefined}
-                    onChange={(id, opt) => {
-                        if (id && !value.includes(id)) {
-                            if (opt) {
-                                setNames(n => ({...n, [id]: opt.label}));
-                            }
-                            onChange([...value, id]);
-                            apply(id);
+                <AssetDataTemplateCombobox
+                    workspaceId={workspaceId}
+                    collectionId={collectionId}
+                    onSelect={(id, label) => {
+                        if (value.includes(id)) {
+                            return false;
                         }
+                        if (label) {
+                            setNames(n => ({...n, [id]: label}));
+                        }
+                        onChange([...value, id]);
                     }}
-                    placeholder={t(
-                        'upload.apply_template',
-                        'Apply a template…'
-                    )}
+                    onError={id => onChange(value.filter(v => v !== id))}
+                    onApply={onApply}
                 />
                 {value.length > 0 ? (
                     <div className="flex flex-wrap gap-1">

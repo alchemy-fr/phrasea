@@ -379,6 +379,102 @@ Configuration:
 | rendition | (none: source file) | Rendition to compute the BlurHash from |
 | attribute | blurhash | Slug of the attribute receiving the BlurHash |
 
+## Text extraction integration (core.text_extraction)
+
+Display name: Text extraction (OCR)
+
+This workflow integration extracts the text of the documents and of the images into a text attribute, so that the full text search finds the assets by the words they contain. It relies on a self-hosted [Apache Tika](https://tika.apache.org/) server (no data leaves the platform): the text embedded in the PDF and Office files, and the OCR (Tesseract) of the scanned PDF pages and of the images.
+
+Main behavior:
+
+- Adds a job to the asset ingest workflow only (`heavy_low` queue), skipped when the asset has no source file, when its source cannot be fetched (private path), when its type has no text to extract, and for an image when `ocrImages` is disabled.
+- Supported types: PDF, Word, Excel and PowerPoint (legacy, OOXML and macro-enabled), OpenDocument, RTF, plain text, CSV, HTML, and the images (OCR, SVG excepted).
+- Sends the source file to Tika (`PUT /rmeta/text`): the text of the document itself, without its attachments (`maxEmbeddedResources: 0`), cut at `maxLength` characters (`writeLimit`). A PDF with more than `maxPages` pages is first cut to its first `maxPages` pages with Ghostscript.
+- Writes the text, trimmed (spaces at the end of the lines removed, two empty lines at most between paragraphs), as a machine value of `attribute` (`originVendor` `core.text_extraction`, `originVendorContext` `v1.0`), in `locale` when the attribute is translatable. The previous value written by the integration is removed first: an empty text leaves the attribute without value from it.
+- A file Tika cannot read (unsupported, encrypted, corrupted: HTTP 415 or 422, or a parse exception without text) leaves the attribute as it is and does not fail the job. A Tika server unreachable or answering an error fails the job, without disabling the integration.
+
+Configuration:
+
+| Key | Default | Description |
+| --- | --- | --- |
+| attribute | (required) | Slug of a single-valued attribute of type `textarea` (or `text`) receiving the text; the configuration form offers the `textarea` attributes |
+| locale | (none) | Locale of the value, required when the attribute is translatable |
+| languages | `[eng]` | Tesseract codes of the languages of the text (joined by `+`); the image provides `eng`, `fra`, `deu`, `ita` and `spa` |
+| ocrImages | true | Recognize the text of the image files too |
+| pdfOcrStrategy | auto | OCR of the PDF pages: `auto` (pages without text), `no_ocr`, `ocr_only` (OCR without the embedded text) or `ocr_and_text` |
+| maxPages | 50 | Pages of a PDF processed |
+| maxLength | 500000 | Characters extracted at most |
+| ocrTimeout | 300 | Seconds the OCR of an image or of a page may take (`X-Tika-OCRtimeoutSeconds`) |
+
+Operational notes:
+
+- Requires the `tika` service: the official image `TIKA_IMAGE` (`apache/tika:<version>-full`, about 1 GB, pulled from Docker Hub), on the `data` network only, memory limited by `TIKA_MEMORY_LIMIT`. It is not started by default: add `tika` to `COMPOSE_PROFILES`. Databox reaches it through `TIKA_URL` (`http://tika:9998`). In development, it listens on `127.0.0.1:${DEV_TIKA_PORT}`.
+- Other OCR languages require an image of your own, built from the upstream image with the Tesseract language packs added.
+- The Tika server bounds the parsing of a document on its own (`taskTimeoutMillis`, 5 minutes by default): the OCR of a long scanned PDF may exceed it and fail, lower `maxPages` or raise it with a Tika configuration file mounted in the container.
+- Only the assets ingested once the integration is enabled are processed: there is no backfill command.
+
+## AI describer integration (ai.describer)
+
+Display name: AI describer (LLM)
+
+This integration fills the attributes of an asset with a multimodal large language model, from the image of the asset and from its context: titles, descriptions, alternative texts, keywords (free or taken from an entity list), summaries, approximate dates… The provider is interchangeable, self-hosted (Ollama, vLLM…) or not (OpenAI, Anthropic, Mistral, Gemini, OpenRouter).
+
+Prompts:
+
+- The general instructions are the `systemPrompt` of the integration (a factual cataloguing assistant by default). Fixed technical instructions are appended: answer with the given JSON schema, `null` when unsure, the language of each field, the date formats.
+- Each attribute to fill carries its own instructions in its **AI prompt** (`aiPrompt` of the attribute definition, see [Attributes](../Attributes.mdx)). For example *"Describe the picture in two or three sentences"* on a "Description" attribute, *"Try to guess the approximate date of the document"* on a "Date" attribute. An attribute without AI prompt is never filled.
+
+Main behavior:
+
+- A single call per asset, with a structured output (JSON Schema, strict): one property per attribute to fill (`<slug>`), and per enabled locale of the workspace for a translatable attribute (`<slug>__<locale>`, written in the language of the locale). Every property is nullable: `null` means "not enough information" and writes nothing. The same list of fields is repeated in the user message.
+- The attributes filled: the enabled and editable attributes of the workspace having an AI prompt (restricted to `attributes` when set) and targeting the asset, of a supported type: `text`, `textarea`, `html`, `keyword` (text), `number`, `boolean`, `date` (`YYYY-MM-DD`), `date_time` (ISO 8601) and `entity`. A multi-valued attribute receives a list. The other types (geo point, JSON, color…) are ignored.
+- `entity` attributes (taxonomies): the approved terms of the entity list are offered to the model, labelled in the language of the attribute. Unless new terms may be created, the property only accepts them (`enum`). When the entity list allows new values (`allowNewValues`) and `createEntities` is set, the model may answer a new term: it is matched first, ignoring the case and the spaces, against the value, the translations and the synonyms of the approved and pending terms, then created in the list, approved when the list approves the new values (`approveNewValues`), pending otherwise. A list of more than 500 approved terms is not offered: its attribute is ignored.
+- Data sent: the image (the `rendition`, falling back to the thumbnail when it is not an image or not built, then to the source file when it is an image; downscaled to 2048 pixels and not sent beyond `maxImageBytes`), the name and type of the source file, the title of the asset, and the values of the `contextAttributes` cut at `maxContextLength` characters. The asset data is framed as data, not instructions. An asset with neither an image nor context values is not sent.
+- Writing, according to `overwrite`: `machine` fills the empty values and replaces the values previously written by the integration, but leaves an attribute (in a locale) holding another value (human, metadata, another integration) untouched; `empty` only fills the attributes without value; `all` replaces any value, a human one included. The values are machine values (`originVendor` `ai.describer`, `originVendorContext` `<provider>:<model>`). A value invalid for its type (a malformed date…) is ignored, the others are written.
+- Review (`applyMode`): in `review` mode (default), the values are written as **suggestions** (status `review_pending`, see [Attributes](../Attributes.mdx#status-of-a-value)): they are neither indexed nor shown as values of the asset until an editor of its attributes accepts them, in the **AI suggestions** section of the asset view (**Accept** / **Decline** each value, or **Accept all** / **Decline all**). The overwrite policy decides whether a value is suggested (`empty`: the attribute has no value; `machine`: it has no value but the ones of the integration; `all`: always), the values of the asset being only replaced when a suggestion is accepted. A new analysis replaces the suggestions previously made for an attribute (in a locale); a value the asset has already, or a value declined before (the case and the spaces aside), is not suggested again. In `direct` mode, the values are written as values of the asset, according to `overwrite`.
+- The values written (`{"mode": "review", "suggestions": {…}}` in `review` mode) are also stored as integration data of the file (`result`), shown in the asset view panel; its **Delete** button removes this data, not the attribute values.
+- Workflow: on asset ingest when `processIncoming` is set (`heavy_low` queue), skipped when the asset has no source file or no attribute to fill.
+- User action `analyze` (asset view, **Analyze** of the integration panel, with `fileId` and `assetId`, the EDIT permission on the asset being required): describes the asset asynchronously and pushes `integration:ai.describer` on the channel of the file when done.
+- Errors: credentials refused by the provider (HTTP 401/403) disable the integration and notify its owner; a rate limit, a server error, an unreachable provider or an invalid answer fail the job without disabling it. A refusal of the model is logged and writes nothing.
+
+Configuration:
+
+| Key | Default | Description |
+| --- | --- | --- |
+| provider | (required) | `openai`, `anthropic`, `ollama`, `mistral`, `gemini`, `openrouter` or `openai_compatible` (any other server of the OpenAI Chat Completions API: vLLM, LM Studio…) |
+| baseUrl | (provider default) | Base URL of the Chat Completions API: `https://api.openai.com/v1`, `http://ollama:11434/v1`, `https://api.mistral.ai/v1`, `https://generativelanguage.googleapis.com/v1beta/openai`, `https://openrouter.ai/api/v1` by default; required for `openai_compatible`, refused for `anthropic` |
+| apiKey | (none) | API key of the provider (`secret` key), required but for `ollama` and `openai_compatible` |
+| model | (required) | A multimodal model, e.g. `claude-opus-5-5`, `gpt-5`, `llama3.2-vision` |
+| systemPrompt | (cataloguing assistant) | General instructions of the model |
+| language | (first locale of the workspace, `en` without locale) | Language of the attributes that are not translatable, among the locales of the workspace |
+| attributes | `[]` | Slugs of the attributes to fill, every attribute having an AI prompt when empty |
+| contextAttributes | `[]` | Slugs of the attributes whose values are sent as context |
+| applyMode | review | `review`: the values are suggestions, applied once accepted; `direct`: they are written as values of the asset (see above) |
+| overwrite | machine | `machine`, `empty` or `all` (see above) |
+| createEntities | false | Add the new terms answered by the model to the entity lists allowing new values |
+| rendition | (none: thumbnail) | Rendition sent as the image |
+| sendImage | true | Send the image of the asset |
+| maxImageBytes | 5242880 | Bytes of the image sent at most |
+| maxContextLength | 20000 | Characters of the context values sent at most |
+| maxTokens | 4096 | Tokens the model may answer at most |
+| timeout | 120 | Seconds the provider may take to answer |
+| processIncoming | false | Describe all incoming assets |
+| budgetLimit | enabled, 100 per day | See [Budget limit](#budget-limit) |
+
+Examples of attributes:
+
+- "Alt text" (`textarea`, translatable): *"Write a short alternative text for visually impaired people"*.
+- "Keywords" (`keyword` multiple, or `entity` multiple on the taxonomy of the workspace): *"Five keywords describing the subject of the picture"*.
+- "Summary" (`textarea`) of the documents: *"Summarize the document in three sentences"*, with the attribute filled by the Text extraction integration (`core.text_extraction`) in `contextAttributes`, and `core.text_extraction` declared in the needs of the integration so that the text is extracted first. A video is described from its rendition (or thumbnail) image.
+
+Operational notes:
+
+- The image and the values of the asset are sent to the chosen provider: with a provider other than a self-hosted one, they leave the platform. `processIncoming` is off by default, each asset being a paid call.
+- The base URL is set by a workspace editor: the private network is out of reach of the integration, but for the origins listed in `INTEGRATION_PRIVATE_ORIGINS`. A self-hosted Ollama (or vLLM) of the platform must be listed there, e.g. `INTEGRATION_PRIVATE_ORIGINS=http://ollama:11434`.
+- Anthropic is called through its official SDK (`api.anthropic.com`), the others through their Chat Completions API (`POST {baseUrl}/chat/completions`, `response_format` `json_schema` strict). No temperature is sent.
+- The model must support the image input and the structured outputs; check the nullable strict schema is accepted by the provider before enabling the ingest.
+- Only the assets ingested once `processIncoming` is set are processed, or the ones analyzed from the asset view: there is no backfill command.
+
 ## AWS Rekognition integration (aws.rekognition)
 
 Display name: AWS Rekognition
@@ -695,6 +791,7 @@ The table below is the exhaustive integration list currently available in the Da
 | core.moderation | Moderation | Workflow step holding the incoming assets | No |
 | core.watermark | Watermark | Attribute value stamped on renditions | No |
 | blurhash | Blurhash | BlurHash placeholder stored in an attribute | No |
+| ai.describer | AI describer (LLM) | Attributes filled by a multimodal LLM from the image and the context of the asset | Depends on the provider (No when self-hosted) |
 | aws.rekognition | AWS Rekognition | Labels, texts and faces detection (asset view and workflow) | Yes |
 | aws.transcribe | AWS Transcribe | Transcription and subtitles of videos | Yes |
 | aws.translate | AWS Translate | Translation of the attribute values | Yes |
@@ -704,9 +801,10 @@ The table below is the exhaustive integration list currently available in the Da
 | phraseanet.renditions | Phraseanet Renditions | Rendition generation by a Phraseanet instance | Yes |
 | core.similarity | Similarity | Embeddings for the visual similarity search | No |
 | core.face_recognition | Face Recognition | Face detection and recognition (asset view and workflow) | No |
+| core.text_extraction | Text extraction (OCR) | Text of the documents and OCR of the scans and images, stored in an attribute | No |
 | test.asset_operation | Test asset operation | Development and test workflow integration | No |
 
-Note: for integrations marked Yes in the External service column, some assets, metadata, or derived content will necessarily be submitted to these external services for processing. The self-hosted services of Similarity and Face Recognition run on the platform: no data leaves it.
+Note: for integrations marked Yes in the External service column, some assets, metadata, or derived content will necessarily be submitted to these external services for processing. The self-hosted services of Similarity, Face Recognition and Text extraction run on the platform: no data leaves it.
 
 ## Summary
 
@@ -720,6 +818,8 @@ In practice:
 - phrasea.expose publishes baskets and saved search results to Expose.
 - tui.photo-editor saves and deletes the files edited in the asset view, and remove.bg removes the background of images.
 - core.watermark stamps an attribute value on renditions, and blurhash stores a BlurHash placeholder.
+- core.text_extraction extracts the text of the documents and recognizes the text of the scans and images (OCR) with a self-hosted Apache Tika server, into a searchable attribute.
+- ai.describer fills the attributes having an AI prompt with a multimodal LLM (OpenAI, Anthropic, Ollama, Mistral, Gemini…) from the image and the context of the asset.
 - aws.rekognition detects labels, texts and faces; core.face_recognition detects and recognizes the faces with a self-hosted service; core.similarity computes the embeddings of the similarity search.
 - aws.transcribe and happyscribe transcribe audio and video files, and aws.translate translates attribute values.
 - core.webhook calls an external URL from the workflows, and test.asset_operation writes a test value for the development and the tests.

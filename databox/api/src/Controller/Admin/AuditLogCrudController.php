@@ -9,6 +9,7 @@ use Alchemy\AdminBundle\Controller\ReadOnlyCrudTrait;
 use Alchemy\AdminBundle\Field\CodeField;
 use Alchemy\AdminBundle\Field\JsonField;
 use Alchemy\AdminBundle\Filter\AssociationIdentifierFilter;
+use Alchemy\AdminBundle\Filter\IpAddressFilter;
 use Alchemy\AdminBundle\Filter\UserChoiceFilter;
 use Alchemy\CoreBundle\Mapping\ObjectMapping;
 use Alchemy\TrackBundle\Admin\Field\ObjectTypeChoiceField;
@@ -59,6 +60,7 @@ class AuditLogCrudController extends AbstractAdminCrudController
             ->add($this->userChoiceFilter->createFilter('userId', 'User'))
             ->add($this->userChoiceFilter->createFilter('impersonatorId', 'Impersonator'))
             ->add('clientId')
+            ->add(IpAddressFilter::new('ip', 'IP'))
             ->add(ChoiceFilter::new('objectType')
                 ->setChoices($objectTypeChoices))
             ->add(AssociationIdentifierFilter::new('objectId', 'Object ID'))
@@ -93,6 +95,7 @@ class AuditLogCrudController extends AbstractAdminCrudController
         yield TextField::new('userName');
         yield CodeField::new('impersonatorId');
         yield CodeField::new('clientId');
+        yield CodeField::new('ip', 'IP');
         yield $this->objectTypeChoiceField->create('objectType', 'Object Type');
         yield TextField::new('objectId', 'Object ID');
         yield TextField::new('objectLabel', 'Object');

@@ -14,6 +14,10 @@ final readonly class ESPopulate
          * Logical FOS Elastica index name (e.g. "asset") or null to populate every index.
          */
         public ?string $index = null,
+        /**
+         * Switch the alias to the new index before filling it (fos:elastica:populate --switch-first).
+         */
+        public bool $switchFirst = false,
     ) {
     }
 }

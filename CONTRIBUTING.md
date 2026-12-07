@@ -50,8 +50,8 @@ applications, it usually belongs in a shared library.
 
 ## Branches
 
-- `next` is the default branch, where the next major version (5.x) is developed. Open your pull
-  requests against `next`.
+- `main` is the default branch, where the next major version (5.x) is developed. Open your pull
+  requests against `main`.
 - `master` is the stable 4.x line. Target it only for fixes to the current stable release.
 
 ## Coding standards

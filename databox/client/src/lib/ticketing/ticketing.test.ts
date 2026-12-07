@@ -1,7 +1,11 @@
 import {describe, expect, it, beforeEach} from 'vitest';
 import type {TicketPageContext} from '@/features/ticketing/types';
 import {parseTicketPayload, TicketValidationError} from './payload';
-import {buildAdfDescription, buildWikiDescription} from './description';
+import {
+    buildAdfDescription,
+    buildWikiDescription,
+    reporterLabel,
+} from './description';
 import {consumeRateLimit, resetRateLimits} from './rateLimit';
 
 const page: TicketPageContext = {
@@ -98,6 +102,28 @@ describe('parseTicketPayload', () => {
             })
         ).toThrow(/too large/);
     });
+
+    it('tells an absent assignee from none and from a chosen one', () => {
+        expect(parseTicketPayload(validBody).assignee).toBeUndefined();
+        expect(
+            parseTicketPayload({...validBody, assignee: null}).assignee
+        ).toBeNull();
+        expect(
+            parseTicketPayload({...validBody, assignee: '  '}).assignee
+        ).toBeNull();
+        expect(
+            parseTicketPayload({...validBody, assignee: ' 5b10ac8d82 '})
+                .assignee
+        ).toBe('5b10ac8d82');
+    });
+
+    it('rejects an invalid assignee', () => {
+        for (const assignee of [42, 'two words', 'x'.repeat(129)]) {
+            expect(() => parseTicketPayload({...validBody, assignee})).toThrow(
+                TicketValidationError
+            );
+        }
+    });
 });
 
 describe('description', () => {
@@ -142,6 +168,36 @@ describe('description', () => {
         expect(text).toContain('h3. Page');
         expect(text).toContain(page.url);
         expect(text).toContain('jdoe');
+        expect(text).not.toContain('Reported by');
+    });
+
+    it('starts with the reporter when JIRA could not take them', () => {
+        const reportedBy = reporterLabel({...session, name: 'Jane Doe'});
+        expect(reportedBy).toBe('Jane Doe <jdoe@example.com>');
+        expect(reporterLabel({userId: 'u-1', username: 'jdoe'})).toBe('jdoe');
+
+        const doc = buildAdfDescription({
+            description: 'Broken',
+            page,
+            session,
+            reportedBy,
+        });
+        expect(doc.content[0]).toEqual({
+            type: 'paragraph',
+            content: [
+                {type: 'text', text: 'Reported by Jane Doe <jdoe@example.com>'},
+            ],
+        });
+
+        const text = buildWikiDescription({
+            description: 'Broken',
+            page,
+            session,
+            reportedBy,
+        });
+        expect(
+            text.startsWith('Reported by Jane Doe <jdoe@example.com>\n\nBroken')
+        ).toBe(true);
     });
 });
 

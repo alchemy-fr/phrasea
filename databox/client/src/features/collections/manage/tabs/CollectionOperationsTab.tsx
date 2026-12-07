@@ -16,6 +16,7 @@ import {useCollectionStore} from '../../collectionStore';
 import {useModals} from '@alchemy/ui/modals/ModalProvider';
 import {
     DeleteCollectionDialog,
+    PermanentlyDeleteCollectionDialog,
     RestoreCollectionDialog,
 } from '../../CollectionDialogs';
 import {CollectionEvent, EventCategory, track} from '@/lib/analytics/events';
@@ -86,19 +87,38 @@ export function CollectionOperationsTab({
                 >
                     <div className="mt-2 flex gap-2">
                         {collection.deleted ? (
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() =>
-                                    openModal(RestoreCollectionDialog, {
-                                        collection,
-                                        onRestored: refresh,
-                                    })
-                                }
-                            >
-                                <RotateCcwIcon />{' '}
-                                {t('common.restore', 'Restore')}
-                            </Button>
+                            <>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                        openModal(RestoreCollectionDialog, {
+                                            collection,
+                                            onRestored: refresh,
+                                        })
+                                    }
+                                >
+                                    <RotateCcwIcon />{' '}
+                                    {t('common.restore', 'Restore')}
+                                </Button>
+                                <Button
+                                    variant="destructive"
+                                    size="sm"
+                                    data-testid="collection-delete-permanently"
+                                    onClick={() =>
+                                        openModal(
+                                            PermanentlyDeleteCollectionDialog,
+                                            {collection, onDeleted: onClose}
+                                        )
+                                    }
+                                >
+                                    <Trash2Icon />{' '}
+                                    {t(
+                                        'asset.actions.delete_permanently',
+                                        'Delete permanently'
+                                    )}
+                                </Button>
+                            </>
                         ) : (
                             <Button
                                 variant="destructive"

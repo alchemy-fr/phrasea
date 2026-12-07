@@ -128,7 +128,7 @@ header. The other sources come from the environment
 (`src/lib/security/csp.ts`): the API, the realtime server (`SOCKUDO_HOST`), Mapbox when `MAPBOX_TOKEN` is set, the dashboard (services menu), Keycloak, the buckets
 (`CONFIGURATOR_S3_ENDPOINT`, `CLOUD_FRONT_URL`), Matomo and
 `CSP_EXTRA_SOURCES` (space separated, for any other host serving files to the
-pages). Styles stay allowed inline.
+pages). Styles stay allowed inline, and as `data:` (the theme of the photo editor).
 
 The policy is only reported (`Content-Security-Policy-Report-Only`) unless
 `CSP_REPORT_ONLY` is false. Any site may embed the pages (share pages). The violations show in the browser
@@ -153,9 +153,14 @@ to JIRA by the `POST /api/ticketing` route handler, enriched with:
 - an optional screenshot (Screen Capture API, or an image pasted with Ctrl+V),
   uploaded as an issue attachment.
 
+The JIRA reporter is the user's JIRA account, looked up by the email of their
+session (the service account otherwise, the description then starting with a
+"Reported by" line). The form proposes an assignee, searched among the
+assignable users of the project by `GET /api/ticketing/assignees`.
+
 The JIRA credentials stay in the server container: only `ticketing.enabled`
 reaches the browser. Ticket creation is rate limited to 5 per user / 10 min
-and per process.
+and per process, the assignee search to 60 per user / minute.
 
 | Variable | Description |
 |---|---|
@@ -168,6 +173,7 @@ and per process.
 | `DATABOX_TICKETING_JIRA_BUG_ISSUE_TYPE` | Issue type for bugs (defaults to the above) |
 | `DATABOX_TICKETING_JIRA_LABELS` | Labels added to every issue (default `databox`); `databox-<kind>` is always added |
 | `DATABOX_TICKETING_JIRA_API_VERSION` | `3` = Cloud / ADF (default), `2` = Server/DC / wiki markup |
+| `DATABOX_TICKETING_JIRA_DEFAULT_ASSIGNEE` | Assignee pre-filled in the form: an email (looked up in JIRA) or a JIRA id (accountId on Cloud, username on Server/DC). Empty: none |
 | `KEYCLOAK_INTERNAL_URL` | Keycloak URL reachable from the container, used to verify the reporter's token (falls back to `KEYCLOAK_URL`) |
 
 ## Layout

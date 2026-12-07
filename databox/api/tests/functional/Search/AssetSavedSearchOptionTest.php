@@ -32,10 +32,26 @@ class AssetSavedSearchOptionTest extends AbstractSearchTestCase
     private array $assets = [];
 
     /**
+     * The IDs of createAssets(), once the first test has built them.
+     *
+     * @var array{0: array<string, string>, 1: array<string, string>}|null
+     */
+    private static ?array $dataSet = null;
+
+    /**
      * Three public assets, each in its own collection: "In A" (Paris), "In B" (Amsterdam), "In C" (Berlin).
+     *
+     * Built by the first test, the next ones restore the database it saved (and index it).
      */
     private function createAssets(): void
     {
+        if (null !== self::$dataSet && self::restoreDatabaseSnapshot(self::class)) {
+            [$this->collections, $this->assets] = self::$dataSet;
+            self::populateSearchIndices();
+
+            return;
+        }
+
         $workspace = $this->createWorkspace([
             'public' => true,
             'no_flush' => true,
@@ -77,6 +93,9 @@ class AssetSavedSearchOptionTest extends AbstractSearchTestCase
 
         self::forceNewEntitiesToBeIndexed();
         self::waitForESIndex('asset');
+
+        self::saveDatabaseSnapshot(self::class);
+        self::$dataSet = [$this->collections, $this->assets];
     }
 
     private function createSavedSearch(array $data, string $ownerId = self::USER, SavedSearchPrivacyEnum $privacy = SavedSearchPrivacyEnum::Secret): SavedSearch

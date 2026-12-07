@@ -40,10 +40,10 @@ Set in the `.env` of Docker Compose (overridden in `.env.local`), then passed to
 | `EXPOSE_REQUEST_SIGNATURE_TTL`                                  | `S3_REQUEST_SIGNATURE_TTL`               | Validity of the signed S3 URLs of the files, in seconds (3600)                                                                                              |
 | `EXPOSE_CLOUD_FRONT_URL`, `EXPOSE_CLOUD_FRONT_REGION`, `EXPOSE_CLOUD_FRONT_PRIVATE_KEY`, `EXPOSE_CLOUD_FRONT_KEY_PAIR_ID`, `EXPOSE_CLOUD_FRONT_TTL` | `CLOUD_FRONT_*` | Files served through CloudFront, see [CloudFront](../Storage/02_cloudfront.md) |
 | `EXPOSE_MAX_UPLOAD_FILE_SIZE`                                   | `MAX_UPLOAD_FILE_SIZE`                   | Largest file accepted, in bytes (100 GiB), within `S3_MAX_OBJECT_SIZE`                                                                                      |
-| `EXPOSE_ALLOWED_FILE_TYPES`                                     | `ALLOWED_FILE_TYPES`                     | Types and extensions accepted, see [File types](../Storage/03_file_types.md); it must cover what Databox publishes, renditions included                     |
+| `EXPOSE_ALLOWED_FILE_TYPES`                                     | `ALLOWED_FILE_TYPES`                     | Types and extensions accepted, see [File types](../Storage/03_file_types.md); empty: the shared `ALLOWED_FILE_TYPES` of the `.env`. It must cover what Databox publishes, renditions included |
 | `URI_JWT_TTL`                                                   | same                                     | Validity of the `?jwt=` signed URLs, in seconds (86400). Not passed by `docker-compose.yml`: add it to the environment of the service to change it          |
 | `NOTIFICATIONS_ENABLED`                                         | same                                     | `0` disables every email, the download links by email included                                                                                              |
-| `TRUSTED_PROXIES`                                               | same                                     | Proxies whose `X-Forwarded-For` is trusted: the rate limits are counted by client IP                                                                        |
+| `TRUSTED_PROXIES`                                               | same                                     | Proxies whose `X-Forwarded-For` is trusted: the rate limits are counted by client IP, and the nginx access log shows it                                     |
 
 The S3 settings shared by every application (`S3_ENDPOINT`, `S3_REGION`, multipart limits…)
 are described in [S3 Storage](../Storage/01_s3.md).
@@ -83,8 +83,9 @@ The EasyAdmin back office of the API is at `/admin` of `EXPOSE_API_URL`
 | Permissions   | Publication permissions, Profile permissions (rights on every object of the type), All permissions (advanced) |
 | Publications  | Publications, Profiles, Assets, Sub-definitions, Multipart Uploads                                           |
 | Notifications | Broadcasts, Subscribers, In-app Notifications, Pending Digests, Preferences                                  |
+| Maintenance   | Messenger Failed Events, Queues (technical role only)                                                        |
 | Settings      | Env Vars, Global Config, Realtime                                                                            |
-| Dev           | Messenger Failed Events, Queues, PHP Info (technical role only)                                              |
+| Dev           | PHP Info (technical role only)                                                                               |
 
 The back office edits what the client does not: the description, translations, CSS, logo
 (`layoutOptions.logoUrl`), date and the assets of a publication, and its theme, which the client

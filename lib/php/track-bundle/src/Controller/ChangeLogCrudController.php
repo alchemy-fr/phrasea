@@ -5,7 +5,9 @@ namespace Alchemy\TrackBundle\Controller;
 use Alchemy\AdminBundle\Controller\AbstractAdminCrudController;
 use Alchemy\AdminBundle\Field\CodeField;
 use Alchemy\AdminBundle\Field\JsonField;
+use Alchemy\AdminBundle\Field\UserChoiceField;
 use Alchemy\AdminBundle\Filter\AssociationIdentifierFilter;
+use Alchemy\AdminBundle\Filter\IpAddressFilter;
 use Alchemy\AdminBundle\Filter\UserChoiceFilter;
 use Alchemy\CoreBundle\Mapping\ObjectMapping;
 use Alchemy\TrackBundle\Admin\Field\ObjectTypeChoiceField;
@@ -27,6 +29,7 @@ class ChangeLogCrudController extends AbstractAdminCrudController
         private readonly ObjectMapping $objectMapping,
         private readonly ObjectTypeChoiceField $objectTypeChoiceField,
         private readonly UserChoiceFilter $userChoiceFilter,
+        private readonly UserChoiceField $userChoiceField,
     ) {
     }
 
@@ -51,6 +54,7 @@ class ChangeLogCrudController extends AbstractAdminCrudController
         return $filters
             ->add(DateTimeFilter::new('date'))
             ->add($this->userChoiceFilter->createFilter('userId', 'User'))
+            ->add(IpAddressFilter::new('ip', 'IP'))
             ->add(ChoiceFilter::new('objectType')
                 ->setChoices($objectTypeChoices))
             ->add(AssociationIdentifierFilter::new('objectId', 'Object ID'))
@@ -77,7 +81,9 @@ class ChangeLogCrudController extends AbstractAdminCrudController
     {
         yield DateTimeField::new('date')->hideOnForm();
         yield ChoiceField::new('action')->setChoices(TrackActionTypeEnum::getChoices());
-        yield CodeField::new('userId');
+        yield $this->userChoiceField->create('userId', 'User');
+        yield CodeField::new('userId', 'User ID')->onlyOnDetail();
+        yield CodeField::new('ip', 'IP');
         yield $this->objectTypeChoiceField->create('objectType', 'Object Type');
         yield TextField::new('objectId', 'Object ID');
         yield JsonField::new('meta')->hideOnIndex();

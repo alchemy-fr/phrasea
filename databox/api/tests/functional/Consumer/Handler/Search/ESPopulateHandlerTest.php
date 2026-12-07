@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Consumer\Handler\Search;
 
-use Alchemy\ApiTest\ApiTestTrait;
+use Alchemy\TestBundle\Helper\ApiTestTrait;
 use Alchemy\TestBundle\Helper\FixturesTrait;
 use App\Consumer\Handler\Search\ESPopulate;
 use App\Consumer\Handler\Search\ESPopulateHandler;
@@ -69,6 +69,20 @@ final class ESPopulateHandlerTest extends KernelTestCase
         $this->assertFalse(static::getContainer()->get(PopulateLockManager::class)->isLocked(self::INDEX));
     }
 
+    public function testTheSwitchFirstModeIsPassedToTheChildProcess(): void
+    {
+        $this->findOrCreateTagEntity('Red', $this->getOrCreateDefaultWorkspace());
+
+        $this->getHandler()(new ESPopulate(self::INDEX, switchFirst: true));
+
+        $em = self::getEntityManager();
+        $em->clear();
+        $passes = $em->getRepository(PopulatePass::class)->findBy(['indexName' => self::INDEX]);
+        $this->assertCount(1, $passes);
+        $this->assertNull($passes[0]->getError());
+        $this->assertTrue($passes[0]->getStats()['switchedFirst'] ?? null);
+    }
+
     public function testAFailedProcessIsNotRetried(): void
     {
         try {
@@ -78,33 +92,6 @@ final class ESPopulateHandlerTest extends KernelTestCase
             $this->assertStringContainsString('exit code 1', $e->getMessage());
             $this->assertStringContainsString('unknown-index', $e->getMessage(), 'the end of the error output is reported');
         }
-    }
-
-    public function testTheCauseOfADeadProcessIsFoundInItsErrorOutput(): void
-    {
-        $oom = 'Allowed memory size of 3221225472 bytes exhausted (tried to allocate 20480 bytes)';
-        $symfonyOutput = <<<EOT
-            PHP Fatal error:  {$oom} in /srv/app/vendor/doctrine/dbal/src/Types/JsonType.php on line 66
-
-            In JsonType.php line 66:
-
-              Error: {$oom}
-
-
-            fos:elastica:populate [--index INDEX] [--no-reset] [--no-delete] [--sleep SLEEP] [--ignore-errors]
-
-            EOT;
-
-        $this->assertSame(
-            $oom.' in /srv/app/vendor/doctrine/dbal/src/Types/JsonType.php on line 66',
-            ESPopulateHandler::extractCause($symfonyOutput),
-        );
-        $this->assertSame(
-            'PHP Fatal error:  Uncaught Error: Call to undefined method in /srv/app/src/Foo.php:12',
-            ESPopulateHandler::extractCause("PHP Fatal error:  Uncaught Error: Call to undefined method in /srv/app/src/Foo.php:12\nStack trace:\n#0 {main}\n"),
-        );
-        $this->assertSame('Killed', ESPopulateHandler::extractCause("Populating asset\n  Killed  \n\n"));
-        $this->assertNull(ESPopulateHandler::extractCause(" \n"));
     }
 
     private function getHandler(): ESPopulateHandler

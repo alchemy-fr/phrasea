@@ -43,6 +43,9 @@ RUN apk add --no-cache 'brotli-libs>=1.2.1'
 
 COPY --from=builder /usr/src/nginx-${NGINX_VERSION}/objs/*_module.so /etc/nginx/modules/
 
+# nginx real_ip directives from TRUSTED_PROXIES, written by the entrypoint of the image built on this one
+COPY ps-real-ip /usr/local/bin/ps-real-ip
+
 RUN echo "load_module /etc/nginx/modules/ngx_http_cache_purge_module.so;" | cat - /etc/nginx/nginx.conf > /tmp/out && mv /tmp/out /etc/nginx/nginx.conf
 
 CMD ["nginx", "-g", "daemon off;"]

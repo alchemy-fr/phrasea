@@ -250,6 +250,49 @@ describe('SearchProvider.selectCollection', () => {
         act(() => probe.current.selectCollection('c2', collection({id: 'c2'})));
         expect(pushedFilters(1)).toEqual(['@collection:@collection IS "c2"']);
     });
+
+    const pushedParams = (call = 0) => {
+        const url: string = nav.push.mock.calls[call][0];
+
+        return new URLSearchParams(url.split('?')[1] ?? '');
+    };
+
+    it('keeps the other conditions and the text without reset', () => {
+        renderAt('/assets', 'q=foo&f=%40isStory%3A%40isStory+IS+false');
+        act(() => probe.current.selectCollection('c1', collection()));
+        const params = pushedParams();
+        expect(params.get('q')).toBe('foo');
+        expect(params.getAll('f')).toEqual([
+            '@isStory:@isStory IS false',
+            '@collection:@collection IS "c1"',
+        ]);
+    });
+
+    it('replaces the whole search with reset', () => {
+        renderAt('/assets', 'q=foo&id=ss1&f=%40isStory%3A%40isStory+IS+false');
+        act(() =>
+            probe.current.selectCollection('c1', collection(), {reset: true})
+        );
+        const params = pushedParams();
+        expect(params.get('q')).toBeNull();
+        expect(params.get('id')).toBeNull();
+        expect(params.getAll('f')).toEqual(['@collection:@collection IS "c1"']);
+        expect(probe.current.inputQuery.current).toBe('');
+    });
+
+    it('replaces the whole search by the story filter with reset', () => {
+        renderAt('/assets', 'q=foo&f=%40isStory%3A%40isStory+IS+false');
+        act(() =>
+            probe.current.selectCollection(
+                'c1',
+                collection({name: '', storyAsset: {id: 'a1'}}),
+                {reset: true}
+            )
+        );
+        const params = pushedParams();
+        expect(params.get('q')).toBeNull();
+        expect(params.getAll('f')).toEqual(['@story:@story IS "a1"']);
+    });
 });
 
 describe('SearchProvider with an inverted condition', () => {

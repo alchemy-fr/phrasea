@@ -51,13 +51,17 @@ final readonly class KeycloakUrlGenerator
         return $this->getOpenIdConnectBaseUrl().'/token';
     }
 
-    public function getAuthorizeUrl(string $clientId, string $redirectUri, string $state = ''): string
+    /**
+     * @param array<string, string> $extraParams more authorization request parameters (scope, PKCE…)
+     */
+    public function getAuthorizeUrl(string $clientId, string $redirectUri, string $state = '', array $extraParams = []): string
     {
         return $this->getOpenIdConnectBaseUrl(false).sprintf(
             '/auth?client_id=%s&response_type=code&redirect_uri=%s',
             urlencode($clientId),
             urlencode($redirectUri),
-        ).(!empty($state) ? '&state='.urlencode($state) : '');
+        ).(!empty($state) ? '&state='.urlencode($state) : '')
+            .(!empty($extraParams) ? '&'.http_build_query($extraParams, '', '&', PHP_QUERY_RFC3986) : '');
     }
 
     private function getOpenIdConnectBaseUrl(bool $internal = true): string

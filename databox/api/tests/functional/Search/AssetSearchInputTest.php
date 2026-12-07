@@ -79,13 +79,13 @@ class AssetSearchInputTest extends AbstractSearchTestCase
         $this->assertSame(['In open'], $this->getNames($this->search(['parents' => [$openId, $secretId]])));
         $this->assertSame(['In open'], $this->getNames($this->search(['directCollections' => [$openId, self::UNKNOWN_COLLECTION]])));
 
+        // In a condition, an unreadable collection matches no asset, like an unknown one
         foreach (['@collection', '@directCollection'] as $attribute) {
-            $unknown = $this->search(['conditions' => [sprintf('%s = "%s"', $attribute, self::UNKNOWN_COLLECTION)]]);
-            $unreadable = $this->search(['conditions' => [sprintf('%s = "%s"', $attribute, $secretId)]]);
-
-            $this->assertSame(400, $unknown->getStatusCode(), $attribute);
-            $this->assertSame(400, $unreadable->getStatusCode(), $attribute);
-            $this->assertSame($unknown->toArray(false)['detail'] ?? '', $unreadable->toArray(false)['detail'] ?? null, $attribute);
+            foreach ([self::UNKNOWN_COLLECTION, $secretId] as $id) {
+                $this->assertSame([], $this->getNames($this->search(['conditions' => [sprintf('%s = "%s"', $attribute, $id)]])), $attribute);
+                $this->assertSame(['In open', 'In secret'], $this->getNames($this->search(['conditions' => [sprintf('%s != "%s"', $attribute, $id)]])), $attribute);
+            }
+            $this->assertSame(['In open'], $this->getNames($this->search(['conditions' => [sprintf('%s IN ("%s", "%s")', $attribute, $openId, $secretId)]])), $attribute);
         }
     }
 

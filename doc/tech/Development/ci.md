@@ -6,8 +6,8 @@ script that runs the same way locally (in Docker) and in GitHub Actions.
 | Tier | When (GitHub Actions) | Content | Stack | Budget |
 |---|---|---|---|---|
 | **quick** | every push on every branch (`quick.yaml`); pull requests from forks | static checks and unit tests | none | < 8 min |
-| **standard** | pull requests and pushes on `master` and `release/**`, `workflow_dispatch` (`ci.yaml`) | image builds, full PHP suites, Cypress smoke, GHCR/ECR push | full | ≈ 20 min |
-| **release** | tags, nightly on `master` (weekdays 03:00 UTC, skipped when `master` has not moved since the last successful release run), `workflow_dispatch` (`release.yaml`) | standard + Doctrine migrations replay + indexer end-to-end; Docker Hub publication on tags only | full + `indexer` profile | ≈ 30 min |
+| **standard** | pull requests and pushes on `main`, `master` and `release/**`, `workflow_dispatch` (`ci.yaml`) | image builds, full PHP suites and, at the same time, the Cypress smoke of the changed apps, GHCR/ECR push | full | ≈ 30 min (tests ≈ 20–25 min) |
+| **release** | tags, nightly on `main` (weekdays 03:00 UTC, skipped when `main` has not moved since the last successful release run), `workflow_dispatch` (`release.yaml`) | standard + Doctrine migrations replay (+ indexer end-to-end, disabled for now); Docker Hub publication on tags only | full + `indexer` profile | ≈ 30 min |
 
 ## What each tier runs
 
@@ -52,6 +52,61 @@ creates and drops the scratch databases. Likewise, the `*_S3_ACCESS_KEY`/
 restricted to their bucket (see [MinIO users](../01_setup.md#minio-users)),
 created by `minio-setup` in `bin/setup.sh` and `bin/test.sh standard`.
 
+### Cypress in CI
+
+The *Test* step of the `setup` job runs `bin/dev/ci-tests.sh standard`: it
+prepares Cypress first (`bin/dev/test-cypress.sh --prepare-only`: image build,
+`docker compose up --wait`, expose fixtures), then runs `bin/test.sh standard`
+and `bin/dev/test-cypress.sh --no-prepare` **at the same time** on the same
+stack. Their outputs are interleaved, each line prefixed with `[php] ` or
+`[cypress] `, and copied without prefix into `ci-output/php.log` and
+`ci-output/cypress.log` (part of the `phrasea-output` artifact on failure).
+Neither run stops the other; the step fails if either failed. The tests step
+takes about the longest of the two (≈ 20 min each) instead of their sum.
+
+They do not share their data: the PHP suites run with `APP_ENV=test` (SQLite,
+Elasticsearch indexes suffixed with the environment, Messenger on `test://`),
+Cypress drives the `prod` stack. Redis and MinIO are the only services both
+use: a flake that comes from them is to be isolated (Redis prefix or
+database, bucket) rather than going back to running the two in sequence.
+Cypress itself stays a single process: several specs change global state of
+the admin (preferences, display profiles, organisation theme, runtime config,
+impersonation).
+
+Only the specs of the apps a change concerns run (`cypress/cypress/e2e/<app>/`).
+The *Cypress scope* step pipes the changed files to `bin/dev/cypress-scope.sh`,
+which prints the apps, file by file, from an allow list (a path no rule
+recognizes concerns every app):
+
+| Changed path | Apps |
+|---|---|
+| `doc/**`, `*.md`, `LICENSE`, tests not shipped in the images (`*/api/tests/**`, `*.test.ts`, `*.test.tsx`, `__tests__/`), `.github/workflows/{quick,release,cleanup-ecr-on-branch-delete,tag_latest}.yaml` | none |
+| `<app>/**`, `cypress/cypress/e2e/<app>/**` (`databox`, `uploader`, `expose`, `dashboard`) | that app |
+| anything else: `lib/**`, `configurator/**`, `report/**`, `infra/**`, `bin/**`, `brand/**`, `docker-compose*.yml`, `docker-bake.hcl`, `.env*`, `package.json`, `pnpm-lock.yaml`, the rest of `cypress/`, `ci.yaml`… | every app |
+
+The changed files are those of a pull request (its base against the merge
+commit tested) or of a push on `main` (`github.event.before` against the
+pushed commit). The full suite runs on a push on `release/**`, on
+`workflow_dispatch`, in the release tier (tags, nightly: it also catches a
+regression across apps that a selection missed), on the first push of a branch
+and whenever the base cannot be fetched. No app concerned: Cypress is skipped,
+as with `[skip cypress]`. The step summary lists the apps and the files that
+selected them.
+
+Locally, `bin/dev/test-cypress.sh` without option keeps running every spec:
+
+```bash
+bin/dev/test-cypress.sh --apps uploader,expose          # only these apps
+bin/dev/test-cypress.sh --apps expose --list            # print the specs, no Docker
+bin/dev/test-cypress.sh --prepare-only                  # build, up --wait, fixtures
+bin/dev/test-cypress.sh --no-prepare --apps databox     # cypress run only
+git diff --name-only main | bin/dev/cypress-scope.sh   # the apps of a change
+bin/dev/ci-tests.sh standard --apps databox             # what the CI step runs
+```
+
+`bin/dev/run-tests-in-ci-conditions.sh` still runs the PHP suites, then every
+Cypress spec, in sequence.
+
 ### Image builds
 
 `ci.yaml` builds the images with `docker buildx bake` and
@@ -88,7 +143,7 @@ The API images (`*-api-php`, `*-worker`) carry their version in
 | Build | `PHRASEA_VERSION` | `PHRASEA_COMMIT` |
 |---|---|---|
 | tag (`release.yaml` calls `ci.yaml`, `github.ref_type` is `tag`) | the tag name (`5.0.0`, `5.0.0-rc1`) | `github.sha` |
-| branch push, nightly | `<branch>@<sha 7 characters>` (`next@34886e8`) | `github.sha` |
+| branch push, nightly | `<branch>@<sha 7 characters>` (`main@34886e8`) | `github.sha` |
 | pull request | `<source branch>@<head sha 7 characters>` | the head of the source branch (the merge commit is on no branch) |
 | local build without the build args | `dev` | empty |
 
@@ -130,6 +185,11 @@ limit of ECR Public (`Rate exceeded`). A new attempt skips the layers already
 pushed. If the failures go on: `max-concurrent-uploads` in the dockerd
 configuration, or the ECR Public quotas in Service Quotas (us-east-1).
 
+The pulls from GHCR (`ci.yaml`, `release.yaml`) go through
+`bin/ci-pull-images.sh`, with up to 4 attempts (15, 30 then 45 s apart):
+ghcr.io sometimes drops a blob download (`EOF`) among the parallel pulls. A
+new attempt keeps the layers already pulled.
+
 ### release — `bin/test.sh release`
 
 `standard`, then:
@@ -141,7 +201,8 @@ configuration, or the ECR Public quotas in Service Quotas (us-east-1).
   until the current mapping/migrations drift is fixed.
 - `bin/dev/test-indexer-e2e.sh`: provisions a fixture tree, indexes it through
   the real databox API, checks the result, indexes again and checks
-  idempotence (up to 5 minutes).
+  idempotence (up to 5 minutes). Not run by `ci.yaml` for now: the assets of
+  the first indexation come out without their `indexer://` key.
 
 ## Running locally
 
@@ -151,7 +212,7 @@ Everything goes through Docker (see the root `CLAUDE.md`):
 bin/test.sh quick                      # no stack needed
 bin/setup.sh && bin/test.sh standard   # or bin/test.sh (default)
 bin/setup.sh && bin/test.sh release
-bin/dev/test-cypress.sh                # Cypress alone, stack up
+bin/dev/test-cypress.sh                # Cypress alone, stack up (--apps a,b: some apps)
 ```
 
 One project at a time:
@@ -197,7 +258,7 @@ through). The builder pulls the images it reads `/srv/app/doc` from (`databox`,
 commit sha, and checks out the branch for `doc/` (so the branch name cannot
 contain a `/`). It runs:
 
-- on every push on `next`;
+- on every push on `main`;
 - on a push on `master` or `release/**` whose commits contain `[documentation]`;
 - on a pull request from this repository when one of its commits contains
   `[documentation]` (on each update of the pull request);

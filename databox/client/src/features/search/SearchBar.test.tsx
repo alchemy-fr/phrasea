@@ -4,8 +4,15 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {I18nextProvider} from 'react-i18next';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {createI18n} from '@/i18n';
-import {AttributeType, Facets, FacetType} from '@/types/api';
+import {
+    AttributeType,
+    Facets,
+    FacetType,
+    RecentSearch,
+    SearchSuggestion,
+} from '@/types/api';
 import {seedDefinitions} from '@/features/attributes/definitionsStore';
+import {useAssetStore} from '@/features/assets/assetStore';
 import {SearchBar} from './SearchBar';
 
 const search = vi.hoisted(() => ({
@@ -19,12 +26,27 @@ const search = vi.hoisted(() => ({
     upsertCondition: vi.fn(),
     selectCollection: vi.fn(),
     selectWorkspace: vi.fn(),
+    restoreSearch: vi.fn(),
 }));
 const api = vi.hoisted(() => ({
     getSearchSuggestions: vi.fn(async () => ({items: []})),
+    getPopularTerms: vi.fn(async (): Promise<SearchSuggestion[]> => []),
     getAttributeDefinitionsPage: vi.fn(async () => ({items: [], total: 0})),
     getAttributeEntities: vi.fn(),
+    getAsset: vi.fn(),
 }));
+const recentApi = vi.hoisted(() => ({
+    getRecentSearches: vi.fn(async (): Promise<RecentSearch[]> => []),
+    postRecentSearch: vi.fn(),
+    deleteRecentSearch: vi.fn(async () => undefined),
+    clearRecentSearches: vi.fn(async () => undefined),
+}));
+const auth = vi.hoisted(() => ({isAuthenticated: true}));
+const collectionsApi = vi.hoisted(() => ({
+    getCollection: vi.fn(),
+    getWorkspace: vi.fn(),
+}));
+const openAsset = vi.hoisted(() => vi.fn());
 
 const results = vi.hoisted(() => ({
     facets: undefined as Facets | undefined,
@@ -35,6 +57,15 @@ vi.mock('./ResultProvider', () => ({
     useResults: () => ({loading: false, facets: results.facets}),
 }));
 vi.mock('@/lib/api/assets', () => api);
+vi.mock('@/lib/api/recentSearches', () => recentApi);
+vi.mock('@/lib/auth/AuthProvider', () => ({useAuth: () => auth}));
+vi.mock('@/lib/api/collections', async importOriginal => ({
+    ...(await importOriginal<typeof import('@/lib/api/collections')>()),
+    ...collectionsApi,
+}));
+vi.mock('@/features/assets/useAssetOpener', () => ({
+    useAssetOpener: () => openAsset,
+}));
 vi.mock('@/lib/api/metadata', async importOriginal => ({
     ...(await importOriginal<typeof import('@/lib/api/metadata')>()),
     getAttributeDefinitionsPage: api.getAttributeDefinitionsPage,
@@ -272,6 +303,356 @@ describe('SearchBar filter suggestions', () => {
         const input = renderBar();
         type(input, '@isStory:');
         expect(api.getSearchSuggestions).not.toHaveBeenCalled();
+    });
+});
+
+describe('SearchBar pasted UUID', () => {
+    const uuid = '0f2c5a3e-8b1d-4c7a-9e6f-2d4b8a1c3e5f';
+    const notFound = () => Promise.reject(new Error('Not found'));
+
+    beforeEach(() => {
+        search.conditions = [];
+        search.setQuery.mockReset();
+        search.selectCollection.mockReset();
+        search.selectWorkspace.mockReset();
+        search.upsertCondition.mockReset();
+        openAsset.mockReset();
+        api.getAsset.mockReset().mockImplementation(notFound);
+        collectionsApi.getCollection.mockReset().mockImplementation(notFound);
+        collectionsApi.getWorkspace.mockReset().mockImplementation(notFound);
+    });
+
+    function paste(input: HTMLInputElement, text: string) {
+        act(() => {
+            fireEvent.focus(input);
+            fireEvent.paste(input, {clipboardData: {getData: () => text}});
+            fireEvent.change(input, {
+                target: {
+                    value:
+                        input.value.slice(0, input.selectionStart ?? 0) +
+                        text +
+                        input.value.slice(input.selectionEnd ?? 0),
+                },
+            });
+        });
+    }
+
+    /** Lets the mocked lookups settle */
+    async function settle() {
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+    }
+
+    it('opens the asset of a pasted UUID', async () => {
+        const asset = {id: uuid};
+        api.getAsset.mockResolvedValue(asset);
+        const input = renderBar();
+        paste(input, uuid);
+
+        await waitFor(() =>
+            expect(openAsset).toHaveBeenCalledWith(asset, {siblings: [uuid]})
+        );
+        expect(useAssetStore.getState().assets[uuid]).toBe(asset);
+        expect(search.setQuery).not.toHaveBeenCalled();
+        expect(search.selectCollection).not.toHaveBeenCalled();
+        expect(input.value).toBe('');
+    });
+
+    it('filters on the collection of a pasted UUID', async () => {
+        const collection = {id: uuid, title: 'Holidays'};
+        collectionsApi.getCollection.mockResolvedValue(collection);
+        const input = renderBar();
+        paste(input, ` ${uuid.toUpperCase()} `);
+
+        await waitFor(() =>
+            expect(search.selectCollection).toHaveBeenCalledWith(
+                uuid,
+                collection
+            )
+        );
+        expect(api.getAsset).toHaveBeenCalledWith(uuid.toUpperCase());
+        expect(input.value).toBe('');
+        expect(openAsset).not.toHaveBeenCalled();
+    });
+
+    it('filters on the workspace of a pasted UUID', async () => {
+        const workspace = {id: uuid, name: 'Main'};
+        collectionsApi.getWorkspace.mockResolvedValue(workspace);
+        const input = renderBar();
+        paste(input, uuid);
+
+        await waitFor(() =>
+            expect(search.selectWorkspace).toHaveBeenCalledWith(uuid, workspace)
+        );
+        expect(input.value).toBe('');
+    });
+
+    it('leaves an unknown pasted UUID in the input', async () => {
+        const input = renderBar();
+        paste(input, uuid);
+        await waitFor(() =>
+            expect(collectionsApi.getWorkspace).toHaveBeenCalledWith(uuid)
+        );
+        await settle();
+
+        expect(openAsset).not.toHaveBeenCalled();
+        expect(search.selectCollection).not.toHaveBeenCalled();
+        expect(search.selectWorkspace).not.toHaveBeenCalled();
+        expect(search.setQuery).not.toHaveBeenCalled();
+        expect(input.value).toBe(uuid);
+    });
+
+    it('searches an unknown UUID as text on Enter', async () => {
+        const input = renderBar();
+        type(input, uuid);
+        act(() => {
+            fireEvent.submit(screen.getByRole('search'));
+        });
+
+        await waitFor(() => expect(search.setQuery).toHaveBeenCalledWith(uuid));
+        expect(api.getAsset).toHaveBeenCalledWith(uuid);
+    });
+
+    it('filters on the collection of a typed UUID on Enter', async () => {
+        const collection = {id: uuid, title: 'Holidays'};
+        collectionsApi.getCollection.mockResolvedValue(collection);
+        const input = renderBar();
+        type(input, uuid);
+        act(() => {
+            fireEvent.submit(screen.getByRole('search'));
+        });
+
+        await waitFor(() =>
+            expect(search.selectCollection).toHaveBeenCalledWith(
+                uuid,
+                collection
+            )
+        );
+        expect(search.setQuery).not.toHaveBeenCalled();
+    });
+
+    it('ignores a UUID pasted into a longer text', async () => {
+        api.getAsset.mockResolvedValue({id: uuid});
+        const input = renderBar();
+        type(input, 'chat ');
+        paste(input, uuid);
+        await settle();
+
+        expect(input.value).toContain(uuid);
+        expect(input.value).not.toBe(uuid);
+        expect(api.getAsset).not.toHaveBeenCalled();
+        expect(openAsset).not.toHaveBeenCalled();
+    });
+
+    it('drops the result once the input changed', async () => {
+        let resolve: (asset: {id: string}) => void = () => {};
+        api.getAsset.mockReturnValue(
+            new Promise(r => {
+                resolve = r;
+            })
+        );
+        const input = renderBar();
+        paste(input, uuid);
+        type(input, `${uuid} chat`);
+        await act(async () => {
+            resolve({id: uuid});
+        });
+        await settle();
+
+        expect(openAsset).not.toHaveBeenCalled();
+        expect(input.value).toBe(`${uuid} chat`);
+    });
+});
+
+describe('SearchBar menu', () => {
+    const recentSearches: RecentSearch[] = [
+        {
+            id: 'r1',
+            data: {
+                query: 'Chats roux',
+                conditions: [{id: 'c1', query: '@isStory IS true'}],
+                sortBy: [{a: 'title', w: 0, g: false}],
+            },
+            usedAt: '2026-11-27T10:00:00+00:00',
+        },
+        {
+            id: 'r2',
+            data: {
+                query: '',
+                conditions: [
+                    {id: 'c1', query: '@isStory IS false'},
+                    {id: 'c2', query: 'title = "x"', disabled: true},
+                ],
+                sortBy: [],
+            },
+            usedAt: '2026-11-27T09:00:00+00:00',
+        },
+    ];
+    const popularTerms: SearchSuggestion[] = [
+        {id: 'p1', name: 'Sea', hl: 'Sea', t: 'd1', tName: 'Keywords'},
+    ];
+
+    beforeEach(() => {
+        auth.isAuthenticated = true;
+        search.query = '';
+        search.conditions = [];
+        search.setQuery.mockReset();
+        search.restoreSearch.mockReset();
+        recentApi.getRecentSearches
+            .mockReset()
+            .mockResolvedValue(recentSearches);
+        recentApi.deleteRecentSearch.mockReset().mockResolvedValue(undefined);
+        recentApi.clearRecentSearches.mockReset().mockResolvedValue(undefined);
+        api.getPopularTerms.mockReset().mockResolvedValue(popularTerms);
+        api.getSearchSuggestions.mockReset().mockResolvedValue({items: []});
+    });
+
+    function focus(input: HTMLInputElement) {
+        act(() => {
+            fireEvent.focus(input);
+        });
+    }
+
+    function texts(testId: string): string[] {
+        return screen
+            .queryAllByTestId(testId)
+            .map(
+                o =>
+                    (o.querySelector('span > span') as HTMLElement)
+                        .textContent ?? ''
+            );
+    }
+
+    it('shows the recent searches and the popular terms on focus', async () => {
+        const input = renderBar();
+        expect(screen.queryByTestId('search-menu')).toBeNull();
+        focus(input);
+
+        await waitFor(() =>
+            expect(texts('search-recent-item')).toEqual([
+                'Chats roux',
+                'Filters only',
+            ])
+        );
+        await waitFor(() =>
+            expect(texts('search-popular-item')).toEqual(['Sea'])
+        );
+        expect(input.getAttribute('aria-expanded')).toBe('true');
+        expect(input.getAttribute('aria-controls')).toBe(
+            screen.getByTestId('search-menu').id
+        );
+    });
+
+    it('does not open on the focus given on mount', async () => {
+        renderBar();
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(screen.queryByTestId('search-menu')).toBeNull();
+        expect(recentApi.getRecentSearches).not.toHaveBeenCalled();
+    });
+
+    it('filters the recent searches with the text typed, accents ignored', async () => {
+        const input = renderBar();
+        focus(input);
+        await waitFor(() =>
+            expect(texts('search-recent-item')).toHaveLength(2)
+        );
+
+        type(input, 'chäts');
+        expect(texts('search-recent-item')).toEqual(['Chats roux']);
+        expect(screen.queryByTestId('search-popular')).toBeNull();
+    });
+
+    it('replays a recent search', async () => {
+        const input = renderBar();
+        focus(input);
+        await waitFor(() =>
+            expect(texts('search-recent-item')).toHaveLength(2)
+        );
+
+        act(() => {
+            fireEvent.click(screen.getAllByTestId('search-recent-item')[0]);
+        });
+        expect(search.restoreSearch).toHaveBeenCalledWith(
+            recentSearches[0].data
+        );
+        expect(input.value).toBe('Chats roux');
+        expect(screen.queryByTestId('search-menu')).toBeNull();
+    });
+
+    it('navigates from the recent searches to the popular terms with the keyboard', async () => {
+        const input = renderBar();
+        focus(input);
+        await waitFor(() =>
+            expect(texts('search-popular-item')).toEqual(['Sea'])
+        );
+        await waitFor(() =>
+            expect(texts('search-recent-item')).toHaveLength(2)
+        );
+
+        for (let i = 0; i < 3; i++) {
+            act(() => {
+                fireEvent.keyDown(input, {key: 'ArrowDown'});
+            });
+        }
+        const popular = screen.getByTestId('search-popular-item');
+        expect(popular.getAttribute('aria-selected')).toBe('true');
+        expect(input.getAttribute('aria-activedescendant')).toBe(popular.id);
+
+        act(() => {
+            fireEvent.keyDown(input, {key: 'Enter'});
+        });
+        expect(search.setQuery).toHaveBeenCalledWith('"Sea"');
+        expect(search.restoreSearch).not.toHaveBeenCalled();
+    });
+
+    it('removes a recent search and clears the history', async () => {
+        const input = renderBar();
+        focus(input);
+        await waitFor(() =>
+            expect(texts('search-recent-item')).toHaveLength(2)
+        );
+
+        act(() => {
+            fireEvent.click(screen.getAllByTestId('search-recent-remove')[1]);
+        });
+        await waitFor(() =>
+            expect(recentApi.deleteRecentSearch).toHaveBeenCalledWith('r2')
+        );
+        expect(search.restoreSearch).not.toHaveBeenCalled();
+
+        act(() => {
+            fireEvent.click(screen.getByTestId('search-recent-clear'));
+        });
+        await waitFor(() =>
+            expect(recentApi.clearRecentSearches).toHaveBeenCalled()
+        );
+    });
+
+    it('has no recent searches without a session', async () => {
+        auth.isAuthenticated = false;
+        const input = renderBar();
+        focus(input);
+
+        await waitFor(() =>
+            expect(texts('search-popular-item')).toEqual(['Sea'])
+        );
+        expect(screen.queryByTestId('search-recent')).toBeNull();
+        expect(recentApi.getRecentSearches).not.toHaveBeenCalled();
+    });
+
+    it('only lists the values of a field being typed', async () => {
+        const input = renderBar();
+        focus(input);
+        await waitFor(() =>
+            expect(texts('search-recent-item')).toHaveLength(2)
+        );
+
+        type(input, '@isStory:');
+        expect(options()).toEqual(['Yes', 'No']);
+        expect(screen.queryByTestId('search-recent')).toBeNull();
     });
 });
 

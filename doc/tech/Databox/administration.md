@@ -26,8 +26,9 @@ pages and fields come from `lib/php/admin-bundle` (`Alchemy\AdminBundle`).
   **Not allowed!** page with a **Logout** button (`AdminAccessDeniedHandler`).
 - **Admins pass every check**: `Alchemy\AuthBundle\Security\Voter\AdminVoter` grants any
   attribute other than `ROLE_ADMIN` itself to a token holding `ROLE_ADMIN`. The pages and menus
-  restricted to `ROLE_TECH` (the **Dev** menu, **Queues**, **PHP Info**) are therefore open to
-  every admin, while a `ROLE_TECH` user without `ROLE_ADMIN` is stopped by the `access_control` rule.
+  restricted to `ROLE_TECH` (the **Dev** menu, **Messenger Failed Events**, **Queues**,
+  **PHP Info**) are therefore open to every admin, while a `ROLE_TECH` user without `ROLE_ADMIN`
+  is stopped by the `access_control` rule.
 
 :::warning
 Because of `AdminVoter`, `Actions::disable()` neither hides nor forbids an action for an admin.
@@ -89,10 +90,10 @@ The menu (`DashboardController::configureMenuItems()`) groups the CRUD screens b
 | **Workflows**     | **Workflow States**, **Job States**                                                                                                                                                                                                                                                           |
 | **Integrations**  | **Integrations**, **Integration Data**, **Integration Tokens**, **Env Vars**, **Secrets**, **Help**; then a **Webhooks** section: **Webhooks**, **Webhook Errors**                                                                                                                            |
 | **Logs**          | **Audit Log**, **Change Log**                                                                                                                                                                                                                                                                 |
-| **Maintenance**   | **Operation Tasks**, **Populate Passes**, **ES Indices & Aliases**                                                                                                                                                                                                                            |
+| **Maintenance**   | **Operation Tasks**, **Populate Passes**, **ES Indices & Aliases**, **Messenger Failed Events**, **Queues** (`ROLE_TECH`, see [Access](#access))                                                                                                                                              |
 | **Notifications** | **Broadcasts**, **Subscribers**, **In-app Notifications**, **Pending Digests**, **Preferences** (`Alchemy\NotifierBundle\Admin\NotifierAdminMenu`)                                                                                                                                            |
 | **Settings**      | **Global Config**, **Realtime**                                                                                                                                                                                                                                                               |
-| **Dev**           | **Messenger Failed Events**, **Queues**, **PHP Info** (`ROLE_TECH`, see [Access](#access))                                                                                                                                                                                                   |
+| **Dev**           | **PHP Info** (`ROLE_TECH`, see [Access](#access))                                                                                                                                                                                                                                            |
 
 The list pages show **detail**, **edit** and **delete** as icon buttons, their label as a
 tooltip.
@@ -169,7 +170,9 @@ These screens list what the client and the workers create; they create and edit 
 
 - **Populate Passes**: the populate runs, per index (progress, duration, memory, document count,
   error). **Add Populate** queues a populate of all indices or of the selected ones (`ESPopulate`
-  messages on the `task` transport), refused while one of them is still running; the same page
+  messages on the `task` transport), refused while one of them is still running; its **Switch the
+  alias first** box makes the new, empty index replace the current one before it is filled
+  (`--switch-first`, see [Switch first](./es_populate.md#switch-first)); the same page
   force-releases the lock of an index left by a dead worker. See [Populate](./es_populate.md).
 - **ES Indices & Aliases** (`Alchemy\ESBundle\Controller\Admin\ESIndexAdminController`): the
   logical indices of the FOS Elastica configuration, the physical indices (health, status,
@@ -248,6 +251,7 @@ The Databox client has its own admin screens, under `/admin` of the client
 | `alchemy_admin.worker.rabbitmq`                                 | connection of the **Queues** page (`RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, `RABBITMQ_VHOST`; `RABBITMQ_SSL` for TLS) |
 | `alchemy_admin.worker.inspect_limit`                            | messages read by **Inspect** per queue (1000)                                                   |
 | `DISPLAY_SERVICES_MENU`, `DASHBOARD_CLIENT_URL`                 | show the Phrasea services menu of the Dashboard in the admin layout                             |
+| `KC_THEME_CSS_URL` (Keycloak service)                           | stylesheet of the Keycloak login pages and Account console, `/api/keycloak-theme` of the Dashboard client by default: palette (light and dark, after the system appearance), font, radius and logo of the organization theme and of the stack configuration, else the base Databox look and the Dashboard icon |
 
 The Traefik IP allowlist of the technical consoles does not apply to `/admin`: it is protected by
 the Keycloak sign-in and `ROLE_ADMIN` only (see
