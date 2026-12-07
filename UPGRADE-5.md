@@ -550,46 +550,19 @@ see [Sockudo replaces Soketi](#sockudo-replaces-soketi)), and enable the securit
 of the Elasticsearch it deploys, with a dedicated user for the applications (see
 [Elasticsearch authentication](#elasticsearch-authentication)).
 
-### Install and upgrade script of the images (`bin/migrate.sh`)
-
-Every image (`configurator`, `databox-api-php`, `expose-api-php`,
-`uploader-api-php`) now exposes a single `bin/migrate.sh`, without any argument
-(see [Install and upgrade](doc/tech/Deployment/migrate.md)). It detects whether
-its database is installed, then installs or upgrades it, so it can be run again
-safely. It installs only on a database without any table, and refuses a
-database that has tables but no recorded migration, unless its schema matches
-the mapping (an interrupted installation, which it resumes).
-
-- `bin/setup.sh` is removed from the images, and their `bin/migrate.sh` now also
-  installs an empty database: a deployment that calls `bin/setup.sh` must run
-  `bin/migrate.sh` instead, once per component (the configurator first), before
-  the workloads of the new version start. The Helm chart does it from its 3.0
-  version. The configurator presets move from the `bin/setup.sh` arguments to
-  `CONFIGURATOR_PRESETS`.
-- The configurator now runs **before** the APIs on an upgrade (it used to run
-  after them): it creates the resources the new version of the APIs depends on.
-  On an upgrade it runs the full `configure` (RabbitMQ vhosts, buckets,
-  databases, Keycloak roles, scopes and clients), but no longer creates the
-  default admin user.
-- The configurator `synchronize` command is removed.
-- `CONFIGURATOR_CONFIGURE_<NAME>` now defaults to `false` everywhere, the
-  Keycloak migrations included (they defaulted to `true`).
-
 ## Database migrations
 
-Run the migrations with the root `bin/migrate.sh` only (it runs the
-`bin/migrate.sh` of each image, that is
-`doctrine:migrations:sync-metadata-storage` then
-`doctrine:migrations:migrate -n` for each app, after the configurator):
+Run the migrations with `bin/migrate.sh` only (it runs
+`doctrine:migrations:sync-metadata-storage` then `doctrine:migrations:migrate -n`
+for each app):
 
 ```bash
 bin/migrate.sh
 ```
 
-Note that `bin/migrate.sh` starts the infrastructure, migrates with one-off
-containers of the new images, then starts the whole stack
-(`docker compose up -d`): searches will return incomplete results until the
-indexes are rebuilt.
+Note that `bin/migrate.sh` starts the whole stack (`docker compose up -d`)
+before migrating: searches will return incomplete results until the indexes
+are rebuilt.
 
 Then run `bin/console app:collection:recompute-access` in `databox-api-php`: a
 migration deletes every "everyone" row (NULL user) of `collection_access`, which
