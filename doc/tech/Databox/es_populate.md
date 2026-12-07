@@ -53,9 +53,9 @@ While the populate lock of an index is held, every live write to it is therefore
 in Redis, before being sent (`PopulateWriteJournal`):
 
 - the ids of the documents indexed or deleted one by one (`IndexPersister`, through
-  `Alchemy\ESBundle\Indexer\IndexWriteJournalInterface`): set `es_populate_dirty_<prefix><index>`;
+  `Alchemy\ESBundle\Indexer\IndexWriteJournalInterface`): set `es_populate_dirty_<prefix><index>_<env>`;
 - the `update_by_query` / `delete_by_query` requests (`ElasticSearchClient`, `IndexCleaner`):
-  list `es_populate_dirty_queries_<prefix><index>`, in their order.
+  list `es_populate_dirty_queries_<prefix><index>_<env>`, in their order.
 
 Right after the switch of the alias, the populate moves the journal aside, releases its lock
 and replays it on the new index (`PopulateWriteReplayer`): the queries first (scripts that set
@@ -73,8 +73,8 @@ do not have this issue.
 ## Lock, owner and heartbeat
 
 Two populates of the same index never run at once: `PopulatePassListener` takes a Redis lock
-per index (`es_populate_<prefix><index>`, see `PopulateLockManager`). Next to it, the owner of
-the lock is recorded (`es_populate_owner_<prefix><index>`: run id, pass id, host, pid) with a
+per index (`es_populate_<prefix><index>_<env>`, see `PopulateLockManager`). Next to it, the owner of
+the lock is recorded (`es_populate_owner_<prefix><index>_<env>`: run id, pass id, host, pid) with a
 heartbeat, renewed at every step of a page and every 30 s while its documents are transformed.
 The lock lives 30 minutes after the last heartbeat, so a killed worker frees the index by itself.
 
