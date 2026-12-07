@@ -19,6 +19,6 @@
 
 - [ ] Tests added or updated
 - [ ] `bin/test.sh quick` passes
-- [ ] Documentation in `doc/` updated, and the `UPGRADE-*.md` file for a breaking change
+- [ ] Documentation in `doc/` updated, and `UPGRADE-6.md` for a breaking change
 - [ ] Doctrine migrations, if any, are plain SQL
 - [ ] New or changed environment variables also set in docker-compose and the Helm chart (phrasea-helm-charts)
