@@ -58,7 +58,11 @@ const levels: Record<string, AttributeEntity[]> = {
     mammal: [entity('dog', 2, 0, 'mammal')],
 };
 
-function renderSelect(depthMin: number | null = 1, value?: string) {
+function renderSelect(
+    depthMin: number | null = 1,
+    value?: string,
+    depthMax: number | null = null
+) {
     const onChange = vi.fn();
     render(
         <QueryClientProvider
@@ -71,7 +75,7 @@ function renderSelect(depthMin: number | null = 1, value?: string) {
                     listId="l1"
                     definitionId="d1"
                     depthMin={depthMin}
-                    depthMax={null}
+                    depthMax={depthMax}
                     value={value}
                     onChange={onChange}
                 />
@@ -82,6 +86,8 @@ function renderSelect(depthMin: number | null = 1, value?: string) {
 
     return onChange;
 }
+
+const option = (name: string) => screen.getByRole('option', {name});
 
 describe('HierarchyEntitySelect', () => {
     beforeEach(() => {
@@ -110,8 +116,16 @@ describe('HierarchyEntitySelect', () => {
             url: undefined,
         });
 
-        // Not selectable above the accepted depths: opens its level instead
+        // Above the accepted depths: greyed out, a click does nothing
+        expect(screen.getByText('animal').className).toContain('opacity-50');
         fireEvent.click(screen.getByText('animal'));
+        expect(screen.queryByText('bird')).toBeNull();
+        expect(screen.getByText('plant')).toBeTruthy();
+
+        // Only its arrow opens its level
+        fireEvent.click(
+            screen.getByRole('button', {name: 'Show the values under animal'})
+        );
         await screen.findByText('bird');
         expect(screen.queryByText('plant')).toBeNull();
         expect(screen.getByTestId('hierarchy-level').textContent).toBe(
@@ -135,6 +149,38 @@ describe('HierarchyEntitySelect', () => {
             'bird',
             expect.objectContaining({id: 'bird'})
         );
+    });
+
+    it('browses below the deepest accepted level, greyed out', async () => {
+        const onChange = renderSelect(null, undefined, 0);
+        await screen.findByText('plant');
+        expect(screen.getByText('animal').className).not.toContain(
+            'opacity-50'
+        );
+
+        fireEvent.click(
+            screen.getByRole('button', {name: 'Show the values under animal'})
+        );
+        await screen.findByText('bird');
+        expect(screen.getByText('bird').className).toContain('opacity-50');
+        fireEvent.click(screen.getByText('bird'));
+        expect(onChange).not.toHaveBeenCalled();
+
+        // The keyboard: right opens the highlighted value, left goes up
+        const input = screen.getByPlaceholderText('Search…');
+        fireEvent.keyDown(input, {key: 'ArrowUp'});
+        await waitFor(() =>
+            expect(option('mammal').getAttribute('data-selected')).toBe('true')
+        );
+        fireEvent.keyDown(input, {key: 'ArrowRight'});
+        await screen.findByText('dog');
+        expect(screen.getByTestId('hierarchy-level').textContent).toBe(
+            'animal / mammal'
+        );
+        fireEvent.keyDown(input, {key: 'ArrowLeft'});
+        await screen.findByText('bird');
+        fireEvent.keyDown(input, {key: 'Enter'});
+        expect(onChange).not.toHaveBeenCalled();
     });
 
     it('opens on the level of the value', async () => {

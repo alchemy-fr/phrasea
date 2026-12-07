@@ -76,9 +76,10 @@ locale; one option hides the synonyms of every locale, and those of a hidden loc
 The choice is remembered per list on the device.
 
 In the attribute editor, a field bound to a hierarchical list (or to depths of a hierarchy) picks its value with
-`HierarchyEntitySelect`. With an empty search, it browses the hierarchy one level at a time, as a flat list: an
-entity opens its level (its arrow, or a click on it when its depth is not accepted), and the button above the list
-(or Backspace in the empty search) goes back up; the levels below the deepest accepted depth are not opened.
+`HierarchyEntitySelect`. With an empty search, it browses the whole hierarchy one level at a time, as a flat list:
+only the arrow of an entity (or Right on the highlighted one) opens its level, and the button above the list (or
+Left / Backspace in the empty search) goes back up. The entities that cannot be picked (placeholders, depths out of
+the bounds, including the levels below the deepest accepted depth) are greyed out and a click on them does nothing.
 A field already filled opens on the level of its value (its ancestors, placeholders included), highlighted.
 
 The suggestions of the search bar browse such a field the same way (`useSearchSuggestions`, `fetchHierarchyValues`):

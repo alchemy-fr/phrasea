@@ -48,7 +48,9 @@ type Level = {id: string; label: string};
 /**
  * Picks an entity of a hierarchical list: without search, the levels of the
  * hierarchy are browsed one at a time, as a flat list; with a search, all the
- * matches are listed in the order of the hierarchy.
+ * matches are listed in the order of the hierarchy. The whole hierarchy can be
+ * browsed: the values out of the accepted depths, and the placeholders, are
+ * greyed out and only their arrow opens their level.
  */
 export function HierarchyEntitySelect({
     listId,
@@ -145,10 +147,7 @@ export function HierarchyEntitySelect({
         !e.placeholder &&
         (depthMin == null || (e.hierarchyDepth ?? 0) >= depthMin) &&
         (depthMax == null || (e.hierarchyDepth ?? 0) <= depthMax);
-    // Below the deepest accepted level, nothing more can be picked
-    const openable = (e: AttributeEntity) =>
-        (e.childCount ?? 0) > 0 &&
-        (depthMax == null || (e.hierarchyDepth ?? 0) < depthMax);
+    const openable = (e: AttributeEntity) => (e.childCount ?? 0) > 0;
 
     const select = (e: AttributeEntity) => {
         onChange(e.id === value ? undefined : e.id, e);
@@ -221,10 +220,32 @@ export function HierarchyEntitySelect({
                         value={search}
                         onValueChange={setSearch}
                         onKeyDown={e => {
+                            if (search) {
+                                return;
+                            }
                             // Back to the upper level, as the button does
-                            if (e.key === 'Backspace' && !search && parent) {
+                            if (
+                                (e.key === 'Backspace' ||
+                                    e.key === 'ArrowLeft') &&
+                                parent
+                            ) {
                                 e.preventDefault();
                                 goUp();
+                            } else if (e.key === 'ArrowRight') {
+                                // Opens the level of the highlighted value,
+                                // as its arrow does
+                                const highlighted = listRef.current
+                                    ?.querySelector(
+                                        '[cmdk-item][data-selected="true"]'
+                                    )
+                                    ?.getAttribute('data-value');
+                                const entity = entities.find(
+                                    en => en.id === highlighted
+                                );
+                                if (entity && openable(entity)) {
+                                    e.preventDefault();
+                                    openLevel(entity);
+                                }
                             }
                         }}
                         placeholder={t('common.search', 'Search…')}
@@ -284,14 +305,12 @@ export function HierarchyEntitySelect({
                                                 : undefined
                                         }
                                         value={e.id}
-                                        disabled={!canSelect && !canOpen}
-                                        onSelect={() =>
-                                            canSelect ? select(e) : openLevel(e)
-                                        }
-                                        className={cn(
-                                            !canSelect &&
-                                                'text-muted-foreground'
-                                        )}
+                                        // Not disabled: its arrow stays usable
+                                        onSelect={() => {
+                                            if (canSelect) {
+                                                select(e);
+                                            }
+                                        }}
                                     >
                                         <CheckIcon
                                             className={cn(
@@ -301,7 +320,13 @@ export function HierarchyEntitySelect({
                                                     : 'opacity-0'
                                             )}
                                         />
-                                        <span className="min-w-0 flex-1 truncate">
+                                        <span
+                                            className={cn(
+                                                'min-w-0 flex-1 truncate',
+                                                // As a disabled item, its arrow excepted
+                                                !canSelect && 'opacity-50'
+                                            )}
+                                        >
                                             {query
                                                 ? entityOption(e).render
                                                 : entityLabel(e)}
