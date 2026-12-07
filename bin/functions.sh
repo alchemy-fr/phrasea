@@ -209,6 +209,7 @@ function migrate_interrupted {
 # Usage: run_migrate
 function run_migrate {
   local options=() presets=() service status=0 pid
+  local apis=(uploader-api-php expose-api-php databox-api-php)
 
   if [ -n "${MIGRATE_WAIT_TIMEOUT}" ]; then
     options+=(-e "MIGRATE_WAIT_TIMEOUT=${MIGRATE_WAIT_TIMEOUT}")
@@ -224,11 +225,18 @@ function run_migrate {
   docker compose run --rm -T "${options[@]}" "${presets[@]}" configurator su app -c bin/migrate.sh || return
   setup_minio_users || return
 
+  # Networks, volumes and images of the APIs, one API after the other: parallel
+  # runs would each create a missing network (`app` on a new stack), all of them
+  # but one printing an error.
+  for service in "${apis[@]}"; do
+    docker compose run --rm --no-deps -T --entrypoint true "${service}" || return
+  done
+
   MIGRATE_PIDS=()
   MIGRATE_CONTAINERS=()
   trap migrate_interrupted INT TERM
 
-  for service in uploader-api-php expose-api-php databox-api-php; do
+  for service in "${apis[@]}"; do
     MIGRATE_CONTAINERS+=("phrasea-migrate-$$-${service}")
     docker compose run --rm -T --name "phrasea-migrate-$$-${service}" "${options[@]}" "${service}" su app -c bin/migrate.sh \
       > >(awk -v prefix="${service} | " '{ print prefix $0; fflush() }') 2>&1 &
