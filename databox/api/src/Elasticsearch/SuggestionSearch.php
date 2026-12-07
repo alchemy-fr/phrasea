@@ -79,11 +79,12 @@ class SuggestionSearch extends AbstractSearch
         private readonly TranslatorInterface $translator,
         private readonly LoggerInterface $logger,
         private readonly AssetPolicyManager $assetPolicyManager,
+        private readonly EsRequestRecorder $esRequestRecorder,
     ) {
     }
 
     /**
-     * @return array{0: Pagerfanta, 1: array, 2: float}
+     * @return array{0: Pagerfanta, 1: array, 2: SearchTimings}
      *
      * @throws NoWorkspaceAllowedException
      */
@@ -102,7 +103,7 @@ class SuggestionSearch extends AbstractSearch
             // Not a UUID: no such definition (and no SQL error on the uuid column)
             $definitionIds = array_filter($definitionIds, Uuid::isValid(...));
             if (empty($definitionIds)) {
-                return [new Pagerfanta(new ArrayAdapter([])), [], 0.0];
+                return [new Pagerfanta(new ArrayAdapter([])), [], new SearchTimings(0.0, 0.0, null)];
             }
 
             return $this->searchDefinitionValues($userId, $groupIds, $options, $queryString, $definitionIds);
@@ -121,9 +122,7 @@ class SuggestionSearch extends AbstractSearch
             $multiSearch->addSearch($this->assetIndex->createSearch($valuesQuery), 'values');
         }
 
-        $start = microtime(true);
-        $resultSets = $this->executeSearch(fn (): array => $multiSearch->search()->getResultSets());
-        $searchTime = microtime(true) - $start;
+        [$resultSets, $timings] = $this->esRequestRecorder->record(fn (): array => $this->executeSearch(fn (): array => $multiSearch->search()->getResultSets()));
 
         // A multi search does not throw when one of its searches fails: the failed one comes back
         // as a result set holding the error, without the aggregations.
@@ -141,13 +140,13 @@ class SuggestionSearch extends AbstractSearch
             $esQuery['values'] = $valuesQuery->toArray();
         }
 
-        return [new Pagerfanta(new ArrayAdapter($items)), $esQuery, $searchTime];
+        return [new Pagerfanta(new ArrayAdapter($items)), $esQuery, $timings];
     }
 
     /**
      * The most frequent values of the suggested definitions on the assets the user can see.
      *
-     * @return array{0: Pagerfanta, 1: array, 2: float}
+     * @return array{0: Pagerfanta, 1: array, 2: SearchTimings}
      *
      * @throws NoWorkspaceAllowedException
      */
@@ -158,7 +157,7 @@ class SuggestionSearch extends AbstractSearch
     ): array {
         $definitions = $this->getSuggestedDefinitions($userId, $groupIds);
         if (empty($definitions)) {
-            return [new Pagerfanta(new ArrayAdapter([])), [], 0.0];
+            return [new Pagerfanta(new ArrayAdapter([])), [], new SearchTimings(0.0, 0.0, null)];
         }
 
         $valuesQuery = $this->createAttributeValuesQuery(
@@ -170,13 +169,11 @@ class SuggestionSearch extends AbstractSearch
             self::MAX_POPULAR,
         );
 
-        $start = microtime(true);
-        $resultSet = $this->executeSearch(fn (): ResultSet => $this->assetIndex->search($valuesQuery));
-        $searchTime = microtime(true) - $start;
+        [$resultSet, $timings] = $this->esRequestRecorder->record(fn (): ResultSet => $this->executeSearch(fn (): ResultSet => $this->assetIndex->search($valuesQuery)));
 
         $items = $this->createAttributeValueItems($resultSet, $definitions, self::MAX_POPULAR);
 
-        return [new Pagerfanta(new ArrayAdapter($items)), ['values' => $valuesQuery->toArray()], $searchTime];
+        return [new Pagerfanta(new ArrayAdapter($items)), ['values' => $valuesQuery->toArray()], $timings];
     }
 
     /**
@@ -185,7 +182,7 @@ class SuggestionSearch extends AbstractSearch
      *
      * @param string[] $definitionIds
      *
-     * @return array{0: Pagerfanta, 1: array, 2: float}
+     * @return array{0: Pagerfanta, 1: array, 2: SearchTimings}
      */
     private function searchDefinitionValues(
         ?string $userId,
@@ -196,7 +193,7 @@ class SuggestionSearch extends AbstractSearch
     ): array {
         $definitions = $this->getSuggestedDefinitions($userId, $groupIds, $definitionIds);
         if (empty($definitions)) {
-            return [new Pagerfanta(new ArrayAdapter([])), [], 0.0];
+            return [new Pagerfanta(new ArrayAdapter([])), [], new SearchTimings(0.0, 0.0, null)];
         }
 
         $valuesQuery = $this->createAttributeValuesQuery(
@@ -208,13 +205,11 @@ class SuggestionSearch extends AbstractSearch
             self::MAX_SCOPED_VALUES,
         );
 
-        $start = microtime(true);
-        $resultSet = $this->executeSearch(fn (): ResultSet => $this->assetIndex->search($valuesQuery));
-        $searchTime = microtime(true) - $start;
+        [$resultSet, $timings] = $this->esRequestRecorder->record(fn (): ResultSet => $this->executeSearch(fn (): ResultSet => $this->assetIndex->search($valuesQuery)));
 
         $items = $this->createAttributeValueItems($resultSet, $definitions, self::MAX_SCOPED_VALUES);
 
-        return [new Pagerfanta(new ArrayAdapter($items)), ['values' => $valuesQuery->toArray()], $searchTime];
+        return [new Pagerfanta(new ArrayAdapter($items)), ['values' => $valuesQuery->toArray()], $timings];
     }
 
     /**

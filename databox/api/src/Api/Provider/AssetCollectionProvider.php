@@ -13,10 +13,13 @@ use App\Elasticsearch\NoWorkspaceAllowedException;
 use App\Elasticsearch\SearchDebugMeta;
 use App\Service\Asset\AssetListPreloader;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class AssetCollectionProvider extends AbstractCollectionProvider
 {
     use ParameterValuesTrait;
+
+    public const string PROFILE_PARAMETER = 'profile';
 
     public function __construct(
         private readonly AssetSearch $assetSearch,
@@ -32,8 +35,16 @@ class AssetCollectionProvider extends AbstractCollectionProvider
         $userId = $user instanceof JwtUser ? $user->getId() : null;
         $groupIds = $user instanceof JwtUser ? $user->getGroups() : [];
 
+        $profile = (bool) self::getParameterValue($operation, self::PROFILE_PARAMETER, false);
+        if ($profile && !$this->searchDebugMeta->isAllowed()) {
+            throw new AccessDeniedHttpException('Profiling a search is reserved to technical users');
+        }
+
+        $options = self::getParameterValues($operation);
+        unset($options[self::PROFILE_PARAMETER]);
+
         try {
-            [$result, $facets, $queryJson, $searchTime, $scores] = $this->assetSearch->search($userId, $groupIds, self::getParameterValues($operation));
+            [$result, $facets, $queryJson, $timings, $scores] = $this->assetSearch->search($userId, $groupIds, $options, $profile);
         } catch (NoWorkspaceAllowedException) {
             return [];
         }
@@ -45,7 +56,7 @@ class AssetCollectionProvider extends AbstractCollectionProvider
         if (null !== $scores) {
             $response->setMeta('scores', $scores);
         }
-        $this->searchDebugMeta->apply($response, $queryJson, $searchTime);
+        $this->searchDebugMeta->apply($response, $queryJson, $timings);
 
         return $response;
     }

@@ -13,7 +13,8 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
  * The compiled ES query exposes what the user is not told otherwise: the
  * attribute filter rules targeting them with their literal values, every
  * allowed workspace, their groups and collection paths. It is only returned
- * in debug mode or to ROLE_TECH.
+ * in debug mode or to ROLE_TECH, as the profile of the query (which names the fields and
+ * terms it reaches).
  */
 final readonly class SearchDebugMeta
 {
@@ -31,15 +32,20 @@ final readonly class SearchDebugMeta
         return $this->debug || $this->authorizationChecker->isGranted(JwtUser::ROLE_TECH);
     }
 
-    public function apply(ApiMetaWrapperOutput $response, array $queryJson, float $searchTime): void
+    public function apply(ApiMetaWrapperOutput $response, array $queryJson, SearchTimings $timings): void
     {
         if (!$this->isAllowed()) {
             return;
         }
 
-        $response->setMeta(self::META_KEY, [
+        $meta = [
             'query' => $queryJson,
-            'time' => $searchTime,
-        ]);
+            'timings' => $timings->toArray(),
+        ];
+        if (null !== $timings->profile) {
+            $meta['profile'] = $timings->profile;
+        }
+
+        $response->setMeta(self::META_KEY, $meta);
     }
 }

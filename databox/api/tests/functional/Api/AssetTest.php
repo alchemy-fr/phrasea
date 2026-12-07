@@ -48,6 +48,24 @@ class AssetTest extends AbstractSearchTestCase
         $this->assertMatchesResourceCollectionJsonSchema(Asset::class);
     }
 
+    public function testGetAssetCollectionProfiled(): void
+    {
+        self::enableFixtures();
+        $response = static::createClient()->request('GET', '/assets?limit=2&profile=1', [
+            'headers' => [
+                'Authorization' => 'Bearer '.KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::USER_UID),
+            ],
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        $debug = $response->toArray()['debug:es'];
+        $this->assertTrue($debug['query']['profile']);
+        $this->assertNotEmpty($debug['profile']['shards']);
+        $this->assertIsInt($debug['timings']['took']);
+        $this->assertGreaterThan(0, $debug['timings']['es']);
+        $this->assertGreaterThanOrEqual($debug['timings']['es'], $debug['timings']['search']);
+    }
+
     public function testGetAssetCollectionWithClientScope(): void
     {
         $limit = 10;
