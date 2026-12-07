@@ -1,4 +1,7 @@
 #!/bin/bash
+#
+# Upgrade the stack to the images of the current DOCKER_TAG (see
+# doc/tech/Deployment/migrate.md). Running it on an up-to-date stack changes nothing.
 
 set -e
 
@@ -7,23 +10,12 @@ set -e
 load-env
 check_default_secrets
 
-set -ex
+# One-shot containers of the new images, while the old version may still run.
+if ! run_migrate; then
+    echo "Migration failed." >&2
+    exit 1
+fi
 
-docker compose up -d
+docker compose up -d $(compose_up_services)
 
-# Wait for services to be ready
-docker compose run --rm dockerize
-setup_elasticsearch_users
-setup_minio_users
-
-APPS="
-expose-api-php
-databox-api-php
-uploader-api-php
-"
-
-for app in ${APPS}; do
-    exec_container_as $app "bin/migrate.sh" app
-done
-
-run_container_as configurator "bin/migrate.sh" app
+echo "Done."

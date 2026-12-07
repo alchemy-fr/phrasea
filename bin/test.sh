@@ -102,7 +102,7 @@ tier_release() {
   set +e
   bin/dev/test-migrations.sh || status=1
   # The indexer logs in through Keycloak.
-  if [ "${CONFIGURATOR_CONFIGURE_KEYCLOAK}" != "false" ]; then
+  if is_configurator_enabled keycloak; then
     bin/dev/test-indexer-e2e.sh --timeout 300 || status=1
   fi
   set -e
