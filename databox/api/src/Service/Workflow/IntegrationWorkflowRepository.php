@@ -84,8 +84,8 @@ final readonly class IntegrationWorkflowRepository implements WorkflowRepository
 
         // Decided from the event, never from the current source: the definition is
         // reloaded at each step of the run, after the import is done.
-        if (self::ASSET_INGEST_NAME === $workflow->getName() && !AssetIngestWorkflowEvent::isImportSourceRequired($event)) {
-            self::removeJob($jobList, ImportSourceFileAction::JOB_ID);
+        if (self::ASSET_INGEST_NAME === $workflow->getName() && AssetIngestWorkflowEvent::hasImportSource($event)) {
+            self::prependJob($jobList, ImportSourceFileAction::createJob());
         }
 
         $hardWrittenJobsId = $integrationWorkflow->getJobIds();
@@ -185,31 +185,24 @@ final readonly class IntegrationWorkflowRepository implements WorkflowRepository
     }
 
     /**
+     * Makes every root job of the list depend on the prepended job.
      * Jobs are shared with the definition the list was cloned from:
      * a job whose needs change is replaced by a clone.
      */
-    private static function removeJob(JobList $jobList, string $jobId): void
+    private static function prependJob(JobList $jobList, Job $prependedJob): void
     {
-        if (!$jobList->offsetExists($jobId)) {
-            return;
-        }
-
-        $jobList->offsetUnset($jobId);
-
         /** @var Job $job */
         foreach ($jobList->getArrayCopy() as $id => $job) {
-            if (!$job->getNeeds()->has($jobId)) {
+            if (0 !== $job->getNeeds()->count()) {
                 continue;
             }
 
             $job = clone $job;
-            $needs = $job->getNeeds();
-            $needs->exchangeArray(array_values(array_filter(
-                $needs->getArrayCopy(),
-                static fn (string $need): bool => $need !== $jobId,
-            )));
+            $job->getNeeds()->append($prependedJob->getId());
             $jobList->offsetSet($id, $job);
         }
+
+        $jobList->exchangeArray([$prependedJob->getId() => $prependedJob] + $jobList->getArrayCopy());
     }
 
     public function loadAll(): void

@@ -23,6 +23,14 @@ interface StateRepositoryInterface
 
     public function getLastJobState(string $workflowId, string $jobId): ?JobState;
 
+    /**
+     * IDs of the jobs having at least one state in the workflow run,
+     * including the jobs no longer part of its definition.
+     *
+     * @return string[]
+     */
+    public function getJobIds(string $workflowId): array;
+
     public function persistJobState(JobState $state): void;
 
     public function removeJobState(string $workflowId, string $jobStateId): void;

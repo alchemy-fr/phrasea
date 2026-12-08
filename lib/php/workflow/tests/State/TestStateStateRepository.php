@@ -46,6 +46,13 @@ class TestStateStateRepository implements LockAwareStateRepositoryInterface, Tra
         return $this->inner->getLastJobState($workflowId, $jobId);
     }
 
+    public function getJobIds(string $workflowId): array
+    {
+        $this->logs[] = ['getJobIds', $workflowId];
+
+        return $this->inner->getJobIds($workflowId);
+    }
+
     public function createJobState(string $workflowId, string $jobId): JobState
     {
         $this->logs[] = ['createJobState', $workflowId, $jobId];

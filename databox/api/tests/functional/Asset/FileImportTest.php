@@ -154,11 +154,12 @@ final class FileImportTest extends AbstractDataboxTestCase
         }
         $this->assertSame([self::CHECK_CONTENT_JOB_ID], $jobs->offsetGet($this->getAnalyzerJobId($integration))->getNeeds()->getArrayCopy());
 
-        // The job shared with the other definitions keeps its needs
+        // A run with the import does not change the job shared with the other definitions
         $this->assertSame([self::IMPORT_JOB_ID], $this->loadIngestJobs($ws, true)->offsetGet(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+        $this->assertSame([], $this->loadIngestJobs($ws, false)->offsetGet(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
     }
 
-    public function testRunsTriggeredWithoutTheImportInputKeepTheImportJob(): void
+    public function testRunsTriggeredWithoutTheImportInputHaveNoImportJob(): void
     {
         [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
 
@@ -167,8 +168,8 @@ final class FileImportTest extends AbstractDataboxTestCase
             ->getJobs();
 
         foreach ([$this->loadIngestJobs($ws, null), $withoutEvent] as $jobs) {
-            $this->assertTrue($jobs->offsetExists(self::IMPORT_JOB_ID));
-            $this->assertSame([self::IMPORT_JOB_ID], $jobs->offsetGet(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+            $this->assertFalse($jobs->offsetExists(self::IMPORT_JOB_ID));
+            $this->assertSame([], $jobs->offsetGet(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
         }
     }
 

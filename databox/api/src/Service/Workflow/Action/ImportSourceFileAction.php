@@ -6,7 +6,10 @@ namespace App\Service\Workflow\Action;
 
 use Alchemy\Workflow\Executor\JobExecutionContext;
 use Alchemy\Workflow\Executor\RunContext;
+use Alchemy\Workflow\Model\Job;
+use Alchemy\Workflow\Model\Step;
 use Alchemy\Workflow\State\JobState;
+use App\Consumer\WorkerQueue;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetStatusEnum;
 use App\Integration\IfActionInterface;
@@ -17,21 +20,40 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * Import the asset source file before any integration processes it.
- * The job is only part of the ingest runs triggered while the source was to be
- * imported (see IntegrationWorkflowRepository), and skipped when there is nothing
- * left to import by the time it runs.
+ * The job is not written in config/workflows/asset-ingest.yaml: it is built by
+ * createJob() and prepended by IntegrationWorkflowRepository to the ingest runs
+ * triggered while the source was to be imported. It is skipped when there is
+ * nothing left to import by the time it runs, and the integrations still run.
  */
 readonly class ImportSourceFileAction implements IfActionInterface
 {
     /**
-     * ID of the job in config/workflows/asset-ingest.yaml.
+     * ID of the job built by createJob().
      */
     final public const string JOB_ID = 'import_source';
+
+    private const string JOB_NAME = 'Import source file';
 
     public function __construct(
         private FileImporter $fileImporter,
         private EntityManagerInterface $em,
     ) {
+    }
+
+    public static function createJob(): Job
+    {
+        $job = new Job(self::JOB_ID);
+        $job->setName(self::JOB_NAME);
+        $job->setIf(self::class.'::evaluateIf');
+        $job->setContinueOnSkip(true);
+        // Downloads the source file
+        $job->setQueue(WorkerQueue::HEAVY);
+
+        $step = new Step('_', self::JOB_NAME);
+        $step->setUses(self::class);
+        $job->getSteps()->append($step);
+
+        return $job;
     }
 
     public function evaluateIf(JobExecutionContext $context): bool

@@ -23,7 +23,7 @@ import ReactFlow, {
 } from 'reactflow';
 import 'reactflow/dist/base.css';
 import './WorkflowGraph.css';
-import {BanIcon} from 'lucide-react';
+import {BanIcon, TriangleAlertIcon} from 'lucide-react';
 import type {WorkflowDetail} from '@/types/api';
 import {cn} from '@alchemy/ui/utils/cn';
 import {
@@ -39,7 +39,11 @@ const JobNode = memo(function JobNode({
     data: {job, isDependency},
     selected,
 }: NodeProps<JobNodeData>) {
+    const {t} = useTranslation();
     const duration = formatJobDuration(job.duration);
+    const missingLabel = job.missing
+        ? t('workflow.job_missing', 'Missing from the workflow definition')
+        : undefined;
 
     return (
         <>
@@ -52,15 +56,17 @@ const JobNode = memo(function JobNode({
                 />
             ) : null}
             <div
-                title={
-                    job.skipReason ? `${job.name}\n${job.skipReason}` : job.name
-                }
+                title={[job.name, missingLabel, job.skipReason]
+                    .filter(Boolean)
+                    .join('\n')}
                 data-testid="workflow-job-node"
                 className={cn(
                     'flex size-full items-center gap-2 rounded-lg border bg-card px-3 text-card-foreground shadow-xs transition-colors',
                     job.disabled
                         ? 'border-destructive/70 bg-destructive/10'
-                        : 'hover:border-foreground/40',
+                        : job.missing
+                          ? 'border-dashed border-warning/70 bg-warning/10'
+                          : 'hover:border-foreground/40',
                     selected && 'border-primary ring-2 ring-primary/30'
                 )}
             >
@@ -71,6 +77,14 @@ const JobNode = memo(function JobNode({
                 {duration ? (
                     <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                         {duration}
+                    </span>
+                ) : null}
+                {missingLabel ? (
+                    <span title={missingLabel} className="shrink-0">
+                        <TriangleAlertIcon
+                            aria-label={missingLabel}
+                            className="size-4 text-warning-foreground"
+                        />
                     </span>
                 ) : null}
                 {job.disabled && job.disabledReason ? (
@@ -90,14 +104,14 @@ const JobNode = memo(function JobNode({
     );
 });
 
-const StageNode = memo(function StageNode({
-    data: {stage},
-}: NodeProps<StageNodeData>) {
+const StageNode = memo(function StageNode({data}: NodeProps<StageNodeData>) {
     const {t} = useTranslation();
 
     return (
         <div className="truncate px-1 text-xs font-semibold text-muted-foreground uppercase">
-            {t('workflow.stage', 'Stage {{n}}', {n: stage})}
+            {'missing' in data
+                ? t('workflow.missing_jobs', 'Missing jobs')
+                : t('workflow.stage', 'Stage {{n}}', {n: data.stage})}
         </div>
     );
 });
@@ -118,7 +132,8 @@ function minimapNodeClassName(node: Node<JobNodeData | StageNodeData>) {
 /**
  * Node graph of a workflow run (the legacy `VisualWorkflow`): a column per
  * stage, a node per job with its status and duration, and an edge from each
- * job to the jobs needing it. Selecting a job highlights its edges.
+ * job to the jobs needing it. Selecting a job highlights its edges. The jobs
+ * that ran but are no longer part of the definition are in a last column.
  */
 export function WorkflowGraph({
     workflow,

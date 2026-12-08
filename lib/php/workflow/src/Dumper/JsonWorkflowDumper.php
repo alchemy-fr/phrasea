@@ -15,15 +15,16 @@ class JsonWorkflowDumper implements WorkflowDumperInterface
     public function dumpWorkflow(WorkflowState $state, Plan $plan, OutputInterface $output): void
     {
         $stages = [];
+        $plannedJobIds = [];
         foreach ($plan->getStages() as $stageIndex => $stage) {
             $jobs = [];
 
             foreach ($stage->getRuns() as $run) {
                 $j = $run->getJob();
                 $jobId = $j->getId();
-                $jobState = $state->getLastJobState($jobId);
+                $plannedJobIds[$jobId] = true;
 
-                $job = [
+                $jobs[] = self::filterNulls([
                     'jobId' => $jobId,
                     'name' => $j->getName(),
                     'needs' => array_values($j->getNeeds()->getArrayCopy()),
@@ -31,37 +32,29 @@ class JsonWorkflowDumper implements WorkflowDumperInterface
                     'with' => $j->getWith(),
                     'disabled' => $j->isDisabled(),
                     'disabledReason' => $j->getDisabledReason(),
-                ];
-
-                if ($jobState instanceof JobState) {
-                    $job = [
-                        ...$job,
-                        'stateId' => $jobState->getId(),
-                        'status' => $jobState->getStatus(),
-                        'number' => $jobState->getNumber(),
-                        'inputs' => $jobState->getInputs(),
-                        'outputs' => $jobState->getOutputs(),
-                        'triggeredAt' => $jobState->getTriggeredAt()->formatAtom(),
-                        'startedAt' => $jobState->getStartedAt()?->formatAtom(),
-                        'endedAt' => $jobState->getEndedAt()?->formatAtom(),
-                        'duration' => StateUtil::getFormattedDuration($jobState->getDuration()),
-                        'skipReason' => $jobState->getSkipReason(),
-                    ];
-
-                    if (!empty($jobState->getErrors())) {
-                        $job['errors'] = $jobState->getErrors();
-                    }
-                }
-
-                $job = array_filter($job, fn ($v): bool => null !== $v);
-
-                $jobs[] = $job;
+                    ...self::dumpJobState($state->getLastJobState($jobId)),
+                ]);
             }
 
             $stages[] = [
                 'stage' => $stageIndex + 1,
                 'jobs' => $jobs,
             ];
+        }
+
+        // Jobs run before the definition of the workflow changed: they cannot be run any more
+        $missingJobs = [];
+        foreach ($state->getJobIds() as $jobId) {
+            if (isset($plannedJobIds[$jobId])) {
+                continue;
+            }
+
+            $missingJobs[] = self::filterNulls([
+                'jobId' => $jobId,
+                'name' => $jobId,
+                'missing' => true,
+                ...self::dumpJobState($state->getLastJobState($jobId)),
+            ]);
         }
 
         $out = [
@@ -75,6 +68,10 @@ class JsonWorkflowDumper implements WorkflowDumperInterface
             'context' => $state->getContext(),
         ];
 
+        if (!empty($missingJobs)) {
+            $out['missingJobs'] = $missingJobs;
+        }
+
         if (null !== $event = $state->getEvent()) {
             $out['event'] = [
                 'name' => $event->getName(),
@@ -83,5 +80,36 @@ class JsonWorkflowDumper implements WorkflowDumperInterface
         }
 
         $output->write(json_encode($out, JSON_THROW_ON_ERROR));
+    }
+
+    private static function dumpJobState(?JobState $jobState): array
+    {
+        if (null === $jobState) {
+            return [];
+        }
+
+        $job = [
+            'stateId' => $jobState->getId(),
+            'status' => $jobState->getStatus(),
+            'number' => $jobState->getNumber(),
+            'inputs' => $jobState->getInputs(),
+            'outputs' => $jobState->getOutputs(),
+            'triggeredAt' => $jobState->getTriggeredAt()->formatAtom(),
+            'startedAt' => $jobState->getStartedAt()?->formatAtom(),
+            'endedAt' => $jobState->getEndedAt()?->formatAtom(),
+            'duration' => StateUtil::getFormattedDuration($jobState->getDuration()),
+            'skipReason' => $jobState->getSkipReason(),
+        ];
+
+        if (!empty($jobState->getErrors())) {
+            $job['errors'] = $jobState->getErrors();
+        }
+
+        return $job;
+    }
+
+    private static function filterNulls(array $job): array
+    {
+        return array_filter($job, static fn ($v): bool => null !== $v);
     }
 }

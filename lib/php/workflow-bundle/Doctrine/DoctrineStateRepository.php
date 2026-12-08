@@ -98,6 +98,18 @@ class DoctrineStateRepository implements LockAwareStateRepositoryInterface, Tran
         return $this->fetchLastJobState($workflowId, $jobId)?->getJobState();
     }
 
+    public function getJobIds(string $workflowId): array
+    {
+        return $this->em->getRepository($this->jobStateEntity)
+            ->createQueryBuilder('t')
+            ->select('DISTINCT t.jobId')
+            ->andWhere('t.workflow = :w')
+            ->setParameter('w', $workflowId)
+            ->addOrderBy('t.jobId', 'ASC')
+            ->getQuery()
+            ->getSingleColumnResult();
+    }
+
     public function getJobStates(string $workflowId, string $jobId): array
     {
         $entities = $this->fetchJobStates($workflowId, $jobId);
