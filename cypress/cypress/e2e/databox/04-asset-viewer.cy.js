@@ -12,7 +12,7 @@ describe('Asset viewer', () => {
 
     before(() => {
         login();
-        seedWorkspace({assets: 3})
+        seedWorkspace({assets: 3, waitIndexed: false})
             .then(c => {
                 ctx = c;
 

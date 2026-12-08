@@ -11,7 +11,7 @@ describe('Files & quarantine', () => {
 
     before(() => {
         login();
-        seedWorkspace({assets: 1})
+        seedWorkspace({assets: 1, waitIndexed: false})
             .then(c => {
                 ctx = c;
 

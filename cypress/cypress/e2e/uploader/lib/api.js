@@ -5,6 +5,7 @@
  * account only gets the scopes Keycloak grants it, `admin` not included.
  */
 import {keycloakRealm, keycloakUrl, uploaderApiUrl, uploaderClientId, uploaderUrl} from '../../lib/urls';
+import {visitStoragePage} from '../../lib/session';
 
 const tokenUrl = `${keycloakUrl}/realms/${keycloakRealm}/protocol/openid-connect/token`;
 const STORAGE_KEY = 'upl.auth';
@@ -13,8 +14,9 @@ let cachedToken;
 
 /**
  * Access token of the user logged in the app (refresh-token grant with the
- * public client), read from the app's localStorage; the app is loaded if
- * needed so that the session restored by `login()` is there.
+ * public client), read from the app's localStorage; a page of the app's
+ * origin is loaded if needed so that the session restored by `login()` is
+ * there.
  */
 export function getAdminToken() {
     if (cachedToken && cachedToken.expiresAt > Date.now() + 30000) {
@@ -25,8 +27,7 @@ export function getAdminToken() {
         .window({log: false})
         .then(win => {
             if (!String(win.location.href).startsWith(uploaderUrl)) {
-                cy.visit(uploaderUrl);
-                cy.get('[data-testid=user-menu]', {timeout: 30000}).should('exist');
+                visitStoragePage(uploaderUrl);
             }
         })
         .then(() => cy.window({log: false}))

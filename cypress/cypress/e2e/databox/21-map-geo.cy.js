@@ -9,7 +9,7 @@ describe('Geolocation', () => {
 
     before(() => {
         login();
-        seedWorkspace({assets: 1}).then(c => {
+        seedWorkspace({assets: 1, renditions: false, tags: false}).then(c => {
             ctx = c;
         });
     });
