@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Integration\Ai\Describer\Llm;
+namespace App\Integration\Ai\Llm;
 
 use App\Integration\IntegrationPrivateOrigins;
 use App\Notification\UserNotifyableException;
@@ -14,8 +14,6 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final readonly class OpenAiCompatibleClient implements LlmClientInterface
 {
-    public const string SCHEMA_NAME = 'asset_description';
-
     private const int ERROR_EXCERPT_LENGTH = 500;
 
     public function __construct(
@@ -24,7 +22,7 @@ final readonly class OpenAiCompatibleClient implements LlmClientInterface
     ) {
     }
 
-    public function complete(DescriptionRequest $request, LlmSettings $settings): array
+    public function complete(LlmRequest $request, LlmSettings $settings): array
     {
         $baseUrl = $settings->baseUrl ?? throw new LlmException(sprintf('No base URL for the provider "%s"', $settings->provider));
 
@@ -51,7 +49,7 @@ final readonly class OpenAiCompatibleClient implements LlmClientInterface
         }
 
         if (401 === $status || 403 === $status) {
-            throw new UserNotifyableException(null, 'AI describer: credentials refused', sprintf('The provider "%s" refused the API key (HTTP %d): %s', $settings->provider, $status, self::excerpt($content)));
+            throw new UserNotifyableException(null, 'AI integration: credentials refused', sprintf('The provider "%s" refused the API key (HTTP %d): %s', $settings->provider, $status, self::excerpt($content)));
         }
         if ($status >= 400) {
             throw new LlmException(sprintf('The provider "%s" answered HTTP %d: %s', $settings->provider, $status, self::excerpt($content)));
@@ -63,19 +61,21 @@ final readonly class OpenAiCompatibleClient implements LlmClientInterface
     /**
      * @return array<string, mixed>
      */
-    public static function buildBody(DescriptionRequest $request, LlmSettings $settings): array
+    public static function buildBody(LlmRequest $request, LlmSettings $settings): array
     {
-        $userContent = [
-            ['type' => 'text', 'text' => $request->userText],
-        ];
-        if ($request->hasImage()) {
+        $userContent = [];
+        foreach ($request->images as $image) {
+            if ($image->hasLabel()) {
+                $userContent[] = ['type' => 'text', 'text' => (string) $image->label];
+            }
             $userContent[] = [
                 'type' => 'image_url',
                 'image_url' => [
-                    'url' => sprintf('data:%s;base64,%s', $request->imageType, base64_encode((string) $request->image)),
+                    'url' => sprintf('data:%s;base64,%s', $image->type, base64_encode($image->data)),
                 ],
             ];
         }
+        $userContent[] = ['type' => 'text', 'text' => $request->userText];
 
         return [
             'model' => $settings->model,
@@ -86,7 +86,7 @@ final readonly class OpenAiCompatibleClient implements LlmClientInterface
             'response_format' => [
                 'type' => 'json_schema',
                 'json_schema' => [
-                    'name' => self::SCHEMA_NAME,
+                    'name' => $request->schemaName,
                     'strict' => true,
                     'schema' => $request->schema,
                 ],
@@ -114,7 +114,7 @@ final readonly class OpenAiCompatibleClient implements LlmClientInterface
         $message = $choice['message'];
 
         if (is_string($message['refusal'] ?? null) && '' !== $message['refusal']) {
-            throw new LlmRefusalException(sprintf('The model refused to describe the asset: %s', $message['refusal']));
+            throw new LlmRefusalException(sprintf('The model refused to answer: %s', $message['refusal']));
         }
         if ('length' === ($choice['finish_reason'] ?? null)) {
             throw new LlmException('The answer was cut by the maximum number of tokens: raise "maxTokens"');

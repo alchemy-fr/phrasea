@@ -2,14 +2,15 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Unit\Integration\Ai\Describer;
+namespace App\Tests\Unit\Integration\Ai\Llm;
 
-use App\Integration\Ai\Describer\Llm\DescriptionRequest;
-use App\Integration\Ai\Describer\Llm\LlmException;
-use App\Integration\Ai\Describer\Llm\LlmProvider;
-use App\Integration\Ai\Describer\Llm\LlmRefusalException;
-use App\Integration\Ai\Describer\Llm\LlmSettings;
-use App\Integration\Ai\Describer\Llm\OpenAiCompatibleClient;
+use App\Integration\Ai\Llm\LlmException;
+use App\Integration\Ai\Llm\LlmImage;
+use App\Integration\Ai\Llm\LlmProvider;
+use App\Integration\Ai\Llm\LlmRefusalException;
+use App\Integration\Ai\Llm\LlmRequest;
+use App\Integration\Ai\Llm\LlmSettings;
+use App\Integration\Ai\Llm\OpenAiCompatibleClient;
 use App\Integration\IntegrationPrivateOrigins;
 use App\Notification\UserNotifyableException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -62,15 +63,17 @@ class OpenAiCompatibleClientTest extends TestCase
         $this->assertArrayNotHasKey('temperature', $body);
         $this->assertSame(['role' => 'system', 'content' => 'System prompt'], $body['messages'][0]);
         $this->assertSame('user', $body['messages'][1]['role']);
-        $this->assertSame(['type' => 'text', 'text' => 'Describe it'], $body['messages'][1]['content'][0]);
         $this->assertSame([
-            'type' => 'image_url',
-            'image_url' => ['url' => 'data:image/png;base64,'.base64_encode('PNG DATA')],
-        ], $body['messages'][1]['content'][1]);
+            [
+                'type' => 'image_url',
+                'image_url' => ['url' => 'data:image/png;base64,'.base64_encode('PNG DATA')],
+            ],
+            ['type' => 'text', 'text' => 'Describe it'],
+        ], $body['messages'][1]['content']);
         $this->assertSame([
             'type' => 'json_schema',
             'json_schema' => [
-                'name' => OpenAiCompatibleClient::SCHEMA_NAME,
+                'name' => 'test_schema',
                 'strict' => true,
                 'schema' => self::SCHEMA,
             ],
@@ -82,7 +85,7 @@ class OpenAiCompatibleClientTest extends TestCase
         $client = $this->createClient(self::answer('{"description": null}'));
 
         $result = $client->complete(
-            new DescriptionRequest('System prompt', 'Describe it', self::SCHEMA, 1000),
+            new LlmRequest('System prompt', 'Describe it', self::SCHEMA, 1000),
             new LlmSettings(LlmProvider::OLLAMA, 'llava', LlmProvider::getBaseUrl(LlmProvider::OLLAMA, null)),
         );
 
@@ -92,6 +95,27 @@ class OpenAiCompatibleClientTest extends TestCase
         }
         $body = json_decode($this->requests[0]['options']['body'], true);
         $this->assertCount(1, $body['messages'][1]['content']);
+    }
+
+    public function testTheImagesAreSentInOrderWithTheirLabels(): void
+    {
+        $request = new LlmRequest('System prompt', 'Check it', self::SCHEMA, 1000, [
+            new LlmImage('LOGO', 'image/png', 'Reference image 1: Official logo'),
+            new LlmImage('ASSET', 'image/jpeg', 'Asset to check'),
+            new LlmImage('OTHER', 'image/webp', ' '),
+        ]);
+
+        $body = OpenAiCompatibleClient::buildBody($request, $this->createSettings());
+
+        $this->assertSame([
+            ['type' => 'text', 'text' => 'Reference image 1: Official logo'],
+            ['type' => 'image_url', 'image_url' => ['url' => 'data:image/png;base64,'.base64_encode('LOGO')]],
+            ['type' => 'text', 'text' => 'Asset to check'],
+            ['type' => 'image_url', 'image_url' => ['url' => 'data:image/jpeg;base64,'.base64_encode('ASSET')]],
+            ['type' => 'image_url', 'image_url' => ['url' => 'data:image/webp;base64,'.base64_encode('OTHER')]],
+            ['type' => 'text', 'text' => 'Check it'],
+        ], $body['messages'][1]['content']);
+        $this->assertSame(LlmRequest::DEFAULT_SCHEMA_NAME, $body['response_format']['json_schema']['name']);
     }
 
     public function testAJsonWrappedInACodeBlockIsRead(): void
@@ -198,9 +222,9 @@ class OpenAiCompatibleClientTest extends TestCase
         ]);
     }
 
-    private function createRequest(): DescriptionRequest
+    private function createRequest(): LlmRequest
     {
-        return new DescriptionRequest('System prompt', 'Describe it', self::SCHEMA, 1000, 'PNG DATA', 'image/png');
+        return new LlmRequest('System prompt', 'Describe it', self::SCHEMA, 1000, [new LlmImage('PNG DATA', 'image/png')], 'test_schema');
     }
 
     private function createSettings(): LlmSettings

@@ -32,12 +32,13 @@ use App\Integration\Ai\Describer\AiDescribeAction;
 use App\Integration\Ai\Describer\AiDescriberIntegration;
 use App\Integration\Ai\Describer\AssetDescriber;
 use App\Integration\Ai\Describer\DescriptionWriter;
-use App\Integration\Ai\Describer\Llm\LlmException;
-use App\Integration\Ai\Describer\Llm\LlmRefusalException;
+use App\Integration\Ai\Llm\LlmException;
+use App\Integration\Ai\Llm\LlmRefusalException;
 use App\Integration\IntegrationManager;
 use App\Service\Workflow\Event\AssetIngestWorkflowEvent;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\Api\Attribute\AttributeApiTestTrait;
+use App\Tests\Functional\Integration\Ai\FakeLlmClientFactory;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Console\Output\NullOutput;
 
@@ -131,7 +132,8 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
         $request = $requests[0]['request'];
         $this->assertSame('openai', $requests[0]['settings']->provider);
         $this->assertSame('gpt-test', $requests[0]['settings']->model);
-        $this->assertFalse($request->hasImage());
+        $this->assertFalse($request->hasImages());
+        $this->assertSame('asset_description', $request->schemaName);
         $this->assertSame(AiDescriberIntegration::DEFAULT_MAX_TOKENS, $request->maxTokens);
         $this->assertStringContainsString(AiDescriberIntegration::DEFAULT_SYSTEM_PROMPT, $request->systemPrompt);
         $this->assertStringContainsString('Annual report of the cat club', $request->userText, 'The context values are sent');
@@ -390,8 +392,9 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
         $this->runAction($asset, $integration);
 
         $request = $this->getLlm()->getRequests()[0]['request'];
-        $this->assertTrue($request->hasImage());
-        $this->assertSame('image/png', $request->imageType);
+        $this->assertCount(1, $request->images);
+        $this->assertSame('image/png', $request->images[0]->type);
+        $this->assertNull($request->images[0]->label);
         $this->assertNotEmpty($this->getValues($asset, 'date'));
     }
 

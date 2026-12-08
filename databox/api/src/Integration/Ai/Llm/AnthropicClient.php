@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Integration\Ai\Describer\Llm;
+namespace App\Integration\Ai\Llm;
 
 use Anthropic\Client;
 use Anthropic\Core\Exceptions\AnthropicException;
@@ -26,7 +26,7 @@ final readonly class AnthropicClient implements LlmClientInterface
     ) {
     }
 
-    public function complete(DescriptionRequest $request, LlmSettings $settings): array
+    public function complete(LlmRequest $request, LlmSettings $settings): array
     {
         $client = new Client(
             apiKey: $settings->apiKey ?? '',
@@ -41,7 +41,7 @@ final readonly class AnthropicClient implements LlmClientInterface
         try {
             $message = $client->messages->create(...self::buildParameters($request, $settings));
         } catch (AuthenticationException|PermissionDeniedException $e) {
-            throw new UserNotifyableException(null, 'AI describer: credentials refused', sprintf('Anthropic refused the API key (HTTP %d): %s', $e->status ?? 0, $e->getAPIMessage() ?? $e->getMessage()), 0, $e);
+            throw new UserNotifyableException(null, 'AI integration: credentials refused', sprintf('Anthropic refused the API key (HTTP %d): %s', $e->status ?? 0, $e->getAPIMessage() ?? $e->getMessage()), 0, $e);
         } catch (AnthropicException $e) {
             throw new LlmException(sprintf('Anthropic request failed: %s', $e->getMessage()), 0, $e);
         }
@@ -54,16 +54,19 @@ final readonly class AnthropicClient implements LlmClientInterface
      *
      * @return array<string, mixed>
      */
-    public static function buildParameters(DescriptionRequest $request, LlmSettings $settings): array
+    public static function buildParameters(LlmRequest $request, LlmSettings $settings): array
     {
         $content = [];
-        if ($request->hasImage()) {
+        foreach ($request->images as $image) {
+            if ($image->hasLabel()) {
+                $content[] = ['type' => 'text', 'text' => (string) $image->label];
+            }
             $content[] = [
                 'type' => 'image',
                 'source' => [
                     'type' => 'base64',
-                    'mediaType' => $request->imageType,
-                    'data' => base64_encode((string) $request->image),
+                    'mediaType' => $image->type,
+                    'data' => base64_encode($image->data),
                 ],
             ];
         }
@@ -93,7 +96,7 @@ final readonly class AnthropicClient implements LlmClientInterface
         if ('refusal' === $message->stopReason) {
             $explanation = $message->stopDetails?->explanation;
 
-            throw new LlmRefusalException(sprintf('The model refused to describe the asset%s', null !== $explanation && '' !== $explanation ? ': '.$explanation : ''));
+            throw new LlmRefusalException(sprintf('The model refused to answer%s', null !== $explanation && '' !== $explanation ? ': '.$explanation : ''));
         }
         if ('max_tokens' === $message->stopReason) {
             throw new LlmException('The answer was cut by the maximum number of tokens: raise "maxTokens"');

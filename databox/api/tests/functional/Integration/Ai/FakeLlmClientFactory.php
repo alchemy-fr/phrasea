@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Functional\Integration\Ai\Describer;
+namespace App\Tests\Functional\Integration\Ai;
 
-use App\Integration\Ai\Describer\Llm\DescriptionRequest;
-use App\Integration\Ai\Describer\Llm\LlmClientFactory;
-use App\Integration\Ai\Describer\Llm\LlmClientInterface;
-use App\Integration\Ai\Describer\Llm\LlmSettings;
+use App\Integration\Ai\Llm\LlmClientFactory;
+use App\Integration\Ai\Llm\LlmClientInterface;
+use App\Integration\Ai\Llm\LlmRequest;
+use App\Integration\Ai\Llm\LlmSettings;
 
 /**
  * Stands for every provider: answers the configured object and records the requests.
@@ -18,7 +18,7 @@ class FakeLlmClientFactory extends LlmClientFactory implements LlmClientInterfac
     private ?\Throwable $exception = null;
 
     /**
-     * @var array<array{request: DescriptionRequest, settings: LlmSettings}>
+     * @var array<array{request: LlmRequest, settings: LlmSettings}>
      */
     private array $requests = [];
 
@@ -32,7 +32,7 @@ class FakeLlmClientFactory extends LlmClientFactory implements LlmClientInterfac
         return $this;
     }
 
-    public function complete(DescriptionRequest $request, LlmSettings $settings): array
+    public function complete(LlmRequest $request, LlmSettings $settings): array
     {
         $this->requests[] = ['request' => $request, 'settings' => $settings];
         if (null !== $this->exception) {
@@ -54,7 +54,7 @@ class FakeLlmClientFactory extends LlmClientFactory implements LlmClientInterfac
     }
 
     /**
-     * @return array<array{request: DescriptionRequest, settings: LlmSettings}>
+     * @return array<array{request: LlmRequest, settings: LlmSettings}>
      */
     public function getRequests(): array
     {

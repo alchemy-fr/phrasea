@@ -1,4 +1,6 @@
 # Integration descriptions, keyed by the integration name (IntegrationInterface::getDescription())
+'ai.brand_compliance':
+    description: 'Contrôle la conformité des assets aux règles d''une marque (logo, couleurs, ton, mentions réglementaires, spécifications de canal) avec un grand modèle de langage (OpenAI, Anthropic Claude, Ollama, Mistral, Gemini…) : calcule un score de conformité et un verdict, affichés dans un rapport et écrits, si configuré, dans des attributs. L''image de l''asset, celles des assets de référence et les valeurs d''attributs choisies sont envoyées au fournisseur choisi.'
 'ai.describer':
     description: 'Décrit les assets avec un grand modèle de langage (OpenAI, Anthropic Claude, Ollama, Mistral, Gemini…) : remplit les attributs ayant un prompt IA. L''image et les valeurs de contexte de l''asset sont envoyées au fournisseur choisi.'
 'aws.rekognition':

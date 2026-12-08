@@ -51,10 +51,11 @@ final readonly class DescriptionWriter
 
     /**
      * @param DescriptionProposal[] $proposals
+     * @param string                $vendor    the integration writing the values, their origin vendor
      *
-     * @return array<string, mixed> the values written, by target key (a list for a multi-valued attribute)
+     * @return array<string, mixed> the values written, by target key (a list for a multi-valued attribute, an empty one or null once cleared)
      */
-    public function write(Asset $asset, string $overwrite, string $vendorContext, array $proposals, string $applyMode = self::APPLY_DIRECT): array
+    public function write(Asset $asset, string $overwrite, string $vendorContext, array $proposals, string $applyMode = self::APPLY_DIRECT, string $vendor = AiDescriberIntegration::NAME): array
     {
         $existing = $this->getExistingValues($asset, $proposals);
 
@@ -62,18 +63,19 @@ final readonly class DescriptionWriter
         $written = [];
         foreach ($proposals as $proposal) {
             $target = $proposal->target;
-            if ([] === $proposal->values) {
+            $clear = [] === $proposal->values;
+            if ($clear && (!$proposal->clear || self::APPLY_REVIEW === $applyMode)) {
                 continue;
             }
 
             $byStatus = $existing[$target->definition->getId()][self::getLocaleKey($target->locale)] ?? [];
             $current = $byStatus[Attribute::STATUS_VALID] ?? [];
-            if (!self::canReplace($current, $overwrite)) {
+            if (!self::canReplace($current, $overwrite, $vendor)) {
                 continue;
             }
 
             if (self::APPLY_REVIEW === $applyMode) {
-                $this->addSuggestions($input, $written, $proposal, $byStatus, $vendorContext);
+                $this->addSuggestions($input, $written, $proposal, $byStatus, $vendorContext, $vendor);
                 continue;
             }
 
@@ -81,16 +83,21 @@ final readonly class DescriptionWriter
                 $input->actions[] = self::createDeleteAction($target, $current);
             }
 
+            if ($clear) {
+                $written[$target->key] = $target->isMultiple() ? [] : null;
+                continue;
+            }
+
             if ($target->isMultiple()) {
                 foreach ($proposal->values as $position => $value) {
-                    $add = $this->createAction($target, BatchAttributeManager::ACTION_ADD, $vendorContext);
+                    $add = $this->createAction($target, BatchAttributeManager::ACTION_ADD, $vendorContext, $vendor);
                     $add->value = $value;
                     $add->position = $position;
                     $input->actions[] = $add;
                 }
                 $written[$target->key] = $proposal->displayValues;
             } else {
-                $set = $this->createAction($target, BatchAttributeManager::ACTION_SET, $vendorContext);
+                $set = $this->createAction($target, BatchAttributeManager::ACTION_SET, $vendorContext, $vendor);
                 $set->value = $proposal->values[0];
                 $input->actions[] = $set;
                 $written[$target->key] = $proposal->displayValues[0] ?? $proposal->values[0];
@@ -116,13 +123,13 @@ final readonly class DescriptionWriter
      * @param array<string, mixed>    $written
      * @param array<int, Attribute[]> $byStatus the attributes of the target, by status
      */
-    private function addSuggestions(AssetAttributeBatchUpdateInput $input, array &$written, DescriptionProposal $proposal, array $byStatus, string $vendorContext): void
+    private function addSuggestions(AssetAttributeBatchUpdateInput $input, array &$written, DescriptionProposal $proposal, array $byStatus, string $vendorContext, string $vendor): void
     {
         $target = $proposal->target;
 
         $previous = array_values(array_filter(
             $byStatus[Attribute::STATUS_REVIEW_PENDING] ?? [],
-            static fn (Attribute $attribute): bool => AiDescriberIntegration::NAME === $attribute->getOriginVendor(),
+            static fn (Attribute $attribute): bool => $vendor === $attribute->getOriginVendor(),
         ));
         if ([] !== $previous) {
             $input->actions[] = self::createDeleteAction($target, $previous);
@@ -149,14 +156,14 @@ final readonly class DescriptionWriter
 
         if ($target->isMultiple()) {
             foreach ($values as $position => $value) {
-                $add = $this->createAction($target, BatchAttributeManager::ACTION_ADD, $vendorContext, Attribute::STATUS_REVIEW_PENDING);
+                $add = $this->createAction($target, BatchAttributeManager::ACTION_ADD, $vendorContext, $vendor, Attribute::STATUS_REVIEW_PENDING);
                 $add->value = $value;
                 $add->position = $position;
                 $input->actions[] = $add;
             }
             $written[$target->key] = $displayValues;
         } else {
-            $set = $this->createAction($target, BatchAttributeManager::ACTION_SET, $vendorContext, Attribute::STATUS_REVIEW_PENDING);
+            $set = $this->createAction($target, BatchAttributeManager::ACTION_SET, $vendorContext, $vendor, Attribute::STATUS_REVIEW_PENDING);
             $set->value = $values[0];
             $input->actions[] = $set;
             $written[$target->key] = $displayValues[0];
@@ -186,13 +193,13 @@ final readonly class DescriptionWriter
     /**
      * @param Attribute[] $current the values of the attribute in the locale of the target
      */
-    private static function canReplace(array $current, string $overwrite): bool
+    private static function canReplace(array $current, string $overwrite, string $vendor): bool
     {
         return match ($overwrite) {
             self::OVERWRITE_ALL => true,
             self::OVERWRITE_EMPTY => [] === $current,
             default => [] === array_filter($current, static fn (Attribute $attribute): bool => Attribute::ORIGIN_MACHINE !== $attribute->getOrigin()
-                || AiDescriberIntegration::NAME !== $attribute->getOriginVendor()),
+                || $vendor !== $attribute->getOriginVendor()),
         };
     }
 
@@ -210,14 +217,14 @@ final readonly class DescriptionWriter
         return $delete;
     }
 
-    private function createAction(DescriptionTarget $target, string $action, string $vendorContext, int $status = Attribute::STATUS_VALID): AttributeActionInput
+    private function createAction(DescriptionTarget $target, string $action, string $vendorContext, string $vendor, int $status = Attribute::STATUS_VALID): AttributeActionInput
     {
         $i = new AttributeActionInput();
         $i->action = $action;
         $i->definitionId = $target->definition->getId();
         $i->locale = $target->locale;
         $i->origin = Attribute::ORIGIN_LABELS[Attribute::ORIGIN_MACHINE];
-        $i->originVendor = AiDescriberIntegration::NAME;
+        $i->originVendor = $vendor;
         $i->originVendorContext = $vendorContext;
         $i->status = Attribute::STATUS_LABELS[$status];
 
