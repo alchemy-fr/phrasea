@@ -9,7 +9,10 @@ use Alchemy\Workflow\Model\Workflow;
 
 interface WorkflowRepositoryInterface
 {
-    public function loadWorkflowByName(string $name): ?Workflow;
+    /**
+     * @param WorkflowEvent|null $event the event of the run the definition is loaded for, if any
+     */
+    public function loadWorkflowByName(string $name, ?WorkflowEvent $event = null): ?Workflow;
 
     /**
      * @return Workflow[]

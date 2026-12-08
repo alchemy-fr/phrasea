@@ -35,8 +35,8 @@ final readonly class WorkflowStateDumpNormalizer implements NormalizerInterface
     {
         $workflowState = $this->stateRepository->getWorkflowState($data->getId());
 
-        $planner = new WorkflowPlanner([$this->workflowRepository->loadWorkflowByName($workflowState->getWorkflowName())]);
         $event = $workflowState->getEvent();
+        $planner = new WorkflowPlanner([$this->workflowRepository->loadWorkflowByName($workflowState->getWorkflowName(), $event)]);
         $plan = null === $event ? $planner->planAll() : $planner->planEvent($event);
 
         $output = new BufferedOutput();

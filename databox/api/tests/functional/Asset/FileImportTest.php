@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Asset;
 
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
+use Alchemy\Workflow\Event\WorkflowEvent;
 use Alchemy\Workflow\Executor\JobExecutionContext;
 use Alchemy\Workflow\Executor\RunContext;
+use Alchemy\Workflow\Message\JobConsumer;
+use Alchemy\Workflow\Model\JobList;
 use Alchemy\Workflow\Repository\WorkflowRepositoryInterface;
 use Alchemy\Workflow\State\Inputs;
 use Alchemy\Workflow\State\JobState;
@@ -39,7 +42,7 @@ final class FileImportTest extends AbstractDataboxTestCase
     use RenditionTestTrait;
 
     private const string EDITOR = KeycloakClientTestMock::USER_UID;
-    private const string IMPORT_JOB_ID = 'import_source';
+    private const string IMPORT_JOB_ID = ImportSourceFileAction::JOB_ID;
     private const string CHECK_CONTENT_JOB_ID = 'check_content';
 
     private InterceptedTransports $queue;
@@ -66,6 +69,15 @@ final class FileImportTest extends AbstractDataboxTestCase
         $asset = self::getEntityManager()->find(Asset::class, $response->toArray()['id']);
         $this->assertTrue($asset->getSource()->isImportPending());
         $this->assertSame([], $this->getImportedFileIds());
+
+        // The ingest run includes the import job, triggered first
+        $workflow = self::getEntityManager()->getRepository(WorkflowState::class)->findOneBy(['asset' => $asset->getId()]);
+        $this->assertTrue($workflow->getEventInputs()[AssetIngestWorkflowEvent::IMPORT_SOURCE_INPUT]);
+        $this->assertSame(JobState::STATUS_TRIGGERED, self::getService(StateRepositoryInterface::class)
+            ->getLastJobState($workflow->getId(), self::IMPORT_JOB_ID)
+            ->getStatus());
+        $this->assertContains(self::IMPORT_JOB_ID, $this->getTriggeredJobIds());
+        $this->assertNotContains(self::CHECK_CONTENT_JOB_ID, $this->getTriggeredJobIds());
     }
 
     public function testRenditionFileIsFlaggedAndImportedByMessage(): void
@@ -104,9 +116,7 @@ final class FileImportTest extends AbstractDataboxTestCase
         [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
         $integration = $this->createAnalyzerIntegration($ws);
 
-        $jobs = self::getService(WorkflowRepositoryInterface::class)
-            ->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName($ws->getId()))
-            ->getJobs();
+        $jobs = $this->loadIngestJobs($ws, true);
 
         $importJob = $jobs->offsetGet(self::IMPORT_JOB_ID);
         $this->assertSame([], $importJob->getNeeds()->getArrayCopy());
@@ -127,6 +137,41 @@ final class FileImportTest extends AbstractDataboxTestCase
         $this->assertNull($jobs->offsetGet(self::CHECK_CONTENT_JOB_ID)->getQueue());
     }
 
+    public function testNoImportJobWhenTheSourceIsNotToBeImported(): void
+    {
+        [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $integration = $this->createAnalyzerIntegration($ws);
+
+        $jobs = $this->loadIngestJobs($ws, false);
+
+        $this->assertFalse($jobs->offsetExists(self::IMPORT_JOB_ID));
+        $this->assertSame([], $jobs->offsetGet(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+        // The content check is the only root
+        foreach ($jobs as $jobId => $job) {
+            if (self::CHECK_CONTENT_JOB_ID !== $jobId) {
+                $this->assertNotEmpty($job->getNeeds()->getArrayCopy(), $jobId);
+            }
+        }
+        $this->assertSame([self::CHECK_CONTENT_JOB_ID], $jobs->offsetGet($this->getAnalyzerJobId($integration))->getNeeds()->getArrayCopy());
+
+        // The job shared with the other definitions keeps its needs
+        $this->assertSame([self::IMPORT_JOB_ID], $this->loadIngestJobs($ws, true)->offsetGet(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+    }
+
+    public function testRunsTriggeredWithoutTheImportInputKeepTheImportJob(): void
+    {
+        [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+
+        $withoutEvent = self::getService(WorkflowRepositoryInterface::class)
+            ->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName($ws->getId()))
+            ->getJobs();
+
+        foreach ([$this->loadIngestJobs($ws, null), $withoutEvent] as $jobs) {
+            $this->assertTrue($jobs->offsetExists(self::IMPORT_JOB_ID));
+            $this->assertSame([self::IMPORT_JOB_ID], $jobs->offsetGet(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+        }
+    }
+
     public function testIntegrationsRunWhenThereIsNothingToImport(): void
     {
         [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
@@ -139,11 +184,10 @@ final class FileImportTest extends AbstractDataboxTestCase
         self::getService(WorkspaceAssetIngester::class)->ingestAsset($asset, null);
 
         $workflow = self::getEntityManager()->getRepository(WorkflowState::class)->findOneBy(['asset' => $asset->getId()]);
+        $this->assertFalse($workflow->getEventInputs()[AssetIngestWorkflowEvent::IMPORT_SOURCE_INPUT]);
         $stateRepository = self::getService(StateRepositoryInterface::class);
-        $importState = $stateRepository->getLastJobState($workflow->getId(), self::IMPORT_JOB_ID);
-        $this->assertSame(JobState::STATUS_SKIPPED, $importState->getStatus());
-        $this->assertSame('No source file import pending', $importState->getSkipReason());
-        $this->assertNotNull($stateRepository->getLastJobState($workflow->getId(), $this->getAnalyzerJobId($integration)), 'the analyzer ran after the skipped import');
+        $this->assertNull($stateRepository->getLastJobState($workflow->getId(), self::IMPORT_JOB_ID), 'no import job in the run');
+        $this->assertNotNull($stateRepository->getLastJobState($workflow->getId(), $this->getAnalyzerJobId($integration)), 'the analyzer ran');
     }
 
     public function testJobsSkippedForAnAssetWithoutSourceGiveTheirReason(): void
@@ -235,6 +279,27 @@ final class FileImportTest extends AbstractDataboxTestCase
         return $integration;
     }
 
+    /**
+     * @param bool|null $importSource null for a run triggered before the input existed
+     */
+    private function loadIngestJobs(Workspace $workspace, ?bool $importSource): JobList
+    {
+        $inputs = [
+            'assetId' => 'asset-id',
+            'workspaceId' => $workspace->getId(),
+        ];
+        if (null !== $importSource) {
+            $inputs[AssetIngestWorkflowEvent::IMPORT_SOURCE_INPUT] = $importSource;
+        }
+
+        return self::getService(WorkflowRepositoryInterface::class)
+            ->loadWorkflowByName(
+                AssetIngestWorkflowEvent::getWorkflowName($workspace->getId()),
+                new WorkflowEvent(AssetIngestWorkflowEvent::EVENT, $inputs),
+            )
+            ->getJobs();
+    }
+
     private function getAnalyzerJobId(WorkspaceIntegration $integration): string
     {
         return FileAnalyzerIntegration::getName().':'.$integration->getId();
@@ -249,6 +314,22 @@ final class FileImportTest extends AbstractDataboxTestCase
             'isPrivate' => false,
             'importFile' => true,
         ];
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getTriggeredJobIds(): array
+    {
+        $ids = [];
+        foreach ($this->queue->getSent() as $envelope) {
+            $message = $envelope->getMessage();
+            if ($message instanceof JobConsumer) {
+                $ids[] = $message->getJobId();
+            }
+        }
+
+        return $ids;
     }
 
     /**

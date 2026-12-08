@@ -32,7 +32,7 @@ class DumpWorkflowCommand extends Command
         $workflowState = $this->stateRepository->getWorkflowState($id);
 
         $event = $workflowState->getEvent();
-        $workflow = $this->workflowRepository->loadWorkflowByName($workflowState->getWorkflowName());
+        $workflow = $this->workflowRepository->loadWorkflowByName($workflowState->getWorkflowName(), $event);
         if (null === $workflow) {
             throw new \RuntimeException(sprintf('Workflow "%s" not found', $name));
         }

@@ -1,0 +1,21 @@
+name: Event run
+
+on:
+  run:
+    inputs:
+      foo:
+        required: true
+        type: string
+
+jobs:
+  first:
+    steps:
+      - run: |
+          echo "first"
+
+  second:
+    needs:
+      - first
+    steps:
+      - run: |
+          echo "second"

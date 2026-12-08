@@ -59,7 +59,7 @@ final class WorkflowRunControlTest extends AbstractDataboxTestCase
         $state = new ModelWorkflowState(
             $stateRepository,
             'asset-ingest:'.$asset->getWorkspaceId(),
-            AssetIngestWorkflowEvent::createEvent($asset->getId(), $asset->getWorkspaceId()),
+            AssetIngestWorkflowEvent::createEvent($asset),
         );
         $stateRepository->persistWorkflowState($state);
 

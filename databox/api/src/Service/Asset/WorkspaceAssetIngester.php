@@ -75,7 +75,7 @@ final readonly class WorkspaceAssetIngester
         }
 
         return $this->workflowOrchestrator->dispatchEvent(
-            AssetIngestWorkflowEvent::createEvent($asset->getId(), $asset->getWorkspaceId()),
+            AssetIngestWorkflowEvent::createEvent($asset),
             $context,
         );
     }

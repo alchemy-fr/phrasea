@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Alchemy\Workflow\Tests;
 
+use Alchemy\Workflow\Event\WorkflowEvent;
 use Alchemy\Workflow\Executor\EnvContainer;
 use Alchemy\Workflow\Message\JobConsumer;
 use Alchemy\Workflow\Message\JobConsumerHandler;
 use Alchemy\Workflow\Model\Job;
+use Alchemy\Workflow\Repository\WorkflowRepositoryInterface;
 use Alchemy\Workflow\State\JobState;
 use Alchemy\Workflow\State\WorkflowState;
 use Alchemy\Workflow\Tests\Action\RefusingAction;
 use Alchemy\Workflow\Tests\Action\SkippingAction;
+use Alchemy\Workflow\Tests\Repository\EventRecordingWorkflowRepository;
 use Alchemy\Workflow\Tests\Trigger\QueuedJobTrigger;
 use Alchemy\Workflow\Trigger\JobQueueResolverInterface;
 use Psr\Log\LogLevel;
@@ -226,6 +229,41 @@ EOF, $output->fetch());
         $orchestrator->rerunJobs($workflowState->getId(), 'download');
 
         $this->assertSame(['download' => 'heavy'], $this->consumeQueues($trigger, $handler));
+    }
+
+    public function testRepositoryReceivesTheEventOfTheRun(): void
+    {
+        $repository = null;
+        [$orchestrator, $stateRepository, , $runner, $jobStateManager, $trigger] = $this->createOrchestrator(
+            ['event-run.yaml'],
+            null,
+            asynchronous: true,
+            workflowRepositoryDecorator: static function (WorkflowRepositoryInterface $decorated) use (&$repository): WorkflowRepositoryInterface {
+                return $repository = new EventRecordingWorkflowRepository($decorated);
+            },
+        );
+        $handler = new JobConsumerHandler($runner, $orchestrator, $jobStateManager);
+
+        $workflowState = $orchestrator->startWorkflow('Event run', new WorkflowEvent('run', ['foo' => 'bar']));
+        $this->consumeQueues($trigger, $handler);
+        $this->assertSame(WorkflowState::STATUS_SUCCESS, $stateRepository->getWorkflowState($workflowState->getId())->getStatus());
+
+        $orchestrator->rerunJobs($workflowState->getId(), 'second');
+        $this->consumeQueues($trigger, $handler);
+
+        $this->assertJobResultsStates([
+            'first' => JobState::STATUS_SUCCESS,
+            'second' => JobState::STATUS_SUCCESS,
+        ], $stateRepository, $workflowState->getId());
+
+        // The start, the execution and the continuation after each job, the rerun
+        $this->assertGreaterThanOrEqual(6, count($repository->loads));
+        foreach ($repository->loads as [$name, $event]) {
+            $this->assertSame('Event run', $name);
+            $this->assertInstanceOf(WorkflowEvent::class, $event);
+            $this->assertSame('run', $event->getName());
+            $this->assertSame(['foo' => 'bar'], $event->getInputs()->getArrayCopy());
+        }
     }
 
     /**

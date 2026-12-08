@@ -16,6 +16,7 @@ use Alchemy\Workflow\Loader\YamlLoader;
 use Alchemy\Workflow\Model\WorkflowList;
 use Alchemy\Workflow\Planner\WorkflowPlanner;
 use Alchemy\Workflow\Repository\MemoryWorkflowRepository;
+use Alchemy\Workflow\Repository\WorkflowRepositoryInterface;
 use Alchemy\Workflow\Runner\RuntimeRunner;
 use Alchemy\Workflow\State\Repository\MemoryStateRepository;
 use Alchemy\Workflow\State\Repository\StateRepositoryInterface;
@@ -33,7 +34,8 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 abstract class AbstractWorkflowTestCase extends TestCase
 {
     /**
-     * @param bool $asynchronous Jobs are only queued in the returned QueuedJobTrigger, as a message bus would do
+     * @param bool                                                                      $asynchronous                Jobs are only queued in the returned QueuedJobTrigger, as a message bus would do
+     * @param (\Closure(WorkflowRepositoryInterface): WorkflowRepositoryInterface)|null $workflowRepositoryDecorator Wraps the repository of the fixture workflows
      *
      * @return array{WorkflowOrchestrator, TestStateStateRepository, TestLogger, RuntimeRunner, JobStateManager, RuntimeJobTrigger|QueuedJobTrigger}
      */
@@ -46,6 +48,7 @@ abstract class AbstractWorkflowTestCase extends TestCase
         ?EventDispatcher $eventDispatcher = null,
         bool $asynchronous = false,
         ?JobQueueResolverInterface $queueResolver = null,
+        ?\Closure $workflowRepositoryDecorator = null,
     ): array {
         $actionRegistry = new ArrayActionRegistry($actions);
 
@@ -70,6 +73,9 @@ abstract class AbstractWorkflowTestCase extends TestCase
         $workflowRepository = new MemoryWorkflowRepository(new WorkflowList(
             array_map(fn (string $src) => $loader->load(__DIR__.'/fixtures/'.$src), $workflowFiles)
         ));
+        if (null !== $workflowRepositoryDecorator) {
+            $workflowRepository = $workflowRepositoryDecorator($workflowRepository);
+        }
 
         $planExecutor = new PlanExecutor(
             $workflowRepository,
