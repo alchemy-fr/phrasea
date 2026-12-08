@@ -7,7 +7,10 @@ import {
     themeColorVars,
     themeFontFacesCss,
 } from './customTheme';
-import {findThemeFont} from './fonts';
+import {findThemeFont, type ThemeFont, themeFonts} from './fonts';
+import {presetCssVars} from './presetCss';
+import {CUSTOM_THEME_ID, DEFAULT_THEME_ID, findPreset} from './presets';
+import type {ThemeCookies} from './themeCookies';
 
 /**
  * The stylesheet of the Keycloak pages of the `phrasea` theme, served by the
@@ -18,9 +21,13 @@ import {findThemeFont} from './fonts';
  * Databox and follow the organisation theme and logo of the stack
  * configuration, in light and dark.
  *
- * Keycloak knows nothing of the appearance chosen in the clients: the dark
- * palette follows `prefers-color-scheme` (on the Account console, Keycloak
- * sets `pf-v5-theme-dark` on `<html>` after the same query). The Google fonts
+ * The theme and the appearance chosen in the clients are shared through
+ * cookies of their parent domain (`PHRASEA_COOKIE_DOMAIN`, see
+ * ./themeCookies.ts): when it covers the domain of Keycloak too, the browser
+ * sends them with the request of this stylesheet, which then follows them.
+ * Without them, the organisation theme applies, and the dark palette follows
+ * `prefers-color-scheme` (on the Account console, Keycloak sets
+ * `pf-v5-theme-dark` on `<html>` after the same query). The Google fonts
  * cannot go through Next here (it renames their families), they are imported
  * from Google.
  */
@@ -32,6 +39,13 @@ export type KeycloakThemeOptions = {
      * serving it.
      */
     logoFallback?: string;
+    /** The choices shared by the clients, read from the request cookies */
+    shared?: ThemeCookies;
+    /**
+     * The text of styles/themes.css, where the palettes of the presets are
+     * read: without it, a preset chosen in the clients is ignored.
+     */
+    themesCss?: string;
 };
 
 /** The font list of lib/js/ui/styles/base.css, for a theme without a font */
@@ -43,6 +57,15 @@ const DEFAULT_THEME: ClientTheme = {name: 'Databox', default: true, colors: {}};
 const DEFAULT_LOGO_HEIGHT = '48px';
 
 const CSS_LENGTH_RE = /^\d+(\.\d+)?(px|rem|em)$/;
+
+/** The custom properties of a preset that are its style, not its palette */
+const STYLE_VARS = ['--radius', '--font-size', '--tracking', '--font-sans'];
+
+/**
+ * An appearance chosen in the clients wins over `pf-v5-theme-dark`, which the
+ * Account console sets after the system appearance.
+ */
+const FORCED_ROOT = ':root,:root.pf-v5-theme-dark';
 
 /**
  * Login pages: the PatternFly 4 global variables, which most components
@@ -408,17 +431,23 @@ type KeycloakFont = {
     /** `@font-face` rules of an uploaded font */
     faces: string;
     stack: string;
+    /** The custom properties of the Google fonts the stack refers to */
+    vars?: Record<string, string>;
 };
+
+function googleFontImport(font: ThemeFont): string {
+    const query = `family=${encodeURIComponent(font.id)}:wght@400;500;600;700&display=swap`;
+
+    return `@import url("https://fonts.googleapis.com/css2?${query}");`;
+}
 
 function keycloakFont(theme: ClientTheme): KeycloakFont {
     const family = theme.fontFamily?.trim();
     const uploaded = theme.fonts?.filter(f => f.family === family) ?? [];
     const builtIn = uploaded.length === 0 ? findThemeFont(family) : undefined;
     if (builtIn) {
-        const query = `family=${encodeURIComponent(builtIn.id)}:wght@400;500;600;700&display=swap`;
-
         return {
-            imports: `@import url("https://fonts.googleapis.com/css2?${query}");`,
+            imports: googleFontImport(builtIn),
             faces: '',
             stack: `'${builtIn.id}', ${builtIn.fallback}`,
         };
@@ -432,31 +461,138 @@ function keycloakFont(theme: ClientTheme): KeycloakFont {
 }
 
 /**
- * The stylesheet of the Keycloak login pages and Account console: the
- * organisation theme of the stack configuration as soon as there is one
- * (whether it is the default theme of the clients or not), else the base
- * Databox palette.
+ * The font list of a preset (`var(--font-…)` of a Google font, then the
+ * closest system fonts): the custom properties Next defines on the clients
+ * are defined here with the family imported from Google.
+ */
+function presetFont(stack: string): KeycloakFont {
+    const fonts = themeFonts.filter(f => stack.includes(`var(${f.cssVar})`));
+
+    return {
+        imports: fonts.map(googleFontImport).join('\n'),
+        faces: '',
+        stack,
+        vars: Object.fromEntries(fonts.map(f => [f.cssVar, `'${f.id}'`])),
+    };
+}
+
+type KeycloakPalette = {
+    light: Record<string, string>;
+    dark: Record<string, string>;
+    /** Radius, sizes and font: the same in both appearances */
+    style: Record<string, string>;
+    font: KeycloakFont;
+};
+
+function themePalette(theme: ClientTheme): KeycloakPalette {
+    const font = keycloakFont(theme);
+
+    return {
+        light: themeColorVars(theme, 'light'),
+        dark: themeColorVars(theme, 'dark'),
+        style: {
+            '--radius': `${theme.radius ?? THEME_LIMITS.radius.default}rem`,
+            '--font-size': `${theme.fontSize ?? THEME_LIMITS.fontSize.default}px`,
+            '--tracking': theme.letterSpacing
+                ? `${theme.letterSpacing}em`
+                : 'normal',
+            '--font-sans': font.stack,
+        },
+        font,
+    };
+}
+
+/**
+ * A preset of styles/themes.css, on top of the base palettes for anything it
+ * would not declare. Null when the stylesheet lacks one of its blocks.
+ */
+function presetPalette(themesCss: string, id: string): KeycloakPalette | null {
+    const light = presetCssVars(themesCss, id, 'light');
+    const dark = presetCssVars(themesCss, id, 'dark');
+    if (!light || !dark) {
+        return null;
+    }
+    const palette = themePalette(DEFAULT_THEME);
+    for (const [name, value] of Object.entries(light)) {
+        if (STYLE_VARS.includes(name)) {
+            palette.style[name] = value;
+        } else {
+            palette.light[name] = value;
+        }
+    }
+    for (const [name, value] of Object.entries(dark)) {
+        if (!STYLE_VARS.includes(name)) {
+            palette.dark[name] = value;
+        }
+    }
+    palette.font = presetFont(palette.style['--font-sans']);
+
+    return palette;
+}
+
+/**
+ * The theme chosen in the clients: the base palette for `default`, a preset
+ * by its id; else (`custom`, no choice, or a preset this stylesheet cannot
+ * read) the organisation theme as soon as there is one (whether it is the
+ * default theme of the clients or not), else the base palette.
+ */
+function sharedPalette(
+    stackConfig: unknown,
+    theme: string | undefined,
+    themesCss: string | undefined
+): KeycloakPalette {
+    if (theme === DEFAULT_THEME_ID) {
+        return themePalette(DEFAULT_THEME);
+    }
+    if (theme && theme !== CUSTOM_THEME_ID && findPreset(theme) && themesCss) {
+        const preset = presetPalette(themesCss, theme);
+        if (preset) {
+            return preset;
+        }
+    }
+
+    return themePalette(readStackTheme(stackConfig) ?? DEFAULT_THEME);
+}
+
+/**
+ * The palette on `:root`: the one of the appearance chosen in the clients,
+ * else the light one with the dark one after the system appearance.
+ */
+function paletteCss(
+    {light, dark, style, font}: KeycloakPalette,
+    appearance: string | undefined
+): string[] {
+    const fixed = {...style, ...font.vars};
+    if (appearance === 'light' || appearance === 'dark') {
+        const colors = appearance === 'dark' ? dark : light;
+
+        return [
+            `${FORCED_ROOT}{color-scheme:${appearance};${declarations({...colors, ...fixed})}}`,
+        ];
+    }
+
+    return [
+        `:root{color-scheme:light;${declarations({...light, ...fixed})}}`,
+        `@media (prefers-color-scheme: dark){:root{color-scheme:dark;${declarations(dark)}}}`,
+    ];
+}
+
+/**
+ * The stylesheet of the Keycloak login pages and Account console: the theme
+ * and the appearance chosen in the clients (`shared`), else the organisation
+ * theme of the stack configuration as soon as there is one, else the base
+ * Databox palette, after the system appearance.
  */
 export function compileKeycloakThemeCss(
     stackConfig: unknown,
-    {logoFallback}: KeycloakThemeOptions = {}
+    {logoFallback, shared = {}, themesCss}: KeycloakThemeOptions = {}
 ): string {
-    const theme = readStackTheme(stackConfig) ?? DEFAULT_THEME;
-    const font = keycloakFont(theme);
-    const style: Record<string, string> = {
-        '--radius': `${theme.radius ?? THEME_LIMITS.radius.default}rem`,
-        '--font-size': `${theme.fontSize ?? THEME_LIMITS.fontSize.default}px`,
-        '--tracking': theme.letterSpacing
-            ? `${theme.letterSpacing}em`
-            : 'normal',
-        '--font-sans': font.stack,
-    };
+    const palette = sharedPalette(stackConfig, shared.theme, themesCss);
 
     return [
-        font.imports,
-        font.faces,
-        `:root{color-scheme:light;${declarations({...themeColorVars(theme, 'light'), ...style})}}`,
-        `@media (prefers-color-scheme: dark){:root{color-scheme:dark;${declarations(themeColorVars(theme, 'dark'))}}}`,
+        palette.font.imports,
+        palette.font.faces,
+        ...paletteCss(palette, shared.appearance),
         PATTERNFLY_VARS,
         KEYCLOAK_RULES.trim(),
         ACCOUNT_VARS,
@@ -469,8 +605,9 @@ export function compileKeycloakThemeCss(
 
 /**
  * The response of the route serving the stylesheet. Keycloak imports it by a
- * fixed URL, so it is only cached for a short while: the stack configuration
- * is refreshed every minute.
+ * fixed URL, and it depends on the cookies of the browser (the choices of the
+ * user) and on the stack configuration (refreshed every minute): the browser
+ * checks it again on each page, and no shared cache keeps it.
  */
 export function keycloakThemeResponse(
     stackConfig: unknown,
@@ -479,7 +616,8 @@ export function keycloakThemeResponse(
     return new Response(compileKeycloakThemeCss(stackConfig, options), {
         headers: {
             'Content-Type': 'text/css; charset=utf-8',
-            'Cache-Control': 'public, max-age=300',
+            'Cache-Control': 'private, no-cache',
+            'Vary': 'Cookie',
         },
     });
 }
