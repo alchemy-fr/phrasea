@@ -11,6 +11,7 @@ use Alchemy\RenditionFactory\Exception\UnsupportedSourceFileException;
 use Alchemy\RenditionFactory\MimeType\ImageFormatGuesser;
 use Alchemy\RenditionFactory\Transformer\BuildHashDiffInterface;
 use Alchemy\RenditionFactory\Transformer\Documentation;
+use Alchemy\RenditionFactory\Transformer\FamilyAwareModuleInterface;
 use Alchemy\RenditionFactory\Transformer\TransformerConfigHelper;
 use Alchemy\RenditionFactory\Transformer\TransformerModuleInterface;
 use Imagine\Exception\RuntimeException as ImagineRuntimeException;
@@ -19,7 +20,7 @@ use Symfony\Component\Config\Definition\Builder\NodeBuilder;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
 #[AsTaggedItem(index: self::NAME)]
-final readonly class ImagineTransformerModule implements TransformerModuleInterface, BuildHashDiffInterface
+final readonly class ImagineTransformerModule implements TransformerModuleInterface, FamilyAwareModuleInterface, BuildHashDiffInterface
 {
     public const string NAME = 'imagine';
 
@@ -31,6 +32,17 @@ final readonly class ImagineTransformerModule implements TransformerModuleInterf
     public static function getName(): string
     {
         return self::NAME;
+    }
+
+    public static function getSupportedInputFamilies(): ?array
+    {
+        return null;
+    }
+
+    public function getOutputFamily(array $options, FamilyEnum $inputFamily): ?FamilyEnum
+    {
+        // An SVG goes through unchanged, an animated one keeping the animation family
+        return FamilyEnum::Animation === $inputFamily ? null : FamilyEnum::Image;
     }
 
     public function getDocumentation(): Documentation

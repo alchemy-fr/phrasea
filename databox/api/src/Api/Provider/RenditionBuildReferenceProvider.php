@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Api\Provider;
 
 use Alchemy\RenditionFactory\BuildConfigDocumentation;
+use Alchemy\RenditionFactory\DTO\FamilyEnum;
+use Alchemy\RenditionFactory\Transformer\FamilyAwareModuleInterface;
 use Alchemy\RenditionFactory\Transformer\GeneratorModuleInterface;
 use Alchemy\RenditionFactory\Transformer\TransformerModuleInterface;
 use ApiPlatform\Metadata\Operation;
@@ -37,9 +39,14 @@ final readonly class RenditionBuildReferenceProvider implements ProviderInterfac
                 $module = $modules->get($name);
                 $documentation = $module->getDocumentation();
 
+                $description = trim($documentation->getHeader());
+                if ($module instanceof FamilyAwareModuleInterface && null !== $families = $module::getSupportedInputFamilies()) {
+                    $description = trim($description."\n".sprintf('Input families: %s.', implode(', ', array_map(fn (FamilyEnum $family): string => $family->value, $families))));
+                }
+
                 $object->references[] = [
                     'name' => $name,
-                    'description' => trim($documentation->getHeader()) ?: null,
+                    'description' => $description ?: null,
                     'reference' => $this->referenceDumper->dumpDocumentation($documentation),
                 ];
             }
