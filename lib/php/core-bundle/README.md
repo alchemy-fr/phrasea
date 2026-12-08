@@ -31,8 +31,10 @@ alchemy_core_sentry_test:
     type: attribute
 ```
 
-`GET /_health/version` answers `{"version": "5.0.0", "commit": "<sha>"}`, read
-from `PHRASEA_VERSION` (`dev` by default) and `PHRASEA_COMMIT` (`null` when
+`GET /_health/version` answers `{"app": "uploader", "version": "5.0.0", "commit": "<sha>"}`:
+`app` is `alchemy_core.app_name`, which identifies the API (the Databox
+integrations check it on the URL they are given); `version` and `commit` are
+read from `PHRASEA_VERSION` (`dev` by default) and `PHRASEA_COMMIT` (`null` when
 empty), also available as the `alchemy_core.version` and `alchemy_core.commit`
 parameters.
 
