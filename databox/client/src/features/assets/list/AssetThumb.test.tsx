@@ -16,18 +16,31 @@ const api = vi.hoisted(() => ({
     ),
 }));
 vi.mock('@/lib/api/assets', () => api);
+const misc = vi.hoisted(() => ({
+    getFileWaveform: vi.fn(),
+}));
+vi.mock('@/lib/api/misc', async importOriginal => ({
+    ...(await importOriginal<typeof import('@/lib/api/misc')>()),
+    ...misc,
+}));
 vi.mock('@/features/assets/player/AudioPlayer', () => ({
     AudioPlayer: ({
         controls,
         playing,
+        waveform,
+        waveformPending,
     }: {
         controls?: boolean;
         playing?: boolean;
+        waveform?: {peaks: number[]};
+        waveformPending?: boolean;
     }) => (
         <div
             data-testid="audio-player"
             data-controls={controls ? '1' : '0'}
             data-playing={playing ? '1' : '0'}
+            data-waveform-pending={waveformPending ? '1' : '0'}
+            data-peaks={waveform?.peaks.join(',')}
         />
     ),
 }));
@@ -71,6 +84,7 @@ describe('AssetThumb', () => {
         play.mockClear();
         pause.mockClear();
         api.getStoryThumbnails.mockClear();
+        misc.getFileWaveform.mockReset();
         setPlayOnHover(true);
     });
 
@@ -155,6 +169,74 @@ describe('AssetThumb', () => {
         expect(screen.getByTestId('audio-player').dataset.playing).toBe('1');
         fireEvent.mouseLeave(container.firstElementChild!);
         expect(screen.getByTestId('audio-player').dataset.playing).toBe('0');
+    });
+
+    it('passes the computed waveform to the audio player once loaded', async () => {
+        let resolve: (data: unknown) => void = () => undefined;
+        misc.getFileWaveform.mockReturnValue(
+            new Promise(r => {
+                resolve = r;
+            })
+        );
+        renderThumb(
+            fakeAsset({
+                thumbnail: {
+                    id: 'r',
+                    file: {
+                        id: 'f',
+                        url: 'http://x/a.mp3',
+                        type: 'audio/mp3',
+                    },
+                } as any,
+                source: {id: 's', type: 'audio/mp3', extension: 'mp3'} as any,
+            })
+        );
+
+        // Shown right away, the waveform loaded in the background
+        const player = screen.getByTestId('audio-player');
+        expect(player.dataset.waveformPending).toBe('1');
+        expect(player.dataset.peaks).toBeUndefined();
+        expect(misc.getFileWaveform).toHaveBeenCalledWith(
+            'f',
+            expect.any(AbortSignal)
+        );
+
+        resolve({duration: 3, peaks: [0.5, 1]});
+        await waitFor(() =>
+            expect(screen.getByTestId('audio-player').dataset.peaks).toBe(
+                '0.5,1'
+            )
+        );
+        expect(screen.getByTestId('audio-player').dataset.waveformPending).toBe(
+            '0'
+        );
+    });
+
+    it('lets the player decode an audio file without a computed waveform', async () => {
+        misc.getFileWaveform.mockResolvedValue(null);
+        renderThumb(
+            fakeAsset({
+                thumbnail: {
+                    id: 'r',
+                    file: {id: 'f', url: 'http://x/a.mp3', type: 'audio/mp3'},
+                } as any,
+                source: {id: 's', type: 'audio/mp3', extension: 'mp3'} as any,
+            })
+        );
+
+        // Asked, not found (404): no waveform, the player decodes the file
+        expect(misc.getFileWaveform).toHaveBeenCalledWith(
+            'f',
+            expect.any(AbortSignal)
+        );
+        await waitFor(() =>
+            expect(
+                screen.getByTestId('audio-player').dataset.waveformPending
+            ).toBe('0')
+        );
+        expect(
+            screen.getByTestId('audio-player').dataset.peaks
+        ).toBeUndefined();
     });
 
     it('shows a static waveform when playing on hover is off', () => {

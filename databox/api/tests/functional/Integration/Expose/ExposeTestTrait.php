@@ -28,6 +28,7 @@ use App\Service\Asset\Attribute\AttributesResolver;
 use App\Service\Asset\FileFetcher;
 use App\Service\Clip\MediaClipper;
 use App\Service\Storage\RenditionManager;
+use App\Service\Waveform\FileWaveformManager;
 use Psr\Log\NullLogger;
 
 /**
@@ -55,6 +56,7 @@ trait ExposeTestTrait
             new MultipartUploader($http),
             self::getService(MediaClipper::class),
             new ExposeAttributeHtmlRenderer(),
+            self::getService(FileWaveformManager::class),
         );
     }
 

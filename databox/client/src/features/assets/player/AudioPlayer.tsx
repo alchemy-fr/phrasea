@@ -59,8 +59,9 @@ export type AudioSeek = (time: number) => void;
  * waveform. The waveform is drawn in its place once known, without
  * interrupting the playback: `waveform` when given, otherwise decoded in the
  * background from `src` when the file is small enough (`size`, see
- * `canDecodeAudio`). When it will not be drawn (larger or unknown size,
- * decoding failure), an icon says so.
+ * `canDecodeAudio`). With `waveformPending`, a `waveform` is being loaded:
+ * nothing is decoded until it is known. When it will not be drawn (larger or
+ * unknown size, decoding failure), an icon says so.
  *
  * With `controls`, the waveform is seekable, shows a timeline, can be zoomed
  * (ctrl + wheel) and is driven by a play/pause button and a
@@ -104,6 +105,7 @@ export function AudioPlayer({
     onPeaks,
     size,
     waveform,
+    waveformPending = false,
 }: {
     src: string;
     /** Size of the file, in bytes: decoded for its waveform when small enough */
@@ -113,6 +115,8 @@ export function AudioPlayer({
      * same object while it does not change: a new one draws it again.
      */
     waveform?: AudioWaveformData | null;
+    /** `waveform` is being loaded: the file is not decoded meanwhile */
+    waveformPending?: boolean;
     autoPlay?: boolean;
     playing?: boolean;
     controls?: boolean;
@@ -198,7 +202,9 @@ export function AudioPlayer({
     const decodable = canDecodeAudio(size);
     const [failedSrc, setFailedSrc] = useState<string>();
     const waveformUnavailable =
-        !waveform?.peaks.length && (!decodable || failedSrc === src);
+        !waveform?.peaks.length &&
+        !waveformPending &&
+        (!decodable || failedSrc === src);
     useEffect(() => {
         if (!wavesurfer || !isReady) {
             return;
@@ -236,7 +242,7 @@ export function AudioPlayer({
 
             return;
         }
-        if (!decodable) {
+        if (waveformPending || !decodable) {
             return;
         }
         const controller = new AbortController();
@@ -250,7 +256,7 @@ export function AudioPlayer({
             });
 
         return () => controller.abort();
-    }, [wavesurfer, isReady, src, decodable, waveform]);
+    }, [wavesurfer, isReady, src, decodable, waveform, waveformPending]);
 
     const playbackControl = useMemo<MediaPlaybackControl | undefined>(
         () =>

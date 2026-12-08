@@ -149,4 +149,55 @@ describe('AudioPlayer', () => {
         expect(onPeaks).toHaveBeenCalledWith([0.25]);
         expect(unavailable()).toBeNull();
     });
+
+    it('waits for a pending waveform before decoding the file', async () => {
+        const onPeaks = vi.fn();
+        const {rerender} = renderPlayer({
+            size: 1000,
+            waveformPending: true,
+            onPeaks,
+        });
+
+        expect(mocks.decodeAudioPeaks).not.toHaveBeenCalled();
+        expect(unavailable()).toBeNull();
+
+        // None could be loaded: the file is decoded
+        mocks.decodeAudioPeaks.mockResolvedValue({duration: 60, peaks: [1]});
+        rerender(
+            <I18nextProvider i18n={createI18n('en')}>
+                <AudioPlayer
+                    src="http://x/a.mp3"
+                    size={1000}
+                    waveformPending={false}
+                    onPeaks={onPeaks}
+                />
+            </I18nextProvider>
+        );
+        await waitFor(() => expect(onPeaks).toHaveBeenCalledWith([1]));
+    });
+
+    it('draws a waveform loaded after it is shown', () => {
+        const {rerender} = renderPlayer({
+            size: MAX_DECODED_AUDIO_BYTES * 10,
+            waveformPending: true,
+        });
+        expect(mocks.wavesurfer.setOptions).not.toHaveBeenCalled();
+        expect(unavailable()).toBeNull();
+
+        rerender(
+            <I18nextProvider i18n={createI18n('en')}>
+                <AudioPlayer
+                    src="http://x/a.mp3"
+                    size={MAX_DECODED_AUDIO_BYTES * 10}
+                    waveform={{duration: 60, peaks: [0.25]}}
+                />
+            </I18nextProvider>
+        );
+        expect(mocks.decodeAudioPeaks).not.toHaveBeenCalled();
+        expect(mocks.wavesurfer.setOptions).toHaveBeenCalledWith({
+            peaks: [Float32Array.from([0.25])],
+            duration: 60,
+        });
+        expect(unavailable()).toBeNull();
+    });
 });

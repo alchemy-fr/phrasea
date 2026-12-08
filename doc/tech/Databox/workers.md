@@ -35,7 +35,9 @@ the file imports (`ImportFile`, `PhraseanetDownloadSubdef`), the exports (`Asset
 the asset copies, the file analyses reevaluation, the indexing of a collection
 (`IndexCollectionAssets`, `IndexCollectionBranch`) and the bulk deletions and restorations
 (`DeleteCollection`, `AssetsDelete`, `CollectionsMoveToTrash`, `CollectionsRestore`,
-`AssetsRestore`). They all stay on `heavy`: only workflow jobs go to `heavy_low`.
+`AssetsRestore`). They all stay on `heavy`, except the waveforms of the audio files stored
+before them (`ComputeFileWaveform`, sent by `app:file:compute-waveforms`): not urgent, they go to
+`heavy_low` with the non urgent workflow jobs.
 
 An export (`AssetExportProcess`) downloads up to `EXPORT_DOWNLOAD_CONCURRENCY` files at once
 (8 by default, `1` downloads them one by one); the rest of its processing (clipping, metadata

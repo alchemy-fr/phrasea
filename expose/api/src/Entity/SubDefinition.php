@@ -15,6 +15,7 @@ use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use ApiPlatform\OpenApi\Model\RequestBody;
 use App\Api\Processor\CreateSubDefinitionProcessor;
 use App\Entity\Traits\ClientAnnotationsTrait;
+use App\Entity\Traits\WaveformTrait;
 use App\Repository\SubDefinitionRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -184,6 +185,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 class SubDefinition implements MediaInterface
 {
     use ClientAnnotationsTrait;
+    use WaveformTrait;
 
     final public const string THUMBNAIL = 'thumbnail';
     final public const string PREVIEW = 'preview';

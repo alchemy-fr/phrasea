@@ -12,6 +12,7 @@ use ApiPlatform\Metadata\Get;
 use App\Api\Model\Output\AssetDuplicateOutput;
 use App\Api\Model\Output\FileOutput;
 use App\Api\Provider\FileDuplicatesProvider;
+use App\Api\Provider\FileWaveformProvider;
 use App\Entity\Traits\WorkspaceTrait;
 use App\Repository\Core\FileRepository;
 use App\Security\Voter\AbstractVoter;
@@ -40,6 +41,13 @@ use Symfony\Component\Serializer\Attribute\Groups;
             output: AssetDuplicateOutput::class,
             name: 'file_duplicates',
             provider: FileDuplicatesProvider::class,
+        ),
+        new Get(
+            uriTemplate: '/files/{id}/waveform',
+            description: 'The waveform of an audio file: its duration (in seconds) and its peaks. Not found until a rendition job computed it.',
+            normalizationContext: ['groups' => []],
+            name: 'file_waveform',
+            provider: FileWaveformProvider::class,
         ),
     ],
     normalizationContext: [
