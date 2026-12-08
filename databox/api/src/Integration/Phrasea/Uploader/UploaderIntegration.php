@@ -8,6 +8,7 @@ use App\Integration\AbstractIntegration;
 use App\Integration\Config\ConfigWidget;
 use App\Integration\IntegrationCategory;
 use App\Integration\IntegrationConfig;
+use App\Integration\Phrasea\PhraseaApiIdentifier;
 use Symfony\Component\Config\Definition\Builder\NodeBuilder;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -20,6 +21,7 @@ class UploaderIntegration extends AbstractIntegration
 
     public function __construct(
         private readonly UrlGeneratorInterface $urlGenerator,
+        private readonly PhraseaApiIdentifier $apiIdentifier,
     ) {
     }
 
@@ -69,6 +71,8 @@ class UploaderIntegration extends AbstractIntegration
         $this->validate($config, 'baseUrl', [
             new Url(),
         ]);
+
+        $this->apiIdentifier->assertIsUploaderApi((string) $config['baseUrl']);
     }
 
     #[\Override]

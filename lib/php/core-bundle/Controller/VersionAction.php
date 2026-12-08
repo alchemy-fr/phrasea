@@ -10,13 +10,17 @@ use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * The version of the image (PHRASEA_VERSION, set by the CI at build time: the
- * tag name for a release) and its commit. Public: read by the dashboard.
+ * The application serving it (alchemy_core.app_name), the version of the image
+ * (PHRASEA_VERSION, set by the CI at build time: the tag name for a release) and
+ * its commit. Public: read by the dashboard, and by the Databox integrations to
+ * check that the URL they are given is the API of the expected application.
  */
 #[AsController]
 final readonly class VersionAction
 {
     public function __construct(
+        #[Autowire(param: 'alchemy_core.app_name')]
+        private string $app,
         #[Autowire(param: 'alchemy_core.version')]
         private string $version,
         #[Autowire(param: 'alchemy_core.commit')]
@@ -28,6 +32,7 @@ final readonly class VersionAction
     public function __invoke(): JsonResponse
     {
         $response = new JsonResponse([
+            'app' => $this->app,
             'version' => $this->version,
             'commit' => '' !== $this->commit ? $this->commit : null,
         ]);

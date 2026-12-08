@@ -20,6 +20,7 @@ use App\Integration\IntegrationConfig;
 use App\Integration\IntegrationContext;
 use App\Integration\IntegrationDataTransformerInterface;
 use App\Integration\Phrasea\Expose\Message\SyncBasket;
+use App\Integration\Phrasea\PhraseaApiIdentifier;
 use App\Integration\Phrasea\PhraseaClientFactory;
 use App\Integration\UserActionsIntegrationInterface;
 use App\Security\Voter\AbstractVoter;
@@ -48,6 +49,7 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
         private readonly ExposeClient $exposeClient,
         private readonly MessageBusInterface $bus,
         private readonly PhraseaClientFactory $clientFactory,
+        private readonly PhraseaApiIdentifier $apiIdentifier,
     ) {
     }
 
@@ -268,6 +270,8 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
         $this->validate($config, 'baseUrl', [
             new Url(),
         ]);
+
+        $this->apiIdentifier->assertIsExposeApi((string) $config['baseUrl']);
     }
 
     #[\Override]

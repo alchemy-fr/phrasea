@@ -9,19 +9,19 @@ use PHPUnit\Framework\TestCase;
 
 class VersionActionTest extends TestCase
 {
-    public function testTheVersionAndTheCommitAreServed(): void
+    public function testTheAppTheVersionAndTheCommitAreServed(): void
     {
-        $response = (new VersionAction('5.0.0', '34886e8a1b2c'))();
+        $response = (new VersionAction('uploader', '5.0.0', '34886e8a1b2c'))();
 
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame(['version' => '5.0.0', 'commit' => '34886e8a1b2c'], json_decode((string) $response->getContent(), true));
+        $this->assertSame(['app' => 'uploader', 'version' => '5.0.0', 'commit' => '34886e8a1b2c'], json_decode((string) $response->getContent(), true));
         $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
     }
 
     public function testAnEmptyCommitIsNull(): void
     {
-        $response = (new VersionAction('dev', ''))();
+        $response = (new VersionAction('databox', 'dev', ''))();
 
-        $this->assertSame(['version' => 'dev', 'commit' => null], json_decode((string) $response->getContent(), true));
+        $this->assertSame(['app' => 'databox', 'version' => 'dev', 'commit' => null], json_decode((string) $response->getContent(), true));
     }
 }
