@@ -16,10 +16,10 @@ final readonly class ChainedWorkflowRepository implements WorkflowRepositoryInte
     {
     }
 
-    public function loadWorkflowByName(string $name): ?Workflow
+    public function loadWorkflowByName(string $name, ?WorkflowEvent $event = null): ?Workflow
     {
         foreach ($this->repositories as $repository) {
-            if (null !== $workflow = $repository->loadWorkflowByName($name)) {
+            if (null !== $workflow = $repository->loadWorkflowByName($name, $event)) {
                 return $workflow;
             }
         }

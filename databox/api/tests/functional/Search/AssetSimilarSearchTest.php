@@ -282,7 +282,7 @@ class AssetSimilarSearchTest extends AbstractSearchTestCase
         $state = new ModelWorkflowState(
             $stateRepository,
             'asset-ingest:'.$workspace->getId(),
-            AssetIngestWorkflowEvent::createEvent($document->getId(), $workspace->getId()),
+            AssetIngestWorkflowEvent::createEvent($document),
         );
         $stateRepository->persistWorkflowState($state);
         $jobId = WorkflowHelper::getJobIdPrefix(self::getService(IntegrationManager::class)->getIntegrationConfiguration($similarity));

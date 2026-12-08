@@ -6,6 +6,7 @@ namespace App\Service\Workflow;
 
 use Alchemy\Workflow\Event\WorkflowEvent;
 use Alchemy\Workflow\Model\Job;
+use Alchemy\Workflow\Model\JobList;
 use Alchemy\Workflow\Model\Workflow;
 use Alchemy\Workflow\Normalizer\DisabledNeedNormalizer;
 use Alchemy\Workflow\Repository\WorkflowRepositoryInterface;
@@ -15,6 +16,8 @@ use App\Integration\IntegrationManager;
 use App\Integration\WorkflowIntegrationInterface;
 use App\Notification\ExceptionNotifier;
 use App\Notification\UserNotifyableException;
+use App\Service\Workflow\Action\ImportSourceFileAction;
+use App\Service\Workflow\Event\AssetIngestWorkflowEvent;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 
@@ -36,20 +39,20 @@ final readonly class IntegrationWorkflowRepository implements WorkflowRepository
     ) {
     }
 
-    public function loadWorkflowByName(string $name): ?Workflow
+    public function loadWorkflowByName(string $name, ?WorkflowEvent $event = null): ?Workflow
     {
         foreach (self::ROOT_WORKFLOWS as $rootName) {
             $prefix = $rootName.':';
             if (str_starts_with($name, $prefix)) {
                 $workspaceId = substr($name, strlen($prefix));
 
-                $workflow = $this->decorated->loadWorkflowByName($rootName);
+                $workflow = $this->decorated->loadWorkflowByName($rootName, $event);
 
-                return $this->createIntegrationsToWorkflow($workflow, $workspaceId);
+                return $this->createIntegrationsToWorkflow($workflow, $workspaceId, $event);
             }
         }
 
-        return $this->decorated->loadWorkflowByName($name);
+        return $this->decorated->loadWorkflowByName($name, $event);
     }
 
     public function getWorkflowsByEvent(WorkflowEvent $event): array
@@ -63,23 +66,29 @@ final readonly class IntegrationWorkflowRepository implements WorkflowRepository
         }
 
         foreach ($workflows as $key => $workflow) {
-            $workflows[$key] = $this->createIntegrationsToWorkflow($workflow, $workspaceId);
+            $workflows[$key] = $this->createIntegrationsToWorkflow($workflow, $workspaceId, $event);
         }
 
         return $workflows;
     }
 
-    private function createIntegrationsToWorkflow(Workflow $workflow, string $workspaceId): Workflow
+    private function createIntegrationsToWorkflow(Workflow $workflow, string $workspaceId, ?WorkflowEvent $event): Workflow
     {
         if (!in_array($workflow->getName(), self::ROOT_WORKFLOWS, true)) {
             return $workflow;
         }
 
-        $hardWrittenJobsId = $workflow->getJobIds();
-
         $integrationWorkflow = clone $workflow;
         $integrationWorkflow->rename($workflow->getName().':'.$workspaceId);
         $jobList = $integrationWorkflow->getJobs();
+
+        // Decided from the event, never from the current source: the definition is
+        // reloaded at each step of the run, after the import is done.
+        if (self::ASSET_INGEST_NAME === $workflow->getName() && !AssetIngestWorkflowEvent::isImportSourceRequired($event)) {
+            self::removeJob($jobList, ImportSourceFileAction::JOB_ID);
+        }
+
+        $hardWrittenJobsId = $integrationWorkflow->getJobIds();
 
         $workspaceIntegrations = $this->em->getRepository(WorkspaceIntegration::class)
             ->findBy([
@@ -173,6 +182,34 @@ final readonly class IntegrationWorkflowRepository implements WorkflowRepository
         new DisabledNeedNormalizer()->normalizeWorkflow($integrationWorkflow);
 
         return $integrationWorkflow;
+    }
+
+    /**
+     * Jobs are shared with the definition the list was cloned from:
+     * a job whose needs change is replaced by a clone.
+     */
+    private static function removeJob(JobList $jobList, string $jobId): void
+    {
+        if (!$jobList->offsetExists($jobId)) {
+            return;
+        }
+
+        $jobList->offsetUnset($jobId);
+
+        /** @var Job $job */
+        foreach ($jobList->getArrayCopy() as $id => $job) {
+            if (!$job->getNeeds()->has($jobId)) {
+                continue;
+            }
+
+            $job = clone $job;
+            $needs = $job->getNeeds();
+            $needs->exchangeArray(array_values(array_filter(
+                $needs->getArrayCopy(),
+                static fn (string $need): bool => $need !== $jobId,
+            )));
+            $jobList->offsetSet($id, $job);
+        }
     }
 
     public function loadAll(): void

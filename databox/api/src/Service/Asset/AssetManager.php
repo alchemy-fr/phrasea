@@ -56,7 +56,7 @@ readonly class AssetManager
 
         $this->postFlushStack->addCallback(function () use ($asset) {
             $this->workflowOrchestrator->dispatchEvent(
-                AssetIngestWorkflowEvent::createEvent($asset->getId(), $asset->getWorkspaceId()),
+                AssetIngestWorkflowEvent::createEvent($asset),
                 [
                     WorkflowState::INITIATOR_ID => $asset->getOwnerId(),
                 ]

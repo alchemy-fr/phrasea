@@ -7,12 +7,19 @@ on:
                 required: true
             workspaceId:
                 required: true
+            # Whether the source file was to be imported when the run was triggered
+            importSource:
+                required: false
+                type: bool
 
 jobs:
     import_source:
         name: Import source file
+        # Only part of the run when the source was to be imported when it was
+        # triggered (input "importSource"), else check_content is the root.
+        # Skipped when there is nothing left to import by the time it runs:
+        # the integrations still run.
         if: App\Service\Workflow\Action\ImportSourceFileAction::evaluateIf
-        # Skipped when there is nothing to import: the integrations still run.
         continue-on-skip: true
         # Downloads the source file
         queue: heavy

@@ -17,10 +17,17 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * Import the asset source file before any integration processes it.
- * The job is skipped when the source is not to be imported.
+ * The job is only part of the ingest runs triggered while the source was to be
+ * imported (see IntegrationWorkflowRepository), and skipped when there is nothing
+ * left to import by the time it runs.
  */
 readonly class ImportSourceFileAction implements IfActionInterface
 {
+    /**
+     * ID of the job in config/workflows/asset-ingest.yaml.
+     */
+    final public const string JOB_ID = 'import_source';
+
     public function __construct(
         private FileImporter $fileImporter,
         private EntityManagerInterface $em,

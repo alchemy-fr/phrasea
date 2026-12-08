@@ -182,10 +182,11 @@ final class FileContentCheckTest extends AbstractDataboxTestCase
         $this->assertSame(JobState::STATUS_FAILURE, $stateRepository->getLastJobState($workflow->getId(), self::CHECK_CONTENT_JOB_ID)->getStatus());
 
         $jobIds = self::getService(WorkflowRepositoryInterface::class)
-            ->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName($ws->getId()))
+            ->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName($ws->getId()), $workflow->getWorkflowState()->getEvent())
             ->getJobIds();
         $ran = array_values(array_filter($jobIds, static fn (string $jobId): bool => null !== $stateRepository->getLastJobState($workflow->getId(), $jobId)));
-        $this->assertSame(['import_source', self::CHECK_CONTENT_JOB_ID], $ran, 'no rendition nor analysis ran');
+        // The source is stored: the run has no import job
+        $this->assertSame([self::CHECK_CONTENT_JOB_ID], $ran, 'no rendition nor analysis ran');
         $this->assertTrue($this->reloadSource($asset)->isContentRejected());
     }
 

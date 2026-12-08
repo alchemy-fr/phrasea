@@ -23,7 +23,7 @@ final readonly class PlanExecutor
         $workflowState = $this->stateRepository->getWorkflowState($jobTrigger->getWorkflowId());
 
         $event = $workflowState->getEvent();
-        $workflow = $this->workflowRepository->loadWorkflowByName($workflowState->getWorkflowName());
+        $workflow = $this->workflowRepository->loadWorkflowByName($workflowState->getWorkflowName(), $event);
         if (null === $workflow) {
             throw new \RuntimeException(sprintf('Workflow "%s" not found', $workflowState->getWorkflowName()));
         }

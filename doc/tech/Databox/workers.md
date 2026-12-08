@@ -58,7 +58,7 @@ declares another transport with its `queue` key:
 ```yaml
 jobs:
     import_source:
-        # Downloads the source file
+        # Downloads the source file, only in the runs whose source is to be imported
         queue: heavy
         steps:
             - uses: App\Service\Workflow\Action\ImportSourceFileAction

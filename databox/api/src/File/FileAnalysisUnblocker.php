@@ -214,7 +214,7 @@ final readonly class FileAnalysisUnblocker
 
     private function hasFailedJob(WorkflowState $workflow): bool
     {
-        $definition = $this->workflowRepository->loadWorkflowByName($workflow->getName());
+        $definition = $this->workflowRepository->loadWorkflowByName($workflow->getName(), $workflow->getWorkflowState()->getEvent());
         if (null === $definition) {
             return false;
         }
@@ -235,7 +235,7 @@ final readonly class FileAnalysisUnblocker
     private function dispatchIngest(Asset $asset): void
     {
         $this->workflowOrchestrator->dispatchEvent(
-            AssetIngestWorkflowEvent::createEvent($asset->getId(), $asset->getWorkspaceId()),
+            AssetIngestWorkflowEvent::createEvent($asset),
             [
                 WorkflowState::INITIATOR_ID => $asset->getOwnerId(),
             ]

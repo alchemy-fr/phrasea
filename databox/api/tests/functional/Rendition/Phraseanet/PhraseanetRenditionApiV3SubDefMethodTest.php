@@ -98,14 +98,9 @@ class PhraseanetRenditionApiV3SubDefMethodTest extends ApiTestCase
         $json = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
         $assetId = $json['id'];
 
-        // The ingest starts with the source import, skipped: nothing to import.
-        $importEnvelope = $heavyTransport->get()[0];
-        self::assertEquals('import_source', $importEnvelope->getMessage()->getJobId());
-        $this->consumeEvent($importEnvelope, 'heavy');
-
-        // Then the check of the source content
-        $sent = $inMemoryTransport->getSent();
-        $checkEnvelope = end($sent);
+        // The ingest starts with the check of the source content: an uploaded source has nothing to import.
+        self::assertSame([], $heavyTransport->get());
+        $checkEnvelope = $inMemoryTransport->get()[0];
         self::assertEquals('check_content', $checkEnvelope->getMessage()->getJobId());
         $this->consumeEvent($checkEnvelope, $queueName);
 

@@ -27,22 +27,31 @@ Messenger (`Alchemy\Workflow\Message\JobConsumer`) and pushes their updates (Pus
 
 ## Shipped definitions
 
-| File                          | Name (`name:`)           | Event                    | Root jobs                                                                                                                            |
-| ----------------------------- | ------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `asset-ingest.yaml`           | `asset-ingest`           | `asset_ingest`           | `import_source` (download of a source referenced by URL, `queue: heavy`), then `check_content` (content check of the source file)    |
-| `attributes-update.yaml`      | `attributes-update`      | `attributes_update`      | none: only the jobs of the integrations                                                                                              |
-| `incoming-uploader-file.yaml` | `incoming-uploader-file` | `incoming_uploader_file` | `border` (fetches the file from the Uploader, `queue: heavy`), then `uploader_ack` and `assign_file_to_asset`                        |
+| File                          | Name (`name:`)           | Event                    | Root jobs                                                                                                                                    |
+| ----------------------------- | ------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `asset-ingest.yaml`           | `asset-ingest`           | `asset_ingest`           | `import_source` (download of a source referenced by URL, `queue: heavy`, see below), then `check_content` (content check of the source file) |
+| `attributes-update.yaml`      | `attributes-update`      | `attributes_update`      | none: only the jobs of the integrations                                                                                                      |
+| `incoming-uploader-file.yaml` | `incoming-uploader-file` | `incoming_uploader_file` | `border` (fetches the file from the Uploader, `queue: heavy`), then `uploader_ack` and `assign_file_to_asset`                                |
 
 Event inputs:
 
-| Event                    | Inputs                                                                                                                   |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `asset_ingest`           | `assetId`, `workspaceId` (required)                                                                                      |
-| `attributes_update`      | `attributes` (array of attribute definition IDs), `assetId`, `workspaceId` (required, typed)                             |
-| `incoming_uploader_file` | `baseUrl`, `assetId` (Uploader asset), `userId`, `token` (required), `workspaceId`, `collectionId`, `storyCollectionId` |
+| Event                    | Inputs                                                                                                                      |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `asset_ingest`           | `assetId`, `workspaceId` (required), `importSource` (`bool`: the source file was to be imported when the run was triggered) |
+| `attributes_update`      | `attributes` (array of attribute definition IDs), `assetId`, `workspaceId` (required, typed)                                |
+| `incoming_uploader_file` | `baseUrl`, `assetId` (Uploader asset), `userId`, `token` (required), `workspaceId`, `collectionId`, `storyCollectionId`     |
 
 A missing required input, or an input of another type than its `type`, makes the dispatch
 fail (`Alchemy\Workflow\Validator\EventValidator`).
+
+`import_source` is only part of the `asset-ingest` runs whose source file was to be imported
+(`File::isImportPending()`) when they were triggered: `AssetIngestWorkflowEvent::createEvent()`
+freezes it in the `importSource` input, and `IntegrationWorkflowRepository` drops the job
+from the definition when the input is `false`, `check_content` becoming the root. The
+definition is built from the event of the run, never from the current source, since it is
+reloaded at each step (after the import, the source is no longer pending). A run without the
+input (triggered before it existed) keeps the job. A run that has the job still skips it when
+there is nothing left to import by the time it runs (e.g. a rerun).
 
 ### Jobs of the integrations
 
@@ -65,8 +74,8 @@ fail (`Alchemy\Workflow\Validator\EventValidator`).
 - the **needs** of a workspace integration (other integrations that must run before it) are
   turned into job needs; an integration implementing
   `App\Integration\FilterNeedIntegrationInterface` may keep only some jobs of the needed one;
-- a job without needs gets every root job of the definition as needs: in `asset-ingest`, no
-  integration runs before `import_source` and `check_content`;
+- a job without needs gets every job of the definition file as needs: in `asset-ingest`, no
+  integration runs before `check_content`, nor before `import_source` when the run has it;
 - the jobs of a disabled integration are marked disabled (**Integration is disabled**),
   and so are the jobs needing a disabled job (**Dependency is disabled**,
   `Alchemy\Workflow\Normalizer\DisabledNeedNormalizer`). A disabled job is never triggered
@@ -89,6 +98,9 @@ on:
                 required: true
             workspaceId:
                 required: true
+            importSource:
+                required: false
+                type: bool
 
 jobs:
     import_source:
@@ -204,7 +216,8 @@ run cancelled.
 A skipped job carries its reason (`skipReason`), shown in the job panel:
 
 - the `if` returned false: the reason set by the action, or `Condition not met: {if}`;
-- `No source file import pending` (`import_source`), `Asset has no source file`,
+- `No source file import pending` (`import_source`, in a run whose source was to be imported
+  but no longer is when the job runs), `Asset has no source file`,
   `Source file has a private path and cannot be fetched`, `Asset is not a story` (rendition
   generated from a story), and the reasons of each integration action (`getSkipReason()` of
   `App\Integration\AbstractIntegrationAction`);
@@ -222,10 +235,10 @@ the errors of the job and is logged as an error.
 
 ### Refused source files
 
-`import_source` fails when the downloaded file is refused (the asset goes to quarantine) or no
-longer exists; `check_content` fails when the content of the source does not match an allowed
-type (unless an admin bypassed the analysis). Every integration job needs them: a refused file
-is never processed. See [Quarantine](./quarantine.md).
+`import_source` (when the run has it) fails when the downloaded file is refused (the asset goes
+to quarantine) or no longer exists; `check_content` fails when the content of the source does
+not match an allowed type (unless an admin bypassed the analysis). Every integration job needs
+them: a refused file is never processed. See [Quarantine](./quarantine.md).
 
 ## Run numbering
 

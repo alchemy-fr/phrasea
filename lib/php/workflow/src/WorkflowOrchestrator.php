@@ -123,7 +123,7 @@ final class WorkflowOrchestrator
             $workflowState->setCancelledAt(new MicroDateTime());
             $workflowState->setStatus(WorkflowState::STATUS_CANCELLED);
 
-            $workflow = $this->loadWorkflowByName($workflowState->getWorkflowName());
+            $workflow = $this->loadWorkflowByName($workflowState->getWorkflowName(), $workflowState->getEvent());
 
             foreach ($workflow->getJobIds() as $jobId) {
                 $jobState = $this->stateRepository->getLastJobState($workflowId, $jobId);
@@ -189,7 +189,7 @@ final class WorkflowOrchestrator
     private function doContinueWorkflow(WorkflowState $workflowState): void
     {
         $event = $workflowState->getEvent();
-        $planner = new WorkflowPlanner([$this->loadWorkflowByName($workflowState->getWorkflowName())]);
+        $planner = new WorkflowPlanner([$this->loadWorkflowByName($workflowState->getWorkflowName(), $workflowState->getEvent())]);
         $plan = null === $event ? $planner->planAll() : $planner->planEvent($event);
 
         [$nextJob, $workflowEndStatus] = $this->getNextJob($plan, $workflowState);
@@ -254,7 +254,7 @@ final class WorkflowOrchestrator
 
         $event = $workflowState->getEvent();
 
-        $planner = new WorkflowPlanner([$this->loadWorkflowByName($workflowState->getWorkflowName())]);
+        $planner = new WorkflowPlanner([$this->loadWorkflowByName($workflowState->getWorkflowName(), $workflowState->getEvent())]);
         $plan = null === $event ? $planner->planAll() : $planner->planEvent($event);
 
         $jobsToTrigger = [];
@@ -297,9 +297,9 @@ final class WorkflowOrchestrator
         }
     }
 
-    private function loadWorkflowByName(string $name): Workflow
+    private function loadWorkflowByName(string $name, ?WorkflowEvent $event): Workflow
     {
-        $workflow = $this->workflowRepository->loadWorkflowByName($name);
+        $workflow = $this->workflowRepository->loadWorkflowByName($name, $event);
         if (null === $workflow) {
             throw new \RuntimeException(sprintf('Workflow "%s" not found', $name));
         }
