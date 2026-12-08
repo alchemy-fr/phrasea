@@ -82,6 +82,7 @@
     "player.rotate_left": "Rotate left",
     "player.rotate_right": "Rotate right",
     "player.subtitles": "Subtitles",
+    "player.waveform_unavailable": "Waveform not available",
     "player.zoom_in": "Zoom in",
     "player.zoom_out": "Zoom out",
     "settings.language": "Language",

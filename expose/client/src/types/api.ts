@@ -106,6 +106,8 @@ export type Asset = {
     'size'?: number;
     'previewUrl'?: string | null;
     'previewType'?: string | null;
+    /** Size of the preview file, in bytes */
+    'previewSize'?: number | null;
     'thumbUrl'?: string | null;
     'thumbType'?: string | null;
     'posterUrl'?: string | null;
