@@ -110,6 +110,7 @@ user:
             greeting: 'Hallo %recipient%,'
             action_edit_integration: 'Integration bearbeiten'
             action_edit_attribute_definition: 'Attribut bearbeiten'
+            action_edit_rendition_definition: 'Rendition bearbeiten'
         in_app:
             subject: 'Ein Fehler ist aufgetreten'
         details:
@@ -118,4 +119,5 @@ user:
             integration: 'Integration'
             integration_type: 'Integrationstyp'
             attribute_definition: 'Attribut'
+            rendition_definition: 'Rendition'
             basket: 'Korb'

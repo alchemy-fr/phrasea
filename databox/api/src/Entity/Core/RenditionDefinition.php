@@ -29,6 +29,8 @@ use App\Api\Processor\InputMapperProcessor;
 use App\Api\Processor\Sort\RenditionDefinitionSortProcessor;
 use App\Audit\AuditableInterface;
 use App\Entity\Traits\AssetTypeTargetTrait;
+use App\Entity\Traits\ErrorDisableInterface;
+use App\Entity\Traits\ErrorDisableTrait;
 use App\Entity\Traits\TranslationsTrait;
 use App\Entity\Traits\WorkspaceTrait;
 use App\Repository\Core\RenditionDefinitionRepository;
@@ -164,13 +166,14 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[SameWorkspaceConstraint(
     properties: ['workspace', 'policy.workspace', 'parent.workspace'],
 )]
-class RenditionDefinition extends AbstractUuidEntity implements AuditableInterface, LoggableChangeSetInterface, \Stringable
+class RenditionDefinition extends AbstractUuidEntity implements AuditableInterface, LoggableChangeSetInterface, ErrorDisableInterface, \Stringable
 {
     use CreatedAtTrait;
     use UpdatedAtTrait;
     use WorkspaceTrait;
     use TranslationsTrait;
     use AssetTypeTargetTrait;
+    use ErrorDisableTrait;
     final public const int OBJECT_INDEX = 16;
 
     final public const int BUILD_MODE_NONE = 0;
@@ -265,6 +268,12 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
      */
     #[ORM\Column(type: Types::BOOLEAN, nullable: false, options: ['default' => false])]
     private bool $buildFirst = false;
+
+    /**
+     * Turned off after repeated build errors: the definition is no longer built until it is enabled again.
+     */
+    #[ORM\Column(type: Types::BOOLEAN, nullable: false, options: ['default' => true])]
+    private bool $enabled = true;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     #[CustomAssert\ValidRenditionDefinitionConstraint]
@@ -391,6 +400,30 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
     public function setBuildFirst(bool $buildFirst): void
     {
         $this->buildFirst = $buildFirst;
+    }
+
+    public function isEnabled(): bool
+    {
+        return $this->enabled;
+    }
+
+    public function setEnabled(bool $enabled): void
+    {
+        if (!$this->enabled && $enabled) {
+            $this->clearErrors();
+        }
+
+        $this->enabled = $enabled;
+    }
+
+    public function disableAfterErrors(): void
+    {
+        $this->setEnabled(false);
+    }
+
+    public function getOwnerId(): ?string
+    {
+        return $this->getWorkspace()?->getOwnerId();
     }
 
     public function getDefinition(): ?string
