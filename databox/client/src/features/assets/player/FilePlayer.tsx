@@ -203,6 +203,7 @@ export function FilePlayer({
                 <AudioPlayer
                     key={file.id}
                     src={file.url}
+                    size={file.size}
                     autoPlay={autoPlay}
                     controls={controls}
                     className={className}

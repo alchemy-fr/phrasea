@@ -79,9 +79,10 @@ export function AssetThumb({
         !ignoreAnalysis &&
         (source?.analysisPending || source?.accepted === false);
 
-    const url = hover && animated?.url ? animated.url : thumb?.url;
+    const shownFile = hover && animated?.url ? animated : thumb;
+    const url = shownFile?.url;
     const fitClass = thumbFit === 'cover' ? 'object-cover' : 'object-contain';
-    const thumbType = hover && animated?.url ? animated.type : thumb?.type;
+    const thumbType = shownFile?.type;
     const thumbKind = getFileKind(thumbType);
     const clip = clipForFile(effectiveClip(asset), thumbType);
     const crop = clip?.crop;
@@ -233,6 +234,7 @@ export function AssetThumb({
                 isAudioThumb ? (
                     <AudioPlayer
                         src={url}
+                        size={shownFile?.size}
                         controls={false}
                         playing={playing}
                         height={Math.round((size ?? 200) * 0.4)}

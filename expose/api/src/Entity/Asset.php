@@ -492,6 +492,10 @@ class Asset implements MediaInterface, \Stringable
 
     #[ApiProperty(writable: false)]
     #[Groups([self::GROUP_READ, Publication::GROUP_READ, Publication::GROUP_INDEX])]
+    private ?int $previewSize = null;
+
+    #[ApiProperty(writable: false)]
+    #[Groups([self::GROUP_READ, Publication::GROUP_READ, Publication::GROUP_INDEX])]
     private ?string $posterUrl = null;
 
     #[ApiProperty(writable: false)]
@@ -643,6 +647,16 @@ class Asset implements MediaInterface, \Stringable
     public function setPreviewType(?string $previewType): void
     {
         $this->previewType = $previewType;
+    }
+
+    public function getPreviewSize(): ?int
+    {
+        return $this->previewSize;
+    }
+
+    public function setPreviewSize(?int $previewSize): void
+    {
+        $this->previewSize = $previewSize;
     }
 
     public function getPosterUrl(): ?string

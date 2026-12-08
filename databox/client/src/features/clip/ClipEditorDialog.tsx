@@ -349,6 +349,7 @@ export function ClipEditorDialog({
             {mediaKind === FileKind.Audio && media?.url ? (
                 <AudioPlayer
                     src={media.url}
+                    size={media.size}
                     timeRanges={playedRanges}
                     boundPlayback="playing"
                     seekRef={audioSeekRef}
