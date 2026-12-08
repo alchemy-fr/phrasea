@@ -19,6 +19,10 @@ import {TuiPhotoEditorPanel, tuiPhotoEditor} from './tui/TuiPhotoEditorPanel';
 import {EventCategory, IntegrationEvent, track} from '@/lib/analytics/events';
 import {RekognitionPanel, awsRekognition} from './rekognition/RekognitionPanel';
 import {
+    BrandCompliancePanel,
+    brandCompliance,
+} from './brandCompliance/BrandCompliancePanel';
+import {
     FaceRecognitionPanel,
     faceRecognition,
 } from '@/features/faces/FaceRecognitionPanel';
@@ -44,6 +48,9 @@ export function IntegrationPanel(props: Props) {
     }
     if (props.integration.integration === faceRecognition) {
         return <FaceRecognitionPanel {...props} />;
+    }
+    if (props.integration.integration === brandCompliance) {
+        return <BrandCompliancePanel {...props} />;
     }
 
     return <GenericIntegrationPanel {...props} />;

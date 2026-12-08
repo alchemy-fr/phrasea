@@ -475,6 +475,94 @@ Operational notes:
 - The model must support the image input and the structured outputs; check the nullable strict schema is accepted by the provider before enabling the ingest.
 - Only the assets ingested once `processIncoming` is set are processed, or the ones analyzed from the asset view: there is no backfill command.
 
+## AI brand compliance integration (ai.brand_compliance)
+
+Display name: AI brand compliance (LLM)
+
+This integration checks the assets against the rules of a brand (logo, colors, tone, legal mentions, channel specifications…) with a multimodal large language model, and gives each asset a **compliance score** (0 to 100) and a **verdict**. It uses the same providers as the [AI describer](#ai-describer-integration-aidescriber). Several `ai.brand_compliance` integrations on a workspace are several sets of rules (one per channel, per brand…).
+
+Rules:
+
+- The `rules` of the configuration (1 to 50): a short `name`, the `instruction` the model checks (e.g. *"The logo must be fully visible, never cropped or distorted"*), a `weight` (1 to 10) and a `blocking` flag.
+- The model judges each rule, `pass`, `fail` or `not_applicable` (the rule does not concern the asset, e.g. a rule about a text when the asset shows none), with a short explanation in the `language` of the integration. It never gives a number.
+- **Reference images** (`referenceAssets`, 5 at most): assets of the workspace whose image shows the brand to the model (official logo, compliant examples), each with an optional `label` (e.g. *"Official logo"*). They are sent before the image of the asset, as *"Reference image N: <label>"*, and are not checked. A reference asset deleted since, or without image, is ignored.
+
+Score and verdict, computed by the integration from the answers:
+
+- `score = round(100 × weight of the passed rules / weight of the applicable rules)`, the applicable rules being the passed and the failed ones. A rule without a valid answer counts as not applicable.
+- The verdict is `non_compliant` when a `blocking` rule failed or when the score is below `passThreshold`, `compliant` otherwise. Without any applicable rule, there is no score and the verdict is `not_applicable`.
+
+Main behavior:
+
+- A single call per asset, with a structured output (JSON Schema, strict): one `{verdict, explanation}` object per rule (`r1` … `rN`, in the order of the configuration), every property required.
+- Data sent: the images of the reference assets, then the image of the asset (the `rendition`, falling back to the thumbnail when it is not an image or not built, then to the source file when it is an image; downscaled to 2048 pixels and not sent beyond `maxImageBytes`), the name and type of the source file, the title of the asset, the values of the `contextAttributes` cut at `maxContextLength` characters (for the rules about the tone or the legal mentions), and the rules. The asset data is framed as data, not instructions. An asset with neither an image nor context values is not sent.
+- The **report** is stored as integration data of the file (`report`): `{score, verdict, threshold, checkedAt, model, rules: [{name, weight, blocking, verdict, explanation}], references}`. In the asset view, the panel of the integration shows the score, the verdict, the date and the model of the last check, then the rules, the failed ones first; **Check** runs a check, **Delete** removes the report, not the attribute values.
+- Attributes: the score, the verdict and the failed rules may be written in attributes of the workspace, to find the non-compliant assets in the search (AQL, facets). The integration **owns** these attributes: each check replaces their values, a human one included. The values are machine values (`originVendor` `ai.brand_compliance`, `originVendorContext` `<provider>:<model>`).
+  - `scoreAttribute`: a single-valued `number` attribute. Its value is removed when the asset has no score.
+  - `verdictAttribute`: a single-valued, not translatable `text`, `keyword` or `entity` attribute, receiving `compliant`, `non_compliant` or `not_applicable`. For an `entity` attribute, the entity of the list whose value (or translation, or synonym) is the code is written: label the entities as you want, the code is their value. A code absent from the list writes nothing (and is logged).
+  - `failedRulesAttribute`: a multi-valued, not translatable `text`, `keyword` or `entity` attribute, receiving the names of the failed rules, emptied when no rule failed. For an `entity` attribute, the names absent from the list are not written (the entities are never created).
+- Workflow: on asset ingest when `processIncoming` is set (`heavy_low` queue), skipped when the asset has no source file.
+- User action `analyze` (asset view, **Check** of the integration panel, with `fileId` and `assetId`, the EDIT permission on the asset being required): checks the asset asynchronously and pushes `integration:ai.brand_compliance` on the channel of the file when done. User action `delete`: removes the report of the file.
+- Errors: as for the AI describer, credentials refused by the provider (HTTP 401/403) disable the integration and notify its owner; a rate limit, a server error, an unreachable provider or an invalid answer fail the job without disabling it. A refusal of the model is logged and writes nothing.
+
+Configuration:
+
+| Key | Default | Description |
+| --- | --- | --- |
+| provider, baseUrl, apiKey, model | | As for the [AI describer](#ai-describer-integration-aidescriber) |
+| rules | (required) | Rules of the brand: `name` (required, unique), `instruction` (required), `weight` (1 by default, 1 to 10), `blocking` (false by default) |
+| referenceAssets | `[]` | Reference assets of the workspace: `assetId` (required), `label` |
+| systemPrompt | (brand compliance auditor) | General instructions of the model |
+| language | (first locale of the workspace, `en` without locale) | Language of the explanations, among the locales of the workspace |
+| contextAttributes | `[]` | Slugs of the attributes whose values are sent to the model |
+| maxContextLength | 20000 | Characters of the context values sent at most |
+| rendition | (none: thumbnail) | Rendition sent as the image of the asset and of the reference assets |
+| maxImageBytes | 5242880 | Bytes of each image sent at most |
+| passThreshold | 80 | Minimum score of a compliant asset (0 to 100) |
+| scoreAttribute | (none) | Slug of the `number` attribute receiving the score |
+| verdictAttribute | (none) | Slug of the `text`, `keyword` or `entity` attribute receiving the verdict |
+| failedRulesAttribute | (none) | Slug of the multi-valued `text`, `keyword` or `entity` attribute receiving the names of the failed rules |
+| maxTokens | 4096 | Tokens the model may answer at most |
+| timeout | 120 | Seconds the provider may take to answer |
+| processIncoming | false | Check all incoming assets |
+| budgetLimit | enabled, 100 per day | See [Budget limit](#budget-limit) |
+
+Example, with a number attribute `brand_score`, a keyword attribute `brand_verdict` and a multi-valued keyword attribute `brand_issues`:
+
+```yaml
+provider: anthropic
+apiKey: '${ANTHROPIC_API_KEY}'
+model: claude-opus-5-5
+language: en
+rules:
+    - name: Logo integrity
+      instruction: The logo is fully visible, never cropped, distorted or recolored
+      weight: 3
+      blocking: true
+    - name: Brand colors
+      instruction: The dominant colors are the brand colors (navy blue and orange)
+      weight: 2
+    - name: Legal mention
+      instruction: The caption ends with "© ACME. All rights reserved."
+referenceAssets:
+    - assetId: 0192f0e4-7d1c-7b63-a4f4-6c1b8f3e2d10
+      label: Official logo
+contextAttributes: [caption]
+passThreshold: 80
+scoreAttribute: brand_score
+verdictAttribute: brand_verdict
+failedRulesAttribute: brand_issues
+```
+
+The non-compliant assets are then found with `brand_verdict = "non_compliant"`, or `brand_score < 50`, or `brand_issues IS ANY OF ("Logo integrity")` (see [AQL](../aql.md)).
+
+Operational notes:
+
+- The image of the asset, the images of the reference assets and the chosen attribute values are sent to the chosen provider: with a provider other than a self-hosted one, they leave the platform. `processIncoming` is off by default, each asset being a paid call.
+- A self-hosted Ollama (or vLLM) of the platform must be listed in `INTEGRATION_PRIVATE_ORIGINS`, e.g. `INTEGRATION_PRIVATE_ORIGINS=http://ollama:11434`. The `apiKey` is a `secret` key, saved as a secret of the workspace and referred to as `${NAME}` (`ANTHROPIC_API_KEY` in the example), see [Credentials](#credentials).
+- The model must support several images in a request and the structured outputs with nested objects.
+- Changing the rules does not check the assets again: only the assets ingested once `processIncoming` is set are checked, or the ones checked from the asset view.
+
 ## AWS Rekognition integration (aws.rekognition)
 
 Display name: AWS Rekognition
@@ -792,6 +880,7 @@ The table below is the exhaustive integration list currently available in the Da
 | core.watermark | Watermark | Attribute value stamped on renditions | No |
 | blurhash | Blurhash | BlurHash placeholder stored in an attribute | No |
 | ai.describer | AI describer (LLM) | Attributes filled by a multimodal LLM from the image and the context of the asset | Depends on the provider (No when self-hosted) |
+| ai.brand_compliance | AI brand compliance (LLM) | Compliance score and verdict of the assets against the rules of a brand, by a multimodal LLM | Depends on the provider (No when self-hosted) |
 | aws.rekognition | AWS Rekognition | Labels, texts and faces detection (asset view and workflow) | Yes |
 | aws.transcribe | AWS Transcribe | Transcription and subtitles of videos | Yes |
 | aws.translate | AWS Translate | Translation of the attribute values | Yes |
@@ -820,6 +909,7 @@ In practice:
 - core.watermark stamps an attribute value on renditions, and blurhash stores a BlurHash placeholder.
 - core.text_extraction extracts the text of the documents and recognizes the text of the scans and images (OCR) with a self-hosted Apache Tika server, into a searchable attribute.
 - ai.describer fills the attributes having an AI prompt with a multimodal LLM (OpenAI, Anthropic, Ollama, Mistral, Gemini…) from the image and the context of the asset.
+- ai.brand_compliance checks the assets against the rules of a brand (logo, colors, tone, legal mentions…) with a multimodal LLM, compared with reference images, and gives them a compliance score and a verdict, written in attributes to search them.
 - aws.rekognition detects labels, texts and faces; core.face_recognition detects and recognizes the faces with a self-hosted service; core.similarity computes the embeddings of the similarity search.
 - aws.transcribe and happyscribe transcribe audio and video files, and aws.translate translates attribute values.
 - core.webhook calls an external URL from the workflows, and test.asset_operation writes a test value for the development and the tests.

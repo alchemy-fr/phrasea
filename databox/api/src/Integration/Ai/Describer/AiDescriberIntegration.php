@@ -7,7 +7,6 @@ namespace App\Integration\Ai\Describer;
 use Alchemy\CoreBundle\Util\DoctrineUtil;
 use Alchemy\CoreBundle\Util\LocaleUtil;
 use Alchemy\CoreBundle\Util\UuidUtil;
-use Alchemy\Workflow\Model\Job;
 use Alchemy\Workflow\Model\Workflow;
 use App\Consumer\MessageDeduplication;
 use App\Consumer\WorkerQueue;
@@ -16,11 +15,11 @@ use App\Entity\Integration\IntegrationData;
 use App\Entity\Integration\WorkspaceIntegration;
 use App\Integration\AbstractIntegration;
 use App\Integration\Action\FileUserActionsTrait;
-use App\Integration\Ai\Describer\Llm\LlmProvider;
 use App\Integration\Ai\Describer\Message\AiDescribeAsset;
+use App\Integration\Ai\Llm\LlmConfigTrait;
+use App\Integration\Ai\RenditionNeedsTrait;
 use App\Integration\Config\ConfigWidget;
 use App\Integration\Config\RenditionConfigNormalizerTrait;
-use App\Integration\Core\Rendition\RenditionIntegration;
 use App\Integration\FilterNeedIntegrationInterface;
 use App\Integration\IntegrationCategory;
 use App\Integration\IntegrationConfig;
@@ -28,7 +27,6 @@ use App\Integration\IntegrationContext;
 use App\Integration\UserActionsIntegrationInterface;
 use App\Integration\WorkflowHelper;
 use App\Integration\WorkflowIntegrationInterface;
-use App\Notification\EntityDisableNotifyableException;
 use App\Repository\Core\AttributeDefinitionRepository;
 use App\Security\Voter\AbstractVoter;
 use App\Service\Asset\AssetImageFileResolver;
@@ -50,7 +48,9 @@ use Symfony\Component\Messenger\MessageBusInterface;
 class AiDescriberIntegration extends AbstractIntegration implements WorkflowIntegrationInterface, UserActionsIntegrationInterface, FilterNeedIntegrationInterface
 {
     use FileUserActionsTrait;
+    use LlmConfigTrait;
     use RenditionConfigNormalizerTrait;
+    use RenditionNeedsTrait;
 
     public const string NAME = 'ai.describer';
 
@@ -61,7 +61,6 @@ class AiDescriberIntegration extends AbstractIntegration implements WorkflowInte
     final public const int DEFAULT_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
     final public const int DEFAULT_MAX_CONTEXT_LENGTH = 20000;
     final public const int DEFAULT_MAX_TOKENS = 4096;
-    final public const int DEFAULT_TIMEOUT = 120;
 
     public function __construct(
         private readonly MessageBusInterface $bus,
@@ -83,29 +82,9 @@ class AiDescriberIntegration extends AbstractIntegration implements WorkflowInte
 
     public function buildConfiguration(NodeBuilder $builder): void
     {
+        $this->appendLlmNodes($builder, self::DEFAULT_MAX_TOKENS);
+
         $builder
-            ->enumNode('provider')
-                ->values(LlmProvider::ALL)
-                ->isRequired()
-                ->info('API of the model: "openai_compatible" for any other server of the OpenAI Chat Completions API (vLLM, LM Studio…)')
-            ->end()
-            ->scalarNode('baseUrl')
-                ->defaultNull()
-                ->info('Base URL of the Chat Completions API, overriding the default one of the provider (required for "openai_compatible", not for "anthropic"). A server of the private network must be listed in INTEGRATION_PRIVATE_ORIGINS.')
-                ->example('http://ollama:11434/v1')
-                ->attribute(ConfigWidget::ATTR_URL, true)
-            ->end()
-            ->scalarNode('apiKey')
-                ->defaultNull()
-                ->info('API key of the provider (not required for "ollama" and "openai_compatible")')
-                ->attribute(ConfigWidget::ATTR_SECRET, true)
-            ->end()
-            ->scalarNode('model')
-                ->isRequired()
-                ->cannotBeEmpty()
-                ->info('A multimodal model of the provider')
-                ->example(['claude-opus-5-5', 'gpt-5', 'llama3.2-vision', 'mistral-medium-latest'])
-            ->end()
             ->scalarNode('systemPrompt')
                 ->defaultValue(self::DEFAULT_SYSTEM_PROMPT)
                 ->cannotBeEmpty()
@@ -161,16 +140,6 @@ class AiDescriberIntegration extends AbstractIntegration implements WorkflowInte
                 ->min(1000)
                 ->info('Characters of the context values sent at most (the text is cut beyond)')
             ->end()
-            ->integerNode('maxTokens')
-                ->defaultValue(self::DEFAULT_MAX_TOKENS)
-                ->min(256)
-                ->info('Tokens the model may answer at most')
-            ->end()
-            ->integerNode('timeout')
-                ->defaultValue(self::DEFAULT_TIMEOUT)
-                ->min(10)
-                ->info('Seconds the provider may take to answer')
-            ->end()
             ->booleanNode('processIncoming')
                 ->defaultFalse()
                 ->info('Describe all incoming assets automatically (each one is a paid call to the provider)')
@@ -188,23 +157,7 @@ class AiDescriberIntegration extends AbstractIntegration implements WorkflowInte
             throw new InvalidConfigurationException('The AI describer requires a workspace');
         }
 
-        $provider = (string) $config['provider'];
-        $baseUrl = $config->getClientValue('baseUrl');
-        $hasBaseUrl = is_string($baseUrl) && '' !== trim($baseUrl);
-        if ($hasBaseUrl && !LlmProvider::acceptsBaseUrl($provider)) {
-            throw self::createConfigException('baseUrl', sprintf('The provider "%s" takes no base URL', $provider));
-        }
-        if (!$hasBaseUrl && LlmProvider::requiresBaseUrl($provider)) {
-            throw self::createConfigException('baseUrl', sprintf('The provider "%s" requires a base URL', $provider));
-        }
-        if ($hasBaseUrl && !self::isHttpUrl(trim($baseUrl))) {
-            throw self::createConfigException('baseUrl', 'The base URL must be an http(s) URL');
-        }
-
-        $apiKey = $config->getClientValue('apiKey');
-        if (LlmProvider::requiresApiKey($provider) && (!is_string($apiKey) || '' === trim($apiKey))) {
-            throw self::createConfigException('apiKey', sprintf('The provider "%s" requires an API key', $provider));
-        }
+        $this->validateLlmConfiguration($config);
 
         foreach (['attributes', 'contextAttributes'] as $key) {
             foreach ($config[$key] ?? [] as $i => $slug) {
@@ -232,22 +185,6 @@ class AiDescriberIntegration extends AbstractIntegration implements WorkflowInte
         }
     }
 
-    private static function isHttpUrl(string $url): bool
-    {
-        $scheme = parse_url($url, PHP_URL_SCHEME);
-
-        return false !== filter_var($url, FILTER_VALIDATE_URL)
-            && in_array(is_string($scheme) ? strtolower($scheme) : null, ['http', 'https'], true);
-    }
-
-    private static function createConfigException(string $path, string $message, ?\Throwable $previous = null): InvalidConfigurationException
-    {
-        $e = new InvalidConfigurationException($message, 0, $previous);
-        $e->setPath('root.'.$path);
-
-        return $e;
-    }
-
     public function getWorkflowJobDefinitions(IntegrationConfig $config, Workflow $workflow): iterable
     {
         if (!$config['processIncoming'] || !$workflow->getOn()->hasEventName(AssetIngestWorkflowEvent::EVENT)) {
@@ -259,39 +196,6 @@ class AiDescriberIntegration extends AbstractIntegration implements WorkflowInte
             AiDescribeAction::class,
             queue: WorkerQueue::HEAVY_LOW,
         );
-    }
-
-    public function getNeededJobs(IntegrationConfig $config, IntegrationConfig $neededIntegrationConfig, Job $job): ?array
-    {
-        if (!$neededIntegrationConfig->getIntegration() instanceof RenditionIntegration) {
-            return null;
-        }
-
-        $definitionIds = [];
-        $rendition = $config['rendition'] ?? null;
-        if (!empty($rendition)) {
-            try {
-                $definitionIds[] = $this->renditionManager
-                    ->getRenditionDefinitionByName($neededIntegrationConfig->getWorkspaceId(), (string) $rendition)
-                    ->getId();
-            } catch (\InvalidArgumentException $e) {
-                throw new EntityDisableNotifyableException($config->getWorkspaceIntegration(), sprintf('Rendition "%s" not found', $rendition), sprintf('Rendition "%s" not found in workspace "%s"', $rendition, $neededIntegrationConfig->getWorkspaceIntegration()->getWorkspace()->getName()), $e->getCode(), $e);
-            }
-        }
-
-        // The thumbnail is the fallback of a rendition that is not an image (document, video)
-        $definitionIds = array_unique([
-            ...$definitionIds,
-            ...$this->assetImageFileResolver->getFallbackRenditionDefinitionIds($neededIntegrationConfig->getWorkspaceId()),
-        ]);
-        if ([] === $definitionIds) {
-            return null;
-        }
-
-        return array_values(array_map(
-            static fn (string $definitionId): string => RenditionIntegration::getJobId($neededIntegrationConfig, $definitionId),
-            $definitionIds,
-        ));
     }
 
     public function handleUserAction(string $action, Request $request, IntegrationConfig $config): ?Response

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Integration\Ai\Describer\Llm;
+namespace App\Integration\Ai\Llm;
 
 use App\Integration\IntegrationConfig;
 
 /**
- * The provider, model and credentials of an AI describer integration.
+ * The provider, model and credentials of an AI integration.
  */
 final readonly class LlmSettings
 {

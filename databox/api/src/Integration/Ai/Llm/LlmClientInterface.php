@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Integration\Ai\Describer\Llm;
+namespace App\Integration\Ai\Llm;
 
 use App\Notification\UserNotifyableException;
 
@@ -15,5 +15,5 @@ interface LlmClientInterface
      * @throws LlmRefusalException     when the model declines to answer
      * @throws LlmException            on any other failure (unreachable provider, rate limit, invalid answer…)
      */
-    public function complete(DescriptionRequest $request, LlmSettings $settings): array;
+    public function complete(LlmRequest $request, LlmSettings $settings): array;
 }

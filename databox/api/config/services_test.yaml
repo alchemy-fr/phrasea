@@ -13,8 +13,8 @@ services:
         autowire: true
         arguments:
             $tikaClient: '@App\Tests\Functional\Integration\Core\TextExtraction\TikaHttpClientMock'
-    App\Tests\Functional\Integration\Ai\Describer\FakeLlmClientFactory: ~
-    App\Integration\Ai\Describer\Llm\LlmClientFactory: '@App\Tests\Functional\Integration\Ai\Describer\FakeLlmClientFactory'
+    App\Tests\Functional\Integration\Ai\FakeLlmClientFactory: ~
+    App\Integration\Ai\Llm\LlmClientFactory: '@App\Tests\Functional\Integration\Ai\FakeLlmClientFactory'
     App\Tests\Functional\Integration\Expose\ExposeHttpClientMock:
         arguments: ['@http_client']
     # The fake Expose of the tests (FakeExposeApi) stands for the Expose of the instance: its host

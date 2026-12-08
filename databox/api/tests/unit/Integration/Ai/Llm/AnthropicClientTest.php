@@ -2,14 +2,15 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Unit\Integration\Ai\Describer;
+namespace App\Tests\Unit\Integration\Ai\Llm;
 
-use App\Integration\Ai\Describer\Llm\AnthropicClient;
-use App\Integration\Ai\Describer\Llm\DescriptionRequest;
-use App\Integration\Ai\Describer\Llm\LlmException;
-use App\Integration\Ai\Describer\Llm\LlmProvider;
-use App\Integration\Ai\Describer\Llm\LlmRefusalException;
-use App\Integration\Ai\Describer\Llm\LlmSettings;
+use App\Integration\Ai\Llm\AnthropicClient;
+use App\Integration\Ai\Llm\LlmException;
+use App\Integration\Ai\Llm\LlmImage;
+use App\Integration\Ai\Llm\LlmProvider;
+use App\Integration\Ai\Llm\LlmRefusalException;
+use App\Integration\Ai\Llm\LlmRequest;
+use App\Integration\Ai\Llm\LlmSettings;
 use App\Notification\UserNotifyableException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -59,6 +60,31 @@ class AnthropicClientTest extends TestCase
                 ],
             ],
         ], $parameters);
+    }
+
+    public function testTheImagesAreSentInOrderWithTheirLabels(): void
+    {
+        $request = new LlmRequest('System prompt', 'Check it', self::SCHEMA, 1000, [
+            new LlmImage('LOGO', 'image/png', 'Reference image 1: Official logo'),
+            new LlmImage('ASSET', 'image/jpeg', 'Asset to check'),
+        ]);
+
+        $parameters = AnthropicClient::buildParameters($request, $this->createSettings());
+
+        $this->assertSame([
+            ['type' => 'text', 'text' => 'Reference image 1: Official logo'],
+            ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => 'image/png', 'data' => base64_encode('LOGO')]],
+            ['type' => 'text', 'text' => 'Asset to check'],
+            ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => 'image/jpeg', 'data' => base64_encode('ASSET')]],
+            ['type' => 'text', 'text' => 'Check it'],
+        ], $parameters['messages'][0]['content']);
+    }
+
+    public function testWithoutImage(): void
+    {
+        $parameters = AnthropicClient::buildParameters(new LlmRequest('System prompt', 'Describe it', self::SCHEMA, 1000), $this->createSettings());
+
+        $this->assertSame([['type' => 'text', 'text' => 'Describe it']], $parameters['messages'][0]['content']);
     }
 
     public function testTheRequestSentAndTheAnswerRead(): void
@@ -173,9 +199,9 @@ class AnthropicClientTest extends TestCase
         }, $headers);
     }
 
-    private function createRequest(): DescriptionRequest
+    private function createRequest(): LlmRequest
     {
-        return new DescriptionRequest('System prompt', 'Describe it', self::SCHEMA, 1000, 'PNG DATA', 'image/png');
+        return new LlmRequest('System prompt', 'Describe it', self::SCHEMA, 1000, [new LlmImage('PNG DATA', 'image/png')]);
     }
 
     private function createSettings(): LlmSettings

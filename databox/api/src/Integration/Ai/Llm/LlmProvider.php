@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Integration\Ai\Describer\Llm;
+namespace App\Integration\Ai\Llm;
 
 /**
  * The LLM providers: Anthropic through its Messages API, the others through the OpenAI-compatible
