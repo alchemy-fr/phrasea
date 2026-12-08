@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use Alchemy\CoreBundle\Util\PasswordUtil;
 use App\Model\LayoutOptions;
 use App\Model\MapOptions;
 use Doctrine\DBAL\Types\Types;
@@ -224,7 +225,7 @@ class PublicationConfig implements MergeableValueObjectInterface
         }
 
         if (is_string($password) && '' !== $password) {
-            $this->securityOptions[self::PASSWORD_OPTION] = password_hash($password, PASSWORD_DEFAULT);
+            $this->securityOptions[self::PASSWORD_OPTION] = PasswordUtil::hash($password);
         }
     }
 
@@ -305,7 +306,7 @@ class PublicationConfig implements MergeableValueObjectInterface
         }
 
         $this->setSecurityMethod(self::SECURITY_METHOD_PASSWORD);
-        $this->securityOptions[self::PASSWORD_OPTION] = password_hash($password, PASSWORD_DEFAULT);
+        $this->securityOptions[self::PASSWORD_OPTION] = PasswordUtil::hash($password);
     }
 
     public function getEnabled(): ?bool

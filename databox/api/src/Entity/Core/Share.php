@@ -7,6 +7,7 @@ namespace App\Entity\Core;
 use Alchemy\CoreBundle\Entity\AbstractUuidEntity;
 use Alchemy\CoreBundle\Entity\Traits\CreatedAtTrait;
 use Alchemy\CoreBundle\Entity\Traits\UpdatedAtTrait;
+use Alchemy\CoreBundle\Util\PasswordUtil;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
@@ -391,7 +392,7 @@ class Share extends AbstractUuidEntity implements AuditableInterface, OwnerPersi
             return;
         }
 
-        $this->passwordHash = password_hash($password, PASSWORD_DEFAULT);
+        $this->passwordHash = PasswordUtil::hash($password);
         $this->plainPassword = $password;
     }
 
