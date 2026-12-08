@@ -212,17 +212,12 @@ export function AttributeWidget(props: AttributeWidgetProps) {
             const hierarchical =
                 definition.entityHierarchyDepthMin != null ||
                 definition.entityHierarchyDepthMax != null;
-            // A new value would not be placed in the hierarchy
+            // "Accept new values from attribute fields": a typed value is added
+            // to the list (under the level being browsed in a hierarchy)
             const allowNew =
-                !hierarchical &&
-                (typeof definition.entityList === 'object'
-                    ? definition.entityList?.allowNewValues
-                    : true);
-
-            // A typed value is added at the root of the list
-            const freeValueDefinitionId = definition.allowInvalid
-                ? definition.id
-                : undefined;
+                typeof definition.entityList === 'object'
+                    ? !!definition.entityList?.allowNewValues
+                    : true;
             const entityValue = value
                 ? typeof value === 'object'
                     ? (value as any).id
@@ -236,7 +231,9 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                         definitionId={hierarchical ? definition.id : undefined}
                         depthMin={definition.entityHierarchyDepthMin}
                         depthMax={definition.entityHierarchyDepthMax}
-                        freeValueDefinitionId={freeValueDefinitionId}
+                        freeValueDefinitionId={
+                            allowNew ? definition.id : undefined
+                        }
                         disabled={disabled || readOnly}
                         value={entityValue}
                         onChange={(v, entity) => onChange(v, entity)}
@@ -250,7 +247,6 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                     listId={listId}
                     definitionId={hierarchical ? definition.id : undefined}
                     allowNewValues={allowNew}
-                    freeValueDefinitionId={freeValueDefinitionId}
                     disabled={disabled || readOnly}
                     value={entityValue}
                     onChange={(v, entity) => onChange(v, entity)}

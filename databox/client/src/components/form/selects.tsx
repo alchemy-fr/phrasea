@@ -15,7 +15,6 @@ import {
     getEntityList,
     getEntityLists,
     postAttributeEntity,
-    postFreeEntityValue,
 } from '@/lib/api/metadata';
 import {
     getGroups,
@@ -303,11 +302,6 @@ type AttributeEntitySelectProps = {
      */
     definitionId?: string;
     allowNewValues?: boolean;
-    /**
-     * The typed values are added to the list through this definition allowing
-     * invalid values, whatever `allowNewValues`
-     */
-    freeValueDefinitionId?: string;
     disabled?: boolean;
     id?: string;
     placeholder?: string;
@@ -329,14 +323,7 @@ type AttributeEntitySelectProps = {
 
 export function AttributeEntitySelect(props: AttributeEntitySelectProps) {
     const {t} = useTranslation();
-    const {
-        listId,
-        definitionId,
-        allowNewValues,
-        freeValueDefinitionId,
-        disabled,
-        id,
-    } = props;
+    const {listId, definitionId, allowNewValues, disabled, id} = props;
     const load = useCallback(
         async (query: string, _signal: AbortSignal, cursor?: string) =>
             comboPage(
@@ -360,17 +347,13 @@ export function AttributeEntitySelect(props: AttributeEntitySelectProps) {
         queryKey: ['attribute-entities', listId, definitionId],
         loadPage: load,
         resolveValue: resolve,
-        onCreate: freeValueDefinitionId
-            ? async (query: string) =>
-                  entityOption(
-                      await postFreeEntityValue(freeValueDefinitionId, query)
-                  )
-            : allowNewValues && listId
-              ? async (query: string) =>
-                    entityOption(
-                        await postAttributeEntity(listId, {value: query})
-                    )
-              : undefined,
+        onCreate:
+            allowNewValues && listId
+                ? async (query: string) =>
+                      entityOption(
+                          await postAttributeEntity(listId, {value: query})
+                      )
+                : undefined,
     };
 
     if (props.multiple) {

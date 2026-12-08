@@ -404,8 +404,8 @@ export function postAttributeEntity(
 }
 
 /**
- * Adds a typed value to the list of an entity definition allowing invalid
- * values, under `parentId` (the top level without one): a value of that name
+ * Adds a typed value to the list of an entity definition, the list accepting
+ * new values from attribute fields, under `parentId` (the top level without one): a value of that name
  * already there is returned instead. Refused at a level the definition does
  * not accept.
  */

@@ -201,7 +201,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
             securityPostDenormalize: 'is_granted("CREATE", object)',
             processor: AddAttributeEntityProcessor::class,
         ),
-        // A value typed into a definition allowing invalid values, added at the root of its list
+        // A value typed into an entity attribute field, added to its list when the list accepts new values
         new Post(
             uriTemplate: '/attribute-entities/free-value',
             security: 'is_granted("'.JwtUser::IS_AUTHENTICATED_FULLY.'")',

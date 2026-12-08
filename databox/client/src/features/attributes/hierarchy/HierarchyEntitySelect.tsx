@@ -46,7 +46,7 @@ type Props = {
     depthMax?: number | null;
     /**
      * A typed value can be added to the list under the level being browsed,
-     * through this definition allowing invalid values
+     * through this definition (its list accepting new values)
      */
     freeValueDefinitionId?: string;
     value: string | undefined;
