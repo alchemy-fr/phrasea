@@ -10,6 +10,7 @@ use Alchemy\Workflow\Executor\JobExecutionContext;
 use Alchemy\Workflow\Executor\RunContext;
 use App\Entity\Core\Asset;
 use App\Entity\Integration\WorkspaceIntegration;
+use App\Entity\Traits\ErrorDisableInterface;
 use App\Notification\EntityDisableNotifyableException;
 use App\Notification\ExceptionNotifier;
 use App\Notification\UserNotifyableException;
@@ -105,25 +106,41 @@ abstract class AbstractIntegrationAction implements IfActionInterface
 
     protected function handleException(\Throwable $e, RunContext $context): void
     {
-        if ($e instanceof UserNotifyableException
-            || $e instanceof \InvalidArgumentException
-            || $e instanceof RateLimitExceededException
-        ) {
+        if (self::isDisablingError($e)) {
             $workspaceIntegration = $this->getIntegrationConfig($context)->getWorkspaceIntegration();
-            $exception = new EntityDisableNotifyableException(
+            $this->notifyEntityError(
                 $workspaceIntegration,
                 sprintf('Integration "%s" error', $workspaceIntegration->getName() ?? $workspaceIntegration->getIntegration()),
-                $e->getMessage(),
-                previous: $e
+                $e,
             );
-            if ($e instanceof UserNotifyableException) {
-                $exception->addSubscribers($e->getSubscribers());
-            }
-
-            $this->exceptionNotifier->notifyException($exception);
         }
 
         throw $e;
+    }
+
+    /**
+     * The errors counted against an entity, which is disabled once it has too many of them.
+     */
+    protected static function isDisablingError(\Throwable $e): bool
+    {
+        return $e instanceof UserNotifyableException
+            || $e instanceof \InvalidArgumentException
+            || $e instanceof RateLimitExceededException;
+    }
+
+    protected function notifyEntityError(ErrorDisableInterface $entity, string $subject, \Throwable $e): void
+    {
+        $exception = new EntityDisableNotifyableException(
+            $entity,
+            $subject,
+            $e->getMessage(),
+            previous: $e
+        );
+        if ($e instanceof UserNotifyableException) {
+            $exception->addSubscribers($e->getSubscribers());
+        }
+
+        $this->exceptionNotifier->notifyException($exception);
     }
 
     final public function handle(RunContext $context): void

@@ -6,6 +6,7 @@ namespace App\Notification;
 
 use Alchemy\NotifierBundle\Manager\NotifierManager;
 use App\Entity\Core\AttributeDefinition;
+use App\Entity\Core\RenditionDefinition;
 use App\Entity\Integration\WorkspaceIntegration;
 use App\Integration\IntegrationRegistry;
 use App\Service\ErrorDisableHandler;
@@ -98,6 +99,12 @@ final readonly class ExceptionNotifier
             if (null !== $workspace) {
                 $uri = sprintf('/workspaces/%s/manage/attributes/%s', $workspace->getId(), $entity->getId());
                 $action = 'edit_attribute_definition';
+            }
+        } elseif ($entity instanceof RenditionDefinition) {
+            $exception->addDetail('rendition_definition', $entity->getName());
+            if (null !== $workspace) {
+                $uri = sprintf('/workspaces/%s/manage/renditions/%s', $workspace->getId(), $entity->getId());
+                $action = 'edit_rendition_definition';
             }
         }
 

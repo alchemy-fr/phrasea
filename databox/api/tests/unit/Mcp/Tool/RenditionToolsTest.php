@@ -82,6 +82,15 @@ class RenditionToolsTest extends AbstractToolTestCase
         $this->assertLastRequest('PATCH', '/rendition-definitions/d1', body: ['definition' => 'x: y']);
     }
 
+    public function testUpdateDefinitionEnablesIt(): void
+    {
+        $this->kernel->willRespond(['id' => 'd1']);
+
+        $this->tools->updateDefinition('d1', enabled: true);
+
+        $this->assertLastRequest('PATCH', '/rendition-definitions/d1', body: ['enabled' => true]);
+    }
+
     public function testUpdateDefinitionRemovesTheParent(): void
     {
         $this->kernel->willRespond(['id' => 'd1']);

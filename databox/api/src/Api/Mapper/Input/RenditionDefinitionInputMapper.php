@@ -95,6 +95,9 @@ class RenditionDefinitionInputMapper extends AbstractInputMapper implements Inpu
         if (null !== $data->buildFirst) {
             $object->setBuildFirst($data->buildFirst);
         }
+        if (null !== $data->enabled) {
+            $object->setEnabled($data->enabled);
+        }
         if (null !== $data->definition) {
             $object->setDefinition($data->definition);
         }

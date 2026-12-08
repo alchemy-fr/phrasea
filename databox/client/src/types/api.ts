@@ -251,6 +251,8 @@ export interface RenditionDefinition extends HydraObject, Entity {
     useAsThumbnail?: boolean;
     useAsAnimatedThumbnail?: boolean;
     buildFirst?: boolean;
+    enabled?: boolean;
+    lastErrors?: LastError[];
     priority: number;
     target: AssetType;
     translations?: Record<string, Translations>;

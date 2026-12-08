@@ -63,6 +63,10 @@ final readonly class RenditionBuilder
             throw new RenditionBuildException(true, 'Rendition definition is not buildable');
         }
 
+        if (!$renditionDefinition->isEnabled()) {
+            throw new RenditionBuildException(true, sprintf('Rendition definition "%s" is disabled after errors', $renditionDefinition->getName()));
+        }
+
         $isProjection = true;
         if ($asset->getWorkspaceId() !== $renditionDefinition->getWorkspaceId()) {
             throw new \LogicException(sprintf('Asset "%s" and rendition definition "%s" are not in the same workspace', $asset->getId(), $renditionDefinition->getId()));

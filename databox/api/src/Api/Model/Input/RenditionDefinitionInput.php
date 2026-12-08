@@ -108,6 +108,13 @@ class RenditionDefinitionInput
     public ?bool $buildFirst = null;
 
     /**
+     * Enabling a definition disabled after errors clears its errors.
+     */
+    #[Groups([RenditionDefinition::GROUP_WRITE])]
+    #[ApiProperty(security: self::GRANT_ADMIN_PROP)]
+    public ?bool $enabled = null;
+
+    /**
      * @var string|null
      */
     #[Groups([RenditionDefinition::GROUP_WRITE])]

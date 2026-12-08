@@ -16,6 +16,7 @@ final readonly class RenditionTools
 
     private const string DEFINITION = 'YAML build configuration, used with buildMode 2: one section per file family (image, video, audio, document…) listing "transformations" of modules with their options. Call get_rendition_build_reference first for the modules and options.';
 
+    private const string ENABLED = 'Whether the rendition is built. A definition is disabled after repeated build errors; enabling it again clears them';
     private const string BUILD_FIRST = 'Whether the workers build this rendition (and the ones it is built from) before the other renditions, e.g. the thumbnails';
 
     public function __construct(
@@ -107,6 +108,8 @@ final readonly class RenditionTools
         ?bool $useAsAnimatedThumbnail = null,
         #[Schema(description: self::BUILD_FIRST)]
         ?bool $buildFirst = null,
+        #[Schema(description: self::ENABLED)]
+        ?bool $enabled = null,
         #[Schema(description: 'Whether the rendition can be downloaded')]
         ?bool $download = null,
         #[Schema(description: 'Whether a user can replace the rendition file')]
@@ -135,6 +138,7 @@ final readonly class RenditionTools
             'useAsThumbnail' => $useAsThumbnail,
             'useAsAnimatedThumbnail' => $useAsAnimatedThumbnail,
             'buildFirst' => $buildFirst,
+            'enabled' => $enabled,
             'download' => $download,
             'substitutable' => $substitutable,
             'writeMetadata' => $writeMetadata,
@@ -171,6 +175,8 @@ final readonly class RenditionTools
         ?bool $useAsAnimatedThumbnail = null,
         #[Schema(description: self::BUILD_FIRST)]
         ?bool $buildFirst = null,
+        #[Schema(description: self::ENABLED)]
+        ?bool $enabled = null,
         #[Schema(description: 'Whether the rendition can be downloaded')]
         ?bool $download = null,
         #[Schema(description: 'Whether a user can replace the rendition file')]
@@ -196,6 +202,7 @@ final readonly class RenditionTools
             'useAsThumbnail' => $useAsThumbnail,
             'useAsAnimatedThumbnail' => $useAsAnimatedThumbnail,
             'buildFirst' => $buildFirst,
+            'enabled' => $enabled,
             'download' => $download,
             'substitutable' => $substitutable,
             'writeMetadata' => $writeMetadata,

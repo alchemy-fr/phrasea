@@ -13,6 +13,7 @@ use App\Entity\Core\FileAnalysisStateEnum;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Service\Asset\Exception\FileNotProcessableException;
+use App\Service\Asset\RenditionBuild\Exception\RenditionBuildException;
 use App\Service\Asset\RenditionBuilder;
 use App\Service\Storage\RenditionManager;
 use App\Tests\Functional\AbstractDataboxTestCase;
@@ -159,6 +160,24 @@ YAML;
 
         $rendition = self::getService(RenditionManager::class)->getAssetRenditionByDefinition($asset, $definition);
         $this->assertSame($asset->getSource()->getId(), $rendition?->getFile()?->getId());
+    }
+
+    public function testDisabledDefinitionIsSkipped(): void
+    {
+        [$workspace] = $this->createWorkspaceWithDefaults('disabled-build');
+        $definition = $this->createVoidDefinition($workspace);
+        $definition->setEnabled(false);
+        $asset = $this->createAssetWithStoredSource($workspace);
+        self::getEntityManager()->flush();
+
+        try {
+            self::getService(RenditionBuilder::class)->buildRendition($definition, $asset);
+            $this->fail('The build of a disabled definition must be skipped');
+        } catch (RenditionBuildException $e) {
+            $this->assertTrue($e->shouldSkipJob());
+        }
+
+        $this->assertNull(self::getService(RenditionManager::class)->getAssetRenditionByDefinition($asset, $definition));
     }
 
     public function testDynamicRenditionOfARejectedSourceIsNotBuilt(): void

@@ -126,6 +126,7 @@ user:
             greeting: 'Hi %recipient%,'
             action_edit_integration: 'Edit the integration'
             action_edit_attribute_definition: 'Edit the attribute'
+            action_edit_rendition_definition: 'Edit the rendition'
         in_app:
             subject: 'An error occurred'
         details:
@@ -134,4 +135,5 @@ user:
             integration: 'Integration'
             integration_type: 'Integration type'
             attribute_definition: 'Attribute'
+            rendition_definition: 'Rendition'
             basket: 'Basket'

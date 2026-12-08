@@ -22,6 +22,7 @@ final class RenditionBuildAction extends AbstractIntegrationAction implements If
     final public const string JOB_ID = 'build';
 
     private const string SKIP_NOT_A_STORY = 'Asset is not a story';
+    final public const string SKIP_DEFINITION_DISABLED = 'Rendition definition is disabled after errors';
 
     public function __construct(
         private readonly RenditionBuilder $renditionBuilder,
@@ -36,6 +37,11 @@ final class RenditionBuildAction extends AbstractIntegrationAction implements If
     {
         $definitionId = $context->getInputs()['definition'] ?? null;
         $renditionDefinition = null !== $definitionId ? $this->em->find(RenditionDefinition::class, $definitionId) : null;
+        // The job stays in the workflow: the jobs of the child definitions need it
+        if ($renditionDefinition instanceof RenditionDefinition && !$renditionDefinition->isEnabled()) {
+            return self::SKIP_DEFINITION_DISABLED;
+        }
+
         if ($renditionDefinition instanceof RenditionDefinition && $this->renditionBuilder->isGenerateDefinition($renditionDefinition)) {
             // Built from the story items renditions, not from the asset source
             return $asset->isStory() ? null : self::SKIP_NOT_A_STORY;
@@ -55,6 +61,28 @@ final class RenditionBuildAction extends AbstractIntegrationAction implements If
         // Renditions are derived from the source content: a private remote source
         // (FileSourceInput::isPrivate) cannot be downloaded, skip the job.
         return $this->fileFetcher->isFetchable($source) ? null : self::SKIP_PRIVATE_SOURCE;
+    }
+
+    /**
+     * A build error is counted against the rendition definition, not against the integration:
+     * a misconfigured definition must not stop the other renditions of the workspace.
+     */
+    #[\Override]
+    protected function handleException(\Throwable $e, RunContext $context): void
+    {
+        $definitionId = $context->getInputs()['definition'] ?? null;
+        $renditionDefinition = null !== $definitionId ? $this->em->find(RenditionDefinition::class, $definitionId) : null;
+        if (self::isDisablingError($e) && $renditionDefinition instanceof RenditionDefinition) {
+            $this->notifyEntityError(
+                $renditionDefinition,
+                sprintf('Rendition "%s" error', $renditionDefinition->getName()),
+                $e,
+            );
+
+            throw $e;
+        }
+
+        parent::handleException($e, $context);
     }
 
     public function doHandle(RunContext $context): void

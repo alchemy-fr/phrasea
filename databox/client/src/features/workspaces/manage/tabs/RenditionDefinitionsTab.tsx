@@ -81,12 +81,18 @@ export function RenditionDefinitionsTab({workspace}: WorkspaceTabProps) {
                 </span>
             )}
             renderItemDetails={d =>
+                d.enabled === false ||
                 d.useAsMain ||
                 d.useAsPreview ||
                 d.useAsThumbnail ||
                 d.useAsAnimatedThumbnail ||
                 d.buildFirst ? (
                     <>
+                        {d.enabled === false ? (
+                            <Badge variant="destructive">
+                                {t('common.disabled', 'disabled')}
+                            </Badge>
+                        ) : null}
                         {d.useAsMain ? (
                             <Badge variant="secondary">main</Badge>
                         ) : null}
@@ -154,6 +160,7 @@ function DefinitionForm({
         useAsThumbnail: d?.useAsThumbnail ?? false,
         useAsAnimatedThumbnail: d?.useAsAnimatedThumbnail ?? false,
         buildFirst: d?.buildFirst ?? false,
+        enabled: d?.enabled ?? true,
     });
     const [saving, setSaving] = useState(false);
     const {markSaved} = useDirtyState(form);
@@ -185,6 +192,7 @@ function DefinitionForm({
                 useAsThumbnail: form.useAsThumbnail,
                 useAsAnimatedThumbnail: form.useAsAnimatedThumbnail,
                 buildFirst: form.buildFirst,
+                enabled: form.enabled,
             };
             const saved = d
                 ? await putRenditionDefinition(d.id, data)
@@ -353,6 +361,18 @@ function DefinitionForm({
                     onCheckedChange={v => set('buildFirst', v)}
                 />
             </LabeledControl>
+            <LabeledControl
+                label={t('rendition_def.enabled', 'Enabled')}
+                description={t(
+                    'rendition_def.enabled_help',
+                    'Disabled after 3 build errors: the rendition is no longer built. Enabling it again clears the errors.'
+                )}
+            >
+                <Switch
+                    checked={form.enabled}
+                    onCheckedChange={v => set('enabled', v)}
+                />
+            </LabeledControl>
             {Number(form.buildMode) === RenditionBuildMode.Custom ? (
                 <div className="space-y-2">
                     <FormRow
@@ -374,6 +394,20 @@ function DefinitionForm({
                             title={t('rendition_def.reference', 'Reference')}
                         />
                     ) : null}
+                </div>
+            ) : null}
+            {d?.lastErrors && d.lastErrors.length > 0 ? (
+                <div className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs">
+                    <div className="mb-1 font-semibold text-destructive">
+                        {t('rendition_def.last_errors', 'Last errors')}
+                    </div>
+                    <ul className="space-y-0.5 font-mono">
+                        {d.lastErrors.map((e, i) => (
+                            <li key={i}>
+                                {e.date}: {e.message}
+                            </li>
+                        ))}
+                    </ul>
                 </div>
             ) : null}
             <div className="flex justify-end">
