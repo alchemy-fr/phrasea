@@ -114,6 +114,8 @@ built_in_attribute:
     name: Somme de contrôle
   docUniqueId:
     name: Identifiant unique de document
+  fileIds:
+    name: ID de fichier
   hasSourceFile:
     name: Possède un fichier source
   deleted:

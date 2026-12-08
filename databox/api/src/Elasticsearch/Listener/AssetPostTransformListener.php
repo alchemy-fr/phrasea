@@ -10,6 +10,7 @@ use App\Attribute\IndexableLocales;
 use App\Attribute\Type\EntityAttributeType;
 use App\Elasticsearch\AssetIndexPreloader;
 use App\Elasticsearch\AssetPermissionComputer;
+use App\Elasticsearch\BuiltInAttribute\FileIdBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\PositionBuiltInAttribute;
 use App\Elasticsearch\Mapping\FieldNameResolver;
 use App\Elasticsearch\Suggestion\SuggestionLocales;
@@ -59,6 +60,12 @@ final readonly class AssetPostTransformListener implements EventSubscriberInterf
 
         $document->set('renditions', $this->preloader->getRenditionDefinitionIds($asset->getId()));
         $document->set(PositionBuiltInAttribute::ES_FIELD, $this->compileCollectionPositions($asset));
+
+        $fileIds = $this->preloader->getFileVersionFileIds($asset->getId());
+        if (null !== $sourceId = $asset->getSource()?->getId()) {
+            array_unshift($fileIds, $sourceId);
+        }
+        $document->set(FileIdBuiltInAttribute::getName(), [] !== $fileIds ? array_values(array_unique($fileIds)) : null);
 
         $embedding = $this->preloader->getEmbedding($asset->getId());
         if (null !== $embedding) {

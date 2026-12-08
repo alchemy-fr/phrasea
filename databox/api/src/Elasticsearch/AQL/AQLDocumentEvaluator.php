@@ -92,6 +92,7 @@ final readonly class AQLDocumentEvaluator
         'fileFamily' => self::KEYWORD,
         'checksum' => self::KEYWORD,
         'docUniqueId' => self::KEYWORD,
+        'fileIds' => self::KEYWORD,
         'createdAt' => self::DATE,
         'editedAt' => self::DATE,
         'attributesEditedAt' => self::DATE,

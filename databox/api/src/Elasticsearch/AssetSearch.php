@@ -17,6 +17,7 @@ use App\Elasticsearch\BuiltInAttribute\CustomFilterQueryBuiltInAttributeInterfac
 use App\Elasticsearch\BuiltInAttribute\CustomSortBuiltInAttributeInterface;
 use App\Elasticsearch\BuiltInAttribute\DeletedBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\DirectCollectionBuiltInAttribute;
+use App\Elasticsearch\BuiltInAttribute\FileIdBuiltInAttribute;
 use App\Elasticsearch\Geo\GeoCluster;
 use App\Elasticsearch\Geo\GeoClusterResult;
 use App\Entity\Core\Asset;
@@ -520,6 +521,18 @@ class AssetSearch extends AbstractSearch
         if (!empty($parsed['should'])) {
             $multiMatch = $this->attributeSearch->buildAttributeQuery(
                 $this->attributeSearch->buildSearchableAttributeDefinitionsGroups($userId, $groupIds), $parsed['should'], $options);
+            if (Uuid::isValid($parsed['should'])) {
+                // A bare UUID also finds the asset having this ID or using this file
+                $id = strtolower($parsed['should']);
+                $uuidQuery = new Query\BoolQuery()
+                    ->addShould(new Query\Ids([$id]))
+                    ->addShould(new Query\Terms(FileIdBuiltInAttribute::getName(), [$id]))
+                    ->setMinimumShouldMatch(1);
+                if (null !== $multiMatch) {
+                    $uuidQuery->addShould($multiMatch);
+                }
+                $multiMatch = $uuidQuery;
+            }
             $filterQuery->addMust($multiMatch);
         }
         foreach ($parsed['must'] as $must) {
