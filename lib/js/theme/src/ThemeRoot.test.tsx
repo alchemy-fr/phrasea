@@ -29,6 +29,38 @@ function clearCookies() {
     }
 }
 
+/**
+ * A cookie jar that tells the cookies of the host from the ones of a parent
+ * domain, which jsdom does not set on localhost. Keyed by `<domain>|<name>`,
+ * the host ones with an empty domain.
+ */
+function fakeCookieJar(): Map<string, string> {
+    const jar = new Map<string, string>();
+    Object.defineProperty(document, 'cookie', {
+        configurable: true,
+        get: () =>
+            [...jar]
+                .map(([key, value]) => `${key.split('|')[1]}=${value}`)
+                .join('; '),
+        set: (raw: string) => {
+            const [pair, ...attributes] = raw.split(';').map(s => s.trim());
+            const eq = pair.indexOf('=');
+            const domain =
+                attributes
+                    .find(a => a.startsWith('domain='))
+                    ?.slice('domain='.length) ?? '';
+            const key = `${domain}|${pair.slice(0, eq)}`;
+            if (attributes.includes('max-age=0')) {
+                jar.delete(key);
+            } else {
+                jar.set(key, pair.slice(eq + 1));
+            }
+        },
+    });
+
+    return jar;
+}
+
 /** The appearance setter of next-themes, as the theme menu calls it */
 const probe: {setAppearance: (value: string) => void} = {
     setAppearance: () => undefined,
@@ -73,6 +105,7 @@ describe('ThemeRoot', () => {
 
     afterEach(() => {
         cleanup();
+        delete (document as {cookie?: string}).cookie;
     });
 
     it('renders the pre-paint script before the one of next-themes', () => {
@@ -110,6 +143,30 @@ describe('ThemeRoot', () => {
             appearance: 'light',
             theme: 'mono',
         });
+    });
+
+    it('replaces the choices limited to the host with shared ones', () => {
+        const jar = fakeCookieJar();
+        // Written while the parent domain was not configured yet
+        jar.set('|phrasea_theme', 'mono');
+        jar.set('|phrasea_appearance', 'dark');
+        localStorage.setItem('theme', 'dark');
+        localStorage.setItem('phrasea.theme', 'mono');
+        useThemeStore.setState({theme: 'mono'});
+        render(<ThemeRoot cookieDomain="phrasea.local" />);
+        expect(Object.fromEntries(jar)).toEqual({
+            'phrasea.local|phrasea_theme': 'mono',
+            'phrasea.local|phrasea_appearance': 'dark',
+        });
+    });
+
+    it('keeps the host cookies without a parent domain', () => {
+        const jar = fakeCookieJar();
+        jar.set('|phrasea_theme', 'mono');
+        localStorage.setItem('phrasea.theme', 'mono');
+        useThemeStore.setState({theme: 'mono'});
+        renderRoot();
+        expect(Object.fromEntries(jar)).toEqual({'|phrasea_theme': 'mono'});
     });
 
     it('does not share a theme reset because this page does not know it', () => {

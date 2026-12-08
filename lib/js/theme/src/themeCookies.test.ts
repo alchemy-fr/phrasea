@@ -1,6 +1,7 @@
 import {afterEach, describe, expect, it} from 'vitest';
 import {
     APPEARANCE_COOKIE,
+    dropHostThemeCookies,
     readThemeCookies,
     THEME_COOKIE,
     writeThemeCookie,
@@ -54,18 +55,41 @@ describe('theme cookies', () => {
         });
     });
 
-    it('sets the cookie on the given parent domain, for a year', () => {
+    function recordWrites(): string[] {
         const written: string[] = [];
         Object.defineProperty(document, 'cookie', {
             configurable: true,
             get: () => '',
             set: (value: string) => written.push(value),
         });
+
+        return written;
+    }
+
+    it('sets the cookie on the given parent domain, for a year', () => {
+        const written = recordWrites();
         writeThemeCookie(THEME_COOKIE, 'ocean', 'phrasea.local');
         writeThemeCookie(THEME_COOKIE, 'mono');
         expect(written).toEqual([
+            'phrasea_theme=; path=/; max-age=0',
             'phrasea_theme=ocean; path=/; max-age=31536000; samesite=lax; domain=phrasea.local',
             'phrasea_theme=mono; path=/; max-age=31536000; samesite=lax',
         ]);
+    });
+
+    it('expires the choices limited to the current host', () => {
+        const written = recordWrites();
+        dropHostThemeCookies();
+        expect(written).toEqual([
+            'phrasea_appearance=; path=/; max-age=0',
+            'phrasea_theme=; path=/; max-age=0',
+        ]);
+    });
+
+    it('removes them from the cookies of the page', () => {
+        document.cookie = 'phrasea_theme=mono; path=/';
+        document.cookie = 'phrasea_appearance=dark; path=/';
+        dropHostThemeCookies();
+        expect(readThemeCookies()).toEqual({});
     });
 });

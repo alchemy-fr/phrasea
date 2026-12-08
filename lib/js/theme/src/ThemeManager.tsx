@@ -14,6 +14,7 @@ import {
     APPEARANCE_COOKIE,
     APPEARANCE_STORAGE_KEY,
     APPEARANCES,
+    dropHostThemeCookies,
     readThemeCookies,
     THEME_COOKIE,
     writeThemeCookie,
@@ -61,6 +62,14 @@ export function ThemeManager({
     // The effective theme: the stored choice, else the organisation default
     const effective =
         theme ?? (meta?.default ? CUSTOM_THEME_ID : DEFAULT_THEME_ID);
+
+    // Declared before the effects writing the cookies, which then find no
+    // shared choice equal to the stored one and write it on the parent domain
+    useEffect(() => {
+        if (cookieDomain) {
+            dropHostThemeCookies();
+        }
+    }, [cookieDomain]);
 
     useEffect(() => {
         if (!isKnownThemeId(effective, !!meta)) {

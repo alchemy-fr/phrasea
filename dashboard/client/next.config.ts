@@ -29,6 +29,11 @@ const nextConfig: NextConfig = {
         optimizePackageImports: ['lucide-react', 'radix-ui'],
     },
     turbopack: {},
+    // Read at runtime by the route (the palettes of the theme presets): the
+    // standalone output only copies the files it traces
+    outputFileTracingIncludes: {
+        '/api/keycloak-theme': ['../../lib/js/theme/styles/themes.css'],
+    },
     // Workspace libraries are shipped as TypeScript sources
     transpilePackages: [
         '@alchemy/core',
