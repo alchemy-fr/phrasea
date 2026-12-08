@@ -1,5 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {render, screen, waitFor} from '@testing-library/react';
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {I18nextProvider} from 'react-i18next';
 import {createI18n} from '@/i18n';
 import type {Asset} from '@/types/api';
@@ -50,12 +51,16 @@ describe('MergeDuplicatesDialog', () => {
 
         render(
             <I18nextProvider i18n={i18n}>
-                <MergeDuplicatesDialog
-                    open
-                    onOpenChange={vi.fn()}
-                    asset={incoming}
-                    duplicates={[{asset: existing, analyzers: ['checksum']}]}
-                />
+                <QueryClientProvider client={new QueryClient()}>
+                    <MergeDuplicatesDialog
+                        open
+                        onOpenChange={vi.fn()}
+                        asset={incoming}
+                        duplicates={[
+                            {asset: existing, analyzers: ['checksum']},
+                        ]}
+                    />
+                </QueryClientProvider>
             </I18nextProvider>
         );
 
