@@ -1,5 +1,6 @@
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render} from '@testing-library/react';
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {I18nextProvider} from 'react-i18next';
 import {createI18n} from '@/i18n';
 import type {Asset} from '@/types/api';
@@ -96,16 +97,19 @@ function fakeAsset(i: number): Asset {
 
 function renderList(pages: Asset[][]) {
     const i18n = createI18n('en');
+    const client = new QueryClient();
     const ui = (p: Asset[][]) => (
         <I18nextProvider i18n={i18n}>
-            <SelectionProvider>
-                <AssetList
-                    pages={p}
-                    loading={false}
-                    layout="list"
-                    thumbSize={200}
-                />
-            </SelectionProvider>
+            <QueryClientProvider client={client}>
+                <SelectionProvider>
+                    <AssetList
+                        pages={p}
+                        loading={false}
+                        layout="list"
+                        thumbSize={200}
+                    />
+                </SelectionProvider>
+            </QueryClientProvider>
         </I18nextProvider>
     );
     const utils = render(ui(pages));
