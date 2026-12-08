@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {AttributeDefinition, BuiltInAttribute} from '@/types/api';
 import {seedDefinitions, useDefinitionsStore} from './definitionsStore';

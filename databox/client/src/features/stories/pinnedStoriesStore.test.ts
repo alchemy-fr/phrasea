@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {beforeEach, describe, expect, it} from 'vitest';
 
 // Node ships its own (broken, file-backed) localStorage that shadows jsdom's

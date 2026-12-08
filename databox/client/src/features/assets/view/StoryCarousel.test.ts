@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {describe, expect, it, vi} from 'vitest';
 import {renderHook} from '@testing-library/react';
 import {arrayMove} from '@dnd-kit/sortable';
