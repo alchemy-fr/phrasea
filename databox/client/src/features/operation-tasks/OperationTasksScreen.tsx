@@ -54,8 +54,11 @@ import {parseTaskPath, TaskView} from './parseTaskPath';
 type TaskField = {
     name: string;
     label: string;
-    type: 'workspace' | 'attribute' | 'locale' | 'text';
+    type: 'workspace' | 'attribute' | 'locale' | 'text' | 'number';
     required?: boolean;
+    min?: number;
+    max?: number;
+    placeholder?: string;
 };
 type TaskType = {
     id: string;
@@ -122,7 +125,7 @@ function useTaskTypes(): TaskType[] {
             label: t('tasks.ingest', 'Ingest workspace assets'),
             description: t(
                 'tasks.ingest_desc',
-                'Re-run the ingestion workflow on every asset of a workspace.'
+                'Re-run the ingestion workflows on every asset of a workspace, a few assets at a time: the next asset starts when the workflows of a previous one end.'
             ),
             fields: [
                 {
@@ -130,6 +133,17 @@ function useTaskTypes(): TaskType[] {
                     label: t('asset.info.workspace', 'Workspace'),
                     type: 'workspace',
                     required: true,
+                },
+                {
+                    name: 'concurrency',
+                    label: t(
+                        'tasks.concurrency',
+                        'Assets processed at the same time'
+                    ),
+                    type: 'number',
+                    min: 1,
+                    max: 100,
+                    placeholder: '10',
                 },
             ],
         },
@@ -548,6 +562,22 @@ function RunTaskForm({task}: {task: TaskType}) {
                                 })),
                             ]}
                             placeholder={t('common.select', 'Select…')}
+                        />
+                    ) : f.type === 'number' ? (
+                        <Input
+                            type="number"
+                            min={f.min}
+                            max={f.max}
+                            placeholder={f.placeholder}
+                            value={payload[f.name] ?? ''}
+                            onChange={e => {
+                                const {[f.name]: _v, ...rest} = payload;
+                                setPayload(
+                                    e.target.value
+                                        ? {...rest, [f.name]: e.target.value}
+                                        : rest
+                                );
+                            }}
                         />
                     ) : (
                         <Input

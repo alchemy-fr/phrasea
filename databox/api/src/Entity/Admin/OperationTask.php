@@ -23,6 +23,8 @@ use App\Entity\Traits\OwnerIdTrait;
 use App\Util\Time;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Ramsey\Uuid\Doctrine\UuidType;
+use Ramsey\Uuid\UuidInterface;
 
 #[ApiResource(
     shortName: 'operation-task',
@@ -102,6 +104,13 @@ class OperationTask extends AbstractUuidEntity
 
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
     private ?string $remaining = null;
+
+    /**
+     * Last asset claimed by a task that walks the assets of a workspace in id order
+     * (see OperationTaskItem). Only written by atomic DQL updates.
+     */
+    #[ORM\Column(name: 'item_cursor', type: UuidType::NAME, nullable: true)]
+    private UuidInterface|string|null $itemCursor = null;
 
     public ?UserOutput $owner = null;
 
@@ -262,6 +271,12 @@ class OperationTask extends AbstractUuidEntity
     public function setItemTotal(?int $itemTotal): void
     {
         $this->itemTotal = $itemTotal;
+    }
+
+    #[ApiProperty(readable: false, writable: false)]
+    public function getItemCursor(): ?string
+    {
+        return null !== $this->itemCursor ? (string) $this->itemCursor : null;
     }
 
     public function getOutput(): ?string

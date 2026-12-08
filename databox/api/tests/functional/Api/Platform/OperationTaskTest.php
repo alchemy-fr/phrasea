@@ -6,9 +6,19 @@ namespace App\Tests\Functional\Api\Platform;
 
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\MessengerBundle\Transport\TestTransport;
+use Alchemy\Workflow\State\WorkflowState as ModelWorkflowState;
+use App\Consumer\Handler\IngestNextWorkspaceAsset;
+use App\Consumer\Handler\IngestNextWorkspaceAssetHandler;
 use App\Consumer\Handler\RunOperationTask;
+use App\Consumer\WorkerQueue;
 use App\Entity\Admin\OperationTask;
+use App\Entity\Admin\OperationTaskItem;
+use App\Entity\Workflow\WorkflowState;
+use App\OperationTask\OperationTaskManager;
+use App\OperationTask\Task\IngestWorkspaceAssetsTask;
+use App\Service\Asset\WorkspaceAssetIngester;
 use App\Tests\Functional\AbstractDataboxTestCase;
+use App\Tests\Functional\InterceptedTransports;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -17,6 +27,15 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 final class OperationTaskTest extends AbstractDataboxTestCase
 {
+    private const array WORKFLOW_QUEUES = [
+        WorkerQueue::P2,
+        WorkerQueue::HEAVY,
+        WorkerQueue::HEAVY_LOW,
+        WorkerQueue::BULK,
+        WorkerQueue::BULK_HEAVY,
+        WorkerQueue::BULK_HEAVY_LOW,
+    ];
+
     private function headers(?string $userId): array
     {
         return null === $userId ? [] : [
@@ -237,6 +256,59 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         $task = $this->findTask($task->getId());
         $this->assertSame(OperationTask::STATUS_CANCELLED, $task->getStatus());
         $this->assertNotNull($task->getEndedAt());
+    }
+
+    public function testCancellingAWorkspaceIngestionCancelsItsRunningWorkflows(): void
+    {
+        $workspace = $this->createWorkspace();
+        $asset = $this->createAsset(['workspace' => $workspace]);
+        // No workflow job runs: the workflows stay started
+        InterceptedTransports::intercept(self::getContainer(), ...self::WORKFLOW_QUEUES);
+        $task = $this->createTask(IngestWorkspaceAssetsTask::NAME, ['workspaceId' => $workspace->getId()]);
+        self::getService(OperationTaskManager::class)->handleTask($task);
+        self::getService(IngestNextWorkspaceAssetHandler::class)(new IngestNextWorkspaceAsset($task->getId()));
+        $taskWorkflows = $this->getWorkflowIds($asset->getId());
+        $this->assertNotEmpty($taskWorkflows);
+        // Started by someone else on the same asset
+        self::getService(WorkspaceAssetIngester::class)->ingestAsset($asset, KeycloakClientTestMock::USER_UID);
+        $otherWorkflows = array_diff($this->getWorkflowIds($asset->getId()), $taskWorkflows);
+        $this->assertNotEmpty($otherWorkflows);
+
+        $client = static::createClient();
+        $queues = InterceptedTransports::intercept(static::getContainer(), ...self::WORKFLOW_QUEUES);
+        $queues->reset();
+        $data = $client->request('POST', '/operation-tasks/'.$task->getId().'/cancel', [
+            'headers' => $this->headers(KeycloakClientTestMock::ADMIN_UID),
+            'json' => [],
+        ])->toArray(false);
+
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSame(OperationTask::STATUS_CANCELLED, $data['status']);
+        $em = self::getEntityManager();
+        $em->clear();
+        foreach ($taskWorkflows as $id) {
+            $this->assertSame(ModelWorkflowState::STATUS_CANCELLED, $em->find(WorkflowState::class, $id)->getStatus());
+        }
+        foreach ($otherWorkflows as $id) {
+            $this->assertSame(ModelWorkflowState::STATUS_STARTED, $em->find(WorkflowState::class, $id)->getStatus());
+        }
+        $this->assertSame([], array_filter(
+            $queues->getSent(),
+            static fn ($envelope): bool => $envelope->getMessage() instanceof IngestNextWorkspaceAsset,
+        ), 'no asset is started any more');
+        $this->assertSame(1, $em->getRepository(OperationTaskItem::class)->count(['task' => $task->getId()]));
+        $this->assertSame(OperationTask::STATUS_CANCELLED, $this->findTask($task->getId())->getStatus());
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getWorkflowIds(string $assetId): array
+    {
+        return array_map(
+            static fn (WorkflowState $workflow): string => $workflow->getId(),
+            self::getEntityManager()->getRepository(WorkflowState::class)->findBy(['asset' => $assetId]),
+        );
     }
 
     #[DataProvider('getTerminatedStatuses')]

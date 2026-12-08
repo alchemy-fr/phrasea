@@ -24,17 +24,18 @@ and its output, and runs in the background on the `task` transport.
 
 ## Task types
 
-| Name (`task`)               | Client label                    | Payload                                                              | What it does                                                                                                                                                                                                                                                                                                                                                    |
-| --------------------------- | ------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index_assets`              | **Index assets**                | `workspaceId`, `assetId` (both optional)                             | Indexes the assets in Elasticsearch, in the task itself, with a progress over the assets: all of them, those of the workspace, or the one asset (`App\Elasticsearch\AssetIndexer::index()`). It then removes from the `asset` index the documents of the same scope whose asset no longer exists in the database (`App\Elasticsearch\AssetIndexOrphanCleaner`). |
-| `ingest_workspace_assets`   | **Ingest workspace assets**     | `workspaceId` (required)                                             | Dispatches one `IngestWorkspaceAsset` message per asset of the workspace, on `bulk`; each one starts the ingest workflow of its asset, on behalf of the owner of the task, and counts one item. The last one completes the task (`App\Service\Asset\WorkspaceAssetIngester`).                                                                                   |
-| `import_files`              | **Import files**                | `workspaceId` (required)                                             | Dispatches one `ImportFile` message (on `heavy`) per file of the workspace stored as a URL (`storage` = `url`), to fetch it and store it on the main storage. The task completes once the messages are dispatched: the imports go on after it.                                                                                                                  |
-| `store_fallback_attributes` | **Store fallback as attribute** | `definitionId` (required)                                            | For every asset of the workspace of the attribute definition (if it is enabled and has a fallback), stores the value its fallback resolves to as a real attribute value (origin `fallback_persisted`), for each locale of the fallback, where no value exists yet.                                                                                              |
-| `recompute_initial_values`  | **Recompute initial values**    | `definitionId` (required)                                            | For every asset of the workspace of the definition, deletes the values of that attribute and computes them again from its initial values and metadata reading (one transaction per asset).                                                                                                                                                                      |
-| `switch_attribute_locales`  | **Switch attribute locales**    | `definitionId`, `fromLocale`, `toLocale` (required); `_` = no locale | Moves the values of the attribute from one locale to another in one SQL update (`_` matches, or sets, the values without locale), and writes the number of rows changed to the output.                                                                                                                                                                          |
+| Name (`task`)               | Client label                    | Payload                                                              | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------- | ------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index_assets`              | **Index assets**                | `workspaceId`, `assetId` (both optional)                             | Indexes the assets in Elasticsearch, in the task itself, with a progress over the assets: all of them, those of the workspace, or the one asset (`App\Elasticsearch\AssetIndexer::index()`). It then removes from the `asset` index the documents of the same scope whose asset no longer exists in the database (`App\Elasticsearch\AssetIndexOrphanCleaner`).                                                                                                                                         |
+| `ingest_workspace_assets`   | **Ingest workspace assets**     | `workspaceId` (required), `concurrency` (1 to 100, default 10)       | Starts the ingest workflows of the assets of the workspace created before the task started, on behalf of the owner of the task, `concurrency` assets at a time: an `IngestNextWorkspaceAsset` message (on `bulk`) starts the next asset when the workflows of a previous one end, whatever their outcome. The progress counts the assets whose workflows have ended; the task completes when the last ones end (`App\Service\Asset\WorkspaceAssetIngester`, `App\OperationTask\WorkspaceIngestDriver`). |
+| `import_files`              | **Import files**                | `workspaceId` (required)                                             | Dispatches one `ImportFile` message (on `heavy`) per file of the workspace stored as a URL (`storage` = `url`), to fetch it and store it on the main storage. The task completes once the messages are dispatched: the imports go on after it.                                                                                                                                                                                                                                                          |
+| `store_fallback_attributes` | **Store fallback as attribute** | `definitionId` (required)                                            | For every asset of the workspace of the attribute definition (if it is enabled and has a fallback), stores the value its fallback resolves to as a real attribute value (origin `fallback_persisted`), for each locale of the fallback, where no value exists yet.                                                                                                                                                                                                                                      |
+| `recompute_initial_values`  | **Recompute initial values**    | `definitionId` (required)                                            | For every asset of the workspace of the definition, deletes the values of that attribute and computes them again from its initial values and metadata reading (one transaction per asset).                                                                                                                                                                                                                                                                                                              |
+| `switch_attribute_locales`  | **Switch attribute locales**    | `definitionId`, `fromLocale`, `toLocale` (required); `_` = no locale | Moves the values of the attribute from one locale to another in one SQL update (`_` matches, or sets, the values without locale), and writes the number of rows changed to the output.                                                                                                                                                                                                                                                                                                                  |
 
 A missing required key answers **400** (`workspaceId is required`,
-`definitionId is required`…); an unknown task name is refused (`Task "{name}" not found`).
+`definitionId is required`…), as an invalid `concurrency` does (`concurrency must be between 1
+and 100`); an unknown task name is refused (`Task "{name}" not found`).
 
 The last two attribute tasks share `App\Service\Asset\Attribute\AttributeDefinitionOperationRunner`,
 which walks the assets one by one and updates the progress after each.
@@ -47,31 +48,40 @@ workspace afterwards.
 
 ## Lifecycle
 
-| Status        | Value | Set when                                                                                     |
-| ------------- | ----- | -------------------------------------------------------------------------------------------- |
-| `Pending`     | `0`   | the task is created and its `RunOperationTask` message dispatched                            |
-| `In Progress` | `1`   | a worker picks it up (atomic move from `Pending`, which also sets `startedAt`)               |
-| `Completed`   | `2`   | `handle()` returned, or, for a fanned-out task, the last item was processed                  |
-| `Failed`      | `3`   | `handle()` threw: the error message is appended to the output                                |
-| `Cancelled`   | `4`   | an admin cancelled it while it was `Pending` or `In Progress`                                |
+| Status        | Value | Set when                                                                       |
+| ------------- | ----- | ------------------------------------------------------------------------------ |
+| `Pending`     | `0`   | the task is created and its `RunOperationTask` message dispatched              |
+| `In Progress` | `1`   | a worker picks it up (atomic move from `Pending`, which also sets `startedAt`) |
+| `Completed`   | `2`   | `handle()` returned, or, for a fanned-out task, the last item was processed    |
+| `Failed`      | `3`   | `handle()` threw: the error message is appended to the output                  |
+| `Cancelled`   | `4`   | an admin cancelled it while it was `Pending` or `In Progress`                  |
 
 `Completed`, `Failed` and `Cancelled` set `endedAt`.
 
 - A task cancelled (or deleted) before a worker picks it up is never run.
 - A task that fans out its work (`ingest_workspace_assets`) defers its completion
-  (`RunContext::deferCompletion()`): it stays `In Progress` once its handler returns, its total
-  is set once every message is dispatched, and the message that brings `progress` to
-  `itemTotal` completes it (`App\OperationTask\OperationTaskProgress::finalizeIfComplete()`,
-  exactly once even with several workers). A workspace without assets completes right away.
-- A failure on one asset of an ingestion is only logged: it still counts as processed, so
-  that the task completes.
+  (`RunContext::deferCompletion()`): it stays `In Progress` once its handler returns, and the
+  end of the workflows that brings `progress` to `itemTotal` completes it
+  (`App\OperationTask\OperationTaskProgress::finalizeIfComplete()`, exactly once even with
+  several workers). A workspace without assets completes right away.
+- The ingestion records each asset it starts in `operation_task_item` (claimed in id order
+  under a lock of the task, done when its workflows end), and marks the workflows it starts
+  with its id (`operationTaskId` in their context). The end of the last workflow of an asset
+  (`App\Listener\WorkspaceIngestWorkflowListener`) counts it once, even when an event is
+  replayed or a job re-run, and dispatches the `IngestNextWorkspaceAsset` that starts the next
+  one. An asset deleted before its turn is left out of the total.
+- A failure on one asset of an ingestion (a workflow that fails, or cannot be started) is only
+  logged: the asset still counts as processed, so that the task completes.
+- A workflow that never ends (a lost job) keeps its place among the assets in progress, and the
+  task never completes: cancel the workflow (`POST /workflows/{id}/cancel`, see
+  [Workflows](./workflows.md)) to release its place.
 
 ### Progress
 
 A task calling `RunContext::start($total)`, `advance()` and `finish()` updates `progress`,
 `itemTotal`, `estimated`, `remaining` and its output in the database at each step. The API
 also returns `progression` (percentage, null while the total is unknown). The fanned-out
-ingestion counts its items with atomic SQL increments instead.
+ingestion counts its assets with atomic SQL increments instead, when their workflows end.
 
 ### Cancellation
 
@@ -81,8 +91,8 @@ otherwise. The task stops at its next step:
 
 - a task reporting its progress reloads its row at each step and stops on a cancellation
   (`OperationTaskCancelledException`, logged, not an error); what it already did is kept;
-- the pending `IngestWorkspaceAsset` messages of a cancelled ingestion are dropped; the
-  workflows already started go on (see [Workflows](./workflows.md));
+- a cancelled ingestion starts no further asset, and its workflows still running are cancelled
+  (see [Workflows](./workflows.md)); a workflow that cannot be cancelled is only logged;
 - a task without steps (`switch_attribute_locales`, the dispatch of `import_files`) runs to its
   end, and its final state never overwrites the cancellation.
 
@@ -96,25 +106,25 @@ first). Tasks are kept until they are deleted.
 
 Every operation requires `ROLE_ADMIN` (the `admin` or `databox-admin` role).
 
-| Method and path                      | Body / response                                                                                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /operation-tasks`               | The tasks, the last created first.                                                                                                                |
-| `GET /operation-tasks/{id}`          | One task: `task`, `payload`, `status`, `output`, `createdAt`, `startedAt`, `endedAt`, `progress`, `itemTotal`, `progression`, `estimated`, `remaining`, `ownerId`, `owner`. |
-| `POST /operation-tasks`              | `{"task": "ingest_workspace_assets", "payload": {"workspaceId": "…"}}` (`task` required): creates and queues the task, answers it `Pending`.        |
-| `POST /operation-tasks/{id}/cancel`  | No body: the task, `Cancelled`; 409 unless `Pending` or `In Progress`.                                                                            |
-| `DELETE /operation-tasks/{id}`       | 204; 409 unless `Completed`, `Failed` or `Cancelled`.                                                                                             |
+| Method and path                     | Body / response                                                                                                                                                             |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /operation-tasks`              | The tasks, the last created first.                                                                                                                                          |
+| `GET /operation-tasks/{id}`         | One task: `task`, `payload`, `status`, `output`, `createdAt`, `startedAt`, `endedAt`, `progress`, `itemTotal`, `progression`, `estimated`, `remaining`, `ownerId`, `owner`. |
+| `POST /operation-tasks`             | `{"task": "ingest_workspace_assets", "payload": {"workspaceId": "…", "concurrency": 5}}` (`task` required): creates and queues the task, answers it `Pending`.              |
+| `POST /operation-tasks/{id}/cancel` | No body: the task, `Cancelled`; 409 unless `Pending` or `In Progress`.                                                                                                      |
+| `DELETE /operation-tasks/{id}`      | 204; 409 unless `Completed`, `Failed` or `Cancelled`.                                                                                                                       |
 
 ## Client screen
 
 **Operation tasks**, settings menu → **Operation tasks** (admins), one URL per view
 (`features/operation-tasks/OperationTasksScreen.tsx`):
 
-| Route                    | View                                                                                                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/admin/tasks`           | The history: label, owner, creation date, duration, **remaining** time, status badge (**Pending**, **In progress**, **Completed**, **Failed**, **Cancelled**), a progress ring while in progress; **Refresh**, **New task**, **Load more**; **No task yet** when empty. |
-| `/admin/tasks/new`       | The catalog of the six types with their description.                                                                                                              |
-| `/admin/tasks/new/[task]` | The form of a type: **Workspace**, then **Attribute** (picked in that workspace), **From locale** / **To locale** (**No locale** or the enabled locales of the workspace); **Run** starts it (**Task started**) and opens its details. |
-| `/admin/tasks/[id]`      | The details: **Owner**, **Created at**, **Started at**, **Ended at**, **Duration**, **Items**, **Progression**, **Payload** (copiable), **Output**; **Cancel the task** while it is pending or in progress, **Delete the task** once it is over. Refreshed every 3 seconds until the task is over. |
+| Route                     | View                                                                                                                                                                                                                                                                                                     |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/admin/tasks`            | The history: label, owner, creation date, duration, **remaining** time, status badge (**Pending**, **In progress**, **Completed**, **Failed**, **Cancelled**), a progress ring while in progress; **Refresh**, **New task**, **Load more**; **No task yet** when empty.                                  |
+| `/admin/tasks/new`        | The catalog of the six types with their description.                                                                                                                                                                                                                                                     |
+| `/admin/tasks/new/[task]` | The form of a type: **Workspace**, then **Attribute** (picked in that workspace), **From locale** / **To locale** (**No locale** or the enabled locales of the workspace), **Assets processed at the same time** (ingestion, 10 when empty); **Run** starts it (**Task started**) and opens its details. |
+| `/admin/tasks/[id]`       | The details: **Owner**, **Created at**, **Started at**, **Ended at**, **Duration**, **Items**, **Progression**, **Payload** (copiable), **Output**; **Cancel the task** while it is pending or in progress, **Delete the task** once it is over. Refreshed every 3 seconds until the task is over.       |
 
 The form of **Index assets** only offers the workspace (optional); `assetId` is only reachable
 through the API. The workspace of the attribute tasks is only used by the form, to pick the
@@ -127,7 +137,7 @@ Tasks** (filters on task, status, owner and dates), without creation nor edition
 
 `RunOperationTask` goes to the `task` transport, consumed by its own worker process: a long
 task never delays the interactive queues, and does not wait behind them either. The messages a
-task dispatches keep their own transport (`IngestWorkspaceAsset` on `bulk`, `ImportFile` on
+task dispatches keep their own transport (`IngestNextWorkspaceAsset` on `bulk`, `ImportFile` on
 `heavy`), and the workflows a task starts run on the bulk transports. See
 [Databox workers](./workers.md).
 

@@ -13,16 +13,16 @@ while it still gets every idle process.
 
 ## Queues
 
-| Transport        | Content                                                                                                                                                                                                        |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `p1`             | Real time: indexing (`ESIndex`), live updates (Pusher), `AttributeChanged`, ACL and search updates, `Notify*Topic`, `AssetMove`…                                                                               |
-| `p2`             | Standard: the light workflow jobs (default routing of `JobConsumer`), webhooks, notifications, e-mails, `DeployConfig`, `BasketUpdate`, `SyncBasket`, file deletions…                                          |
-| `heavy`          | Computation, file transfers and slow external APIs: the jobs of the renditions built first, watermark, metadata reading, file analysis, blurhash, source downloads; heavy messages                             |
-| `heavy_low`      | The heavy jobs that are not urgent: the jobs of the other renditions, faces, similarity, text extraction, Rekognition, Remove.bg, Happyscribe, Transcribe                                                      |
-| `bulk`           | The light jobs of the workflows started by a bulk processing, the start of each workflow of a workspace ingestion (`IngestWorkspaceAsset`), the asset creation of each asset import entry (`ImportAssetEntry`) |
-| `bulk_heavy`     | The heavy jobs (`queue: heavy`) of the workflows started by a bulk processing                                                                                                                                  |
-| `bulk_heavy_low` | The non urgent heavy jobs (`queue: heavy_low`) of the workflows started by a bulk processing                                                                                                                   |
-| `task`           | Bulk orchestrations (workspace ingestion, asset import dispatch, automations, operation tasks), `ESPopulate`, `IndexAllAssets`, `IndexAllCollections`, `DeleteWorkspace`                                       |
+| Transport        | Content                                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `p1`             | Real time: indexing (`ESIndex`), live updates (Pusher), `AttributeChanged`, ACL and search updates, `Notify*Topic`, `AssetMove`…                                                                                                     |
+| `p2`             | Standard: the light workflow jobs (default routing of `JobConsumer`), webhooks, notifications, e-mails, `DeployConfig`, `BasketUpdate`, `SyncBasket`, file deletions…                                                                |
+| `heavy`          | Computation, file transfers and slow external APIs: the jobs of the renditions built first, watermark, metadata reading, file analysis, blurhash, source downloads; heavy messages                                                   |
+| `heavy_low`      | The heavy jobs that are not urgent: the jobs of the other renditions, faces, similarity, text extraction, Rekognition, Remove.bg, Happyscribe, Transcribe                                                                            |
+| `bulk`           | The light jobs of the workflows started by a bulk processing, the start of the workflows of the next asset of a workspace ingestion (`IngestNextWorkspaceAsset`), the asset creation of each asset import entry (`ImportAssetEntry`) |
+| `bulk_heavy`     | The heavy jobs (`queue: heavy`) of the workflows started by a bulk processing                                                                                                                                                        |
+| `bulk_heavy_low` | The non urgent heavy jobs (`queue: heavy_low`) of the workflows started by a bulk processing                                                                                                                                         |
+| `task`           | Bulk orchestrations (workspace ingestion, asset import dispatch, automations, operation tasks), `ESPopulate`, `IndexAllAssets`, `IndexAllCollections`, `DeleteWorkspace`                                                             |
 
 `IndexAllAssets` and `IndexAllCollections` only stay on `task` for every workspace: those of
 one workspace (an access granted or revoked on it, a new owner) go to `heavy`. The permissions
@@ -59,7 +59,7 @@ jobs:
         # Downloads the source file
         queue: heavy
         steps:
-            -   uses: App\Service\Workflow\Action\ImportSourceFileAction
+            - uses: App\Service\Workflow\Action\ImportSourceFileAction
 ```
 
 The jobs of the integrations get theirs from `WorkflowHelper::createIntegrationJob()` (`queue`
@@ -80,14 +80,15 @@ are built before the others, whatever the number of assets being ingested:
 - the source import, the metadata reading, the file analysis, blurhash and the watermark stay
   on `heavy`: the other jobs need them.
 
-This order only holds if the workflows of every asset are started before the workers run out
-of heavy jobs: a worker finding `bulk_heavy` empty takes a face recognition job even though
-other assets are still waiting for their thumbnail. So the workspace ingestion task
-(`ingest_workspace_assets`) only dispatches one `IngestWorkspaceAsset` per asset, on `bulk`,
-which starts the workflow of its asset: every process but `p1` and `task` starts these workflows
-in parallel, before any `bulk_heavy` job, and the jobs of every asset are queued before a
-`bulk_heavy_low` one is taken. Only the last workflows still running may let a worker start a
-low priority job before their thumbnail.
+This order only holds among the workflows already started: a worker finding `bulk_heavy`
+empty takes a face recognition job even though other assets are still waiting for their
+thumbnail. The workspace ingestion task (`ingest_workspace_assets`) starts the workflows of at
+most `concurrency` assets at a time (10 by default, see
+[Operation tasks](./operation-tasks.md)): an `IngestNextWorkspaceAsset` message, on `bulk`,
+starts the workflows of the next asset when those of a previous one end. The thumbnails first
+order only holds within these assets in progress, not across the whole workspace; in exchange,
+a large workspace no longer floods the queues with the jobs of all its assets at once, and the
+task ends with its last workflow.
 
 The asset import follows the same split: `DispatchAssetImport` reads the instructions file on
 `task` and dispatches one `ImportAssetEntry` per entry, on `bulk`, so that the assets are

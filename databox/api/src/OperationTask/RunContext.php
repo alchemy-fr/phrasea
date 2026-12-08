@@ -28,6 +28,11 @@ final class RunContext
         return $this->taskEntity->getId();
     }
 
+    public function getStartedAt(): \DateTimeImmutable
+    {
+        return $this->taskEntity->getStartedAt() ?? new \DateTimeImmutable();
+    }
+
     /**
      * Signal that the task fans out its work over asynchronous sub-messages:
      * the manager must not mark it COMPLETED, its sub-messages will.

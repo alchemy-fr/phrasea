@@ -7,6 +7,7 @@ namespace App\Api\Processor;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Admin\OperationTask;
+use App\OperationTask\WorkspaceIngestDriver;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -14,11 +15,13 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 /**
  * Cancels a pending or running task. The cancellation is cooperative: a running
  * task stops at its next progress update, a pending one is skipped by the worker.
+ * The workflows still running of a workspace ingestion are cancelled.
  */
 final readonly class CancelOperationTaskProcessor implements ProcessorInterface
 {
     public function __construct(
         private EntityManagerInterface $em,
+        private WorkspaceIngestDriver $workspaceIngestDriver,
     ) {
     }
 
@@ -47,6 +50,8 @@ final readonly class CancelOperationTaskProcessor implements ProcessorInterface
         if (0 === $updated) {
             throw new ConflictHttpException('Only a pending or running task can be cancelled');
         }
+
+        $this->workspaceIngestDriver->cancelRunningWorkflows($data->getId());
 
         $this->em->refresh($data);
 
