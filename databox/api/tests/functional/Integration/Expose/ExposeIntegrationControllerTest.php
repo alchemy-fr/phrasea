@@ -6,8 +6,11 @@ namespace App\Tests\Functional\Integration\Expose;
 
 use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
+use App\Entity\Integration\IntegrationData;
 use App\Entity\Integration\WorkspaceIntegration;
+use App\Integration\Phrasea\Expose\ExposeIntegration;
 use App\Tests\Functional\AbstractDataboxTestCase;
+use Ramsey\Uuid\Uuid;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 final class ExposeIntegrationControllerTest extends AbstractDataboxTestCase
@@ -47,7 +50,12 @@ final class ExposeIntegrationControllerTest extends AbstractDataboxTestCase
 
     private function runSync(string $userId, array $json): ResponseInterface
     {
-        return static::createClient()->request('POST', '/integrations/'.$this->integration->getId().'/actions/sync', [
+        return $this->runAction('sync', $userId, $json);
+    }
+
+    private function runAction(string $action, string $userId, array $json): ResponseInterface
+    {
+        return static::createClient()->request('POST', '/integrations/'.$this->integration->getId().'/actions/'.$action, [
             'headers' => [
                 'Authorization' => 'Bearer '.KeycloakClientTestMock::getJwtFor($userId),
             ],
@@ -144,6 +152,70 @@ final class ExposeIntegrationControllerTest extends AbstractDataboxTestCase
         $this->assertSame(400, $response->getStatusCode());
         $this->assertSame('The title is required', self::getErrorMessage($response));
         $this->assertSame([], $this->api->publications);
+    }
+
+    public function testTheSyncOfABasketExplainsTheRefusalToCreateThePublication(): void
+    {
+        $this->createExposeToken($this->integration, self::OWNER);
+        $basket = $this->createBasket(['ownerId' => self::OWNER]);
+        $this->api->failures['POST /publications'] = 403;
+
+        $response = $this->runSync(self::OWNER, [
+            'basketId' => $basket->getId(),
+            'publication' => ['title' => 'Basket'],
+        ]);
+
+        $this->assertSame(400, $response->getStatusCode());
+        $this->assertSame(
+            'Expose refused to create the publication: your Expose account is not allowed to create publications. Ask an Expose administrator to grant you this permission.',
+            self::getErrorMessage($response),
+        );
+        $this->assertSame([], $this->api->publications);
+        $this->assertSame([], self::getEntityManager()->getRepository(IntegrationData::class)->findBy(['integration' => $this->integration->getId()]));
+    }
+
+    public function testExplainsTheRefusalToCreateAPublicationInAParentWithAProfile(): void
+    {
+        $this->createExposeToken($this->integration, self::OWNER);
+        $this->api->failures['POST /publications'] = 403;
+
+        $response = $this->createPublication(self::OWNER, [
+            'title' => 'Press kit',
+            'parent' => '/publications/parent-id',
+            'profile' => 'profile-id',
+        ]);
+
+        $this->assertSame(400, $response->getStatusCode());
+        $this->assertSame(
+            'Expose refused to create the publication: your Expose account is not allowed to create publications, to add a publication to the publication "parent-id" (which requires the right to edit it) or to use the publication profile "profile-id". Ask an Expose administrator to grant you this permission.',
+            self::getErrorMessage($response),
+        );
+    }
+
+    public function testTheSyncOfABasketRequiresAnAuthorizedIntegration(): void
+    {
+        $basket = $this->createBasket(['ownerId' => self::OWNER]);
+
+        $response = $this->runSync(self::OWNER, [
+            'basketId' => $basket->getId(),
+            'publication' => ['title' => 'Basket'],
+        ]);
+
+        $this->assertSame(400, $response->getStatusCode());
+        $this->assertSame(ExposeIntegration::MISSING_TOKEN_MESSAGE, self::getErrorMessage($response));
+        $this->assertSame([], $this->api->requests);
+    }
+
+    public function testDeletingThePublicationOfABasketRequiresAnAuthorizedIntegration(): void
+    {
+        $response = $this->runAction('stop', self::OWNER, [
+            'id' => Uuid::uuid4()->toString(),
+            'deletePublication' => true,
+        ]);
+
+        $this->assertSame(400, $response->getStatusCode());
+        $this->assertSame(ExposeIntegration::MISSING_TOKEN_MESSAGE, self::getErrorMessage($response));
+        $this->assertSame([], $this->api->requests);
     }
 
     public function testRequiresATitle(): void

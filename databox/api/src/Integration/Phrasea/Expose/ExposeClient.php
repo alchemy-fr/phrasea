@@ -109,6 +109,10 @@ final readonly class ExposeClient
         try {
             $publication = $this->createPublication($config, $integrationToken, $data);
         } catch (ClientExceptionInterface $e) {
+            if (Response::HTTP_FORBIDDEN === $e->getResponse()->getStatusCode()) {
+                throw self::createPublicationRefusal($e, $parent, $profile);
+            }
+
             throw $this->createExposeError($e, $config);
         }
 
@@ -116,6 +120,27 @@ final readonly class ExposeClient
             'id' => $publication['id'],
             'title' => $publication['title'] ?? $data['title'],
         ];
+    }
+
+    /**
+     * Expose does not tell which permission is missing (its 403 only says "Access Denied."): the right to
+     * create publications, to edit the parent publication, or to read the profile.
+     */
+    private static function createPublicationRefusal(ClientExceptionInterface $e, ?string $parent, ?string $profile): BadRequestHttpException
+    {
+        $permissions = ['to create publications'];
+        if (null !== $parent) {
+            $permissions[] = sprintf('to add a publication to the publication "%s" (which requires the right to edit it)', self::normalizeId($parent));
+        }
+        if (null !== $profile) {
+            $permissions[] = sprintf('to use the publication profile "%s"', self::normalizeId($profile));
+        }
+        $last = array_pop($permissions);
+
+        return new BadRequestHttpException(sprintf(
+            'Expose refused to create the publication: your Expose account is not allowed %s. Ask an Expose administrator to grant you this permission.',
+            [] === $permissions ? $last : implode(', ', $permissions).' or '.$last,
+        ), $e);
     }
 
     private static function getOptionalString(array $input, string $key): ?string

@@ -32,3 +32,4 @@ services:
     Alchemy\CoreBundle\Upload\MultipartUploader: ~
     Alchemy\CoreBundle\Env\OriginEnvVarProcessor: ~
     Alchemy\CoreBundle\Controller\VersionAction: ~
+    Alchemy\CoreBundle\Serializer\HttpExceptionProblemNormalizer: ~
