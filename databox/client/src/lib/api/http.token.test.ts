@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {IMPERSONATION_STORAGE_KEY} from '@/lib/auth/impersonation';
 import {api} from './http';
