@@ -113,6 +113,8 @@ built_in_attribute:
     name: Prüfsumme
   docUniqueId:
     name: Eindeutige Dokument-ID
+  fileIds:
+    name: Datei-ID
   hasSourceFile:
     name: Hat Quelldatei
   deleted:

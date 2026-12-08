@@ -117,6 +117,8 @@ built_in_attribute:
         name: Checksum
     docUniqueId:
         name: Document Unique ID
+    fileIds:
+        name: File ID
     hasSourceFile:
         name: Has Source File
     deleted:

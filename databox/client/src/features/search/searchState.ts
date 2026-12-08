@@ -8,6 +8,7 @@ export enum BuiltInAttribute {
     EditedAt = '@editedAt',
     FileExtension = '@extension',
     FileFamily = '@family',
+    FileId = '@fileId',
     FileName = '@filename',
     HasSource = '@hasSource',
     FileSize = '@size',
@@ -187,6 +188,23 @@ export function similarSearchState(assetId: string): SearchState {
             {
                 id: BuiltInAttribute.Similar,
                 query: `${BuiltInAttribute.Similar} = ${quoteAQL(assetId)}`,
+            },
+        ],
+        sortBy: [],
+    };
+}
+
+/**
+ * A search of the assets whose source file, current or previous version,
+ * is the given one.
+ */
+export function fileSearchState(fileId: string): SearchState {
+    return {
+        query: '',
+        conditions: [
+            {
+                id: BuiltInAttribute.FileId,
+                query: `${BuiltInAttribute.FileId} = ${quoteAQL(fileId)}`,
             },
         ],
         sortBy: [],

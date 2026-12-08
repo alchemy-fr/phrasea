@@ -1028,6 +1028,7 @@
     "file.manage.title": "Fichier",
     "file.metadata": "Métadonnées",
     "file.referenced_by": "Référencé par",
+    "file.search_assets": "Rechercher les assets",
     "file.size": "Taille",
     "file.type": "Type MIME",
     "file_family.audio": "Audio",

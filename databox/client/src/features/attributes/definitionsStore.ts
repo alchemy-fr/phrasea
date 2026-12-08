@@ -556,6 +556,7 @@ export const builtInValueResolvers: Partial<
     [BuiltInEnum.EditedAt]: a => a.editedAt,
     [BuiltInEnum.FileExtension]: a => a.source?.extension,
     [BuiltInEnum.FileFamily]: a => getFileFamily(a.source?.type),
+    [BuiltInEnum.FileId]: a => a.source?.id,
     [BuiltInEnum.FileName]: a => a.source?.fileName,
     [BuiltInEnum.HasSource]: a => !!a.source,
     [BuiltInEnum.FileSize]: a => a.source?.size,

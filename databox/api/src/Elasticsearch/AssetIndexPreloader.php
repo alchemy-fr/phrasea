@@ -6,6 +6,7 @@ namespace App\Elasticsearch;
 
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetEmbedding;
+use App\Entity\Core\AssetFileVersion;
 use App\Entity\Core\AssetRendition;
 use App\Repository\Core\AttributeRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -15,8 +16,8 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * Loads what the documents of a page of assets need (see AssetPostTransformListener) with
  * a few queries for the whole page, as plain values rather than entities: the attributes
- * (without their face embeddings, unless asked), the embedding of each asset and its rendition
- * definitions.
+ * (without their face embeddings, unless asked), the embedding of each asset, its rendition
+ * definitions and the files of its previous source versions.
  *
  * An asset that was not preloaded is read straight from the database, without being kept:
  * the real-time indexing must never get a stale value. Whoever preloads resets afterwards.
@@ -32,6 +33,11 @@ final class AssetIndexPreloader implements ResetInterface
      * @var array<string, list<string>>
      */
     private array $renditionDefinitionIds = [];
+
+    /**
+     * @var array<string, list<string>>
+     */
+    private array $fileVersionFileIds = [];
 
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -62,6 +68,7 @@ final class AssetIndexPreloader implements ResetInterface
         foreach ($assetIds as $assetId) {
             $this->embeddings[$assetId] = null;
             $this->renditionDefinitionIds[$assetId] = [];
+            $this->fileVersionFileIds[$assetId] = [];
         }
 
         foreach ($this->createEmbeddingQuery($assetIds)->getArrayResult() as $row) {
@@ -70,6 +77,10 @@ final class AssetIndexPreloader implements ResetInterface
 
         foreach ($this->createRenditionQuery($assetIds)->getArrayResult() as $row) {
             $this->renditionDefinitionIds[(string) $row['assetId']][] = (string) $row['definitionId'];
+        }
+
+        foreach ($this->createFileVersionQuery($assetIds)->getArrayResult() as $row) {
+            $this->fileVersionFileIds[(string) $row['assetId']][] = (string) $row['fileId'];
         }
     }
 
@@ -102,10 +113,26 @@ final class AssetIndexPreloader implements ResetInterface
         );
     }
 
+    /**
+     * @return list<string>
+     */
+    public function getFileVersionFileIds(string $assetId): array
+    {
+        if (isset($this->fileVersionFileIds[$assetId])) {
+            return $this->fileVersionFileIds[$assetId];
+        }
+
+        return array_map(
+            static fn (array $row): string => (string) $row['fileId'],
+            $this->createFileVersionQuery([$assetId])->getArrayResult(),
+        );
+    }
+
     public function reset(): void
     {
         $this->embeddings = [];
         $this->renditionDefinitionIds = [];
+        $this->fileVersionFileIds = [];
     }
 
     /**
@@ -131,6 +158,19 @@ final class AssetIndexPreloader implements ResetInterface
             ->from(AssetRendition::class, 'r')
             ->andWhere('r.asset IN (:ids)')
             ->andWhere('r.definition IS NOT NULL')
+            ->setParameter('ids', $assetIds)
+            ->getQuery();
+    }
+
+    /**
+     * @param list<string> $assetIds
+     */
+    private function createFileVersionQuery(array $assetIds): Query
+    {
+        return $this->em->createQueryBuilder()
+            ->select('IDENTITY(v.asset) AS assetId', 'IDENTITY(v.file) AS fileId')
+            ->from(AssetFileVersion::class, 'v')
+            ->andWhere('v.asset IN (:ids)')
             ->setParameter('ids', $assetIds)
             ->getQuery();
     }
