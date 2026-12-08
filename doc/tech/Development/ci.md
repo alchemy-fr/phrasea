@@ -6,7 +6,7 @@ script that runs the same way locally (in Docker) and in GitHub Actions.
 | Tier | When (GitHub Actions) | Content | Stack | Budget |
 |---|---|---|---|---|
 | **quick** | every push on every branch (`quick.yaml`); pull requests from forks | static checks and unit tests | none | < 8 min |
-| **standard** | pull requests and pushes on `main`, `master` and `release/**`, `workflow_dispatch` (`ci.yaml`) | image builds, full PHP suites and, at the same time, the Cypress smoke of the changed apps, GHCR/ECR push | full | ≈ 30 min (tests ≈ 20–25 min) |
+| **standard** | pull requests and pushes on `main`, `master` and `release/**`, `workflow_dispatch` (`ci.yaml`) | image builds, PHP functional suites (full PHP suites on `workflow_dispatch`) and, at the same time, the Cypress smoke of the changed apps, GHCR/ECR push | full | ≈ 30 min (tests ≈ 20–25 min) |
 | **release** | tags, nightly on `main` (weekdays 03:00 UTC, skipped when `main` has not moved since the last successful release run), `workflow_dispatch` (`release.yaml`) | standard + Doctrine migrations replay (+ indexer end-to-end, disabled for now); Docker Hub publication on tags only | full + `indexer` profile | ≈ 30 min |
 
 ## What each tier runs
@@ -36,7 +36,15 @@ the JS part with pnpm; no image is built.
 Needs `db`, `redis`, `elasticsearch`, `minio`, `rabbitmq` (the script starts
 them). Per API, inside its image: `composer test` = `lint` + the whole PHPUnit
 run (`unit` + `functional`, with the SQLite and Elasticsearch reset of
-`pre-phpunit`). Then the libs as in quick.
+`pre-phpunit`). Then the configurator and the libs as in quick.
+
+`bin/test.sh standard --skip-quick` (or `SKIP_QUICK_CHECKS=1`) leaves out what
+the quick tier checks: each API runs only `composer phpunit:functional`, the
+configurator (whose tests are all unit tests) and the libs are skipped. Quick
+plus `standard --skip-quick` play every check of `standard`. The CI uses it on
+pushes and pull requests, where Quick checks has already run on the commit;
+the release tier (tags, which Quick checks skips, nightly) and
+`workflow_dispatch` keep the full run.
 
 Cypress (`bin/dev/test-cypress.sh`) needs the stack set up by
 `bin/setup.sh test` and loads the expose fixtures first. The CI stack runs with
@@ -54,9 +62,10 @@ created by `minio-setup` in `bin/setup.sh` and `bin/test.sh standard`.
 
 ### Cypress in CI
 
-The *Test* step of the `setup` job runs `bin/dev/ci-tests.sh standard`: it
-prepares Cypress first (`bin/dev/test-cypress.sh --prepare-only`: image build,
-`docker compose up --wait`, expose fixtures), then runs `bin/test.sh standard`
+The *Test* step of the `setup` job runs `bin/dev/ci-tests.sh standard`
+(`--skip-quick` on a push or a pull request): it prepares Cypress first
+(`bin/dev/test-cypress.sh --prepare-only`: image build, `docker compose up
+--wait`, expose fixtures), then runs `bin/test.sh standard [--skip-quick]`
 and `bin/dev/test-cypress.sh --no-prepare` **at the same time** on the same
 stack. Their outputs are interleaved, each line prefixed with `[php] ` or
 `[cypress] `, and copied without prefix into `ci-output/php.log` and
@@ -101,7 +110,7 @@ bin/dev/test-cypress.sh --apps expose --list            # print the specs, no Do
 bin/dev/test-cypress.sh --prepare-only                  # build, up --wait, fixtures
 bin/dev/test-cypress.sh --no-prepare --apps databox     # cypress run only
 git diff --name-only main | bin/dev/cypress-scope.sh   # the apps of a change
-bin/dev/ci-tests.sh standard --apps databox             # what the CI step runs
+bin/dev/ci-tests.sh standard --apps databox --skip-quick   # what the CI step runs
 ```
 
 `bin/dev/run-tests-in-ci-conditions.sh` still runs the PHP suites, then every
@@ -215,6 +224,7 @@ Everything goes through Docker (see the root `CLAUDE.md`):
 ```bash
 bin/test.sh quick                      # no stack needed
 bin/setup.sh && bin/test.sh standard   # or bin/test.sh (default)
+bin/setup.sh && bin/test.sh standard --skip-quick   # functional suites only
 bin/setup.sh && bin/test.sh release
 bin/dev/test-cypress.sh                # Cypress alone, stack up (--apps a,b: some apps)
 ```

@@ -15,21 +15,24 @@
 # either failed.
 #
 # Usage (from the repository root):
-#   bin/dev/ci-tests.sh <quick|standard|release> [--apps a,b] [--no-php] [--no-cypress]
+#   bin/dev/ci-tests.sh <quick|standard|release> [--apps a,b] [--no-php] [--no-cypress] [--skip-quick]
 #
 #   --apps a,b     the Cypress apps (bin/dev/test-cypress.sh --apps); default: every spec
 #   --no-php       Cypress only
 #   --no-cypress   PHP suites only
+#   --skip-quick   leave out of the PHP suites what the quick tier checks
+#                  (bin/test.sh --skip-quick)
 
 set -eo pipefail
 
 usage() {
-    echo "Usage: bin/dev/ci-tests.sh <quick|standard|release> [--apps a,b] [--no-php] [--no-cypress]" >&2
+    echo "Usage: bin/dev/ci-tests.sh <quick|standard|release> [--apps a,b] [--no-php] [--no-cypress] [--skip-quick]" >&2
     exit 2
 }
 
 tier=
 apps_args=()
+test_args=()
 php=true
 cypress=true
 while [ $# -gt 0 ]; do
@@ -45,6 +48,7 @@ while [ $# -gt 0 ]; do
             ;;
         --no-php) php=false; shift ;;
         --no-cypress) cypress=false; shift ;;
+        --skip-quick) test_args=(--skip-quick); shift ;;
         quick|standard|release)
             [ -z "${tier}" ] || usage
             tier="$1"
@@ -93,7 +97,7 @@ fi
 php_pid=
 cypress_pid=
 if ${php}; then
-    run_logged php "${prefix_php}" bin/test.sh "${tier}" &
+    run_logged php "${prefix_php}" bin/test.sh "${tier}" "${test_args[@]}" &
     php_pid=$!
     php_status=running
 fi
@@ -123,7 +127,7 @@ if [ -n "${cypress_pid}" ]; then
     cypress_status="${status}"
 fi
 
-echo "PHP tests (bin/test.sh ${tier}): ${php_status}"
+echo "PHP tests (bin/test.sh ${tier} ${test_args[*]}): ${php_status}"
 echo "Cypress (bin/dev/test-cypress.sh ${apps_args[*]}): ${cypress_status}"
 
 case "${php_status} ${cypress_status}" in

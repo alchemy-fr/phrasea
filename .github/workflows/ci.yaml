@@ -280,17 +280,25 @@ jobs:
 
       # The PHP suites and Cypress at the same time (bin/dev/ci-tests.sh). The
       # release tier runs the standard tests here, then its own steps below.
+      # On a push or a pull request, Quick checks (quick.yaml) lints and runs
+      # the unit suites and the PHP libs on the same commit: only the
+      # functional suites are left here (--skip-quick). The release tier and
+      # workflow_dispatch keep the full run: Quick checks skips tags.
       - name: Test
         if: "!contains(github.event.head_commit.message || '', '[skip test]')"
         env:
           SKIP_PHP: ${{ contains(github.event.head_commit.message || '', '[skip php-test]') }}
           SKIP_CYPRESS: ${{ contains(github.event.head_commit.message || '', '[skip cypress]') }}
+          SKIP_QUICK: ${{ env.TIER != 'release' && (github.event_name == 'push' || github.event_name == 'pull_request') }}
           APPS: ${{ steps.cypress_scope.outputs.apps }}
         run: |
           set -euo pipefail
           args=(standard --apps "${APPS}")
           if [ "${SKIP_PHP}" = true ]; then
             args+=(--no-php)
+          fi
+          if [ "${SKIP_QUICK}" = true ]; then
+            args+=(--skip-quick)
           fi
           if [ "${SKIP_CYPRESS}" = true ] || [ -z "${APPS}" ]; then
             args+=(--no-cypress)
