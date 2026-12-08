@@ -48,10 +48,17 @@ final readonly class RenditionBuilder
     }
 
     /**
-     * @param int $attempt for a "generate" definition, how many times the build already waited for the story items
+     * @param int                         $attempt           for a "generate" definition, how many times the build already waited for the story items
+     * @param (\Closure(File): void)|null $withRenditionFile called with the file of the rendition (built, picked, or already up to date) before the
+     *                                                       build files are cleaned up: a built file is still on the local disk (File::localTmpPath)
      */
-    public function buildRendition(RenditionDefinition $renditionDefinition, Asset $asset, bool $force = false, int $attempt = 0): void
-    {
+    public function buildRendition(
+        RenditionDefinition $renditionDefinition,
+        Asset $asset,
+        bool $force = false,
+        int $attempt = 0,
+        ?\Closure $withRenditionFile = null,
+    ): void {
         if (RenditionDefinition::BUILD_MODE_NONE === $renditionDefinition->getBuildMode()) {
             throw new RenditionBuildException(true, 'Rendition definition is not buildable');
         }
@@ -95,6 +102,10 @@ final readonly class RenditionBuilder
 
         $existingRendition = $this->renditionManager->getAssetRenditionByDefinition($asset, $renditionDefinition);
         if (!$force && null !== $existingRendition && $existingRendition->getBuildHash() === $buildHash) {
+            if (null !== $withRenditionFile && null !== $existingFile = $existingRendition->getFile()) {
+                $withRenditionFile($existingFile);
+            }
+
             return;
         }
 
@@ -108,6 +119,10 @@ final readonly class RenditionBuilder
                 projection: $isProjection,
             );
             $this->em->flush();
+
+            if (null !== $withRenditionFile) {
+                $withRenditionFile($source);
+            }
 
             return;
         }
@@ -126,7 +141,12 @@ final readonly class RenditionBuilder
                 throw new RenditionBuildException(true, $e->getMessage(), $e->getCode(), $e);
             }
 
-            $this->storeBuiltRendition($asset, $renditionDefinition, $outputFile ?? $source, $buildHash, $isProjection);
+            $file = $this->storeBuiltRendition($asset, $renditionDefinition, $outputFile ?? $source, $buildHash, $isProjection);
+
+            // Before the clean-up: the built file is still on the local disk
+            if (null !== $withRenditionFile) {
+                $withRenditionFile($file);
+            }
         } finally {
             $this->renditionCreator->cleanUp();
         }
@@ -225,6 +245,8 @@ final readonly class RenditionBuilder
 
     /**
      * @param OutputFileInterface|File $built the built file, or the source when the build left it untouched (its analysis is its own)
+     *
+     * @return File the file of the rendition: a built one keeps its local copy (File::localTmpPath) until RenditionCreator::cleanUp()
      */
     private function storeBuiltRendition(
         Asset $asset,
@@ -232,17 +254,20 @@ final readonly class RenditionBuilder
         OutputFileInterface|File $built,
         ?string $buildHash,
         bool $isProjection,
-    ): void {
+    ): File {
         if ($built instanceof OutputFileInterface) {
             if (!$built->isProjection()) {
                 $isProjection = false;
             }
 
+            // Removed with the working directory of the build (RenditionCreator::cleanUp())
             $file = $this->fileManager->createFileFromPath(
                 $asset->getWorkspace(),
                 $built->getPath(),
-                $built->getType()
+                $built->getType(),
+                removeSrc: false,
             );
+            $file->localTmpPath = $built->getPath();
             $file->setNoAnalysisNeeded();
         } else {
             $file = $built;
@@ -269,6 +294,8 @@ final readonly class RenditionBuilder
         } catch (ForeignKeyConstraintViolationException $e) {
             throw new RenditionBuildException(true, sprintf('Asset "%s" was deleted while building rendition "%s"', $asset->getId(), $renditionDefinition->getName()), $e->getCode(), $e);
         }
+
+        return $file;
     }
 
     public function buildDynamicRendition(AssetRendition $rendition): void

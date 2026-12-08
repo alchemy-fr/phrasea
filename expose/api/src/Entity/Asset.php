@@ -21,6 +21,7 @@ use App\Api\Processor\CreateAssetProcessor;
 use App\Api\Processor\DeleteAssetsByAssetIdProcessor;
 use App\Api\Provider\AssetBySlugProvider;
 use App\Entity\Traits\ClientAnnotationsTrait;
+use App\Entity\Traits\WaveformTrait;
 use App\Repository\AssetRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -323,6 +324,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 class Asset implements MediaInterface, \Stringable
 {
     use ClientAnnotationsTrait;
+    use WaveformTrait;
 
     final public const string GET_ASSET_ROUTE_NAME = 'get_asset';
     final public const string GET_WEBVTT_ROUTE_NAME = 'asset_webvtt';
@@ -494,6 +496,13 @@ class Asset implements MediaInterface, \Stringable
     #[Groups([self::GROUP_READ, Publication::GROUP_READ, Publication::GROUP_INDEX])]
     private ?int $previewSize = null;
 
+    /**
+     * The waveform of the preview, when it is an audio file (see WaveformTrait).
+     */
+    #[ApiProperty(writable: false)]
+    #[Groups([self::GROUP_READ, Publication::GROUP_READ])]
+    private ?array $previewWaveform = null;
+
     #[ApiProperty(writable: false)]
     #[Groups([self::GROUP_READ, Publication::GROUP_READ, Publication::GROUP_INDEX])]
     private ?string $posterUrl = null;
@@ -657,6 +666,16 @@ class Asset implements MediaInterface, \Stringable
     public function setPreviewSize(?int $previewSize): void
     {
         $this->previewSize = $previewSize;
+    }
+
+    public function getPreviewWaveform(): ?array
+    {
+        return $this->previewWaveform;
+    }
+
+    public function setPreviewWaveform(?array $previewWaveform): void
+    {
+        $this->previewWaveform = $previewWaveform;
     }
 
     public function getPosterUrl(): ?string

@@ -23,12 +23,12 @@ final class FakeExposeApi
     public array $publications = [];
 
     /**
-     * @var array<string, array{id: string, publicationId: string, assetId: ?string, title: ?string, description: ?string, translations: ?array, clientAnnotations: ?string, uploaded: bool}>
+     * @var array<string, array{id: string, publicationId: string, assetId: ?string, title: ?string, description: ?string, translations: ?array, clientAnnotations: ?string, waveform?: ?array, uploaded: bool}>
      */
     public array $assets = [];
 
     /**
-     * @var array<string, array{id: string, assetId: string, name: string, clientAnnotations: ?string, uploaded: bool}>
+     * @var array<string, array{id: string, assetId: string, name: string, clientAnnotations: ?string, waveform: ?array, uploaded: bool}>
      */
     public array $subDefinitions = [];
 
@@ -267,6 +267,7 @@ final class FakeExposeApi
             'description' => $body['description'] ?? null,
             'translations' => $body['translations'] ?? null,
             'clientAnnotations' => $body['clientAnnotations'] ?? null,
+            'waveform' => $body['waveform'] ?? null,
             'uploaded' => isset($body['multipart']['uploadId']),
         ];
 
@@ -317,6 +318,7 @@ final class FakeExposeApi
             'assetId' => $assetId,
             'name' => (string) ($body['name'] ?? ''),
             'clientAnnotations' => $body['clientAnnotations'] ?? null,
+            'waveform' => $body['waveform'] ?? null,
             'uploaded' => isset($body['multipart']['uploadId']),
         ];
 

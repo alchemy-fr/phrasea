@@ -6,6 +6,7 @@ namespace App\Integration\Phrasea\Expose;
 
 use Alchemy\AuthBundle\Security\ApiAudience;
 use Alchemy\CoreBundle\Upload\MultipartUploader;
+use Alchemy\StorageBundle\Util\FileUtil;
 use App\Attribute\AttributeInterface;
 use App\Attribute\AttributeTypeRegistry;
 use App\Attribute\Type\EntityAttributeType;
@@ -21,7 +22,9 @@ use App\Model\MediaClip;
 use App\Service\Asset\Attribute\AssetNameResolver;
 use App\Service\Asset\Attribute\AttributesResolver;
 use App\Service\Asset\FileFetcher;
+use App\Service\Clip\ClipResult;
 use App\Service\Clip\MediaClipper;
+use App\Service\Waveform\FileWaveformManager;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -40,6 +43,7 @@ final readonly class ExposeClient
         private MultipartUploader $multipartUploader,
         private MediaClipper $mediaClipper,
         private ExposeAttributeHtmlRenderer $attributeHtmlRenderer,
+        private FileWaveformManager $fileWaveformManager,
     ) {
     }
 
@@ -334,7 +338,7 @@ final readonly class ExposeClient
                 'publication_id' => $publicationId,
                 'asset_id' => $asset->getId(),
                 'multipart' => $multipart,
-            ], $properties);
+            ], $this->waveformData($source, $file), $properties);
 
             $pubAsset = $this->create($config, $integrationToken)
                 ->request('POST', '/assets', [
@@ -366,6 +370,23 @@ final readonly class ExposeClient
         }
 
         return $name;
+    }
+
+    /**
+     * The waveform of an audio file, sent with it when already computed: never computed here
+     * (the publication may run within an HTTP request), nor for a clip (another sound).
+     *
+     * @return array{waveform?: array{duration: float, peaks: float[]}}
+     */
+    private function waveformData(File $file, ClipResult $published): array
+    {
+        if ($published->transformed || !FileUtil::isAudioType($published->mimeType)) {
+            return [];
+        }
+
+        $waveform = $this->fileWaveformManager->getWaveform($file);
+
+        return null !== $waveform ? ['waveform' => $waveform->toArray()] : [];
     }
 
     public function putAsset(
@@ -415,6 +436,7 @@ final readonly class ExposeClient
                         'use_as_thumbnail' => 'thumbnail' === $renditionName,
                         'use_as_poster' => 'poster' === $renditionName,
                         'multipart' => $multipart,
+                        ...$this->waveformData($file, $clipped),
                         ...$extraData,
                     ],
                 ])

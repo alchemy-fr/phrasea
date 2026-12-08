@@ -8,6 +8,7 @@ import {FileFamilyIcon} from '@alchemy/ui/ui/file-icon';
 import {AnalysisChip} from '@/features/assets/quarantine/AnalysisChip';
 import {cn} from '@alchemy/ui/utils/cn';
 import {AudioPlayer} from '@/features/assets/player/AudioPlayer';
+import {useFileWaveform} from '@/features/assets/player/useFileWaveform';
 import {ZoomableImage} from '@/features/assets/player/ZoomableImage';
 import {scanForMedia} from '@alchemy/core/analytics/matomo';
 import {
@@ -103,6 +104,7 @@ export function FilePlayer({
     const roi = clipForFile(clip, file.type);
     const fileClip = whole ? undefined : roi;
     const roiOverlay = whole ? roi : undefined;
+    const waveform = useFileWaveform(file.url ? file : undefined);
 
     if (file.analysisPending || file.accepted === false) {
         return (
@@ -204,6 +206,7 @@ export function FilePlayer({
                     key={file.id}
                     src={file.url}
                     size={file.size}
+                    {...waveform}
                     autoPlay={autoPlay}
                     controls={controls}
                     className={className}

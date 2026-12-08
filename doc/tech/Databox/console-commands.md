@@ -99,8 +99,13 @@ See [Workflows](./workflows.md).
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `app:file:unblock-analyses`              | Re-triggers the analysis of the files stuck in the pending state (dispatches the ingest, reruns the analyzer job or retries the failed jobs) | `--older-than`, `-t` (seconds, `3600`); `--limit`, `-l` (files per run, `500`); `--dry-run`; `-v` lists the skipped files |
 | `alchemy:storage:prune-multipart-uploads` | Aborts the abandoned multipart uploads on S3 and deletes the unused ones                                                                      | `--min-age` (hours, `24`, at least `3`: the lifetime of the part URLs)                                                  |
+| `app:file:compute-waveforms`             | Has the worker compute the waveform of the audio files which have none (the files stored before the waveforms existed)                        | `--force`: every audio file, again                                                                                      |
 
 See [File analyzers](./FileAnalyzers.mdx).
+
+Each rendition job computes the waveform of the audio file it builds, or picks as is (such as the
+source): 2000 peaks, kept in `file_waveform`, read by the players from `GET /files/{id}/waveform`
+instead of downloading the whole file, and sent to Expose with the published files.
 
 ## Renditions
 

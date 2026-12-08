@@ -78,6 +78,7 @@ class AssetNormalizer extends AbstractRouterNormalizer implements ResetInterface
             $object->setPreviewUrl($this->generateAssetUrl($previewObject));
             $object->setPreviewType($previewObject->getMimeType());
             $object->setPreviewSize($previewObject->getSize());
+            $object->setPreviewWaveform($previewObject->getWaveform());
         }
         if (null !== $poster) {
             $object->setPosterUrl($this->generateAssetUrl($poster));

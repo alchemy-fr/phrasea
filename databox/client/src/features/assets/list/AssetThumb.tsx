@@ -11,6 +11,7 @@ import {FileKind, getFileKind} from '@alchemy/ui/utils/mime';
 import {AnalysisChip} from '@/features/assets/quarantine/AnalysisChip';
 import {usePreview} from '@/features/assets/list/preview/PreviewProvider';
 import {AudioPlayer} from '@/features/assets/player/AudioPlayer';
+import {useFileWaveform} from '@/features/assets/player/useFileWaveform';
 import {StoryThumb} from '@/features/assets/list/StoryThumb';
 import {clipForFile, cropAspect, effectiveClip} from '@/features/clip/clip';
 import {ClipFrame} from '@/features/clip/ClipFrame';
@@ -90,6 +91,7 @@ export function AssetThumb({
     const clipStart = timeRanges?.[0]?.s;
     const isVideoThumb = !!url && thumbKind === FileKind.Video;
     const isAudioThumb = !!url && thumbKind === FileKind.Audio;
+    const waveform = useFileWaveform(isAudioThumb ? shownFile : undefined);
     const storyCarousel = !!asset.storyCollection && !asset.deleted;
     const storySheetFirst =
         storyCarousel &&
@@ -235,6 +237,7 @@ export function AssetThumb({
                     <AudioPlayer
                         src={url}
                         size={shownFile?.size}
+                        {...waveform}
                         controls={false}
                         playing={playing}
                         height={Math.round((size ?? 200) * 0.4)}

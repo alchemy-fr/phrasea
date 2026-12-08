@@ -164,6 +164,7 @@ export function AssetPlayer({
                         key={asset.id}
                         src={url}
                         size={asset.previewSize}
+                        waveform={asset.previewWaveform}
                         autoPlay={autoPlay}
                     />
                 </div>

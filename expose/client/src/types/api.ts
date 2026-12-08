@@ -1,3 +1,5 @@
+import type {AudioWaveformData} from '@alchemy/ui/utils/audioWaveform';
+
 /**
  * Contracts of the Expose API consumed by the client.
  */
@@ -108,6 +110,8 @@ export type Asset = {
     'previewType'?: string | null;
     /** Size of the preview file, in bytes */
     'previewSize'?: number | null;
+    /** Waveform of the preview, when it is an audio file */
+    'previewWaveform'?: AudioWaveformData | null;
     'thumbUrl'?: string | null;
     'thumbType'?: string | null;
     'posterUrl'?: string | null;
