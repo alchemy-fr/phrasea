@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Alchemy\Workflow\Tests\Dumper;
 
+use Alchemy\Workflow\Date\MicroDateTime;
 use Alchemy\Workflow\Dumper\JsonWorkflowDumper;
 use Alchemy\Workflow\State\JobState;
+use Alchemy\Workflow\State\Repository\StateRepositoryInterface;
 use Alchemy\Workflow\State\WorkflowState;
 use Symfony\Component\Console\Output\BufferedOutput;
 
@@ -130,5 +132,55 @@ class JsonDumperTest extends AbstractDumperTestCase
             'duration' => '-',
             'context' => [],
         ], $out);
+    }
+
+    public function testJobsMissingFromTheDefinitionAreDumpedApart(): void
+    {
+        $workflowId = '42';
+        $intro = new JobState($workflowId, 'intro', JobState::STATUS_SUCCESS, id: 'intro-0');
+        $removed = new JobState($workflowId, 'removed', JobState::STATUS_RUNNING, id: 'removed-0');
+        $removed->setStartedAt(new MicroDateTime('2000-05-12T12:12:44', 424242));
+
+        $stateRepository = $this->createStub(StateRepositoryInterface::class);
+        $stateRepository->method('getJobIds')->willReturn(['intro', 'removed']);
+        $stateRepository->method('getLastJobState')->willReturnCallback(static fn (string $wid, string $jobId): ?JobState => match ($jobId) {
+            'intro' => $intro,
+            'removed' => $removed,
+            default => null,
+        });
+        $workflowState = new WorkflowState($stateRepository, 'foo', null, $workflowId);
+
+        $output = new BufferedOutput();
+        (new JsonWorkflowDumper())->dumpWorkflow($workflowState, $this->createPlanner(['echoer.yaml'])->planAll(), $output);
+        $out = json_decode($output->fetch(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame('intro', $out['stages'][0]['jobs'][0]['jobId']);
+        $this->assertArrayNotHasKey('missing', $out['stages'][0]['jobs'][0]);
+        $this->assertEquals([
+            [
+                'jobId' => 'removed',
+                'name' => 'removed',
+                'missing' => true,
+                'stateId' => 'removed-0',
+                'status' => JobState::STATUS_RUNNING,
+                'number' => 0,
+                'outputs' => [],
+                'triggeredAt' => $out['missingJobs'][0]['triggeredAt'],
+                'startedAt' => '2000-05-12T12:12:44.424242+00:00',
+                'duration' => '-',
+            ],
+        ], $out['missingJobs']);
+    }
+
+    public function testNoMissingJobsKeyWhenEveryJobIsPlanned(): void
+    {
+        $stateRepository = $this->createStub(StateRepositoryInterface::class);
+        $stateRepository->method('getJobIds')->willReturn(['intro', 'outro']);
+        $workflowState = new WorkflowState($stateRepository, 'foo', null, '42');
+
+        $output = new BufferedOutput();
+        (new JsonWorkflowDumper())->dumpWorkflow($workflowState, $this->createPlanner(['echoer.yaml'])->planAll(), $output);
+
+        $this->assertArrayNotHasKey('missingJobs', json_decode($output->fetch(), true, 512, JSON_THROW_ON_ERROR));
     }
 }

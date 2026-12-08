@@ -60,6 +60,14 @@ final class WorkflowState
         return $this->stateRepository->getLastJobState($this->id, $jobId);
     }
 
+    /**
+     * @return string[] IDs of the jobs having at least one state in the run
+     */
+    public function getJobIds(): array
+    {
+        return $this->stateRepository->getJobIds($this->id);
+    }
+
     public function getDuration(): ?float
     {
         return $this->endedAt?->getDiff($this->startedAt);

@@ -182,6 +182,26 @@ class StateRepositoryTest extends AbstractWorkflowTestCase
         ], $testStateRepositoryDecorator->getLogs());
     }
 
+    #[DataProvider('getCases')]
+    public function testJobIdsAreTheJobsHavingAState(StateRepositoryInterface $stateRepository): void
+    {
+        $workflowState = new WorkflowState($stateRepository, 'foo', null);
+        $stateRepository->persistWorkflowState($workflowState);
+        $other = new WorkflowState($stateRepository, 'foo', null);
+        $stateRepository->persistWorkflowState($other);
+
+        $this->assertSame([], $workflowState->getJobIds());
+
+        $stateRepository->persistJobState($stateRepository->createJobState($workflowState->getId(), 'intro'));
+        $stateRepository->persistJobState($stateRepository->createJobState($workflowState->getId(), 'job:with:colons'));
+        $stateRepository->persistJobState($stateRepository->createJobState($workflowState->getId(), 'intro'));
+        $stateRepository->persistJobState($stateRepository->createJobState($other->getId(), 'other'));
+
+        $jobIds = $workflowState->getJobIds();
+        sort($jobIds);
+        $this->assertSame(['intro', 'job:with:colons'], $jobIds);
+    }
+
     public static function getCases(): array
     {
         return [

@@ -7,28 +7,16 @@ on:
                 required: true
             workspaceId:
                 required: true
-            # Whether the source file was to be imported when the run was triggered
+            # Whether the source file was to be imported when the run was triggered.
+            # When true, IntegrationWorkflowRepository prepends the import job
+            # (ImportSourceFileAction::createJob()) to the run.
             importSource:
                 required: false
                 type: bool
 
 jobs:
-    import_source:
-        name: Import source file
-        # Only part of the run when the source was to be imported when it was
-        # triggered (input "importSource"), else check_content is the root.
-        # Skipped when there is nothing left to import by the time it runs:
-        # the integrations still run.
-        if: App\Service\Workflow\Action\ImportSourceFileAction::evaluateIf
-        continue-on-skip: true
-        # Downloads the source file
-        queue: heavy
-        steps:
-            -   uses: App\Service\Workflow\Action\ImportSourceFileAction
-
     check_content:
         name: Check source file content
         # Every integration job needs it: a refused file is never processed
-        needs: [import_source]
         steps:
             -   uses: App\Service\Workflow\Action\CheckFileContentAction

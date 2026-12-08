@@ -29,7 +29,7 @@ Messenger (`Alchemy\Workflow\Message\JobConsumer`) and pushes their updates (Pus
 
 | File                          | Name (`name:`)           | Event                    | Root jobs                                                                                                                                    |
 | ----------------------------- | ------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `asset-ingest.yaml`           | `asset-ingest`           | `asset_ingest`           | `import_source` (download of a source referenced by URL, `queue: heavy`, see below), then `check_content` (content check of the source file) |
+| `asset-ingest.yaml`           | `asset-ingest`           | `asset_ingest`           | `check_content` (content check of the source file), preceded by `import_source` (download of a source referenced by URL, `queue: heavy`) added in PHP when `importSource` is true, see below |
 | `attributes-update.yaml`      | `attributes-update`      | `attributes_update`      | none: only the jobs of the integrations                                                                                                      |
 | `incoming-uploader-file.yaml` | `incoming-uploader-file` | `incoming_uploader_file` | `border` (fetches the file from the Uploader, `queue: heavy`), then `uploader_ack` and `assign_file_to_asset`                                |
 
@@ -44,14 +44,18 @@ Event inputs:
 A missing required input, or an input of another type than its `type`, makes the dispatch
 fail (`Alchemy\Workflow\Validator\EventValidator`).
 
-`import_source` is only part of the `asset-ingest` runs whose source file was to be imported
-(`File::isImportPending()`) when they were triggered: `AssetIngestWorkflowEvent::createEvent()`
-freezes it in the `importSource` input, and `IntegrationWorkflowRepository` drops the job
-from the definition when the input is `false`, `check_content` becoming the root. The
-definition is built from the event of the run, never from the current source, since it is
-reloaded at each step (after the import, the source is no longer pending). A run without the
-input (triggered before it existed) keeps the job. A run that has the job still skips it when
-there is nothing left to import by the time it runs (e.g. a rerun).
+`import_source` is not written in `asset-ingest.yaml`: it is built by
+`ImportSourceFileAction::createJob()` (`if` = `ImportSourceFileAction::evaluateIf`,
+`continue-on-skip`, `queue: heavy`) and only part of the `asset-ingest` runs whose source file
+was to be imported (`File::isImportPending()`) when they were triggered.
+`AssetIngestWorkflowEvent::createEvent()` freezes it in the `importSource` input, and
+`IntegrationWorkflowRepository` prepends the job to the definition of the run when the input
+is `true`, every root job of the file (`check_content`) then needing it. Otherwise, including
+for an event without the input (triggered before it existed), the run has no import job and
+`check_content` is the root. The definition is built from the event of the run, never from the
+current source, since it is reloaded at each step (after the import, the source is no longer
+pending). A run that has the job still skips it when there is nothing left to import by the
+time it runs (e.g. a rerun): the integrations still run.
 
 ### Jobs of the integrations
 
@@ -74,8 +78,9 @@ there is nothing left to import by the time it runs (e.g. a rerun).
 - the **needs** of a workspace integration (other integrations that must run before it) are
   turned into job needs; an integration implementing
   `App\Integration\FilterNeedIntegrationInterface` may keep only some jobs of the needed one;
-- a job without needs gets every job of the definition file as needs: in `asset-ingest`, no
-  integration runs before `check_content`, nor before `import_source` when the run has it;
+- a job without needs gets every job of the definition (the file, plus `import_source` when
+  the run has it) as needs: in `asset-ingest`, no integration runs before `check_content`, nor
+  before `import_source` when the run has it;
 - the jobs of a disabled integration are marked disabled (**Integration is disabled**),
   and so are the jobs needing a disabled job (**Dependency is disabled**,
   `Alchemy\Workflow\Normalizer\DisabledNeedNormalizer`). A disabled job is never triggered
@@ -103,17 +108,8 @@ on:
                 type: bool
 
 jobs:
-    import_source:
-        name: Import source file
-        if: App\Service\Workflow\Action\ImportSourceFileAction::evaluateIf
-        continue-on-skip: true
-        queue: heavy
-        steps:
-            -   uses: App\Service\Workflow\Action\ImportSourceFileAction
-
     check_content:
         name: Check source file content
-        needs: [import_source]
         steps:
             -   uses: App\Service\Workflow\Action\CheckFileContentAction
 ```
@@ -238,7 +234,8 @@ the errors of the job and is logged as an error.
 `import_source` (when the run has it) fails when the downloaded file is refused (the asset goes
 to quarantine) or no longer exists; `check_content` fails when the content of the source does
 not match an allowed type (unless an admin bypassed the analysis). Every integration job needs
-them: a refused file is never processed. See [Quarantine](./quarantine.md).
+`check_content`, and `import_source` when the run has it: a refused file is never processed.
+See [Quarantine](./quarantine.md).
 
 ## Run numbering
 
@@ -281,7 +278,11 @@ administration offers **Cancel Workflow** on a started run and **Cancel job** on
 
 The dump is computed from the current definition of the run name
 (`App\Api\Serializer\Normalizer\WorkflowStateDumpNormalizer`): the jobs of an integration added
-since the run started show as not started, those of a removed integration disappear.
+since the run started show as not started. The jobs having a state in the run but no longer
+part of its definition (a removed integration, the `import_source` job written in the YAML of
+5.0) are dumped apart in `missingJobs` (same fields as a job, plus `missing: true`, the key being
+omitted when there is none): the client shows them in a **Missing jobs** column, without
+**Rerun**.
 
 Triggering, rerunning and cancelling are written to the [audit log](./audit-log.md) on the
 asset (**Workflow triggered**, **Workflow job rerun**, **Workflow cancelled**).

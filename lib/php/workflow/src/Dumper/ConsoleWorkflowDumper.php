@@ -48,12 +48,14 @@ class ConsoleWorkflowDumper implements WorkflowDumperInterface
             'Stage', 'Job', 'Step', 'Status', 'Skip reason',
         ]);
 
+        $plannedJobIds = [];
         foreach ($plan->getStages() as $stageIndex => $stage) {
             if ($stageIndex > 0) {
                 $table->addRow(new TableSeparator());
             }
 
             foreach ($stage->getRuns() as $runIndex => $run) {
+                $plannedJobIds[$run->getJob()->getId()] = true;
                 foreach ($run->getJob()->getSteps() as $stepIndex => $step) {
                     $jobId = $run->getJob()->getId();
                     $jobState = $state->getLastJobState($jobId);
@@ -67,6 +69,26 @@ class ConsoleWorkflowDumper implements WorkflowDumperInterface
                     ]);
                 }
             }
+        }
+
+        // Jobs having a state in the run but no longer part of its definition
+        $missingJobIds = array_values(array_filter(
+            $state->getJobIds(),
+            static fn (string $jobId): bool => !isset($plannedJobIds[$jobId]),
+        ));
+        foreach ($missingJobIds as $index => $jobId) {
+            if (0 === $index) {
+                $table->addRow(new TableSeparator());
+            }
+
+            $jobState = $state->getLastJobState($jobId);
+            $table->addRow([
+                0 === $index ? 'Missing' : '',
+                $jobId,
+                '',
+                $jobState && $jobState->getStatus() ? self::STATUSES[$jobState->getStatus()] : '-',
+                $jobState?->getSkipReason() ?? '',
+            ]);
         }
 
         $table->render();

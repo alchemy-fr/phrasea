@@ -1127,6 +1127,11 @@ export type WorkflowJob = {
     errors?: string[];
     /** Why the job was skipped */
     skipReason?: string;
+    /**
+     * The job has a state in the run but is no longer part of its definition
+     * (`missingJobs`): it cannot be rerun.
+     */
+    missing?: boolean;
 };
 
 export type WorkflowStage = {
@@ -1160,6 +1165,8 @@ export type WorkflowDetail = {
     /** Formatted by the API, `-` while running */
     duration?: string;
     stages: WorkflowStage[];
+    /** Jobs having a state in the run but no longer part of its definition */
+    missingJobs?: WorkflowJob[];
     context?: Record<string, unknown> | unknown[] | null;
     outputs?: Record<string, unknown> | unknown[] | null;
     event?: {name: string; inputs?: Record<string, unknown> | unknown[]};

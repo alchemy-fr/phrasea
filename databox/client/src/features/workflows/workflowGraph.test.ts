@@ -5,7 +5,9 @@ import {
     findJob,
     graphLayout,
     jobNodeType,
+    stageNodeType,
     type JobNodeData,
+    type StageNodeData,
 } from './workflowGraph';
 import {canRerunJob, hasData, jobStatusKey} from './jobStatus';
 
@@ -65,6 +67,50 @@ describe('buildWorkflowGraph', () => {
         expect(isDependency).toEqual({a: true, b: true, c: false, d: false});
     });
 
+    it('puts the jobs missing from the definition in a last column, unlinked', () => {
+        const withMissing: WorkflowDetail = {
+            ...workflow,
+            missingJobs: [
+                {
+                    jobId: 'import_source',
+                    name: 'import_source',
+                    missing: true,
+                    status: JobStatus.Running,
+                },
+            ],
+        };
+        const {nodes, edges} = buildWorkflowGraph(withMissing);
+        const pos = Object.fromEntries(
+            nodes
+                .filter(n => n.type === jobNodeType)
+                .map(n => [n.id, n.position])
+        );
+        const {nodeWidth, stageXPadding} = graphLayout;
+
+        expect(pos.import_source.x - pos.c.x).toBe(
+            nodeWidth + 2 * stageXPadding
+        );
+        expect(pos.import_source.y).toBe(pos.a.y);
+        expect(
+            nodes
+                .filter(n => n.type === stageNodeType)
+                .map(n => n.data as StageNodeData)
+        ).toEqual([{stage: 1}, {stage: 2}, {missing: true}]);
+        expect(
+            edges.filter(
+                e =>
+                    e.source === 'import_source' || e.target === 'import_source'
+            )
+        ).toEqual([]);
+        expect(edges).toEqual(buildWorkflowGraph(workflow).edges);
+    });
+
+    it('has no missing jobs column without missing jobs', () => {
+        const {nodes} = buildWorkflowGraph({...workflow, missingJobs: []});
+
+        expect(nodes.filter(n => n.type === stageNodeType)).toHaveLength(2);
+    });
+
     it('highlights the edges of the selected job', () => {
         const {nodes, edges} = buildWorkflowGraph(workflow, 'b');
 
@@ -79,6 +125,15 @@ describe('workflow helpers', () => {
         expect(findJob(workflow, 'd')?.name).toBe('D');
         expect(findJob(workflow, 'x')).toBeUndefined();
         expect(findJob(undefined, 'a')).toBeUndefined();
+        expect(
+            findJob(
+                {
+                    ...workflow,
+                    missingJobs: [{jobId: 'm', name: 'm', missing: true}],
+                },
+                'm'
+            )?.missing
+        ).toBe(true);
     });
 
     it('allows rerunning finished jobs only', () => {
@@ -95,6 +150,14 @@ describe('workflow helpers', () => {
         expect(
             canRerunJob({jobId: 'x', name: 'x', status: JobStatus.Failure})
         ).toBe(true);
+        expect(
+            canRerunJob({
+                jobId: 'x',
+                name: 'x',
+                status: JobStatus.Failure,
+                missing: true,
+            })
+        ).toBe(false);
     });
 
     it('maps statuses and detects empty data', () => {

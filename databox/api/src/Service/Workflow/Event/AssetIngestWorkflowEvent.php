@@ -20,7 +20,7 @@ final class AssetIngestWorkflowEvent
     /**
      * Whether the source file was to be imported when the run was triggered.
      * Frozen in the event: the run definition is reloaded at each step, while
-     * the source stops being pending once imported.
+     * the source stops being pending once imported. Absent means no import.
      */
     final public const string IMPORT_SOURCE_INPUT = 'importSource';
 
@@ -37,15 +37,16 @@ final class AssetIngestWorkflowEvent
     }
 
     /**
-     * Runs triggered without the input (before it existed) keep the import job.
+     * Only a run triggered with the input set to true imports the source:
+     * runs triggered without it (before it existed) have no import job.
      */
-    public static function isImportSourceRequired(?WorkflowEvent $event): bool
+    public static function hasImportSource(?WorkflowEvent $event): bool
     {
         $inputs = $event?->getInputs();
 
-        return null === $inputs
-            || !$inputs->offsetExists(self::IMPORT_SOURCE_INPUT)
-            || false !== $inputs[self::IMPORT_SOURCE_INPUT];
+        return null !== $inputs
+            && $inputs->offsetExists(self::IMPORT_SOURCE_INPUT)
+            && true === $inputs[self::IMPORT_SOURCE_INPUT];
     }
 
     public static function getWorkflowName(string $workspaceId): string

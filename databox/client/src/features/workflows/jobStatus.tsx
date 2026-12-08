@@ -94,9 +94,13 @@ export function JobStatusDot({
     );
 }
 
-/** A job can be rerun once it is over, like in the legacy client */
+/**
+ * A job can be rerun once it is over, like in the legacy client, unless it is
+ * no longer part of the workflow definition.
+ */
 export function canRerunJob(job: WorkflowJob): boolean {
     return (
+        !job.missing &&
         job.status !== undefined &&
         job.status !== JobStatus.Running &&
         job.status !== JobStatus.Triggered

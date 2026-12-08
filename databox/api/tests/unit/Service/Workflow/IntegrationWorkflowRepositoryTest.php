@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Service\Workflow;
 use Alchemy\Workflow\Event\WorkflowEvent;
 use Alchemy\Workflow\Loader\YamlLoader;
 use Alchemy\Workflow\Repository\FileWorkflowRepository;
+use App\Consumer\WorkerQueue;
 use App\Integration\IntegrationManager;
 use App\Notification\ExceptionNotifier;
 use App\Service\Workflow\Action\ImportSourceFileAction;
@@ -48,33 +49,50 @@ final class IntegrationWorkflowRepositoryTest extends TestCase
         );
     }
 
-    #[DataProvider('provideRunsWithTheImportJob')]
-    public function testImportJobIsKept(?WorkflowEvent $event): void
+    public function testImportJobIsPrependedWhenTheSourceIsToBeImported(): void
     {
-        $workflow = $this->repository->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), $event);
+        $workflow = $this->repository->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), self::createEvent(true));
 
         $this->assertSame([ImportSourceFileAction::JOB_ID, self::CHECK_CONTENT_JOB_ID], $workflow->getJobIds());
         $this->assertSame([ImportSourceFileAction::JOB_ID], $workflow->getJob(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+
+        $importJob = $workflow->getJob(ImportSourceFileAction::JOB_ID);
+        $this->assertSame('Import source file', $importJob->getName());
+        $this->assertSame([], $importJob->getNeeds()->getArrayCopy());
+        $this->assertSame(ImportSourceFileAction::class.'::evaluateIf', $importJob->getIf());
+        $this->assertTrue($importJob->isContinueOnSkip());
+        $this->assertSame(WorkerQueue::HEAVY, $importJob->getQueue());
+        $steps = $importJob->getSteps()->getArrayCopy();
+        $this->assertCount(1, $steps);
+        $this->assertSame(ImportSourceFileAction::class, $steps[0]->getUses());
     }
 
-    public static function provideRunsWithTheImportJob(): iterable
+    #[DataProvider('provideRunsWithoutTheImportJob')]
+    public function testNoImportJob(?WorkflowEvent $event): void
     {
-        yield 'source to import' => [self::createEvent(true)];
+        $workflow = $this->repository->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), $event);
+
+        $this->assertSame([self::CHECK_CONTENT_JOB_ID], $workflow->getJobIds());
+        $this->assertSame([], $workflow->getJob(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+    }
+
+    public static function provideRunsWithoutTheImportJob(): iterable
+    {
+        yield 'source not to import' => [self::createEvent(false)];
         yield 'run triggered before the input existed' => [self::createEvent(null)];
         yield 'no event' => [null];
     }
 
-    public function testImportJobIsDroppedWhenTheSourceIsNotToBeImported(): void
+    public function testDefinitionFromTheFileIsLeftUntouched(): void
     {
-        $workflow = $this->repository->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), self::createEvent(false));
+        $this->repository->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), self::createEvent(true));
 
-        $this->assertSame([self::CHECK_CONTENT_JOB_ID], $workflow->getJobIds());
-        $this->assertSame([], $workflow->getJob(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
-
-        // The definition loaded from the file is left untouched
         $root = $this->files->loadWorkflowByName(AssetIngestWorkflowEvent::WORKFLOW_NAME);
-        $this->assertSame([ImportSourceFileAction::JOB_ID, self::CHECK_CONTENT_JOB_ID], $root->getJobIds());
-        $this->assertSame([ImportSourceFileAction::JOB_ID], $root->getJob(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+        $this->assertSame([self::CHECK_CONTENT_JOB_ID], $root->getJobIds());
+        $this->assertSame([], $root->getJob(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+
+        $workflow = $this->repository->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), self::createEvent(false));
+        $this->assertSame([], $workflow->getJob(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
     }
 
     public function testDispatchedWorkflowFollowsTheEvent(): void

@@ -57,6 +57,13 @@ class MemoryStateRepository implements StateRepositoryInterface
         return end($states) ?: null;
     }
 
+    public function getJobIds(string $workflowId): array
+    {
+        $this->ensureWorkflowExists($workflowId);
+
+        return array_keys(array_filter($this->statusesByJobId[$workflowId], static fn (array $states): bool => !empty($states)));
+    }
+
     public function createJobState(string $workflowId, string $jobId): JobState
     {
         $number = count($this->statusesByJobId[$workflowId][$jobId] ?? []);

@@ -9,6 +9,7 @@ import {
     FastForwardIcon,
     RotateCcwIcon,
     SettingsIcon,
+    TriangleAlertIcon,
     XIcon,
 } from 'lucide-react';
 import type {WorkflowDetail, WorkflowJob} from '@/types/api';
@@ -136,6 +137,20 @@ export function JobDetailPanel({
                     <span>{t('workflow.field.job_id', 'Job ID')}</span>
                     <CopiableText value={job.jobId} />
                 </div>
+                {job.missing ? (
+                    <div
+                        data-testid="workflow-job-missing"
+                        className="flex items-start gap-2 rounded-md border border-warning/60 bg-warning/10 p-2 text-sm"
+                    >
+                        <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning-foreground" />
+                        <span>
+                            {t(
+                                'workflow.job_missing_detail',
+                                'This job is no longer part of the workflow definition'
+                            )}
+                        </span>
+                    </div>
+                ) : null}
                 {job.disabled ? (
                     <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive">
                         <BanIcon className="mt-0.5 size-4 shrink-0" />

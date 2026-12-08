@@ -57,14 +57,16 @@ declares another transport with its `queue` key:
 
 ```yaml
 jobs:
-    import_source:
-        # Downloads the source file, only in the runs whose source is to be imported
+    border:
+        # Downloads the file from the Uploader and stores it
         queue: heavy
         steps:
-            - uses: App\Service\Workflow\Action\ImportSourceFileAction
+            - uses: App\Service\Workflow\Action\AcceptFileAction
 ```
 
-The jobs of the integrations get theirs from `WorkflowHelper::createIntegrationJob()` (`queue`
+A job built in PHP sets it with `Job::setQueue()`: `ImportSourceFileAction::createJob()` puts
+the source import, added to the ingest runs whose source is to be imported, on `heavy`. The
+jobs of the integrations get theirs from `WorkflowHelper::createIntegrationJob()` (`queue`
 argument, see `App\Consumer\WorkerQueue`). The transport is resolved when the job is
 triggered (`JobQueueResolverInterface` of the workflow library, `App\Service\Workflow\JobQueueResolver`
 in databox) and passed to Messenger with a `TransportNamesStamp`.
