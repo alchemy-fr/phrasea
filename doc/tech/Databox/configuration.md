@@ -191,6 +191,22 @@ reach the browser. See [Ticketing](./ticketing.md).
 The role is a realm role of the identity provider, mapped by `Alchemy\AuthBundle\Security\RoleMapper`
 (`admin`, `tech`, `databox-admin`…). See [Access control](./access-control.md).
 
+## Search highlight
+
+The asset search highlights the matched words (`[hl]…[/hl]`) of the name and the attributes of each
+hit (`AssetHighlight`). On a large index, the highlight may cost far more than the search itself:
+these variables trade its cost against its precision. The ES query of the _Search debug_ dialog
+includes the resulting `highlight` part, and _Replay with profile_ gives the time of its
+`HighlightPhase`.
+
+| Variable                                       | Default | Container variable                           | Effect                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------------------------- | ------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABOX_SEARCH_HIGHLIGHT_ENABLED`             | `true`  | `SEARCH_HIGHLIGHT_ENABLED` (API)             | `false` returns no highlight at all.                                                                                                                                                                                                                                                                                            |
+| `DATABOX_SEARCH_HIGHLIGHT_ALL_ATTRIBUTES`      | `false` | `SEARCH_HIGHLIGHT_ALL_ATTRIBUTES` (API)      | `true` highlights every attribute field (`attrs.*`) instead of the ones the query searches: Elasticsearch then goes through every field of the mapping for each hit, for the same highlights.                                                                                                                                   |
+| `DATABOX_SEARCH_HIGHLIGHT_FUZZINESS`           | `none`  | `SEARCH_HIGHLIGHT_FUZZINESS` (API)           | Fuzziness of the highlight: `none` only highlights the words as typed, `query` also the ones the search found by approximation (up to two typos), or an Elasticsearch fuzziness (`0`, `1`, `2`, `AUTO`, `AUTO:5,100`…). Two typos cost seconds per page, one about ten times less. Any other value makes the asset search fail. |
+| `DATABOX_SEARCH_HIGHLIGHT_PREFIX_LENGTH`       | `0`     | `SEARCH_HIGHLIGHT_PREFIX_LENGTH` (API)       | With a fuzzy highlight, the leading characters an approximate word must share with the typed one; `0` keeps the setting of the search.                                                                                                                                                                                          |
+| `DATABOX_SEARCH_HIGHLIGHT_MAX_ANALYZED_OFFSET` | `0`     | `SEARCH_HIGHLIGHT_MAX_ANALYZED_OFFSET` (API) | The characters of each value the highlight analyzes, `0` for the index setting: the words beyond are not highlighted.                                                                                                                                                                                                           |
+
 ## Integrations: instance variables
 
 The integration configurations resolve `${NAME}` from the secrets and variables of their workspace,

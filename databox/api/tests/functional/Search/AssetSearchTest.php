@@ -167,6 +167,67 @@ class AssetSearchTest extends AbstractSearchTestCase
         }
     }
 
+    /**
+     * Only the attribute fields the query searches are highlighted, not every mapped field, and
+     * without fuzziness: a word only found by approximation is not highlighted.
+     */
+    public function testQueryHighlightsTheMatchedAttributes(): void
+    {
+        $workspace = $this->createWorkspace([
+            'public' => true,
+            'no_flush' => true,
+        ]);
+        $description = $this->createAttributeDefinition([
+            'workspace' => $workspace,
+            'name' => 'Description',
+            'no_flush' => true,
+        ]);
+        $keywords = $this->createAttributeDefinition([
+            'workspace' => $workspace,
+            'name' => 'Keywords',
+            'translatable' => true,
+            'multiple' => true,
+            'no_flush' => true,
+        ]);
+        $this->getEntityManager()->flush();
+
+        $this->createAsset([
+            'workspace' => $workspace,
+            'name' => 'Lake',
+            'public' => true,
+            'attributes' => [
+                ['definition' => $description, 'value' => 'Lac de Genève'],
+                ['definition' => $keywords, 'locale' => 'fr', 'value' => 'avion'],
+                ['definition' => $keywords, 'locale' => 'fr', 'value' => 'ananas'],
+            ],
+        ]);
+        self::releaseIndex();
+
+        $highlights = function (string $queryString): array {
+            $data = $this->getDataFromResponse(self::createClient()->request('GET', '/assets', [
+                'query' => ['query' => $queryString],
+            ]), 200);
+
+            $highlightedFields = array_keys($data['debug:es']['query']['highlight']['fields']);
+            $this->assertContains('name', $highlightedFields);
+            $this->assertNotContains('attrs.*', $highlightedFields);
+
+            $this->assertCount(1, $data['member']);
+            $highlights = [];
+            foreach ($data['member'][0]['attributes'] as $attribute) {
+                if (null !== ($attribute['highlight'] ?? null)) {
+                    $highlights[$attribute['value']] = $attribute['highlight'];
+                }
+            }
+
+            return $highlights;
+        };
+
+        $this->assertSame(['Lac de Genève' => 'Lac de [hl]Genève[/hl]'], $highlights('genève'));
+        $this->assertSame(['ananas' => '[hl]ananas[/hl]'], $highlights('ananas'));
+        $this->assertSame([], $highlights('genevo'));
+    }
+
     private static function releaseIndex(): void
     {
         self::forceNewEntitiesToBeIndexed();

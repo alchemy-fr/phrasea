@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Elasticsearch;
 
 use Alchemy\CoreBundle\Util\DoctrineUtil;
-use App\Attribute\AttributeInterface;
 use App\Attribute\Type\AttributeTypeInterface;
 use App\Attribute\Type\GeoPointAttributeType;
 use App\Elasticsearch\AQL\AQLToESQuery;
@@ -122,6 +121,7 @@ class AssetSearch extends AbstractSearch
         private readonly BuiltInAttributeRegistry $builtInAttributeRegistry,
         private readonly AssetSimilarityScorer $assetSimilarityScorer,
         private readonly AssetAttributeFilterChecker $attributeFilterChecker,
+        private readonly AssetHighlight $assetHighlight,
     ) {
     }
 
@@ -158,19 +158,10 @@ class AssetSearch extends AbstractSearch
 
         $this->applySort($query, $options);
 
-        $query->setHighlight([
-            'pre_tags' => ['[hl]'],
-            'post_tags' => ['[/hl]'],
-            'fields' => [
-                'name' => [
-                    'fragment_size' => 255,
-                    'number_of_fragments' => 1,
-                ],
-                AttributeInterface::ATTRIBUTES_FIELD.'.*' => [
-                    'number_of_fragments' => 20,
-                ],
-            ],
-        ]);
+        $highlight = $this->assetHighlight->create($query->getQuery()->toArray());
+        if (null !== $highlight) {
+            $query->setHighlight($highlight);
+        }
 
         $this->facetHandler->addBuiltInFacets($query);
         $this->attributeSearch->buildFacets($query, $userId, $groupIds, $options);

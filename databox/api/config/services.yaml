@@ -19,6 +19,12 @@ parameters:
     env(EXPORT_DOWNLOAD_CONCURRENCY): '8'
     # Each attribute definition adds fields to the asset index mapping, shared by every workspace
     env(ATTRIBUTE_DEFINITIONS_MAX_PER_WORKSPACE): '500'
+    # Highlight of the asset search (AssetHighlight)
+    env(SEARCH_HIGHLIGHT_ENABLED): 'true'
+    env(SEARCH_HIGHLIGHT_ALL_ATTRIBUTES): 'false'
+    env(SEARCH_HIGHLIGHT_FUZZINESS): 'none'
+    env(SEARCH_HIGHLIGHT_PREFIX_LENGTH): '0'
+    env(SEARCH_HIGHLIGHT_MAX_ANALYZED_OFFSET): '0'
     stof_doctrine_extensions.listener.softdeleteable.class: App\Doctrine\Listener\SoftDeleteableListener
 
 services:
