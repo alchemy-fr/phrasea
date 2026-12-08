@@ -28,9 +28,10 @@ class AssetFileIdSearchTest extends AbstractSearchTestCase
 
     public function testSearchByFileId(): void
     {
+        // The searching user must not own the workspace: its owner reads every asset in it
         $workspace = $this->createWorkspace([
             'public' => true,
-            'ownerId' => self::OWNER,
+            'ownerId' => 'workspace_owner',
         ]);
         $oldSource = $this->createFile($workspace);
         $newSource = $this->createFile($workspace);
