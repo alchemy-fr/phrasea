@@ -4,6 +4,7 @@ namespace Alchemy\RenditionFactory\Transformer\Video;
 
 use Alchemy\RenditionFactory\Config\ModuleOptionsResolver;
 use Alchemy\RenditionFactory\Context\TransformationContextInterface;
+use Alchemy\RenditionFactory\DTO\FamilyEnum;
 use Alchemy\RenditionFactory\Transformer\Video\Format\FormatInterface;
 use FFMpeg;
 use Symfony\Component\DependencyInjection\ServiceLocator;
@@ -49,6 +50,24 @@ class ModuleCommonArgs
             'threads' => $optionsResolver->resolveOption($options['threads'] ?? null, $resolverContext),
         ];
         $this->ffmpeg = FFMpegHelper::createFFMpeg($ffmpegOptions, $maxTimeout);
+    }
+
+    /**
+     * Family of the "format" option, without resolving it: null when it is templated
+     * (resolved at build time only) or invalid (reported by the option checks).
+     */
+    public static function getOutputFamily(ServiceLocator $formats, array $supportedOutputFormats, array $options): ?FamilyEnum
+    {
+        $format = $options['format'] ?? null;
+        if (!is_string($format) || str_contains($format, '{')
+            || !in_array($format, $supportedOutputFormats, true) || !$formats->has($format)) {
+            return null;
+        }
+
+        /** @var FormatInterface $outputFormat */
+        $outputFormat = $formats->get($format);
+
+        return $outputFormat::getFamily();
     }
 
     public function getOutputFormat(): FormatInterface

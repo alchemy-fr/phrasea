@@ -36,6 +36,8 @@ final class RenditionBuildReferenceTest extends AbstractDataboxTestCase
             $this->assertIsString($modules[$name]['reference']);
         }
         $this->assertNotEmpty($modules['imagine']['reference']);
+        $this->assertStringContainsString('Input families: video, audio.', $modules['ffmpeg']['description']);
+        $this->assertStringNotContainsString('Input families', (string) $modules['imagine']['description']);
     }
 
     public function testReferenceIsTheSameForAuthenticatedUsers(): void

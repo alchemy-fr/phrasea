@@ -11,13 +11,14 @@ use Alchemy\RenditionFactory\Exception\UnsupportedSourceFileException;
 use Alchemy\RenditionFactory\Transformer\Document\Libreoffice\DocumentFormatDetector;
 use Alchemy\RenditionFactory\Transformer\Document\Libreoffice\PdfConverter;
 use Alchemy\RenditionFactory\Transformer\Documentation;
+use Alchemy\RenditionFactory\Transformer\FamilyAwareModuleInterface;
 use Alchemy\RenditionFactory\Transformer\TransformerConfigHelper;
 use Alchemy\RenditionFactory\Transformer\TransformerModuleInterface;
 use Symfony\Component\Config\Definition\Builder\NodeBuilder;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
 #[AsTaggedItem(index: self::NAME)]
-final readonly class DocumentToPdfTransformerModule implements TransformerModuleInterface
+final readonly class DocumentToPdfTransformerModule implements TransformerModuleInterface, FamilyAwareModuleInterface
 {
     public const string NAME = 'document_to_pdf';
 
@@ -31,6 +32,17 @@ final readonly class DocumentToPdfTransformerModule implements TransformerModule
     public static function getName(): string
     {
         return self::NAME;
+    }
+
+    public static function getSupportedInputFamilies(): ?array
+    {
+        return null;
+    }
+
+    public function getOutputFamily(array $options, FamilyEnum $inputFamily): ?FamilyEnum
+    {
+        // A PDF goes through unchanged, keeping its family
+        return in_array($inputFamily, [FamilyEnum::Document, FamilyEnum::Unknown], true) ? FamilyEnum::Document : null;
     }
 
     public function getDocumentation(): Documentation

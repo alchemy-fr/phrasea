@@ -3,19 +3,30 @@
 namespace Alchemy\RenditionFactory\Transformer;
 
 use Alchemy\RenditionFactory\Context\TransformationContextInterface;
+use Alchemy\RenditionFactory\DTO\FamilyEnum;
 use Alchemy\RenditionFactory\DTO\InputFileInterface;
 use Alchemy\RenditionFactory\DTO\OutputFileInterface;
 use Symfony\Component\Config\Definition\Builder\NodeBuilder;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
 #[AsTaggedItem(index: self::NAME)]
-class VoidTransformerModule implements TransformerModuleInterface
+class VoidTransformerModule implements TransformerModuleInterface, FamilyAwareModuleInterface
 {
     public const string NAME = 'void';
 
     public static function getName(): string
     {
         return self::NAME;
+    }
+
+    public static function getSupportedInputFamilies(): ?array
+    {
+        return null;
+    }
+
+    public function getOutputFamily(array $options, FamilyEnum $inputFamily): ?FamilyEnum
+    {
+        return $inputFamily;
     }
 
     public function getDocumentation(): Documentation

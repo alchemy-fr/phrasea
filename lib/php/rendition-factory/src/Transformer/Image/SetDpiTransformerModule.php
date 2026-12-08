@@ -8,6 +8,7 @@ use Alchemy\RenditionFactory\DTO\InputFileInterface;
 use Alchemy\RenditionFactory\DTO\OutputFile;
 use Alchemy\RenditionFactory\DTO\OutputFileInterface;
 use Alchemy\RenditionFactory\Transformer\Documentation;
+use Alchemy\RenditionFactory\Transformer\FamilyAwareModuleInterface;
 use Alchemy\RenditionFactory\Transformer\TransformerConfigHelper;
 use Alchemy\RenditionFactory\Transformer\TransformerModuleInterface;
 use PHPExiftool\Driver\Metadata\MetadataBag;
@@ -18,7 +19,7 @@ use Symfony\Component\Config\Definition\Builder\NodeBuilder;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
 #[AsTaggedItem(index: self::NAME)]
-final readonly class SetDpiTransformerModule implements TransformerModuleInterface
+final readonly class SetDpiTransformerModule implements TransformerModuleInterface, FamilyAwareModuleInterface
 {
     public const string NAME = 'set_dpi';
 
@@ -29,6 +30,16 @@ final readonly class SetDpiTransformerModule implements TransformerModuleInterfa
     public static function getName(): string
     {
         return self::NAME;
+    }
+
+    public static function getSupportedInputFamilies(): ?array
+    {
+        return [FamilyEnum::Image];
+    }
+
+    public function getOutputFamily(array $options, FamilyEnum $inputFamily): ?FamilyEnum
+    {
+        return FamilyEnum::Image;
     }
 
     public function getDocumentation(): Documentation
@@ -63,7 +74,7 @@ final readonly class SetDpiTransformerModule implements TransformerModuleInterfa
     public function transform(InputFileInterface $inputFile, array $options, TransformationContextInterface $context): OutputFileInterface
     {
         if (FamilyEnum::Image !== $inputFile->getFamily()) {
-            throw new \InvalidArgumentException('Input file must be an image');
+            throw new \InvalidArgumentException(sprintf('Module "%s" cannot take a file of family "%s" as input, only image', self::getName(), $inputFile->getFamily()->value));
         }
         $dpi = $options['dpi'];
         $this->logger->info(sprintf('Setting DPI to %s', $dpi));

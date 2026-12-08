@@ -74,7 +74,7 @@ YAML;
                 $action->handle($this->createRunContext($inputs));
                 $this->fail('The build must fail');
             } catch (\InvalidArgumentException $e) {
-                $this->assertStringContainsString('Invalid format audio-mp3', $e->getMessage());
+                $this->assertStringContainsString('Module "ffmpeg" cannot take a file of family "image" as input', $e->getMessage());
             }
         }
 

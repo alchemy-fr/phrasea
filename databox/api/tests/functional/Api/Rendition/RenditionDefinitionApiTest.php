@@ -329,6 +329,27 @@ YAML;
             'definition' => "image:\n    transformations:\n        -\n            module: unknown_module\n",
         ]);
         $this->assertResponseStatusCodeSame(422);
+
+        // A module cannot take the file given by the previous one
+        $response = $this->jsonRequest('POST', '/rendition-definitions', self::EDITOR, [
+            'workspace' => $workspaceIri,
+            'name' => 'Incompatible chain',
+            'policy' => $policyIri,
+            'buildMode' => RenditionDefinition::BUILD_MODE_CUSTOM,
+            'definition' => <<<'YAML'
+image:
+    transformations:
+        - module: imagine
+          options: {format: jpeg}
+        - module: ffmpeg
+          options: {format: audio-mp3}
+YAML,
+        ]);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertStringContainsString(
+            'Module "ffmpeg" (step 2 of "image") cannot take a file of family "image" as input; it accepts: video, audio',
+            $response->toArray(false)['description'],
+        );
     }
 
     public function testCreateWithAnExistingKeyUpdatesTheExistingDefinition(): void

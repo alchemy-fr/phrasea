@@ -13,7 +13,7 @@ use Symfony\Component\Config\Definition\Builder\NodeBuilder;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
 #[AsTaggedItem(index: self::NAME)]
-final readonly class ExtractEmbeddedPreviewTransformerModule implements TransformerModuleInterface
+final readonly class ExtractEmbeddedPreviewTransformerModule implements TransformerModuleInterface, FamilyAwareModuleInterface
 {
     public const string NAME = 'extract_embedded_preview';
 
@@ -25,6 +25,17 @@ final readonly class ExtractEmbeddedPreviewTransformerModule implements Transfor
     public static function getName(): string
     {
         return self::NAME;
+    }
+
+    public static function getSupportedInputFamilies(): ?array
+    {
+        return null;
+    }
+
+    public function getOutputFamily(array $options, FamilyEnum $inputFamily): ?FamilyEnum
+    {
+        // Without an embedded preview, the input file goes through unchanged
+        return FamilyEnum::Image === $inputFamily ? FamilyEnum::Image : null;
     }
 
     public function getDocumentation(): Documentation

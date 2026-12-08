@@ -2,7 +2,9 @@
 
 namespace Alchemy\RenditionFactory;
 
+use Alchemy\RenditionFactory\DTO\FamilyEnum;
 use Alchemy\RenditionFactory\Transformer\Documentation;
+use Alchemy\RenditionFactory\Transformer\FamilyAwareModuleInterface;
 use Alchemy\RenditionFactory\Transformer\GeneratorModuleInterface;
 use Alchemy\RenditionFactory\Transformer\TransformerModuleInterface;
 use Symfony\Component\Config\Definition\Dumper\YamlReferenceDumper;
@@ -65,6 +67,11 @@ final readonly class RenditionBuilderTransformersDocumentation
 
         $documentation = $module->getDocumentation();
 
-        return "### $moduleName\n".$docToText($documentation);
+        $text = "### $moduleName\n";
+        if ($module instanceof FamilyAwareModuleInterface && null !== $families = $module::getSupportedInputFamilies()) {
+            $text .= 'Input families: '.implode(', ', array_map(fn (FamilyEnum $family): string => $family->value, $families))."\n\n";
+        }
+
+        return $text.$docToText($documentation);
     }
 }
