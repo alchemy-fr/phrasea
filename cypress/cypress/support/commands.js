@@ -1,3 +1,5 @@
+import {animationsOver} from './animations';
+
 Cypress.Commands.add('getBySel', (selector, ...args) => {
     return cy.get(`[data-testid=${selector}]`, ...args);
 });
@@ -83,9 +85,5 @@ Cypress.Commands.add('dialog', (which = 'first') => {
         .get('[role=dialog][data-state=open]')
         .should('be.visible')
         [which]()
-        .then($dialog => {
-            cy.wait(300, {log: false});
-
-            return cy.wrap($dialog, {log: false});
-        });
+        .should(animationsOver);
 });

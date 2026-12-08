@@ -1,7 +1,9 @@
 /**
  * UI helpers for the Next.js Databox client.
  */
-import {adminPassword, adminUsername, databoxUrl, keycloakUrl} from '../../lib/urls';
+import {adminPassword, adminUsername, databoxClientId, databoxUrl, keycloakUrl} from '../../lib/urls';
+import {validateStoredSession} from '../../lib/session';
+import {animationsOver} from '../../../support/animations';
 
 export const assetsUrl = () => `${databoxUrl}/assets`;
 
@@ -15,7 +17,8 @@ export function loginThroughKeycloak(username = adminUsername, password = adminP
 
 /**
  * Logs in once per user and caches the session (localStorage of the app +
- * Keycloak cookies) across specs.
+ * Keycloak cookies) across specs. A restored session is checked without
+ * loading the app: the test loads it right after.
  */
 export function login(username = adminUsername, password = adminPassword) {
     cy.session(
@@ -28,10 +31,7 @@ export function login(username = adminUsername, password = adminPassword) {
         },
         {
             cacheAcrossSpecs: true,
-            validate: () => {
-                cy.visit(assetsUrl());
-                cy.getBySel('user-menu', {timeout: 30000}).should('exist');
-            },
+            validate: () => validateStoredSession(databoxUrl, 'dbx.auth', databoxClientId),
         }
     );
 }
@@ -120,11 +120,11 @@ export function openAsset(name) {
 export function routeDialog() {
     cy.getBySel('route-dialog', {timeout: 30000}).should('be.visible');
     cy.get('[data-testid=route-dialog] .animate-pulse', {timeout: 30000}).should('not.exist');
-    cy.wait(400, {log: false});
 
     // Routed dialogs can stack (e.g. a workflow opened from the asset dialog):
-    // the top-most one is the last in the DOM.
-    return cy.getBySel('route-dialog').last().should('be.visible');
+    // the top-most one is the last in the DOM. A dialog still playing its
+    // enter animation moves under the pointer and can lose keystrokes.
+    return cy.getBySel('route-dialog').last().should('be.visible').and(animationsOver);
 }
 
 /**
@@ -212,12 +212,23 @@ export function expandTreePickerWorkspace(label) {
             .find('button')
             .first();
     chevron().click();
-    cy.wait(1000);
-    cy.document().then(doc => {
-        if (doc.querySelectorAll('[data-testid=tree-picker-collection]').length === 0) {
-            chevron().click();
-        }
-    });
+    // A click landing before the picker is ready is lost: click again if no
+    // collection showed up within a second
+    const started = Date.now();
+    const clickAgainIfNone = () =>
+        cy.document({log: false}).then(doc => {
+            if (doc.querySelectorAll('[data-testid=tree-picker-collection]').length > 0) {
+                return;
+            }
+            if (Date.now() - started >= 1000) {
+                chevron().click();
+
+                return;
+            }
+            cy.wait(100, {log: false});
+            clickAgainIfNone();
+        });
+    clickAgainIfNone();
     cy.get('[data-testid=tree-picker-collection]', {timeout: 20000}).should('exist');
 }
 

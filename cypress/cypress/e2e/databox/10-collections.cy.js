@@ -10,7 +10,7 @@ describe('Collections', () => {
 
     before(() => {
         login();
-        seedWorkspace({assets: 4}).then(c => {
+        seedWorkspace({assets: 4, renditions: false, tags: false}).then(c => {
             ctx = c;
         });
     });

@@ -9,7 +9,7 @@ describe('Keyboard shortcuts', () => {
 
     before(() => {
         login();
-        seedWorkspace({assets: 3}).then(c => {
+        seedWorkspace({assets: 3, renditions: false, tags: false}).then(c => {
             ctx = c;
         });
     });

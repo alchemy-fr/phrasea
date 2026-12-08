@@ -12,6 +12,7 @@ import {
     keycloakRealm,
     keycloakUrl,
 } from '../../lib/urls';
+import {visitStoragePage} from '../../lib/session';
 
 const tokenUrl = `${keycloakUrl}/realms/${keycloakRealm}/protocol/openid-connect/token`;
 
@@ -49,8 +50,8 @@ let cachedUserToken;
 /**
  * Token used to seed data: the logged-in user's token (entities get a real
  * owner, unlike the service account which requires an explicit `ownerId`).
- * Requires a `login()` beforehand; the app is loaded if needed so that the
- * cached session storage is available.
+ * Requires a `login()` beforehand; a page of the app's origin is loaded if
+ * needed so that the cached session storage is available.
  */
 export function getSeedToken() {
     if (cachedUserToken && cachedUserToken.expiresAt > Date.now() + 30000) {
@@ -61,8 +62,7 @@ export function getSeedToken() {
         .window({log: false})
         .then(win => {
             if (!String(win.location.href).startsWith(databoxUrl)) {
-                cy.visit(`${databoxUrl}/assets`);
-                cy.get('[data-testid=user-menu]', {timeout: 30000}).should('exist');
+                visitStoragePage(databoxUrl);
             }
         })
         .then(() => getUserToken(databoxClientId))
@@ -405,7 +405,7 @@ export function searchAssets(qs) {
 export function waitForIndexed(qs, expectedCount, options = {}) {
     return cy.waitUntil(
         () => searchAssets(qs).then(body => body.totalItems >= expectedCount),
-        {timeout: 90000, message: `${expectedCount} indexed asset(s) for ${JSON.stringify(qs)}`, ...options}
+        {timeout: 90000, interval: 250, message: `${expectedCount} indexed asset(s) for ${JSON.stringify(qs)}`, ...options}
     );
 }
 
@@ -417,7 +417,7 @@ export function waitForIndexed(qs, expectedCount, options = {}) {
 export function waitForAssetIndexed(id, qs = {}) {
     return cy.waitUntil(
         () => searchAssets(qs).then(body => (body.member ?? []).some(a => a.id === id)),
-        {timeout: 90000, message: `asset ${id} indexed`}
+        {timeout: 90000, interval: 250, message: `asset ${id} indexed`}
     );
 }
 
@@ -445,21 +445,28 @@ export function waitForAsset(id, predicate, message = 'asset state') {
  * multi-valued entity attribute (its "Tags" list holding the colored values
  * "online" and "offline"), a collection tree and a few assets. Returns a plain
  * object usable across tests of a spec.
+ *
+ * A spec only asks for what it uses:
+ * - `renditions: false`: none of the rendition policy, definitions and
+ *   integrations of `seedWorkspaceDefaults()`, which only files need;
+ * - `tags: false`: no "Tags" list nor attribute;
+ * - `waitIndexed: false`: the seeded assets are not waited for in the search
+ *   index, for a spec waiting for more assets afterwards.
  */
-export function seedWorkspace({assets = 3, name} = {}) {
+export function seedWorkspace({assets = 3, name, renditions = true, tags = true, waitIndexed = true} = {}) {
     const ctx = {};
 
     return createWorkspace(name ? {name} : {})
         .then(ws => {
             ctx.workspace = ws;
 
-            return seedWorkspaceDefaults(ws.id);
+            if (renditions) {
+                return seedWorkspaceDefaults(ws.id).then(defaults => {
+                    ctx.renditions = defaults;
+                });
+            }
         })
-        .then(defaults => {
-            ctx.renditions = defaults;
-
-            return createAttributePolicy(ctx.workspace.id);
-        })
+        .then(() => createAttributePolicy(ctx.workspace.id))
         .then(policy => {
             ctx.policy = policy;
 
@@ -492,8 +499,57 @@ export function seedWorkspace({assets = 3, name} = {}) {
         .then(def => {
             ctx.keywords = def;
 
-            return createEntityList(ctx.workspace.id, {name: 'Tags', withColors: true});
+            if (tags) {
+                return seedTags(ctx);
+            }
         })
+        .then(() => createCollection(ctx.workspace.id, {name: 'Sport'}))
+        .then(c => {
+            ctx.sport = c;
+
+            return createCollection(ctx.workspace.id, {name: 'Football', parent: iri('collections', c.id)});
+        })
+        .then(c => {
+            ctx.football = c;
+
+            return createCollection(ctx.workspace.id, {name: 'Entertainment'});
+        })
+        .then(c => {
+            ctx.entertainment = c;
+            ctx.assets = [];
+            const chain = [];
+            for (let i = 1; i <= assets; i++) {
+                const attributes = [
+                    {definitionId: ctx.description.id, value: `${ASSET_NAMES[i - 1]} description`},
+                    {definitionId: ctx.keywords.id, value: i % 2 === 0 ? 'even' : 'odd'},
+                ];
+                if (tags) {
+                    attributes.push({definitionId: ctx.tags.id, value: i % 2 === 0 ? ctx.tagOnline.id : ctx.tagOffline.id});
+                }
+                chain.push(() =>
+                    createAsset(ctx.workspace.id, {
+                        name: ASSET_NAMES[i - 1],
+                        collection: iri('collections', i % 2 === 0 ? ctx.football.id : ctx.sport.id),
+                        attributes,
+                    }).then(a => {
+                        ctx.assets.push(a);
+                    })
+                );
+            }
+
+            return chain.reduce((prev, fn) => prev.then(fn), cy.wrap(null, {log: false}));
+        })
+        .then(() => {
+            if (waitIndexed) {
+                waitForIndexed({'workspaces[]': ctx.workspace.id}, assets);
+            }
+        })
+        .then(() => ctx);
+}
+
+/** The "Tags" entity list of `seedWorkspace()`, its values and its attribute */
+function seedTags(ctx) {
+    return createEntityList(ctx.workspace.id, {name: 'Tags', withColors: true})
         .then(list => {
             ctx.tagList = list;
 
@@ -517,41 +573,5 @@ export function seedWorkspace({assets = 3, name} = {}) {
         })
         .then(def => {
             ctx.tags = def;
-
-            return createCollection(ctx.workspace.id, {name: 'Sport'});
-        })
-        .then(c => {
-            ctx.sport = c;
-
-            return createCollection(ctx.workspace.id, {name: 'Football', parent: iri('collections', c.id)});
-        })
-        .then(c => {
-            ctx.football = c;
-
-            return createCollection(ctx.workspace.id, {name: 'Entertainment'});
-        })
-        .then(c => {
-            ctx.entertainment = c;
-            ctx.assets = [];
-            const chain = [];
-            for (let i = 1; i <= assets; i++) {
-                chain.push(() =>
-                    createAsset(ctx.workspace.id, {
-                        name: ASSET_NAMES[i - 1],
-                        collection: iri('collections', i % 2 === 0 ? ctx.football.id : ctx.sport.id),
-                        attributes: [
-                            {definitionId: ctx.description.id, value: `${ASSET_NAMES[i - 1]} description`},
-                            {definitionId: ctx.keywords.id, value: i % 2 === 0 ? 'even' : 'odd'},
-                            {definitionId: ctx.tags.id, value: i % 2 === 0 ? ctx.tagOnline.id : ctx.tagOffline.id},
-                        ],
-                    }).then(a => {
-                        ctx.assets.push(a);
-                    })
-                );
-            }
-
-            return chain.reduce((prev, fn) => prev.then(fn), cy.wrap(null, {log: false}));
-        })
-        .then(() => waitForIndexed({'workspaces[]': ctx.workspace.id}, assets))
-        .then(() => ctx);
+        });
 }

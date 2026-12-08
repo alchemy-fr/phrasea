@@ -34,7 +34,7 @@ describe('Sidebar layout', () => {
 
     before(() => {
         login();
-        seedWorkspace({assets: 2}).then(c => {
+        seedWorkspace({assets: 2, renditions: false, tags: false}).then(c => {
             ctx = c;
         });
     });
