@@ -24,7 +24,7 @@ class HashPublicationPasswordsMigrationTest extends TestCase
 
     public function testNothingToHash(): void
     {
-        $hash = password_hash('secret', PASSWORD_DEFAULT);
+        $hash = password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]);
         foreach ([
             null,
             '',

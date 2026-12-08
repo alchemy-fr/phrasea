@@ -15,6 +15,8 @@
         <env name="SYMFONY_DEPRECATIONS_HELPER" value="disabled"/>
         <env name="APP_ENV" value="test" force="true"/>
         <env name="SHELL_VERBOSITY" value="-1"/>
+        <!-- Cheap password hashes (bcrypt cost 4) for the publications, see PasswordUtil -->
+        <env name="PASSWORD_HASH_COST" value="4" force="true"/>
     </php>
 
     <!--
