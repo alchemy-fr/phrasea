@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Asset;
 
 use Alchemy\Workflow\WorkflowOrchestrator;
-use App\Consumer\Handler\IngestWorkspaceAsset;
+use App\Consumer\Handler\IngestNextWorkspaceAsset;
 use App\Entity\Core\Asset;
 use App\Entity\Workflow\WorkflowState;
 use App\OperationTask\OperationTaskProgress;
@@ -16,6 +16,11 @@ use Symfony\Component\Messenger\MessageBusInterface;
 
 final readonly class WorkspaceAssetIngester
 {
+    /**
+     * Key of the workflow context holding the operation task that started the workflow.
+     */
+    final public const string CONTEXT_OPERATION_TASK_ID = 'operationTaskId';
+
     public function __construct(
         private AssetRepository $assetRepository,
         private WorkflowOrchestrator $workflowOrchestrator,
@@ -25,46 +30,53 @@ final readonly class WorkspaceAssetIngester
     }
 
     /**
-     * Fan out the ingest: dispatch one message per asset (see IngestWorkspaceAsset)
-     * so the main task worker is released immediately. Each message triggers the
-     * ingest workflow for its asset and updates the task progress; the last one
-     * completes the task.
+     * Throttled ingest: at most $concurrency assets of the workspace have ingest workflows
+     * running at a time. Each IngestNextWorkspaceAsset message starts the workflows of the
+     * next asset (WorkspaceIngestDriver); the end of the last workflow of an asset counts it
+     * and dispatches the next message (WorkspaceIngestWorkflowListener). The task completes
+     * when the workflows of its last asset end.
+     *
+     * Only the assets created before the task started are ingested: the others are
+     * ingested by their own upload.
      */
-    public function ingestWorkspaceAssets(string $workspaceId, RunContext $context): void
+    public function ingestWorkspaceAssets(string $workspaceId, RunContext $context, int $concurrency): void
     {
         $taskId = $context->getTaskId();
         $this->taskProgress->init($taskId);
 
-        $dispatched = 0;
-        foreach ($this->assetRepository->iterateIdsByWorkspace($workspaceId) as $assetId) {
-            $this->bus->dispatch(new IngestWorkspaceAsset($taskId, $assetId));
-            ++$dispatched;
-        }
-
-        if (0 === $dispatched) {
+        $total = $this->assetRepository->countByWorkspace($workspaceId, $context->getStartedAt());
+        if (0 === $total) {
             return;
         }
 
-        $context->getOutput()->writeln(sprintf('<info>Dispatched %d asset(s) for ingest.</info>', $dispatched));
+        $this->taskProgress->setItemTotal($taskId, $total);
 
-        // Publish the authoritative total, then complete the task in case
-        // every dispatched message was already processed.
-        $this->taskProgress->setItemTotal($taskId, $dispatched);
-        $this->taskProgress->finalizeIfComplete($taskId);
-
+        $concurrency = min($concurrency, $total);
+        $context->getOutput()->writeln(sprintf('<info>Ingesting %d asset(s), %d at a time.</info>', $total, $concurrency));
         $context->deferCompletion();
+
+        for ($i = 0; $i < $concurrency; ++$i) {
+            $this->bus->dispatch(new IngestNextWorkspaceAsset($taskId));
+        }
     }
 
     /**
-     * Trigger the ingest workflow for a single asset.
+     * Trigger the ingest workflows of a single asset.
+     *
+     * @return int The number of started workflows
      */
-    public function ingestAsset(Asset $asset, ?string $ownerId): void
+    public function ingestAsset(Asset $asset, ?string $ownerId, ?string $operationTaskId = null): int
     {
-        $this->workflowOrchestrator->dispatchEvent(
+        $context = [
+            WorkflowState::INITIATOR_ID => $ownerId ?? $asset->getOwnerId(),
+        ];
+        if (null !== $operationTaskId) {
+            $context[self::CONTEXT_OPERATION_TASK_ID] = $operationTaskId;
+        }
+
+        return $this->workflowOrchestrator->dispatchEvent(
             AssetIngestWorkflowEvent::createEvent($asset->getId(), $asset->getWorkspaceId()),
-            [
-                WorkflowState::INITIATOR_ID => $ownerId ?? $asset->getOwnerId(),
-            ]
+            $context,
         );
     }
 }

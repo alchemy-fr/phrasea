@@ -8,15 +8,14 @@ use Alchemy\MessengerBundle\Attribute\MessengerMessage;
 use App\Consumer\WorkerQueue;
 
 /**
- * Starts the ingest workflow of one asset of a workspace ingestion task
+ * Starts the ingest workflows of the next asset of a workspace ingestion task
  * (queue choice: doc/tech/Databox/workers.md).
  */
 #[MessengerMessage(WorkerQueue::BULK)]
-final readonly class IngestWorkspaceAsset
+final readonly class IngestNextWorkspaceAsset
 {
     public function __construct(
         public string $taskId,
-        public string $assetId,
     ) {
     }
 }
