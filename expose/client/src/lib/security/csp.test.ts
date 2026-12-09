@@ -43,5 +43,8 @@ describe('contentSecuritySources', () => {
         expect(p).toContain(
             "media-src 'self' data: blob: https://minio.test https://api-expose.test;"
         );
+        expect(p).toContain(
+            "style-src 'self' 'unsafe-inline' https://api-expose.test;"
+        );
     });
 });
