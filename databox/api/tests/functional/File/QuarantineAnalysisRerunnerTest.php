@@ -20,6 +20,7 @@ use App\Integration\IntegrationManager;
 use App\Integration\WorkflowHelper;
 use App\Service\Asset\QuarantineAnalysisRerunner;
 use App\Service\Asset\QuarantineAnalysisRerunResult;
+use App\Service\Asset\QuarantineResolver;
 use App\Service\Workflow\Event\AssetIngestWorkflowEvent;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\InterceptedTransports;
@@ -118,6 +119,24 @@ final class QuarantineAnalysisRerunnerTest extends AbstractDataboxTestCase
         $this->assertCount(1, $this->getStateRepository()->getJobStates($workflow->getId(), $checkJobId));
     }
 
+    public function testOnlyABypassCanLiftARefusalNoCheckReviews(): void
+    {
+        $workspace = $this->getOrCreateDefaultWorkspace();
+        $contentCheck = $this->findContentCheck($workspace);
+        $checkJobId = $this->getJobId($contentCheck);
+        $contentCheck->setEnabled(false);
+        $asset = $this->createQuarantinedAsset($workspace, rejected: true);
+        $workflow = $this->createIngestWorkflow($asset);
+        $this->createJobState($workflow, $checkJobId, JobState::STATUS_FAILURE);
+
+        $result = $this->rerun($asset, canLiftRefusal: false);
+
+        $this->assertSame(QuarantineResolver::REASON_FORBIDDEN, $result->reason);
+        $this->assertTrue($this->reloadSource($asset)->isContentRejected());
+        $this->assertSame(AssetStatusEnum::Quarantined, $this->reloadAsset($asset)->getStatus());
+        $this->assertSame([], $this->jobQueues->getSent());
+    }
+
     public function testWithoutCheckNorAnalysisTheAssetLeavesTheQuarantine(): void
     {
         $workspace = $this->getOrCreateDefaultWorkspace();
@@ -150,7 +169,7 @@ final class QuarantineAnalysisRerunnerTest extends AbstractDataboxTestCase
         $this->assertCount(2, self::getEntityManager()->getRepository(WorkflowState::class)->findBy(['asset' => $asset->getId()]));
     }
 
-    private function rerun(Asset $asset): QuarantineAnalysisRerunResult
+    private function rerun(Asset $asset, bool $canLiftRefusal = true): QuarantineAnalysisRerunResult
     {
         $em = self::getEntityManager();
         $em->flush();
@@ -158,7 +177,7 @@ final class QuarantineAnalysisRerunnerTest extends AbstractDataboxTestCase
         // Only what the rerun sends
         $this->jobQueues->reset();
 
-        $result = self::getService(QuarantineAnalysisRerunner::class)->rerun($em->find(Asset::class, $asset->getId()));
+        $result = self::getService(QuarantineAnalysisRerunner::class)->rerun($em->find(Asset::class, $asset->getId()), $canLiftRefusal);
 
         // Drop the cached states so that the assertions read the database
         $this->getStateRepository()->flush();

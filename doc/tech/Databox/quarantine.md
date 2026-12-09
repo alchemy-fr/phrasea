@@ -129,8 +129,9 @@ the latest ingest workflow of the asset:
 3. a new ingest when there is no workflow, or none of these jobs ran in it.
 
 A refusal no enabled content check can review any more (integration removed or disabled since)
-is lifted, and the analysis decides (with no analyzer either, the asset gets the default status
-of its workspace). Nothing is rerun while one of these jobs is still running
+is lifted only for a user having `QUARANTINE_BYPASS`, and the analysis decides (with no analyzer
+either, the asset gets the default status of its workspace); for the others, nothing is rerun
+(`forbidden`, answered as a `400`). Nothing is rerun while one of these jobs is still running
 (`analysis_in_progress`, answered as a `400`).
 
 The file exposes `detectedType` and `contentRejected` along with its `analysis`.

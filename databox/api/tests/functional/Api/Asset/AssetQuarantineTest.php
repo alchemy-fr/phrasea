@@ -288,8 +288,16 @@ final class AssetQuarantineTest extends AbstractDataboxTestCase
         $workspace = $this->createQuarantineWorkspace();
         $this->removeContentCheck($workspace);
         $quarantined = $this->createRejectedAsset($workspace, 'image/jpeg', 'image/png');
+        $notBypassable = $this->createRejectedAsset($workspace, 'image/jpeg', 'image/png');
 
-        $data = $this->request('POST', '/assets/'.$quarantined->getId().'/quarantine-accept-detected-type', self::OWNER)->toArray();
+        // Lifting a refusal no content check can review is a bypass
+        $response = $this->request('POST', '/assets/'.$notBypassable->getId().'/quarantine-accept-detected-type', self::OWNER);
+        $this->assertResponseStatusCodeSame(400);
+        $this->assertStringContainsString('forbidden', $this->errorMessage($response));
+        $this->assertTrue($this->reloadAsset($notBypassable->getId())->getSource()->isContentRejected());
+        $this->assertSame(AssetStatusEnum::Quarantined, $this->reloadAsset($notBypassable->getId())->getStatus());
+
+        $data = $this->request('POST', '/assets/'.$quarantined->getId().'/quarantine-accept-detected-type', self::OTHER)->toArray();
 
         $this->assertResponseIsSuccessful();
         $this->assertSame($quarantined->getId(), $data['id']);

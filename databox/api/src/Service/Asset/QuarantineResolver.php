@@ -59,7 +59,7 @@ class QuarantineResolver
      */
     public function rerunAnalysis(Asset $asset): ?string
     {
-        $result = $this->analysisRerunner->rerun($asset);
+        $result = $this->analysisRerunner->rerun($asset, $this->isGranted(AssetVoter::QUARANTINE_BYPASS, $asset));
         if (null !== $result->reason) {
             return $result->reason;
         }
@@ -106,7 +106,7 @@ class QuarantineResolver
         $this->em->flush();
 
         // The check, run again, decides whether the file leaves the quarantine
-        return $this->analysisRerunner->rerun($asset)->reason;
+        return $this->analysisRerunner->rerun($asset, $this->isGranted(AssetVoter::QUARANTINE_BYPASS, $asset))->reason;
     }
 
     /**
