@@ -2,72 +2,99 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Workflow\Action;
+namespace App\Integration\Core\ContentCheck;
 
 use Alchemy\StorageBundle\Upload\ContentTypeDetector;
+use Alchemy\StorageBundle\Upload\ContentTypeMismatchException;
 use Alchemy\StorageBundle\Upload\FileValidator;
-use Alchemy\Workflow\Executor\Action\ActionInterface;
+use Alchemy\StorageBundle\Upload\ValidatedContentType;
 use Alchemy\Workflow\Executor\RunContext;
 use Alchemy\Workflow\State\JobState;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetStatusEnum;
 use App\Entity\Core\File;
 use App\Entity\Core\FileAnalysisStateEnum;
+use App\Integration\AbstractIntegrationAction;
 use App\Service\Asset\FileFetcher;
-use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
- * Checks the content of the asset source file before any integration processes it:
+ * Checks the content of the asset source file before the integrations that need it:
  * the type detected from the first bytes must belong to the family of the declared
  * type, be allowed (ALLOWED_FILE_TYPES), and not be a forbidden format.
  *
  * A refused file is not served and the asset is quarantined. The job fails,
  * so that the integrations (renditions, analyses…) depending on it never run.
+ *
+ * With "fixMimeType", a declared type of another family does not refuse the file:
+ * the content is checked as if no type was declared, and the type of the file is
+ * replaced with the one resolved from its content.
  */
-readonly class CheckFileContentAction implements ActionInterface
+class ContentCheckAction extends AbstractIntegrationAction
 {
     public function __construct(
-        private EntityManagerInterface $em,
-        private FileFetcher $fileFetcher,
-        private FileValidator $fileValidator,
-        private ContentTypeDetector $contentTypeDetector,
+        private readonly FileFetcher $fileFetcher,
+        private readonly FileValidator $fileValidator,
+        private readonly ContentTypeDetector $contentTypeDetector,
     ) {
     }
 
-    public function handle(RunContext $context): void
+    protected function doHandle(RunContext $context): void
     {
-        $asset = $this->em->find(Asset::class, $context->getInputs()['assetId']);
-        $file = $asset?->getSource();
+        $asset = $this->getAsset($context);
+        $file = $asset->getSource();
         if (null === $file || !$this->fileFetcher->isFetchable($file)) {
             // Nothing the platform could read, nothing it could serve or process either
             return;
         }
 
+        $fixMimeType = (bool) ($this->getIntegrationConfig($context)['fixMimeType'] ?? false);
         $head = $this->fileFetcher->getHead($file, ContentTypeDetector::HEAD_SIZE);
 
+        $validated = null;
         $refusal = null;
         try {
             $file->setDetectedType($this->contentTypeDetector->detectFromBuffer($head));
-            $this->fileValidator->validateHead($head, $file->getFileName(), $file->getType());
+            $validated = $this->validate($head, $file, $fixMimeType);
         } catch (BadRequestHttpException $e) {
             $refusal = $e->getMessage();
         }
 
-        if (null === $refusal) {
+        if (null !== $validated) {
             $context->setOutput('detectedType', $file->getDetectedType());
+            if ($fixMimeType && $validated->type !== $file->getType()) {
+                $file->setType($validated->type);
+                $context->setOutput('correctedType', $validated->type);
+            }
             $this->accept($file, $asset);
         } elseif (FileAnalysisStateEnum::Bypassed === $file->getAnalysisState()) {
             // An admin accepted the file despite its refusal
             $context->setOutput('refusal', $refusal);
         } else {
             $context->setOutput('refusal', $refusal);
-            $this->reject($file, $asset, $refusal);
+            $this->reject($file, $asset, (string) $refusal);
             $context->setEndStatus(JobState::STATUS_FAILURE);
         }
 
         $this->em->persist($file);
         $this->em->flush();
+    }
+
+    /**
+     * @throws BadRequestHttpException
+     */
+    private function validate(string $head, File $file, bool $fixMimeType): ValidatedContentType
+    {
+        try {
+            return $this->fileValidator->validateHead($head, $file->getFileName(), $file->getType());
+        } catch (ContentTypeMismatchException $e) {
+            if (!$fixMimeType) {
+                throw $e;
+            }
+
+            // The declared type is wrong: the content alone decides
+            return $this->fileValidator->validateHead($head, $file->getFileName(), null);
+        }
     }
 
     private function accept(File $file, Asset $asset): void

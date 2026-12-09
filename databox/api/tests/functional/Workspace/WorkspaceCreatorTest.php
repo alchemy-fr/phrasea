@@ -8,7 +8,10 @@ use Alchemy\RenditionFactory\Config\YamlLoader;
 use Alchemy\RenditionFactory\DTO\BuildConfig\Transformation;
 use Alchemy\RenditionFactory\DTO\FamilyEnum;
 use App\Entity\Core\RenditionDefinition;
+use App\Entity\Core\Workspace;
+use App\Integration\Core\ContentCheck\ContentCheckIntegration;
 use App\Model\AssetTypeEnum;
+use App\Service\Workspace\WorkspaceCreator;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\Api\Rendition\RenditionTestTrait;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -92,6 +95,38 @@ final class WorkspaceCreatorTest extends AbstractDataboxTestCase
 
             $this->assertNotSame([], $toArray(FamilyEnum::Image), $key);
             $this->assertSame($toArray(FamilyEnum::Image), $toArray(FamilyEnum::Animation), $key);
+        }
+    }
+
+    public function testIntegrationsProcessingTheSourceNeedTheContentCheck(): void
+    {
+        [, $defaults] = $this->createWorkspaceWithDefaults('ws-content-check');
+        $contentCheck = $defaults->integrations['contentCheck'];
+
+        $this->assertSame(ContentCheckIntegration::NAME, $contentCheck->getIntegration());
+        $this->assertFalse($contentCheck->getPublic());
+        $this->assertTrue($contentCheck->isEnabled());
+        $this->assertSame([], $contentCheck->getConfig(), 'fixMimeType is left disabled');
+        $this->assertSame(['contentCheck', 'readMetadata', 'rendition'], array_keys($defaults->integrations));
+        foreach (['readMetadata', 'rendition'] as $key) {
+            $this->assertContains($contentCheck, $defaults->integrations[$key]->getNeeds(), $key);
+        }
+    }
+
+    public function testIntegrationsOfAFileAnalysisWorkspaceNeedTheContentCheck(): void
+    {
+        $workspace = new Workspace();
+        $workspace->setName('Analyzed');
+        $workspace->setSlug('ws-analyzed');
+        $workspace->setOwnerId('custom_owner');
+        $workspace->setEnabledLocales(['en']);
+        $workspace->setFileAnalysisRequired(true);
+        $defaults = self::getService(WorkspaceCreator::class)->createWorkspace($workspace);
+        self::getEntityManager()->flush();
+
+        $contentCheck = $defaults->integrations['contentCheck'];
+        foreach (['readMetadata', 'rendition', 'fileAnalyzer', 'baseRenditions'] as $key) {
+            $this->assertContains($contentCheck, $defaults->integrations[$key]->getNeeds(), $key);
         }
     }
 

@@ -14,3 +14,13 @@
   the job is shown as missing in the workflow view and cannot be rerun. Let the ingestions
   finish before upgrading, or trigger the ingest workflow of the affected assets again
   afterwards.
+- **Content check of the source files**: the check is no longer a fixed job of the ingest
+  workflow but the **Content Check** integration (`core.content_check`), added to every
+  workspace, which an admin can now configure (`fixMimeType` option), disable or delete. Only
+  the integrations that declare it in their `needs` wait for it: the existing workflow
+  integrations and those of the new workspaces do, but **an integration you add to an existing
+  workspace must declare Content Check in its needs**, otherwise it may process a file the check
+  refuses. Disabling the Content Check integration disables the integrations needing it. An ingest
+  run whose `check_content` job is queued but not done during the upgrade cannot go on: let the
+  ingestions finish before upgrading, or trigger the ingest workflow of the affected assets again
+  afterwards.

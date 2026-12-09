@@ -52,9 +52,11 @@ again. A workflow job refused this way fails with the reason as its error (see
   or `delete` (removes the asset and its file, and wins over the others). An accepted file
   makes the asset `Accepted`. The analyzers are in
   `databox/api/src/Border/FileAnalyzer/Analyzer/` (see [File analyzers](./FileAnalyzers.mdx)).
-- **The content check** of the ingest workflow (`App\Service\Workflow\Action\CheckFileContentAction`):
-  a file whose detected type is refused is marked as rejected and its asset quarantined. A
-  later check accepting the content brings the asset back to the default status.
+- **The content check** of the ingest workflow, the
+  [Content Check integration](./integration/01_integrations.md#content-check-integration-corecontent_check)
+  (`App\Integration\Core\ContentCheck\ContentCheckAction`): a file whose detected type is
+  refused is marked as rejected and its asset quarantined. A later check accepting the content
+  brings the asset back to the default status.
 - **A refused import** of the source file (`ImportSourceFileAction`).
 
 ### Duplicates

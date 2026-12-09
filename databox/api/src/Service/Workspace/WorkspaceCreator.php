@@ -11,6 +11,7 @@ use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\RenditionPolicy;
 use App\Entity\Core\Workspace;
 use App\Entity\Integration\WorkspaceIntegration;
+use App\Integration\Core\ContentCheck\ContentCheckIntegration;
 use App\Integration\Core\FileAnalyzer\FileAnalyzerIntegration;
 use App\Integration\Core\ReadMetadata\ReadMetadataIntegration;
 use App\Integration\Core\Rendition\RenditionIntegration;
@@ -116,11 +117,20 @@ final readonly class WorkspaceCreator
         $nameAttribute->setEditableInGui(true);
         $nameAttribute->setMultiple(false);
 
+        // Every integration processing the source file needs it: none runs on a refused file
+        $contentCheckIntegration = new WorkspaceIntegration();
+        $contentCheckIntegration->setOwnerId($workspace->getOwnerId());
+        $contentCheckIntegration->setPublic(false);
+        $contentCheckIntegration->setIntegration(ContentCheckIntegration::getName());
+        $contentCheckIntegration->setWorkspace($workspace);
+        $this->em->persist($contentCheckIntegration);
+
         $readMetadataIntegration = new WorkspaceIntegration();
         $readMetadataIntegration->setOwnerId($workspace->getOwnerId());
         $readMetadataIntegration->setPublic(false);
         $readMetadataIntegration->setIntegration(ReadMetadataIntegration::getName());
         $readMetadataIntegration->setWorkspace($workspace);
+        $readMetadataIntegration->getNeeds()->add($contentCheckIntegration);
         $this->em->persist($readMetadataIntegration);
 
         $renditionIntegration = new WorkspaceIntegration();
@@ -128,8 +138,10 @@ final readonly class WorkspaceCreator
         $renditionIntegration->setPublic(true);
         $renditionIntegration->setWorkspace($workspace);
         $renditionIntegration->setIntegration(RenditionIntegration::getName());
+        $renditionIntegration->getNeeds()->add($contentCheckIntegration);
 
         $integrations = [
+            'contentCheck' => $contentCheckIntegration,
             'readMetadata' => $readMetadataIntegration,
             'rendition' => $renditionIntegration,
         ];
@@ -141,6 +153,7 @@ final readonly class WorkspaceCreator
             $fileAnalyzerIntegration->setIntegration(FileAnalyzerIntegration::getName());
             $fileAnalyzerIntegration->setWorkspace($workspace);
             $fileAnalyzerIntegration->setConfig(Yaml::parse(file_get_contents(__DIR__.'/fileAnalyzers.yaml')));
+            $fileAnalyzerIntegration->getNeeds()->add($contentCheckIntegration);
             $fileAnalyzerIntegration->getNeeds()->add($readMetadataIntegration);
             $this->em->persist($fileAnalyzerIntegration);
 
@@ -151,6 +164,7 @@ final readonly class WorkspaceCreator
             $renditionBaseIntegration->setPublic(true);
             $renditionBaseIntegration->setWorkspace($workspace);
             $renditionBaseIntegration->setIntegration(RenditionIntegration::getName());
+            $renditionBaseIntegration->getNeeds()->add($contentCheckIntegration);
             $this->em->persist($renditionBaseIntegration);
 
             $renditionIntegration->getNeeds()->add($fileAnalyzerIntegration);

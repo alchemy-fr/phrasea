@@ -13,6 +13,8 @@
     description: 'Berechnet einen kompakten, unscharfen Platzhalter, der beim Laden der Bilder angezeigt wird.'
 'core.asset_import':
     description: 'Stellt einen Webhook bereit, der JSON- oder NDJSON-Importanweisungen empfängt: Die Assets werden erstellt und ihre Dateien von URLs heruntergeladen.'
+'core.content_check':
+    description: 'Prüft den Inhalt eingehender Quelldateien (aus dem Inhalt erkannter Typ, erlaubte Typen, verbotene Formate) und stellt abgelehnte Dateien unter Quarantäne; die davon abhängigen Integrationen verarbeiten nie eine abgelehnte Datei.'
 'core.face_recognition':
     description: 'Erkennt Gesichter in Bildern und gruppiert sie nach Person, mit einem selbst gehosteten Erkennungsdienst.'
 'core.file_analyzer':

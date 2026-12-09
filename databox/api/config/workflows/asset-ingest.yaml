@@ -9,14 +9,12 @@ on:
                 required: true
             # Whether the source file was to be imported when the run was triggered.
             # When true, IntegrationWorkflowRepository prepends the import job
-            # (ImportSourceFileAction::createJob()) to the run.
+            # (ImportSourceFileAction::createJob()) to the run: every integration
+            # job without needs then needs it.
             importSource:
                 required: false
                 type: bool
 
+# No job here: IntegrationWorkflowRepository adds the jobs of the workspace
+# integrations (Content Check, Read Metadata, Rendition…), ordered by their needs.
 jobs:
-    check_content:
-        name: Check source file content
-        # Every integration job needs it: a refused file is never processed
-        steps:
-            -   uses: App\Service\Workflow\Action\CheckFileContentAction

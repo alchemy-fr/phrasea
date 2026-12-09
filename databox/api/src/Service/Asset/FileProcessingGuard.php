@@ -11,7 +11,7 @@ use App\Service\Asset\Exception\FileNotProcessableException;
 /**
  * Decides whether the content of a file may be read by a processing (rendition
  * build, analysis, external service…). Refused when:
- * - the content check rejected the file (CheckFileContentAction);
+ * - the content check rejected the file (ContentCheckAction);
  * - its analysis failed, or is still pending while the workspace requires it.
  *
  * A quarantine bypass (AssetVoter::QUARANTINE_BYPASS) accepts the source file

@@ -13,6 +13,8 @@
     description: 'Computes a compact blurred placeholder displayed while the images load.'
 'core.asset_import':
     description: 'Exposes a webhook receiving JSON or NDJSON import instructions: the assets are created and their files downloaded from URLs.'
+'core.content_check':
+    description: 'Checks the content of the incoming source files (type detected from the content, allowed types, forbidden formats) and quarantines the refused ones; the integrations that need it never process a refused file.'
 'core.face_recognition':
     description: 'Detects the faces in images and groups them by person, with a self-hosted recognition service.'
 'core.file_analyzer':

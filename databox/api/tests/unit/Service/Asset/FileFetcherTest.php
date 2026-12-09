@@ -213,7 +213,7 @@ class FileFetcherTest extends TestCase
     }
 
     /**
-     * A remote file whose head was accepted, as CheckFileContentAction does.
+     * A remote file whose head was accepted, as ContentCheckAction does.
      */
     private function createCheckedRemoteFile(FileFetcher $fetcher): File
     {
