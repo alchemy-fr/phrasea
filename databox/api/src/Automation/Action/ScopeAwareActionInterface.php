@@ -15,7 +15,7 @@ interface ScopeAwareActionInterface
     /**
      * Checked once both the scope and the actions of the automation are known, when either is written.
      *
-     * @param array $config the normalized configuration (see validateConfig())
+     * @param array<string, mixed> $config the normalized configuration (see validateConfig())
      *
      * @return array<string, string> messages indexed by configuration key, empty when valid
      */

@@ -116,6 +116,9 @@ final class ExactSearchFilter implements FilterInterface, OpenApiParameterFilter
         ));
     }
 
+    /**
+     * @param ClassMetadata<object>|null $targetMetadata
+     */
     private function getIdFromValue(string|int $value, ?ClassMetadata $targetMetadata = null): string|int
     {
         if (is_numeric($value)) {

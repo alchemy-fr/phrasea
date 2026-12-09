@@ -13,6 +13,9 @@ final readonly class PasswordTokenExtractor
     ) {
     }
 
+    /**
+     * @return array<mixed> the passwords by publication ID
+     */
     private function getPasswords(): array
     {
         $passwords = $this->requestStack->getCurrentRequest()?->headers->get(self::HEADER_NAME);

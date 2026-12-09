@@ -52,6 +52,9 @@ final readonly class AssetDataTemplateTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_asset_data_template',
         description: 'Get a data template with its attribute values.',
@@ -64,6 +67,11 @@ final readonly class AssetDataTemplateTools
         return $this->client->get('/asset-data-templates/'.rawurlencode($id));
     }
 
+    /**
+     * @param array<int, array<string, mixed>>|null $attributes
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_asset_data_template',
         description: 'Create a data template in a workspace, offered at upload in the whole workspace or in a collection only.',
@@ -95,6 +103,11 @@ final readonly class AssetDataTemplateTools
         ]));
     }
 
+    /**
+     * @param array<int, array<string, mixed>>|null $attributes
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_asset_data_template',
         description: 'Update a data template. Only the given fields are changed, except includeCollectionChildren (false when not given); the given attributes replace all those of the template.',
@@ -142,6 +155,11 @@ final readonly class AssetDataTemplateTools
         return ['deleted' => $id];
     }
 
+    /**
+     * @param array<int, array<string, mixed>>|null $attributes
+     *
+     * @return list<array<string, mixed>>|null
+     */
     private static function attributes(?array $attributes): ?array
     {
         return null !== $attributes ? array_map(static fn (array $attribute): array => ApiClient::withoutNulls([

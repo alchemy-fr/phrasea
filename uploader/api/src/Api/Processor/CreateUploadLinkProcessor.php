@@ -17,6 +17,8 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 /**
  * The link belongs to the user creating it, who must be able to upload to its target: what it records of
  * them (groups, roles) is checked on each request made with it.
+ *
+ * @implements ProcessorInterface<UploadLink, UploadLink>
  */
 final readonly class CreateUploadLinkProcessor implements ProcessorInterface
 {

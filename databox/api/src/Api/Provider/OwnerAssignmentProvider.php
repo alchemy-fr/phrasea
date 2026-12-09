@@ -16,10 +16,15 @@ use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
  * Sits between the deserialization (and its securityPostDenormalize check, priority 300)
  * and the validation (priority 200) of the main provider chain, so that the owner is
  * known when the entity gets validated.
+ *
+ * @implements ProviderInterface<object>
  */
 #[AsDecorator(decorates: 'api_platform.state_provider.main', priority: 250)]
 final readonly class OwnerAssignmentProvider implements ProviderInterface
 {
+    /**
+     * @param ProviderInterface<object> $decorated
+     */
     public function __construct(
         private ProviderInterface $decorated,
         private OwnerAssigner $ownerAssigner,

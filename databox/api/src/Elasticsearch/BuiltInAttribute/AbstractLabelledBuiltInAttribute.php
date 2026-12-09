@@ -7,6 +7,11 @@ namespace App\Elasticsearch\BuiltInAttribute;
 abstract class AbstractLabelledBuiltInAttribute extends AbstractBuiltInAttribute
 {
     #[\Override]
+    /**
+     * @param array<array<string, mixed>> $buckets
+     *
+     * @return array<array<string, mixed>>
+     */
     public function normalizeBuckets(array $buckets): array
     {
         return array_map(function (array $bucket): array {

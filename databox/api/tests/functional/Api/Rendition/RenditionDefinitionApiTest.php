@@ -530,6 +530,9 @@ YAML,
         $this->assertResponseStatusCodeSame(404);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function duplicate(string $id, ?string $userId): array
     {
         return $this->jsonRequest('POST', '/rendition-definitions/'.$id.'/duplicate', $userId, [])->toArray(false);

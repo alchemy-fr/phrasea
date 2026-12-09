@@ -245,6 +245,9 @@ YAML);
         );
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function sheetDefinition(array $options = []): string
     {
         $options = json_encode(array_merge(['format' => 'png'], $options), JSON_THROW_ON_ERROR);

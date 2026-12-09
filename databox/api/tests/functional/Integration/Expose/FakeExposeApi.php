@@ -11,6 +11,10 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 /**
  * An in-memory Expose API, to plug into a MockHttpClient: the publications, their assets
  * and sub-definitions, and the multipart uploads.
+ *
+ * @phpstan-type FakePublication array{id: string, title: string, editable: bool, data: array<string, mixed>}
+ * @phpstan-type FakeAsset array{id: string, publicationId: string, assetId: ?string, title: ?string, description: ?string, translations: ?array<string, mixed>, clientAnnotations: ?string, waveform?: ?array<string, mixed>, uploaded: bool}
+ * @phpstan-type FakeSubDefinition array{id: string, assetId: string, name: string, clientAnnotations: ?string, waveform: ?array<string, mixed>, uploaded: bool}
  */
 final class FakeExposeApi
 {
@@ -18,17 +22,17 @@ final class FakeExposeApi
     private const string STORAGE_URL = 'https://storage.phrasea.test';
 
     /**
-     * @var array<string, array{id: string, title: string, editable: bool, data: array}>
+     * @var array<string, FakePublication>
      */
     public array $publications = [];
 
     /**
-     * @var array<string, array{id: string, publicationId: string, assetId: ?string, title: ?string, description: ?string, translations: ?array, clientAnnotations: ?string, waveform?: ?array, uploaded: bool}>
+     * @var array<string, FakeAsset>
      */
     public array $assets = [];
 
     /**
-     * @var array<string, array{id: string, assetId: string, name: string, clientAnnotations: ?string, waveform: ?array, uploaded: bool}>
+     * @var array<string, FakeSubDefinition>
      */
     public array $subDefinitions = [];
 
@@ -89,6 +93,8 @@ final class FakeExposeApi
 
     /**
      * Publishes an asset as another client would.
+     *
+     * @param array<string, mixed> $clientAnnotations
      */
     public function addAsset(string $publicationId, array $clientAnnotations, ?string $title = null): string
     {
@@ -108,7 +114,7 @@ final class FakeExposeApi
     }
 
     /**
-     * @return array<string, array> the assets of a publication, indexed by ID
+     * @return array<string, FakeAsset> the assets of a publication, indexed by ID
      */
     public function getPublicationAssets(string $publicationId): array
     {
@@ -116,7 +122,7 @@ final class FakeExposeApi
     }
 
     /**
-     * @return array<string, array> the sub-definitions of an asset, indexed by name
+     * @return array<string, FakeSubDefinition> the sub-definitions of an asset, indexed by name
      */
     public function getSubDefinitions(string $assetId): array
     {
@@ -146,6 +152,9 @@ final class FakeExposeApi
         return $writes;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function __invoke(string $method, string $url, array $options): MockResponse
     {
         if (str_starts_with($url, self::STORAGE_URL)) {
@@ -181,6 +190,9 @@ final class FakeExposeApi
         };
     }
 
+    /**
+     * @param array<string, mixed> $body
+     */
     private function createPublication(array $body): MockResponse
     {
         if ('' === trim((string) ($body['title'] ?? ''))) {
@@ -232,6 +244,9 @@ final class FakeExposeApi
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $body
+     */
     private function createUpload(array $body): MockResponse
     {
         $filename = isset($body['filename']) ? (string) $body['filename'] : null;
@@ -251,6 +266,9 @@ final class FakeExposeApi
         ], 201);
     }
 
+    /**
+     * @param array<string, mixed> $body
+     */
     private function createAsset(array $body): MockResponse
     {
         $publicationId = $body['publication_id'] ?? null;
@@ -274,6 +292,9 @@ final class FakeExposeApi
         return self::json(['id' => $id], 201);
     }
 
+    /**
+     * @param array<string, mixed> $body
+     */
     private function updateAsset(string $id, array $body): MockResponse
     {
         if (!isset($this->assets[$id])) {
@@ -305,6 +326,9 @@ final class FakeExposeApi
         return new MockResponse('', ['http_code' => 204]);
     }
 
+    /**
+     * @param array<string, mixed> $body
+     */
     private function createSubDefinition(array $body): MockResponse
     {
         $assetId = $body['asset_id'] ?? null;
@@ -336,6 +360,9 @@ final class FakeExposeApi
         return new MockResponse('', ['http_code' => 204]);
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private static function json(array $data, int $status = 200): MockResponse
     {
         return new MockResponse(json_encode($data, JSON_THROW_ON_ERROR), [

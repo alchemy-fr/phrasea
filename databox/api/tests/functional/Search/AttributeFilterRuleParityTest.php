@@ -195,6 +195,9 @@ class AttributeFilterRuleParityTest extends AbstractSearchTestCase
         return self::$scene = $scene;
     }
 
+    /**
+     * @return iterable<string, array{0: string}>
+     */
     public static function getConditions(): iterable
     {
         foreach ([

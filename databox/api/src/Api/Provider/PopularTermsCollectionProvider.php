@@ -17,6 +17,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * The most frequent attribute values among the assets the user can see (see SuggestionSearch::popular()).
+ *
+ * @implements ProviderInterface<ApiMetaWrapperOutput>
  */
 class PopularTermsCollectionProvider implements ProviderInterface
 {

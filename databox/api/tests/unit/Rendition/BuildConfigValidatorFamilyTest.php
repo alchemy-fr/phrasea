@@ -81,6 +81,9 @@ YAML);
         $this->validate($yaml);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
     public static function getRefusedDefinitions(): iterable
     {
         yield 'ffmpeg on an image' => [<<<'YAML'
@@ -147,6 +150,9 @@ YAML, 'Module "album_artwork" (step 1 of "video") cannot take a file of family "
         $this->addToAssertionCount(1);
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
     public static function getAcceptedDefinitions(): iterable
     {
         yield 'video to video' => [<<<'YAML'
@@ -248,6 +254,9 @@ YAML];
         $this->addToAssertionCount(1);
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
     public static function getShippedDefinitions(): iterable
     {
         $files = glob(__DIR__.'/../../../src/Service/Workspace/renditions/*.yaml');

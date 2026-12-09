@@ -48,6 +48,9 @@ final class DeletedBuiltInAttribute extends AbstractBuiltInAttribute implements 
         return false;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function createFilterQuery(mixed $value, ConditionOperatorEnum $operator, array $options): Query\AbstractQuery
     {
         $boolQuery = new Query\BoolQuery();
@@ -80,6 +83,9 @@ final class DeletedBuiltInAttribute extends AbstractBuiltInAttribute implements 
         return $boolQuery;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function createEqualFilterQuery(mixed $value, array $options): Query\BoolQuery
     {
         if (null !== $value) {
@@ -110,6 +116,9 @@ final class DeletedBuiltInAttribute extends AbstractBuiltInAttribute implements 
         return $boolQuery;
     }
 
+    /**
+     * @param string[] $groupIds
+     */
     private function createDeletePermissionQuery(?string $userId, array $groupIds): Query\BoolQuery
     {
         $deletePermissionQuery = new Query\BoolQuery();

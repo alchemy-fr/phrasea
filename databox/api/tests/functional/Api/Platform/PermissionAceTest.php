@@ -27,6 +27,9 @@ final class PermissionAceTest extends AbstractDataboxTestCase
     private const string MEMBER = KeycloakClientTestMock::OTHER_USER_UID;
     private const string THIRD_USER = '77777777-fc1a-492b-9e76-c2e8e6979786';
 
+    /**
+     * @return array<string, string>
+     */
     private function headers(?string $userId): array
     {
         return null === $userId ? [] : [
@@ -45,6 +48,11 @@ final class PermissionAceTest extends AbstractDataboxTestCase
         return $workspace;
     }
 
+    /**
+     * @param array<string, mixed> $extra
+     *
+     * @return array<string, mixed>
+     */
     private function putAce(string $as, string $objectType, string $objectId, string $userId, int $mask, array $extra = [], string $uri = '/permissions/ace'): array
     {
         $response = static::createClient()->request('PUT', $uri, [
@@ -75,6 +83,11 @@ final class PermissionAceTest extends AbstractDataboxTestCase
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return array<mixed> the ACE list, or the error
+     */
     private function getAces(?string $as, string $objectType, string $objectId, array $query = [], string $uri = '/permissions/aces'): array
     {
         $response = static::createClient()->request('GET', $uri, [
@@ -102,6 +115,9 @@ final class PermissionAceTest extends AbstractDataboxTestCase
         ]);
     }
 
+    /**
+     * @return array<string, bool>
+     */
     private function getWorkspaceCapabilities(string $userId, string $workspaceId): array
     {
         $response = static::createClient()->request('GET', '/workspaces/'.$workspaceId, [
@@ -112,6 +128,9 @@ final class PermissionAceTest extends AbstractDataboxTestCase
         return $response->toArray()['capabilities'];
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
     public static function getAceRoutes(): iterable
     {
         yield 'under /permissions' => ['/permissions/ace', '/permissions/aces'];
@@ -485,6 +504,9 @@ final class PermissionAceTest extends AbstractDataboxTestCase
         $this->assertResponseIsSuccessful();
     }
 
+    /**
+     * @return iterable<string, array{string, array<string, mixed>}>
+     */
     public static function getMalformedAceRequests(): iterable
     {
         $base = [
@@ -502,11 +524,15 @@ final class PermissionAceTest extends AbstractDataboxTestCase
         yield 'GET with an unknown object type' => ['GET', ['objectType' => 'unknown'] + $base];
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     #[DataProvider('getMalformedAceRequests')]
     public function testMalformedAceRequestsAreRejectedCleanly(string $method, array $payload): void
     {
         $this->markTestIncomplete('BUG: PermissionController does not validate its input: an unknown objectType (ObjectMapping::getClassName throws \InvalidArgumentException), an unknown/missing userType (AccessControlEntry::getUserTypeFromString) or a missing userId (typed string arguments) end in a 500 instead of a 400 (vendor/alchemy/acl-bundle/src/Controller/PermissionController.php:41,68,128).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createSharedWorkspace();
         $payload['objectId'] = $workspace->getId();
 
@@ -522,6 +548,7 @@ final class PermissionAceTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: JsonConverterSubscriber also runs on the error sub-request, which carries the same invalid body: the BadRequestHttpException is thrown again while rendering the error and escapes the kernel (500 in production) instead of a 400 (lib/php/core-bundle/Listener/JsonConverterSubscriber.php:22, missing isMainRequest() check).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createSharedWorkspace();
 
         static::createClient()->request('PUT', '/permissions/ace', [
@@ -549,13 +576,13 @@ final class PermissionAceTest extends AbstractDataboxTestCase
             'query' => ['query' => 'jo', 'limit' => 5],
         ]);
         $this->assertResponseIsSuccessful();
-        $this->assertIsArray($response->toArray());
+        $response->toArray();
 
         $response = $client->request('GET', '/permissions/groups', [
             'headers' => $this->headers(self::MEMBER),
         ]);
         $this->assertResponseIsSuccessful();
-        $this->assertIsArray($response->toArray());
+        $response->toArray();
     }
 
     public function testUsersAndGroupsDirectoryPagesWithTheKeycloakParameters(): void
@@ -573,7 +600,7 @@ final class PermissionAceTest extends AbstractDataboxTestCase
             'first' => 10,
             'max' => 5,
             'briefRepresentation' => 'true',
-        ], KeycloakClientTestMock::$lastQueries['/admin/realms/phrasea/users'] ?? null);
+        ], self::lastKeycloakQuery('/admin/realms/phrasea/users'));
 
         // The page size is capped, a negative offset starts at the first item
         $client->request('GET', '/permissions/groups', [
@@ -585,7 +612,7 @@ final class PermissionAceTest extends AbstractDataboxTestCase
             'first' => 0,
             'max' => 100,
             'briefRepresentation' => 'true',
-        ], KeycloakClientTestMock::$lastQueries['/admin/realms/phrasea/groups'] ?? null);
+        ], self::lastKeycloakQuery('/admin/realms/phrasea/groups'));
     }
 
     public function testUsersAndGroupsAreResolvedByIds(): void
@@ -640,5 +667,13 @@ final class PermissionAceTest extends AbstractDataboxTestCase
     private function findWorkspace(string $id): Workspace
     {
         return self::getEntityManager()->find(Workspace::class, $id);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function lastKeycloakQuery(string $path): ?array
+    {
+        return KeycloakClientTestMock::$lastQueries[$path] ?? null;
     }
 }

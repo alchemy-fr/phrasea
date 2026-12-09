@@ -13,12 +13,18 @@ class OAuthRedirectUriMatcherTest extends TestCase
 {
     private const string TARGET = 'https://api-databox.phrasea.test/integrations/0b8f2c4e-1111-4c6f-9d1a-123456789abc/code';
 
+    /**
+     * @param list<string> $redirectUris
+     */
     #[DataProvider('getCases')]
     public function testIsAllowed(array $redirectUris, ?string $rootUrl, bool $expected): void
     {
         $this->assertSame($expected, OAuthRedirectUriMatcher::isAllowed(self::TARGET, $redirectUris, $rootUrl));
     }
 
+    /**
+     * @return iterable<string, array{list<string>, string|null, bool}>
+     */
     public static function getCases(): iterable
     {
         yield 'none' => [[], null, false];

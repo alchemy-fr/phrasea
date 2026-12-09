@@ -13,6 +13,8 @@ use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
 use App\Notification\ExceptionNotifier;
 use App\Notification\UserNotifyableException;
+use App\Repository\Core\AttributeDefinitionRepository;
+use App\Repository\Core\AttributeRepository;
 use App\Security\Voter\AttributeDefinitionVoter;
 use App\Service\Asset\AssetPolicy\AssetPolicyManager;
 use App\Service\Asset\Attribute\Index\AttributeIndex;
@@ -51,9 +53,9 @@ readonly class AttributesResolver
             return $asset->attributesIndex;
         }
 
-        /** @var Attribute[] $attributes */
-        $attributes = $this->em->getRepository(Attribute::class)
-            ->getCachedAssetAttributes($asset->getId());
+        /** @var AttributeRepository $attributeRepository */
+        $attributeRepository = $this->em->getRepository(Attribute::class);
+        $attributes = $attributeRepository->getCachedAssetAttributes($asset->getId());
 
         $index = $this->buildIndex($attributes);
         $this->resolveFallbacks($asset, $index);
@@ -106,10 +108,9 @@ readonly class AttributesResolver
 
     private function resolveFallbacks(Asset $asset, AttributeIndex $attributes): void
     {
-        /** @var AttributeDefinition[] $fbDefinitions */
-        $fbDefinitions = $this->em
-            ->getRepository(AttributeDefinition::class)
-            ->getWorkspaceFallbackDefinitions($asset->getWorkspaceId());
+        /** @var AttributeDefinitionRepository $definitionRepository */
+        $definitionRepository = $this->em->getRepository(AttributeDefinition::class);
+        $fbDefinitions = $definitionRepository->getWorkspaceFallbackDefinitions($asset->getWorkspaceId());
 
         foreach ($fbDefinitions as $definition) {
             $fallbacks = $definition->getFallback();
@@ -140,7 +141,8 @@ readonly class AttributesResolver
     }
 
     /**
-     * @param Attribute[] $attributes
+     * @param Attribute[]                 $attributes
+     * @param array<string, list<string>> $highlights the Elasticsearch highlights by field
      */
     public function assignHighlight(array $attributes, array $highlights): void
     {

@@ -21,6 +21,10 @@ trait AttributeApiTestTrait
     protected const string OTHER = KeycloakClientTestMock::OTHER_USER_UID;
     protected const string ADMIN = KeycloakClientTestMock::ADMIN_UID;
 
+    /**
+     * @param array<mixed>|null    $json
+     * @param array<string, mixed> $options
+     */
     protected function api(string $method, string $uri, ?string $userId = null, ?array $json = null, array $options = []): ResponseInterface
     {
         $options['headers'] ??= [];
@@ -39,6 +43,8 @@ trait AttributeApiTestTrait
 
     /**
      * Same as createWorkspace(), with a distinct slug so that several workspaces can coexist.
+     *
+     * @param array<string, mixed> $options
      */
     protected function createOtherWorkspace(array $options = []): Workspace
     {
@@ -72,6 +78,9 @@ trait AttributeApiTestTrait
         );
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createEntityList(array $options = []): EntityList
     {
         $em = self::getEntityManager();
@@ -93,6 +102,9 @@ trait AttributeApiTestTrait
         return $list;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createEntity(EntityList $list, string $value, array $options = []): AttributeEntity
     {
         $em = self::getEntityManager();

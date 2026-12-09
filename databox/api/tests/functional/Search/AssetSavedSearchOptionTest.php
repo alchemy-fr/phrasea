@@ -98,6 +98,9 @@ class AssetSavedSearchOptionTest extends AbstractSearchTestCase
         self::$dataSet = [$this->collections, $this->assets];
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private function createSavedSearch(array $data, string $ownerId = self::USER, SavedSearchPrivacyEnum $privacy = SavedSearchPrivacyEnum::Secret): SavedSearch
     {
         $savedSearch = new SavedSearch();
@@ -114,6 +117,8 @@ class AssetSavedSearchOptionTest extends AbstractSearchTestCase
     }
 
     /**
+     * @param array<string, mixed> $query
+     *
      * @return string[] the names of the matching assets, in result order
      */
     private function searchNames(array $query, ?string $userId = self::USER): array
@@ -124,6 +129,8 @@ class AssetSavedSearchOptionTest extends AbstractSearchTestCase
     }
 
     /**
+     * @param array<string, mixed> $query
+     *
      * @return string[] the names of the matching assets, sorted
      */
     private function searchSortedNames(array $query, ?string $userId = self::USER): array
@@ -158,6 +165,9 @@ class AssetSavedSearchOptionTest extends AbstractSearchTestCase
         }
     }
 
+    /**
+     * @return array<string, array{0: SavedSearchPrivacyEnum, 1: string|null, 2: bool, 3: int}>
+     */
     public static function getReadMatrix(): array
     {
         return [

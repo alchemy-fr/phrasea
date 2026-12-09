@@ -13,6 +13,9 @@ class WorkspaceTermsTest extends AbstractDataboxTestCase
 {
     use MultipartUploadTestTrait;
 
+    /**
+     * @return array<string, string>
+     */
     private function adminHeaders(): array
     {
         return [
@@ -20,6 +23,9 @@ class WorkspaceTermsTest extends AbstractDataboxTestCase
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
     private function userHeaders(): array
     {
         return [
@@ -107,6 +113,8 @@ class WorkspaceTermsTest extends AbstractDataboxTestCase
 
     /**
      * The "multipart" request payload of an upload of $content, left for the endpoint to complete.
+     *
+     * @return array{uploadId: string, parts: list<array{ETag: string, PartNumber: int}>}
      */
     private function uploadPayload(string $content, string $name, string $type, string $ownerId = KeycloakClientTestMock::ADMIN_UID): array
     {

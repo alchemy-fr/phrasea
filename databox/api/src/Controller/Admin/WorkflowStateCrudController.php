@@ -50,6 +50,9 @@ class WorkflowStateCrudController extends AbstractAdminCrudController
         return WorkflowState::class;
     }
 
+    /**
+     * @param AdminContext<WorkflowState> $context
+     */
     #[AdminRoute(path: '/workflow-state/{id}/cancel', name: 'cancelWorkflow')]
     public function cancelWorkflow(AdminContext $context): RedirectResponse
     {

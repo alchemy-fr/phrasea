@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Elasticsearch\Filter;
 
+use ApiPlatform\Metadata\BackwardCompatibleFilterDescriptionTrait;
+use ApiPlatform\Metadata\FilterInterface;
 use ApiPlatform\Metadata\OpenApiParameterFilterInterface;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\Metadata\Parameter;
@@ -17,8 +19,9 @@ use Elastica\Query;
  * Elasticsearch only: a collection declaring it switches to Elasticsearch when the
  * parameter is set (see TagCollectionProvider).
  */
-final class SuggestQueryFilter implements ElasticsearchFilterInterface, OpenApiParameterFilterInterface
+final class SuggestQueryFilter implements FilterInterface, ElasticsearchFilterInterface, OpenApiParameterFilterInterface
 {
+    use BackwardCompatibleFilterDescriptionTrait;
     use EsFieldTrait;
 
     /**

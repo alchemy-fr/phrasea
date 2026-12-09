@@ -16,8 +16,14 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<mixed, Asset>
+ */
 final readonly class CreateAssetProcessor implements ProcessorInterface
 {
+    /**
+     * @param ProcessorInterface<Asset, Asset> $persistProcessor
+     */
     public function __construct(
         private AssetManager $assetManager,
         private UploadRequestResolver $uploadRequestResolver,
@@ -54,6 +60,9 @@ final readonly class CreateAssetProcessor implements ProcessorInterface
         return $result;
     }
 
+    /**
+     * @param array<string, mixed> $uriVariables
+     */
     private function getPublicationId(Request $request, array $uriVariables): string
     {
         $id = $request->request->get('publication_id') ?: ($uriVariables['id'] ?? null);

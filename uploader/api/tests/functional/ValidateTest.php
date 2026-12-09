@@ -108,6 +108,10 @@ class ValidateTest extends AbstractUploaderTestCase
         $this->assertSame([], $this->validate([]));
     }
 
+    /**
+     * @param array<string, mixed>    $data
+     * @param array<string, string[]> $exceptedErrors
+     */
     #[DataProvider('formDataProvider')]
     public function testValidateGivesErrors(array $data, array $exceptedErrors): void
     {
@@ -121,6 +125,9 @@ class ValidateTest extends AbstractUploaderTestCase
         $this->assertEquals(['errors' => $exceptedErrors], $json);
     }
 
+    /**
+     * @return list<array{0: array<string, mixed>, 1: array<string, string[]>}>
+     */
     public static function formDataProvider(): array
     {
         return [
@@ -160,6 +167,11 @@ class ValidateTest extends AbstractUploaderTestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, string[]>
+     */
     private function validate(array $data): array
     {
         $response = $this->request(KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::ADMIN_UID), 'POST', '/form/validate', [

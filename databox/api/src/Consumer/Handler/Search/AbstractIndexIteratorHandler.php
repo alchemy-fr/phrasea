@@ -16,6 +16,10 @@ abstract readonly class AbstractIndexIteratorHandler
     ) {
     }
 
+    /**
+     * @param class-string               $class
+     * @param iterable<array{id: mixed}> $iterator
+     */
     protected function indexObjects(string $class, iterable $iterator): void
     {
         $chunkSize = 1000;

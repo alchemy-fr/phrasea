@@ -23,7 +23,6 @@ final readonly class CollectionPostTransformListener implements EventSubscriberI
 
     public function hydrateDocument(PostTransformEvent $event): void
     {
-        /** @var Collection $collection */
         if (!($collection = $event->getObject()) instanceof Collection) {
             return;
         }

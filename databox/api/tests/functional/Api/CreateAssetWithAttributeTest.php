@@ -13,6 +13,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 class CreateAssetWithAttributeTest extends AbstractDataboxTestCase
 {
+    /**
+     * @param array<string, mixed>      $attributes
+     * @param array<string, mixed>|null $expectedValues
+     */
     #[DataProvider('getCases')]
     public function testAssetCreateWithAttributes(array $attributes, ?array $expectedValues): void
     {
@@ -70,6 +74,9 @@ class CreateAssetWithAttributeTest extends AbstractDataboxTestCase
         }
     }
 
+    /**
+     * @return list<array{array<string, mixed>, array<string, mixed>|null}>
+     */
     public static function getCases(): array
     {
         return [

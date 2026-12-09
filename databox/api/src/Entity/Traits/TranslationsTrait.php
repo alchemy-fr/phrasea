@@ -10,19 +10,31 @@ use Doctrine\ORM\Mapping as ORM;
 
 trait TranslationsTrait
 {
+    /**
+     * @var array<string, array<string, mixed>>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $translations = null;
 
+    /**
+     * @return array<string, array<string, mixed>>|null
+     */
     public function getTranslations(): ?array
     {
         return $this->translations;
     }
 
+    /**
+     * @param array<string, array<string, mixed>>|null $translations
+     */
     public function setTranslations(?array $translations): void
     {
         $this->translations = $translations ? array_map(array_filter(...), $translations) : null;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getFieldTranslations(string $name): array
     {
         if (null === $this->translations) {
@@ -52,6 +64,9 @@ trait TranslationsTrait
         return $translations;
     }
 
+    /**
+     * @param list<string> $preferredLocales
+     */
     public function getTranslatedField(string $name, array $preferredLocales, ?string $fallback): ?string
     {
         $translations = $this->getFieldTranslationsByLocale($name);

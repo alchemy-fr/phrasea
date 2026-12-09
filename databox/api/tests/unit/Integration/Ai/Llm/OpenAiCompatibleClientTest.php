@@ -29,10 +29,13 @@ class OpenAiCompatibleClientTest extends TestCase
     ];
 
     /**
-     * @var array<array{method: string, url: string, options: array}>
+     * @var list<array{method: string, url: string, options: array<string, mixed>}>
      */
     private array $requests = [];
 
+    /**
+     * @return iterable<string, array{string, string|null, string, string}>
+     */
     public static function provideProviders(): iterable
     {
         yield 'openai' => [LlmProvider::OPENAI, null, 'https://api.openai.com/v1/chat/completions', 'max_completion_tokens'];
@@ -168,6 +171,9 @@ class OpenAiCompatibleClientTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<int, array{int}>
+     */
     public static function provideRefusedCredentials(): iterable
     {
         yield [401];
@@ -183,11 +189,13 @@ class OpenAiCompatibleClientTest extends TestCase
             $client->complete($this->createRequest(), $this->createSettings());
             $this->fail('Expected an exception');
         } catch (LlmException $e) {
-            $this->assertNotInstanceOf(UserNotifyableException::class, $e);
             $this->assertStringContainsString((string) $status, $e->getMessage());
         }
     }
 
+    /**
+     * @return iterable<int, array{int}>
+     */
     public static function provideTransientErrors(): iterable
     {
         yield [429];

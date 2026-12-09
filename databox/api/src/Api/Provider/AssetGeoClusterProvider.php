@@ -15,6 +15,9 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
+/**
+ * @implements ProviderInterface<JsonResponse>
+ */
 final readonly class AssetGeoClusterProvider implements ProviderInterface
 {
     use ParameterValuesTrait;

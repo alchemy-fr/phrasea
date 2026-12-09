@@ -10,6 +10,10 @@ use PHPUnit\Framework\TestCase;
 
 class IndexMappingDiffTest extends TestCase
 {
+    /**
+     * @param array<string, array<string, mixed>> $indexedMapping
+     * @param array<string, array<string, mixed>> $newMapping
+     */
     #[DataProvider('getCases')]
     public function testShouldReindex(bool $expected, array $indexedMapping, array $newMapping): void
     {
@@ -66,6 +70,10 @@ class IndexMappingDiffTest extends TestCase
         $this->assertEquals($expected, $differ->shouldReindex($indexedMappingWrapped, $newMappingWrapped));
     }
 
+    /**
+     * @param array<string, mixed> $indexedSettings
+     * @param array<string, mixed> $newSettings
+     */
     #[DataProvider('getSettingsCases')]
     public function testShouldReindexOnSettings(bool $expected, array $indexedSettings, array $newSettings): void
     {
@@ -86,6 +94,9 @@ class IndexMappingDiffTest extends TestCase
         ));
     }
 
+    /**
+     * @return array<string, array{bool, array<string, mixed>, array<string, mixed>}>
+     */
     public static function getSettingsCases(): array
     {
         $analysis = [
@@ -119,6 +130,9 @@ class IndexMappingDiffTest extends TestCase
         ];
     }
 
+    /**
+     * @return list<array{bool, array<string, array<string, mixed>>, array<string, array<string, mixed>>}>
+     */
     public static function getCases(): array
     {
         $attributes = [

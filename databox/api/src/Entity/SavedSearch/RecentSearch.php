@@ -78,6 +78,8 @@ class RecentSearch extends AbstractUuidEntity
 
     /**
      * The search: {query, conditions, sortBy}, as the search bar sends it.
+     *
+     * @var array<string, mixed>
      */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private array $data = [];
@@ -96,11 +98,17 @@ class RecentSearch extends AbstractUuidEntity
         parent::__construct($id);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getData(): array
     {
         return $this->data;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function setData(array $data): void
     {
         $this->data = $data;
@@ -125,6 +133,8 @@ class RecentSearch extends AbstractUuidEntity
     /**
      * Two searches are the same when their text and their conditions (in the same order, with the
      * same inversion and activation) are: the client IDs of the conditions and the sort are left out.
+     *
+     * @param array<string, mixed> $data
      */
     public static function hashData(array $data): string
     {

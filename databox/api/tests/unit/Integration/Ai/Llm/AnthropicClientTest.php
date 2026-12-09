@@ -27,7 +27,7 @@ class AnthropicClientTest extends TestCase
     ];
 
     /**
-     * @var array<array{method: string, url: string, options: array}>
+     * @var list<array{method: string, url: string, options: array<string, mixed>}>
      */
     private array $requests = [];
 
@@ -165,6 +165,10 @@ class AnthropicClientTest extends TestCase
         }
     }
 
+    /**
+     * @param list<array<string, mixed>> $content
+     * @param array<string, mixed>|null  $stopDetails
+     */
     private static function message(array $content, string $stopReason = 'end_turn', ?array $stopDetails = null): JsonMockResponse
     {
         return new JsonMockResponse([

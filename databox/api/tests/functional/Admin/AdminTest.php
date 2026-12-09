@@ -55,7 +55,7 @@ class AdminTest extends AbstractDataboxAdminTestCase
         'Assets by workspace',
     ];
 
-    public function testAdmin()
+    public function testAdmin(): void
     {
         $this->doTestAllPages();
     }

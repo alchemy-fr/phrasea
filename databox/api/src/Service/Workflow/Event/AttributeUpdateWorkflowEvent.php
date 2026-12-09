@@ -10,6 +10,9 @@ final class AttributeUpdateWorkflowEvent
 {
     final public const string EVENT = 'attributes_update';
 
+    /**
+     * @param string[] $attributeDefinitionIds
+     */
     public static function createEvent(array $attributeDefinitionIds, string $assetId, string $workspaceId): WorkflowEvent
     {
         return new WorkflowEvent(

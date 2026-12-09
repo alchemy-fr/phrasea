@@ -14,6 +14,7 @@ use App\Consumer\Handler\Attribute\AttributeMigrateToEntityList;
 use App\Entity\Core\AttributeDefinition;
 use App\Entity\Core\Workspace;
 use App\Model\AssetTypeEnum;
+use App\Repository\Core\AttributeDefinitionRepository;
 use App\Service\Metadata\WritableMetadataPolicy;
 use PHPExiftool\Exception\TagUnknown;
 use Psr\Log\LoggerInterface;
@@ -52,8 +53,9 @@ class AttributeDefinitionInputMapper extends AbstractInputMapper implements Inpu
             }
 
             if ($data->key) {
-                $attrDef = $this->em->getRepository(AttributeDefinition::class)
-                    ->findByKey($data->key, $workspace->getId());
+                /** @var AttributeDefinitionRepository $repository */
+                $repository = $this->em->getRepository(AttributeDefinition::class);
+                $attrDef = $repository->findByKey($data->key, $workspace->getId());
 
                 if ($attrDef) {
                     $isNew = false;

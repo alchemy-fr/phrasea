@@ -44,7 +44,7 @@ final class ImportEntryNormalizerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{array, string}>
+     * @return iterable<string, array{array<string, mixed>, string}>
      */
     public static function provideInvalidEntries(): iterable
     {
@@ -64,6 +64,9 @@ final class ImportEntryNormalizerTest extends TestCase
         yield 'nested attribute value' => [['name' => 'a', 'attributes' => ['title' => ['a' => 'b']]], 'Attribute "title"'];
     }
 
+    /**
+     * @param array<string, mixed> $entry
+     */
     #[DataProvider('provideInvalidEntries')]
     public function testInvalidEntry(array $entry, string $expectedMessage): void
     {

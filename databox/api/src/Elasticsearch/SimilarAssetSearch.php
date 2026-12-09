@@ -23,6 +23,8 @@ class SimilarAssetSearch
     }
 
     /**
+     * @param string[] $groupIds
+     *
      * @return array{0: Asset[], 1: array<string, float>}
      *
      * @throws NoWorkspaceAllowedException
@@ -40,7 +42,7 @@ class SimilarAssetSearch
 
         $assets = [];
         $scores = [];
-        /** @var HybridResult[] $results */
+        /** @var HybridResult<Asset>[] $results */
         $results = $this->finder->findHybrid($query, $limit);
         foreach ($results as $result) {
             /** @var Asset $transformed */
@@ -54,6 +56,8 @@ class SimilarAssetSearch
 
     /**
      * Returns null if the asset has no embedding.
+     *
+     * @param string[] $groupIds
      *
      * @throws NoWorkspaceAllowedException
      */

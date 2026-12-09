@@ -84,7 +84,10 @@ class SuggestionSearch extends AbstractSearch
     }
 
     /**
-     * @return array{0: Pagerfanta, 1: array, 2: SearchTimings}
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     *
+     * @return array{0: Pagerfanta<array<string, mixed>>, 1: array<string, mixed>, 2: SearchTimings}
      *
      * @throws NoWorkspaceAllowedException
      */
@@ -146,7 +149,10 @@ class SuggestionSearch extends AbstractSearch
     /**
      * The most frequent values of the suggested definitions on the assets the user can see.
      *
-     * @return array{0: Pagerfanta, 1: array, 2: SearchTimings}
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     *
+     * @return array{0: Pagerfanta<array<string, mixed>>, 1: array<string, mixed>, 2: SearchTimings}
      *
      * @throws NoWorkspaceAllowedException
      */
@@ -180,9 +186,11 @@ class SuggestionSearch extends AbstractSearch
      * Values of the given attribute definitions only, whatever their "suggest" flag (the
      * permissions and the "searchable" flag still apply). An empty query lists the values.
      *
-     * @param string[] $definitionIds
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     * @param string[]             $definitionIds
      *
-     * @return array{0: Pagerfanta, 1: array, 2: SearchTimings}
+     * @return array{0: Pagerfanta<array<string, mixed>>, 1: array<string, mixed>, 2: SearchTimings}
      */
     private function searchDefinitionValues(
         ?string $userId,
@@ -222,6 +230,9 @@ class SuggestionSearch extends AbstractSearch
      *
      * "hidden" holds the assets of the workspace on which asset policies hide the definition from
      * the user (see HiddenAttributeScope); a definition hidden on every asset is left out.
+     *
+     * @param string[]      $groupIds
+     * @param string[]|null $definitionIds
      *
      * @return array<string, array{name: string, locales: string[], locale: ?string, hidden: list<array{w: string, p: string[]}>}> indexed by definition ID
      */
@@ -282,6 +293,9 @@ class SuggestionSearch extends AbstractSearch
      *
      * Assets have no name of their own (their title is an attribute, suggested as an attribute
      * value), so the asset index is not searched.
+     *
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
      */
     private function createNamesQuery(?string $userId, array $groupIds, array $options, string $queryString): Query
     {
@@ -319,6 +333,8 @@ class SuggestionSearch extends AbstractSearch
      * Distinct attribute values matching the query (all of them when the query is empty): no hit,
      * only nested aggregations.
      *
+     * @param string[]                                                                                                            $groupIds
+     * @param array<string, mixed>                                                                                                $options
      * @param array<string, array{name: string, locales: string[], locale: ?string, hidden: list<array{w: string, p: string[]}>}> $definitions see getSuggestedDefinitions()
      */
     private function createAttributeValuesQuery(
@@ -453,6 +469,8 @@ class SuggestionSearch extends AbstractSearch
      * The most frequent values of every group of definitions (see createAttributeValuesQuery()).
      *
      * @param array<string, array{name: string, locales: string[], locale: ?string, hidden: list<array{w: string, p: string[]}>}> $definitions see getSuggestedDefinitions()
+     *
+     * @return list<array<string, mixed>>
      */
     private function createAttributeValueItems(ResultSet $resultSet, array $definitions, int $size): array
     {
@@ -490,6 +508,8 @@ class SuggestionSearch extends AbstractSearch
     /**
      * The hits whose collection the user may read: a stale document (collection moved, trashed
      * or purged since its indexing) must not leak its name.
+     *
+     * @return list<array<string, mixed>>
      */
     private function createNameItems(ResultSet $resultSet): array
     {

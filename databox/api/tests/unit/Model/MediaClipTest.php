@@ -11,12 +11,18 @@ use PHPUnit\Framework\TestCase;
 
 class MediaClipTest extends TestCase
 {
+    /**
+     * @param array<string, mixed>|null $data
+     */
     #[DataProvider('provideEmptyClips')]
     public function testEmptyClipIsNull(?array $data): void
     {
         $this->assertNull(MediaClip::fromArray($data));
     }
 
+    /**
+     * @return iterable<string, array{array<string, mixed>|null}>
+     */
     public static function provideEmptyClips(): iterable
     {
         yield 'null' => [null];

@@ -8,6 +8,9 @@ class AssetsDeleteInput
 {
     use IdsInputTrait;
 
+    /**
+     * @var string[]|null
+     */
     public ?array $collections = null;
 
     public bool $hardDelete = false;

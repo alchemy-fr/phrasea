@@ -26,7 +26,7 @@ use Doctrine\ORM\Query\TokenType;
  */
 final class TranslationValues extends FunctionNode
 {
-    private Node|string $column;
+    private Node $column;
     private string $field;
 
     public function parse(Parser $parser): void

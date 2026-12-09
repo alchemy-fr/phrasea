@@ -9,7 +9,7 @@ use App\Entity\Core\Workspace;
 class AttributePolicyInput
 {
     /**
-     * @var Workspace
+     * @var Workspace|null
      */
     public $workspace;
 
@@ -36,7 +36,7 @@ class AttributePolicyInput
     public $key;
 
     /**
-     * @var array|null
+     * @var array<string, mixed>|null
      */
     public $labels;
 }

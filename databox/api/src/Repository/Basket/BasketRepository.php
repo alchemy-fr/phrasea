@@ -10,6 +10,9 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
+/**
+ * @extends ServiceEntityRepository<Basket>
+ */
 class BasketRepository extends ServiceEntityRepository
 {
     public function __construct(
@@ -26,9 +29,12 @@ class BasketRepository extends ServiceEntityRepository
             ->addOrderBy('t.id', 'ASC');
     }
 
+    /**
+     * @param list<string> $itemIds
+     */
     public function removeFromBasket(string $basketId, array $itemIds): void
     {
-        $this->getEntityManager()->createQueryBuilder('t')
+        $this->getEntityManager()->createQueryBuilder()
             ->delete()
             ->from(BasketAsset::class, 't')
             ->andWhere('t.basket = :bid')

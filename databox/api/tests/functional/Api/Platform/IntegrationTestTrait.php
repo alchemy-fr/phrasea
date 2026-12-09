@@ -25,12 +25,15 @@ trait IntegrationTestTrait
     private const string SECRET_ACCESS_TOKEN = 'secret-access-token';
     private const string SECRET_REFRESH_TOKEN = 'secret-refresh-token';
 
-    private const array EXPOSE_CONFIG = [
+    protected const array EXPOSE_CONFIG = [
         'baseUrl' => 'https://api-expose.phrasea.test',
         'clientId' => 'expose-app',
         'clientUrl' => 'https://expose.phrasea.test',
     ];
 
+    /**
+     * @return array<string, string>
+     */
     private function headers(?string $userId): array
     {
         return null === $userId ? [] : [
@@ -62,6 +65,9 @@ trait IntegrationTestTrait
         return $workspace;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function createIntegration(
         ?Workspace $workspace,
         string $type,

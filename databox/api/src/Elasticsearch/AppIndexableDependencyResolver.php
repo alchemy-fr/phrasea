@@ -14,15 +14,10 @@ use App\Entity\Core\AssetFileVersion;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\Collection;
 use App\Entity\Core\CollectionAsset;
-use Doctrine\ORM\EntityManagerInterface;
 
 class AppIndexableDependencyResolver implements IndexableDependenciesResolverInterface
 {
     use SearchDependencyResolverTrait;
-
-    public function __construct(private readonly EntityManagerInterface $em)
-    {
-    }
 
     public function updateDependencies(ESIndexableDependencyInterface $object, Operation $operation): void
     {

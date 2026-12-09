@@ -14,6 +14,9 @@ use App\Security\Voter\EntityListVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<mixed, EntityList>
+ */
 class ClearEntitiesProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;

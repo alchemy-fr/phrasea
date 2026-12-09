@@ -26,6 +26,7 @@ use App\Entity\Integration\WorkspaceIntegration;
 use App\Integration\Core\TextExtraction\TextExtractionAction;
 use App\Integration\Core\TextExtraction\TextExtractionIntegration;
 use App\Integration\IntegrationManager;
+use App\Integration\WorkflowIntegrationInterface;
 use App\Service\Workflow\Event\AssetIngestWorkflowEvent;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -83,6 +84,7 @@ class TextExtractionIntegrationTest extends AbstractDataboxTestCase
         $this->setUpScene();
         $config = self::getService(IntegrationManager::class)->getIntegrationConfiguration($this->createIntegration());
         $integration = $config->getIntegration();
+        $this->assertInstanceOf(WorkflowIntegrationInterface::class, $integration);
 
         $ingest = new Workflow('ingest');
         $ingest->getOn()->offsetSet(AssetIngestWorkflowEvent::EVENT, new OnEvent(AssetIngestWorkflowEvent::EVENT));
@@ -188,6 +190,9 @@ class TextExtractionIntegrationTest extends AbstractDataboxTestCase
         return self::getService(TikaHttpClientMock::class);
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function createIntegration(array $config = []): WorkspaceIntegration
     {
         $em = self::getEntityManager();

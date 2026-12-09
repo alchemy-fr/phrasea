@@ -34,19 +34,23 @@ class PublicationTest extends TestCase
         $root = $this->createPublication();
         $parent = $this->createPublication($root);
         $child = $this->createPublication($parent);
-        $this->assertNull($child->getVisibleUntil());
+        $visibleUntil = $child->getVisibleUntil();
+        $this->assertNull($visibleUntil);
 
         $rootExpiration = new \DateTimeImmutable('+2 hours');
         $root->getConfig()->setExpiresAt($rootExpiration);
-        $this->assertSame($rootExpiration, $child->getVisibleUntil());
+        $visibleUntil = $child->getVisibleUntil();
+        $this->assertSame($rootExpiration, $visibleUntil);
 
         $childExpiration = new \DateTimeImmutable('+3 hours');
         $child->getConfig()->setExpiresAt($childExpiration);
-        $this->assertSame($rootExpiration, $child->getVisibleUntil());
+        $visibleUntil = $child->getVisibleUntil();
+        $this->assertSame($rootExpiration, $visibleUntil);
 
         $parentExpiration = new \DateTimeImmutable('+1 hour');
         $parent->getConfig()->setExpiresAt($parentExpiration);
-        $this->assertSame($parentExpiration, $child->getVisibleUntil());
+        $visibleUntil = $child->getVisibleUntil();
+        $this->assertSame($parentExpiration, $visibleUntil);
     }
 
     public function testThePublicationOfAProtectedAncestorIsNotPublic(): void

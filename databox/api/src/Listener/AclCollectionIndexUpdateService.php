@@ -44,6 +44,9 @@ final readonly class AclCollectionIndexUpdateService
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $query
+     */
     private function addAllowedUserOrGroup(int $userType, string $userId, array $query): void
     {
         $kind = AccessControlEntryInterface::TYPE_USER_VALUE === $userType ? 'users' : 'groups';

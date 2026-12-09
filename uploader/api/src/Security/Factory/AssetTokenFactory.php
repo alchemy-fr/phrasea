@@ -13,7 +13,7 @@ use Symfony\Component\DependencyInjection\Reference;
 
 class AssetTokenFactory implements AuthenticatorFactoryInterface
 {
-    public function createAuthenticator(ContainerBuilder $container, $firewallName, $config, $userProviderId): string
+    public function createAuthenticator(ContainerBuilder $container, string $firewallName, array $config, string $userProviderId): string
     {
         $authenticatorId = 'security.authenticator.asset.'.$firewallName;
         $firewallEventDispatcherId = 'security.event_dispatcher.'.$firewallName;

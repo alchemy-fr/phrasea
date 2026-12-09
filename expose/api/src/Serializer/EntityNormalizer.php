@@ -11,14 +11,17 @@ final readonly class EntityNormalizer
 {
     public function __construct(
         /**
-         * @var EntityNormalizerInterface[]
+         * @var iterable<EntityNormalizerInterface<object>>
          */
         #[AutowireIterator(EntityNormalizerInterface::TAG)]
         private iterable $normalizers,
     ) {
     }
 
-    public function normalize($object, array &$context = []): void
+    /**
+     * @param array<string, mixed> $context
+     */
+    public function normalize(mixed $object, array &$context = []): void
     {
         foreach ($this->normalizers as $normalizer) {
             if ($normalizer->support($object)) {

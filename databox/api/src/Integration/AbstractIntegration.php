@@ -11,6 +11,7 @@ use Symfony\Component\Config\Definition\Builder\NodeDefinition;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Translation\TranslatableMessage;
+use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\Service\Attribute\Required;
@@ -122,7 +123,11 @@ abstract class AbstractIntegration implements IntegrationInterface
         return [];
     }
 
-    protected function validate($array, $property, $constraints): void
+    /**
+     * @param IntegrationConfig|array<string, mixed> $array
+     * @param Constraint|list<Constraint>            $constraints
+     */
+    protected function validate(IntegrationConfig|array $array, string $property, Constraint|array $constraints): void
     {
         $violations = $this->validator->validate($array[$property] ?? null, $constraints);
 

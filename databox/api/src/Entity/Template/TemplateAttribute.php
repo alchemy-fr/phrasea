@@ -14,10 +14,12 @@ use App\Api\Processor\InputMapperProcessor;
 use App\Entity\Core\AbstractBaseAttribute;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
+use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection as DoctrineCollection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Ramsey\Uuid\Doctrine\UuidType;
+use Ramsey\Uuid\UuidInterface;
 use Symfony\Component\Serializer\Attribute\Groups;
 
 #[ApiResource(
@@ -64,9 +66,18 @@ class TemplateAttribute extends AbstractBaseAttribute
     #[ORM\Column(type: Types::STRING, length: 32, nullable: true)]
     private ?string $translationOriginHash = null;
 
+    /**
+     * @var DoctrineCollection<int, TemplateAttribute>
+     */
     #[ORM\OneToMany(targetEntity: TemplateAttribute::class, mappedBy: 'translationOrigin', cascade: ['remove'])]
     #[ORM\JoinColumn(nullable: true)]
-    private ?DoctrineCollection $translations = null;
+    private DoctrineCollection $translations;
+
+    public function __construct(UuidInterface|string|null $id = null)
+    {
+        parent::__construct($id);
+        $this->translations = new ArrayCollection();
+    }
 
     public function getDefinition(): ?AttributeDefinition
     {
@@ -91,6 +102,19 @@ class TemplateAttribute extends AbstractBaseAttribute
     public function getTranslationOrigin(): ?TemplateAttribute
     {
         return $this->translationOrigin;
+    }
+
+    public function setTranslationOrigin(?TemplateAttribute $translationOrigin): void
+    {
+        $this->translationOrigin = $translationOrigin;
+    }
+
+    /**
+     * @return DoctrineCollection<int, TemplateAttribute>
+     */
+    public function getTranslations(): DoctrineCollection
+    {
+        return $this->translations;
     }
 
     public function getTranslationOriginHash(): ?string

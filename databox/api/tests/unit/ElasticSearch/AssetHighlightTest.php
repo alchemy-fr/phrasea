@@ -22,6 +22,11 @@ class AssetHighlightTest extends TestCase
         'fields' => ['attrs._.author_text_s^1', 'attrs.*.tags_entity_m.synonyms^0.5'],
     ];
 
+    /**
+     * @param array<string, mixed> $fuzzy
+     *
+     * @return array<string, mixed>
+     */
     private static function query(array $fuzzy = self::FUZZY): array
     {
         return [
@@ -103,6 +108,9 @@ class AssetHighlightTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{string, int, array<string, mixed>|null}>
+     */
     public static function provideFuzziness(): iterable
     {
         yield 'as the search' => [AssetHighlight::FUZZINESS_QUERY, 0, null];
@@ -125,6 +133,9 @@ class AssetHighlightTest extends TestCase
         new AssetHighlight(fuzziness: $fuzziness);
     }
 
+    /**
+     * @return iterable<int, array{string}>
+     */
     public static function provideInvalidFuzziness(): iterable
     {
         yield ['3'];

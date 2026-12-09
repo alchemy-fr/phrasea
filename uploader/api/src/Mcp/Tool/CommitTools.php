@@ -42,6 +42,9 @@ final readonly class CommitTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_commit',
         description: 'Get a commit with its files, form data, options and acknowledgement state. Requires the "commit:list" scope or the admin role.',
@@ -54,6 +57,9 @@ final readonly class CommitTools
         return $this->client->get('/commits/'.rawurlencode($id));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_upload_asset',
         description: 'Get an uploaded file (asset) of a commit: original name, MIME type, size, a temporary download URL and acknowledgement state. Requires the admin role: other users get a 403 (the targets read their files with the token of the commit). Take the asset IDs from get_commit.',

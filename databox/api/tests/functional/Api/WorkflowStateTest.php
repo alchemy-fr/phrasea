@@ -14,6 +14,9 @@ use App\Tests\Functional\AbstractDataboxTestCase;
 
 class WorkflowStateTest extends AbstractDataboxTestCase
 {
+    /**
+     * @return array<string, string>
+     */
     private function headers(string $userId): array
     {
         return [

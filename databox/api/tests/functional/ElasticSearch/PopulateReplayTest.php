@@ -39,6 +39,9 @@ final class PopulateReplayTest extends KernelTestCase
 
     private const string INDEX = 'asset';
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[\Override]
     protected static function bootKernel(array $options = []): KernelInterface
     {

@@ -12,6 +12,9 @@ use App\Model\AuditLogActionEnum;
 use App\Service\Log\AuditLogManager;
 use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @implements ProcessorInterface<WorkflowState, WorkflowState>
+ */
 final readonly class CancelWorkflowProcessor implements ProcessorInterface
 {
     public function __construct(

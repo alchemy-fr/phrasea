@@ -52,6 +52,9 @@ final class EmbeddedOutputNormalizer implements NormalizerInterface, NormalizerA
         return ['object' => false];
     }
 
+    /**
+     * @param array<string, mixed> $context
+     */
     private function getOutputClass(object $data, array $context): ?string
     {
         return $context['output']['class'] ?? $this->outputMapperRegistry->getOutputClass($data);

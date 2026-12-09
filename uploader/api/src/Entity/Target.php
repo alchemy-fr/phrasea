@@ -162,6 +162,8 @@ class Target extends AbstractUuidEntity implements \Stringable
 
     /**
      * The IDs of the Keycloak groups allowed to upload; null allows everyone.
+     *
+     * @var string[]|null
      */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     #[Assert\All([new Assert\Type('string')])]
@@ -181,12 +183,16 @@ class Target extends AbstractUuidEntity implements \Stringable
 
     /**
      * The form of the uploads: a definition of the form builder (see FormDefinition).
+     *
+     * @var array<string, mixed>|null
      */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $form = null;
 
     /**
      * Merged into the form data of every commit, over the values the user entered.
+     *
+     * @var array<string, mixed>|null
      */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $data = null;
@@ -203,7 +209,7 @@ class Target extends AbstractUuidEntity implements \Stringable
         return parent::getId();
     }
 
-    public function getCreatedAt()
+    public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
     }
@@ -282,6 +288,8 @@ class Target extends AbstractUuidEntity implements \Stringable
 
     /**
      * No group is no restriction: stored as null.
+     *
+     * @param string[]|null $allowedGroups
      */
     public function setAllowedGroups(?array $allowedGroups): void
     {
@@ -368,11 +376,17 @@ class Target extends AbstractUuidEntity implements \Stringable
         $this->hidden = $hidden;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getForm(): ?array
     {
         return $this->form;
     }
 
+    /**
+     * @param array<string, mixed>|null $form
+     */
     public function setForm(?array $form): void
     {
         $this->form = $form;
@@ -408,6 +422,9 @@ class Target extends AbstractUuidEntity implements \Stringable
         }
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getData(): ?array
     {
         return $this->data;
@@ -415,6 +432,8 @@ class Target extends AbstractUuidEntity implements \Stringable
 
     /**
      * An empty object is no data.
+     *
+     * @param array<string, mixed>|null $data
      */
     public function setData(?array $data): void
     {

@@ -197,7 +197,7 @@ final class AssetActionsTest extends AbstractDataboxTestCase
     }
 
     /**
-     * @return iterable<string, array{string, string, ?array}>
+     * @return iterable<string, array{string, string, array<string, mixed>|null}>
      */
     public static function postActionOnUnknownAssetProvider(): iterable
     {
@@ -206,11 +206,15 @@ final class AssetActionsTest extends AbstractDataboxTestCase
         yield 'quarantine-bypass' => ['quarantine-bypass', self::ADMIN, null];
     }
 
+    /**
+     * @param array<string, mixed>|null $payload
+     */
     #[DataProvider('postActionOnUnknownAssetProvider')]
     public function testPostActionOnAnUnknownAssetIs404(string $action, string $userId, ?array $payload): void
     {
         $this->markTestIncomplete('BUG: API Platform does not answer 404 when the item of a POST operation is not found: the processors get a null asset (FollowProcessor/UnfollowProcessor deny with a 403, BypassQuarantineProcessor crashes with a 500 "getSource() on null" for an admin, src/Api/Processor/BypassQuarantineProcessor.php:37).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->createOwnedWorkspace();
 
         $this->request('POST', '/assets/7b2d1d6e-0f9a-4b1c-9c41-1f0d6d0c2f11/'.$action, $userId, $payload);
@@ -221,6 +225,7 @@ final class AssetActionsTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: FollowEventResolverTrait::resolveEvents() throws a plain \InvalidArgumentException for an unknown key, answered as a 500 instead of a 400 (src/Api/Processor/FollowEventResolverTrait.php:26).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->createOwnedWorkspace();
         $asset = $this->createAsset(['ownerId' => self::OWNER]);
 
@@ -408,6 +413,7 @@ final class AssetActionsTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: RemoveAssetFromCollectionProcessor throws a plain \InvalidArgumentException for the reference collection, answered as a 500 instead of a 400 (src/Api/Processor/RemoveAssetFromCollectionProcessor.php:35).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->createOwnedWorkspace();
         $reference = $this->createCollection(['ownerId' => self::OWNER]);
         $asset = $this->createAsset(['ownerId' => self::OWNER, 'collectionId' => $reference->getId()]);

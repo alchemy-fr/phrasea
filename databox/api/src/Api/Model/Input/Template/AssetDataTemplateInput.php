@@ -16,7 +16,7 @@ class AssetDataTemplateInput extends AbstractOwnerIdInput
     public ?int $privacy = null;
 
     /**
-     * @var Workspace
+     * @var Workspace|null
      */
     public $workspace;
 

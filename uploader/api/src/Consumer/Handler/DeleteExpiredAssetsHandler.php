@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Consumer\Handler;
 
 use App\Entity\Commit;
+use App\Entity\CommitRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -28,9 +29,9 @@ final readonly class DeleteExpiredAssetsHandler
         $date = (new \DateTimeImmutable())
             ->setTimestamp(time() - $this->deleteAssetGracefulTime);
 
-        $commits = $this->em
-            ->getRepository(Commit::class)
-            ->getAcknowledgedBefore($date);
+        /** @var CommitRepository $repository */
+        $repository = $this->em->getRepository(Commit::class);
+        $commits = $repository->getAcknowledgedBefore($date);
 
         foreach ($commits as $commit) {
             foreach ($commit->getAssets() as $asset) {

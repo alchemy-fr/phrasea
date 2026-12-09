@@ -48,6 +48,9 @@ class UploaderClientTest extends TestCase
         $this->assertSame(60.0, (float) $options['max_duration']);
     }
 
+    /**
+     * @param list<string> $requests
+     */
     private function createClient(array &$requests = []): UploaderClient
     {
         return new UploaderClient(

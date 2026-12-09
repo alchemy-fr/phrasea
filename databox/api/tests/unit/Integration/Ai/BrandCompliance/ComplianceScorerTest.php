@@ -39,6 +39,9 @@ class ComplianceScorerTest extends TestCase
         $this->assertCount(3, $result->rules);
     }
 
+    /**
+     * @return iterable<string, array{array<string, string|null>, int, int|null, string, list<string>}>
+     */
     public static function provideCases(): iterable
     {
         yield 'all pass' => [['r1' => 'pass', 'r2' => 'pass', 'r3' => 'pass'], 80, 100, ComplianceScorer::COMPLIANT, []];

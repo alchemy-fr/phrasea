@@ -56,6 +56,9 @@ class TranslationsTraitTest extends TestCase
         $this->assertSame([], (new Collection())->getSortNames());
     }
 
+    /**
+     * @param array<string, string> $nameTranslations
+     */
     private static function createCollection(array $nameTranslations): Collection
     {
         $collection = new Collection();

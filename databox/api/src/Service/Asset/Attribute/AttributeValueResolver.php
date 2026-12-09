@@ -32,6 +32,9 @@ final class AttributeValueResolver implements ResetInterface
         $this->indexByName = [];
     }
 
+    /**
+     * @return array<string, AttributeDefinition> the definitions by slug
+     */
     private function getDefinitionIndexByName(string $workspaceId): array
     {
         if (isset($this->indexByName[$workspaceId])) {
@@ -49,8 +52,11 @@ final class AttributeValueResolver implements ResetInterface
     }
 
     /**
-     * @param callable $getTemplates function(AttributeDefinition): ?array<string, string>  returns an array of
-     *                               templates indexed by locale
+     * @param callable $getTemplates      function(AttributeDefinition): ?array<string, string>  returns an array of
+     *                                    templates indexed by locale
+     * @param string[] $parentDefinitions the IDs of the definitions being resolved, to detect the cycles
+     *
+     * @return list<Attribute>
      */
     public function resolveAttrValues(
         callable $getTemplates,

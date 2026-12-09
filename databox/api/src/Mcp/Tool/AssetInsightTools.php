@@ -40,6 +40,9 @@ final readonly class AssetInsightTools
         ]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'find_duplicate_assets',
         description: 'Find the assets whose file the file analysis detected as a duplicate of the source file of an asset ("duplicates": each asset with the "analyzers" that matched, e.g. same checksum or same image). The assets the user cannot see are left out.',
@@ -52,6 +55,9 @@ final readonly class AssetInsightTools
         return $this->client->get('/assets/'.rawurlencode($assetId).'/duplicates');
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_file_metadata',
         description: 'Get the technical metadata read from a file (EXIF, IPTC, XMP…, by tag name, e.g. "XMP-dc:Title"), as "metadata". The file of an asset is "source.id" of get_asset; a rendition has its own file.',
@@ -64,6 +70,9 @@ final readonly class AssetInsightTools
         return $this->client->get('/files/'.rawurlencode($fileId).'/metadata');
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_asset_metrics',
         description: 'Get the audience of an asset (views, or plays for a video or an audio file), as measured by Matomo. Refused when the instance has no Matomo.',
@@ -77,6 +86,8 @@ final readonly class AssetInsightTools
     }
 
     /**
+     * @param array<int, string>|null $actions
+     *
      * @return array{items: list<array>, totalItems: int|null, page: int, hasNextPage: bool}
      */
     #[McpTool(

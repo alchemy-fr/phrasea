@@ -19,7 +19,7 @@ class AssetVoter extends AbstractVoter
         return is_a($subjectType, Asset::class, true);
     }
 
-    protected function supports($attribute, $subject): bool
+    protected function supports(string $attribute, mixed $subject): bool
     {
         return $subject instanceof Asset;
     }

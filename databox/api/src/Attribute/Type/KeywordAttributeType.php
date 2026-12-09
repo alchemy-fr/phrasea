@@ -39,6 +39,9 @@ class KeywordAttributeType extends AbstractAttributeType
         return true;
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function validate(mixed $value): ?array
     {
         if (!is_string($value) && !(is_object($value) && method_exists($value, '__toString'))) {

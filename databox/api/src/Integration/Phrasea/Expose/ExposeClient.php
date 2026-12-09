@@ -63,6 +63,11 @@ final readonly class ExposeClient
         return $this->create($config, $integrationToken);
     }
 
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
     public function createPublication(
         IntegrationConfig $config,
         IntegrationToken $integrationToken,
@@ -78,6 +83,8 @@ final readonly class ExposeClient
     /**
      * Creates a publication owned by the user of the token from a user input: only the main properties
      * are accepted, the parent and the profile by ID or IRI.
+     *
+     * @param array<string, mixed> $input
      *
      * @return array{id: string, title: string}
      */
@@ -147,6 +154,9 @@ final readonly class ExposeClient
         ), $e);
     }
 
+    /**
+     * @param array<string, mixed> $input
+     */
     private static function getOptionalString(array $input, string $key): ?string
     {
         $value = $input[$key] ?? null;
@@ -201,6 +211,9 @@ final readonly class ExposeClient
             ->request('DELETE', '/publications/'.$id);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getPublication(IntegrationConfig $config, IntegrationToken $integrationToken, string $id): array
     {
         return $this->create($config, $integrationToken)
@@ -208,6 +221,11 @@ final readonly class ExposeClient
             ->toArray();
     }
 
+    /**
+     * @param array<string, mixed> $extraData
+     *
+     * @return array<string, mixed>
+     */
     public function getAssetProperties(
         Asset $asset,
         array $extraData = [],
@@ -313,6 +331,9 @@ final readonly class ExposeClient
         });
     }
 
+    /**
+     * @param array<string, mixed> $properties
+     */
     public function postAsset(
         IntegrationConfig $config,
         IntegrationToken $integrationToken,
@@ -389,6 +410,11 @@ final readonly class ExposeClient
         return null !== $waveform ? ['waveform' => $waveform->toArray()] : [];
     }
 
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
     public function putAsset(
         IntegrationConfig $config,
         IntegrationToken $integrationToken,
@@ -405,6 +431,9 @@ final readonly class ExposeClient
             ->toArray();
     }
 
+    /**
+     * @param array<string, mixed> $extraData
+     */
     public function postSubDefinition(
         IntegrationConfig $config,
         IntegrationToken $integrationToken,

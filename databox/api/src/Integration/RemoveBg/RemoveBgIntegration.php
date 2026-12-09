@@ -34,7 +34,6 @@ class RemoveBgIntegration extends AbstractIntegration implements IntegrationData
     private const string ACTION_PROCESS = 'process';
 
     public function __construct(
-        private readonly RemoveBgProcessor $removeBgProcessor,
         private readonly MessageBusInterface $bus,
     ) {
     }

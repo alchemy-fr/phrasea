@@ -157,12 +157,14 @@ class PopulatePassListener implements EventSubscriberInterface
             $populatePass->setRunId($this->owners[$indexName]['runId']);
 
             $mapping = $this->indexSyncState->getCurrentConfigMapping($indexName);
+            /** @var class-string $entityName */
             $entityName = $mapping['mappings']['_meta']['model'];
             $populatePass->setMapping($mapping);
             $this->models[$indexName] = $entityName;
 
-            $count = $this->em
-                ->getRepository($entityName)
+            $repository = $this->em->getRepository($entityName);
+            assert(method_exists($repository, 'getESQueryBuilder'));
+            $count = $repository
                 ->getESQueryBuilder()
                 ->select('COUNT(t) as total')
                 ->resetDQLPart('orderBy')
@@ -464,7 +466,7 @@ class PopulatePassListener implements EventSubscriberInterface
 
         try {
             $this->locks[$indexName]->refresh();
-        } catch (LockConflictedException|LockExpiredException $e) {
+        } catch (LockConflictedException|LockExpiredException $e) { // @phpstan-ignore catch.neverThrown (Lock::refresh() throws LockExpiredException, which LockInterface does not declare)
             throw new PopulateLockLostException($indexName, $e);
         }
 

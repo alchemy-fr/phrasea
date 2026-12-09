@@ -14,6 +14,9 @@ final readonly class S3Copier
     {
     }
 
+    /**
+     * @param array{region: string, accessKeyId: string, accessKeySecret: string} $options
+     */
     public function copyToS3(File $file, string $bucket, string $key, array $options): void
     {
         $client = $this->createClient($options);
@@ -29,6 +32,9 @@ final readonly class S3Copier
         }
     }
 
+    /**
+     * @param array{region: string, accessKeyId: string, accessKeySecret: string} $options
+     */
     private function createClient(array $options): S3Client
     {
         return new S3Client([

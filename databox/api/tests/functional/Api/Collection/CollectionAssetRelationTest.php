@@ -12,6 +12,7 @@ use App\Entity\Core\Workspace;
 use App\Entity\Core\WorkspaceItemPrivacyInterface as Privacy;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
  * POST /collection-assets, DELETE /collection-assets/{id}
@@ -50,6 +51,9 @@ final class CollectionAssetRelationTest extends AbstractDataboxTestCase
         $this->assertSame(1, $response->toArray()['position']);
     }
 
+    /**
+     * @return iterable<string, array{int|string, int}>
+     */
     public static function getCreateMatrix(): iterable
     {
         yield 'reader' => [PermissionInterface::VIEW, 403];
@@ -150,6 +154,7 @@ final class CollectionAssetRelationTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: securityPostDenormalize runs CollectionAssetVoter (src/Security/Voter/CollectionAssetVoter.php:35) before validation, and CollectionAsset::getAsset()/getCollection() are not nullable: a payload without "asset" or "collection" gives a 500 TypeError instead of a 422');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         [$collection, $asset] = $this->createFixtures();
 
         foreach ([
@@ -164,6 +169,9 @@ final class CollectionAssetRelationTest extends AbstractDataboxTestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{int|string, int}>
+     */
     public static function getDeleteMatrix(): iterable
     {
         yield 'asset owner' => ['asset owner', 204];
@@ -263,6 +271,8 @@ final class CollectionAssetRelationTest extends AbstractDataboxTestCase
     /**
      * USER is a member of the workspace and owns the asset by default.
      *
+     * @param array<string, mixed> $options
+     *
      * @return array{Collection, Asset}
      */
     private function createFixtures(array $options = []): array
@@ -287,7 +297,7 @@ final class CollectionAssetRelationTest extends AbstractDataboxTestCase
         return [$collection, $asset];
     }
 
-    private function addRelation(Collection $collection, Asset $asset, string $userId)
+    private function addRelation(Collection $collection, Asset $asset, string $userId): ResponseInterface
     {
         return $this->request('POST', '/collection-assets', $userId, [
             'json' => [

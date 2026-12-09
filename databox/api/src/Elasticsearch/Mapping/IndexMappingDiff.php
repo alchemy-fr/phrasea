@@ -8,6 +8,10 @@ use App\Util\ArrayUtil;
 
 class IndexMappingDiff
 {
+    /**
+     * @param array<string, mixed> $indexedMapping
+     * @param array<string, mixed> $newMapping
+     */
     public function shouldReindex(array $indexedMapping, array $newMapping): bool
     {
         if ($this->settingsDiffer($indexedMapping['settings'], $newMapping['settings'])) {
@@ -21,6 +25,10 @@ class IndexMappingDiff
         return false;
     }
 
+    /**
+     * @param array<string, mixed> $current
+     * @param array<string, mixed> $new
+     */
     private function settingsDiffer(array $current, array $new): bool
     {
         if ($current == $new) {
@@ -34,6 +42,10 @@ class IndexMappingDiff
         return true;
     }
 
+    /**
+     * @param array<string, mixed> $current
+     * @param array<string, mixed> $new
+     */
     private function propertiesDiffer(array $current, array $new): bool
     {
         if ($current == $new) {

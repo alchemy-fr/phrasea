@@ -13,7 +13,7 @@ class DateAttributeType extends DateTimeAttributeType
     public const string NAME = 'date';
 
     #[\Override]
-    public function getGroupValueLabel($value): ?string
+    public function getGroupValueLabel(mixed $value): ?string
     {
         if ($value instanceof \DateTimeInterface) {
             return \DateTimeImmutable::createFromInterface($value)

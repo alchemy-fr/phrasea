@@ -16,7 +16,6 @@ use App\Model\MediaClip;
 use App\Security\Voter\AbstractVoter;
 use App\Service\Asset\AssetManager;
 use App\Service\Asset\Attribute\AssetNameFiller;
-use App\Service\Asset\PickSourceRenditionManager;
 use App\Service\Asset\StoryCoverManager;
 use App\Service\Clip\ClipFamily;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
@@ -38,7 +37,6 @@ class AssetInputMapper extends AbstractFileInputMapper implements InputMapperInt
     final public const string CONTEXT_CREATE_ONLY = 'create_only';
 
     public function __construct(
-        private readonly PickSourceRenditionManager $pickSourceRenditionManager,
         private readonly AttributeInputMapper $attributeInputProcessor,
         private readonly AssetManager $assetManager,
         private readonly AssetRenditionInputMapper $renditionInputMapper,

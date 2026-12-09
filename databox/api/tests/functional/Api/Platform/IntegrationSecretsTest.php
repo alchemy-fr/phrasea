@@ -54,6 +54,9 @@ class IntegrationSecretsTest extends AbstractDataboxTestCase
         $this->assertStringContainsString('uploader-secret-key', $client->getResponse()->getContent());
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function get(Client $client, string $uri, ?string $userId = null): array
     {
         $options = [];

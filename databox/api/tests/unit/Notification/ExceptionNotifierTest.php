@@ -189,6 +189,9 @@ final class ExceptionNotifierTest extends TestCase
         return $integration;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function notify(UserNotifyableException $exception, string $clientUrl = self::CLIENT_URL): array
     {
         $this->createNotifier($clientUrl)->notifyException($exception);

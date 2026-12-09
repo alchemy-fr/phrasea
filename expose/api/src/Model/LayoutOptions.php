@@ -26,6 +26,9 @@ class LayoutOptions extends AbstractOptions
     #[Groups([PublicationProfile::GROUP_READ, Publication::GROUP_ADMIN_READ])]
     private ?string $logoUrl = null;
 
+    /**
+     * @return array{displayMap?: bool, displayMapPins?: bool, logoUrl?: string}
+     */
     public function jsonSerialize(): array
     {
         return array_filter([
@@ -35,6 +38,9 @@ class LayoutOptions extends AbstractOptions
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function fromJson(array $options = []): void
     {
         $this->displayMap = $options['displayMap'] ?? null;

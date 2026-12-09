@@ -10,7 +10,7 @@ use App\Integration\AbstractIntegrationAction;
 use App\Integration\IfActionInterface;
 use App\Service\Workflow\Action\AcceptFileAction;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\HttpClient\Exception\ClientException;
+use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
 
 final class PhraseanetGenerateAssetRenditionsEnqueueMethodAction extends AbstractIntegrationAction implements IfActionInterface
 {
@@ -47,8 +47,8 @@ final class PhraseanetGenerateAssetRenditionsEnqueueMethodAction extends Abstrac
         try {
             $client->request('POST', '/api/v1/upload/enqueue/', [
                 'json' => $data,
-            ]);
-        } catch (ClientException $e) {
+            ])->getHeaders();
+        } catch (ClientExceptionInterface $e) {
             $this->logger->debug('Payload sent before error: '.json_encode($data, JSON_THROW_ON_ERROR));
             $this->logger->debug('Response: '.json_encode($e->getResponse()->getContent(false), JSON_THROW_ON_ERROR));
 

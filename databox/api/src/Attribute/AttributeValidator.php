@@ -117,6 +117,9 @@ final readonly class AttributeValidator
         }
     }
 
+    /**
+     * @param list<string>|null $errors
+     */
     private function addErrorsToContext(AttributeDefinition $definition, AbstractBaseAttributeInput $attributeInput, ExecutionContextInterface $validationContext, ?array $errors): void
     {
         if (!empty($errors)) {

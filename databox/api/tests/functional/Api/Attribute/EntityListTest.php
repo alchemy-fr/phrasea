@@ -32,6 +32,11 @@ final class EntityListTest extends AbstractDataboxTestCase
         $this->addUserOnWorkspace(self::OTHER, $this->workspace->getId());
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return list<string>
+     */
     private function listNames(?string $userId, array $query = []): array
     {
         $response = $this->api('GET', '/entity-lists', $userId, options: ['query' => $query]);
@@ -40,6 +45,11 @@ final class EntityListTest extends AbstractDataboxTestCase
         return array_column($response->toArray()['member'], 'name');
     }
 
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
     private function listPayload(array $data = []): array
     {
         return array_merge([
@@ -64,6 +74,9 @@ final class EntityListTest extends AbstractDataboxTestCase
         return $entities;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private function export(string $userId, EntityList $list, array $data): string
     {
         $this->api('POST', '/entity-lists/'.$list->getId().'/export', $userId, $data);

@@ -17,6 +17,9 @@ use App\Entity\Core\AttributeEntity;
 use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @implements ProcessorInterface<MergeAttributeEntitiesInput, AttributeEntity>
+ */
 class MergeAttributeEntitiesProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
@@ -90,6 +93,11 @@ class MergeAttributeEntitiesProcessor implements ProcessorInterface
         return $mainEntity;
     }
 
+    /**
+     * @param array<string, list<string>> $a
+     *
+     * @return array<string, list<string>>
+     */
     private function mergeSynonyms(array $a, AttributeEntity $rightEntity): array
     {
         $b = $rightEntity->getSynonyms() ?? [];

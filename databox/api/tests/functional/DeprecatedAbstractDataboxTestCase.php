@@ -19,6 +19,9 @@ abstract class DeprecatedAbstractDataboxTestCase extends ApiTestCase
     use FixturesTrait;
     use DataboxTestTrait;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[\Override]
     protected static function bootKernel(array $options = []): KernelInterface
     {

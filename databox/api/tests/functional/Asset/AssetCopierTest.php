@@ -95,13 +95,15 @@ final class AssetCopierTest extends AbstractDataboxTestCase
 
         /** @var AssetCopier $copier */
         $copier = self::getService(AssetCopier::class);
-        $copy = fn (): mixed => $copier->copyAsset(
-            'copier_user',
-            $em->find(Asset::class, $asset->getId()),
-            $em->find(Workspace::class, $otherWorkspace->getId()),
-            null,
-            [],
-        );
+        $copy = function () use ($copier, $em, $asset, $otherWorkspace): void {
+            $copier->copyAsset(
+                'copier_user',
+                $em->find(Asset::class, $asset->getId()),
+                $em->find(Workspace::class, $otherWorkspace->getId()),
+                null,
+                [],
+            );
+        };
         $failingListener = new class {
             public function onFlush(): void
             {
@@ -209,6 +211,10 @@ final class AssetCopierTest extends AbstractDataboxTestCase
         $this->assertSame(['foo' => 'bar'], $collectionAsset->getExtraMetadata());
     }
 
+    /**
+     * @param list<string>              $allowedRenditions
+     * @param array<string, mixed>|null $relationExtraMetadata
+     */
     private function copy(Asset $asset, array $allowedRenditions, ?Collection $collection = null, ?array $relationExtraMetadata = null): Asset
     {
         $em = self::getEntityManager();
@@ -232,6 +238,9 @@ final class AssetCopierTest extends AbstractDataboxTestCase
         return $copy;
     }
 
+    /**
+     * @param array<string, mixed> $buildOptions
+     */
     private function createDynamicRendition(Asset $asset, string $name, array $buildOptions = []): AssetRendition
     {
         $em = self::getEntityManager();

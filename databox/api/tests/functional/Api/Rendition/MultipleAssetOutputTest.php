@@ -32,15 +32,22 @@ final class MultipleAssetOutputTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(404);
     }
 
+    /**
+     * @param array<string, mixed>|null $body
+     */
     #[DataProvider('getWriteMethods')]
     public function testWriteMethodsAreNotServed(string $method, ?array $body): void
     {
         $this->markTestIncomplete('BUG: MultipleAssetOutput is an output DTO exposed by a bare #[ApiResource] (src/Api/Model/Output/MultipleAssetOutput.php:11): POST/PUT/PATCH/DELETE /multiple-asset-outputs answer 500 ("No input transformer found" / unresolvable $data) instead of 404/405.');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $response = $this->jsonRequest($method, '/multiple-asset-outputs', KeycloakClientTestMock::ADMIN_UID, $body);
         $this->assertContains($response->getStatusCode(), [404, 405]);
     }
 
+    /**
+     * @return array<string, array{string, array<string, mixed>|null}>
+     */
     public static function getWriteMethods(): array
     {
         return [

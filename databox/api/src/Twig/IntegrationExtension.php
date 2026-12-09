@@ -32,6 +32,9 @@ class IntegrationExtension extends AbstractExtension
         return json_encode($options, JSON_PRETTY_PRINT);
     }
 
+    /**
+     * @return list<array{label: string, description: string, value: string}>
+     */
     public function getIntegrationConfigInfo(WorkspaceIntegration $integration): array
     {
         try {

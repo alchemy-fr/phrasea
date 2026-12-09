@@ -23,6 +23,9 @@ class CollectionOutput extends AbstractUuidOutput
     use CapabilitiesDTOTrait;
     use ExtraMetadataDTOTrait;
 
+    /**
+     * @var array<string, bool>
+     */
     #[ApiProperty(jsonSchemaContext: [
         'type' => 'object',
         'properties' => [
@@ -93,10 +96,16 @@ class CollectionOutput extends AbstractUuidOutput
     ])]
     public ?Collection $parent = null;
 
+    /**
+     * @phpstan-var iterable<Collection>|null
+     */
     #[MaxDepth(2)]
     #[Groups([Collection::GROUP_LIST, Collection::GROUP_CHILDREN, Workspace::GROUP_LIST])]
     private $children;
 
+    /**
+     * @phpstan-var Workspace|null
+     */
     #[MaxDepth(1)]
     #[Groups([Collection::GROUP_LIST, Workspace::GROUP_LIST])]
     private $workspace;
@@ -108,12 +117,21 @@ class CollectionOutput extends AbstractUuidOutput
     )]
     private ?Asset $storyAsset = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[Groups(['_'])]
     public ?array $relationExtraMetadata = null;
 
+    /**
+     * @var array<int, string>|null
+     */
     #[Groups([Collection::GROUP_READ])]
     public ?array $topicSubscriptions = null;
 
+    /**
+     * @var array<string, array<string, mixed>>|null
+     */
     #[Groups([Collection::GROUP_READ])]
     public ?array $translations = null;
 
@@ -150,21 +168,33 @@ class CollectionOutput extends AbstractUuidOutput
         return $this->privacy;
     }
 
+    /**
+     * @phpstan-return iterable<Collection>|null
+     */
     public function getChildren()
     {
         return $this->children;
     }
 
+    /**
+     * @phpstan-param iterable<Collection> $children
+     */
     public function setChildren($children): void
     {
         $this->children = $children;
     }
 
+    /**
+     * @phpstan-return Workspace|null
+     */
     public function getWorkspace()
     {
         return $this->workspace;
     }
 
+    /**
+     * @phpstan-param Workspace|null $workspace
+     */
     public function setWorkspace($workspace): void
     {
         $this->workspace = $workspace;

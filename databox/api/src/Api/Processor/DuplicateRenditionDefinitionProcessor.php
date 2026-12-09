@@ -15,6 +15,8 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * Creates a copy of a rendition definition in its workspace, without its key nor the asset renditions.
+ *
+ * @implements ProcessorInterface<RenditionDefinition, RenditionDefinition>
  */
 final class DuplicateRenditionDefinitionProcessor implements ProcessorInterface
 {

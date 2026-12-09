@@ -9,6 +9,9 @@ use Faker\Provider\Base as BaseProvider;
 
 class AssetAnnotationsFaker extends BaseProvider
 {
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function assetAnnotationsCue(): array
     {
         return [
@@ -19,6 +22,9 @@ class AssetAnnotationsFaker extends BaseProvider
         ];
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function assetAnnotationsCircle(): array
     {
         $x = random_int(5, 100) / 100;
@@ -37,6 +43,9 @@ class AssetAnnotationsFaker extends BaseProvider
         ];
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function assetAnnotationsTarget(): array
     {
         $x = random_int(0, 100) / 100;
@@ -54,6 +63,9 @@ class AssetAnnotationsFaker extends BaseProvider
         ];
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function assetAnnotationsRect(): array
     {
         $x1 = random_int(0, 100) / 100;
@@ -75,6 +87,9 @@ class AssetAnnotationsFaker extends BaseProvider
         ];
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function assetAnnotationsFace(): array
     {
         $x = random_int(0, 80) / 100;

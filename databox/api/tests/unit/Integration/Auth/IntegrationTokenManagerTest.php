@@ -100,6 +100,9 @@ class IntegrationTokenManagerTest extends TestCase
         $manager->renewToken($token, fn () => throw $exception);
     }
 
+    /**
+     * @return list<array{int}>
+     */
     public static function revokedStatusProvider(): array
     {
         return [[400], [401]];

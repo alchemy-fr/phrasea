@@ -498,6 +498,11 @@ class SuggestionSearchTest extends AbstractSearchTestCase
         $this->assertSame([], $this->popularTerms());
     }
 
+    /**
+     * @param array<string, string> $headers
+     *
+     * @return list<array<string, mixed>>
+     */
     private function popularTerms(array $headers = []): array
     {
         $response = self::createClient()->request('GET', '/assets/popular-terms', [
@@ -507,6 +512,9 @@ class SuggestionSearchTest extends AbstractSearchTestCase
         return $this->getDataFromResponse($response, 200)['member'];
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createSuggestedDefinition(Workspace $workspace, string $name, array $options = []): AttributeDefinition
     {
         $definition = $this->createAttributeDefinition(array_merge([
@@ -535,6 +543,12 @@ class SuggestionSearchTest extends AbstractSearchTestCase
         return $entity;
     }
 
+    /**
+     * @param array<string, string> $headers
+     * @param array<string, mixed>  $params
+     *
+     * @return list<array<string, mixed>>
+     */
     private function suggest(string $query, array $headers = [], array $params = []): array
     {
         $client = self::createClient();
@@ -547,6 +561,8 @@ class SuggestionSearchTest extends AbstractSearchTestCase
     }
 
     /**
+     * @param array<string, string> $headers
+     *
      * @return string[] the suggested collection names, sorted
      */
     private function suggestedCollectionNames(string $query, array $headers = []): array
@@ -561,6 +577,8 @@ class SuggestionSearchTest extends AbstractSearchTestCase
     }
 
     /**
+     * @param array<string, string> $headers
+     *
      * @return array<array{0: string, 1: string, 2: ?string}> [definition ID, value, locale] of the attribute suggestions, sorted
      */
     private function suggestedValues(string $query, array $headers = []): array
@@ -576,6 +594,13 @@ class SuggestionSearchTest extends AbstractSearchTestCase
         ));
     }
 
+    /**
+     * @template T
+     *
+     * @param array<T> $values
+     *
+     * @return list<T>
+     */
     private static function sorted(array $values): array
     {
         $values = array_values($values);

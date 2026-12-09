@@ -9,7 +9,9 @@ use App\Api\Model\Output\AttributeOutput;
 use App\Api\Model\Output\Traits\CapabilitiesDTOTrait;
 use App\Api\Model\Output\Traits\CreatedAtDTOTrait;
 use App\Api\Model\Output\Traits\UpdatedAtDTOTrait;
+use App\Entity\Core\Collection;
 use App\Entity\Template\AssetDataTemplate;
+use App\Entity\Template\TemplateAttribute;
 use Symfony\Component\Serializer\Attribute\Groups;
 
 class AssetDataTemplateOutput extends AbstractUuidOutput
@@ -18,11 +20,16 @@ class AssetDataTemplateOutput extends AbstractUuidOutput
     use UpdatedAtDTOTrait;
     use CapabilitiesDTOTrait;
 
+    /**
+     * @var array<string, bool>
+     */
     #[Groups([AssetDataTemplate::GROUP_LIST])]
     protected array $capabilities = [];
 
     /**
      * @var AttributeOutput[]
+     *
+     * @phpstan-var array<int, TemplateAttribute>|null
      */
     #[Groups([AssetDataTemplate::GROUP_READ])]
     public ?array $attributes = null;
@@ -42,6 +49,9 @@ class AssetDataTemplateOutput extends AbstractUuidOutput
     #[Groups([AssetDataTemplate::GROUP_READ])]
     public ?string $ownerId = null;
 
+    /**
+     * @phpstan-var Collection|null
+     */
     #[Groups([AssetDataTemplate::GROUP_LIST])]
     public $collection;
 

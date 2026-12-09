@@ -11,10 +11,10 @@ namespace App\Elasticsearch\BuiltInAttribute;
 interface CustomSortBuiltInAttributeInterface extends BuiltInAttributeInterface
 {
     /**
-     * @param string $way     ASC or DESC
-     * @param array  $options the search options, to resolve the sort against the active filters
+     * @param string               $way     ASC or DESC
+     * @param array<string, mixed> $options the search options, to resolve the sort against the active filters
      *
-     * @return array a raw Elasticsearch sort clause
+     * @return array<string, mixed> a raw Elasticsearch sort clause
      */
     public function createSortClause(string $way, array $options): array;
 }

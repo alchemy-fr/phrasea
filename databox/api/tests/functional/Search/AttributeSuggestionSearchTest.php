@@ -56,6 +56,11 @@ class AttributeSuggestionSearchTest extends AbstractSearchTestCase
         $this->assertSame([], $this->searchIds(['ids' => $ids, 'query' => 'Sunset']), 'The accepted suggestion replaces the value');
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return array<string, mixed>
+     */
     private function search(array $query): array
     {
         $response = $this->api('GET', '/assets', self::USER, options: ['query' => $query]);
@@ -65,6 +70,8 @@ class AttributeSuggestionSearchTest extends AbstractSearchTestCase
     }
 
     /**
+     * @param array<string, mixed> $query
+     *
      * @return string[]
      */
     private function searchIds(array $query): array

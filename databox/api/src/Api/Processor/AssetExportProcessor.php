@@ -19,6 +19,9 @@ use App\Service\Log\AuditLogManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<AssetExport, AssetExport>
+ */
 class AssetExportProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;

@@ -17,6 +17,9 @@ trait WorkspaceTestHelperTrait
     private const string GROUPED_USER_UID = '77777777-fc1a-492b-9e76-c2e8e6979786';
     private const string GROUP_ID = 'group-of-readers';
 
+    /**
+     * @return array<string, string>
+     */
     private static function authHeaders(?string $userId): array
     {
         if (null === $userId) {
@@ -31,6 +34,10 @@ trait WorkspaceTestHelperTrait
     /**
      * The Keycloak mock users have no group: forge a token carrying a "groups" claim,
      * signed with the same test key.
+     *
+     * @param list<string> $groups
+     *
+     * @return array<string, string>
      */
     private static function groupedUserHeaders(array $groups = [self::GROUP_ID]): array
     {
@@ -46,6 +53,8 @@ trait WorkspaceTestHelperTrait
 
     /**
      * Creates a workspace the way the admin does (default policies, renditions, integrations).
+     *
+     * @param array<string, mixed> $options
      */
     private function createWs(string $slug, array $options = []): Workspace
     {
@@ -83,6 +92,8 @@ trait WorkspaceTestHelperTrait
     }
 
     /**
+     * @param array<string, mixed> $data
+     *
      * @return string[] slugs of the listed workspaces, sorted
      */
     private static function listedSlugs(array $data): array

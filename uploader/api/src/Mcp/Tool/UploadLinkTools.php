@@ -44,6 +44,9 @@ final readonly class UploadLinkTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_upload_link',
         description: 'Get an upload link: its target, token, limits, counters (usedAssets, usedSize in bytes), last commit date and status. The URL to hand out is the Uploader client URL followed by "/l/<token>".',
@@ -56,6 +59,9 @@ final readonly class UploadLinkTools
         return $this->client->get('/upload-links/'.rawurlencode($id));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_upload_link',
         description: 'Create an upload link to a target the current user can upload to: whoever holds its URL (the Uploader client URL followed by "/l/<token>") can upload files to the target on behalf of the current user, until it expires (within the maximum lifetime of the links, 90 days by default) and within its limits. Requires the permission to create upload links.',
@@ -85,6 +91,11 @@ final readonly class UploadLinkTools
         ]));
     }
 
+    /**
+     * @param string[]|null $clear
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_upload_link',
         description: 'Update an upload link: only the given fields change, and the ones listed in "clear" are removed (no name, no limit). "enabled": false revokes the link until it is enabled again; its creator may always disable it, editing anything else requires the permission to create upload links.',
@@ -136,6 +147,9 @@ final readonly class UploadLinkTools
         return ['deleted' => $id];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'regenerate_upload_link_token',
         description: 'Give an upload link a new token: the URL handed out so far stops working at once, the files sent with it stay. Returns the link with its new token.',

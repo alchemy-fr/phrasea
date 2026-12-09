@@ -18,6 +18,9 @@ final readonly class EntityNormalizer
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $context
+     */
     public function normalize(object $object, array &$context = []): void
     {
         foreach ($this->normalizers as $normalizer) {

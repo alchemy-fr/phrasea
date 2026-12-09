@@ -36,7 +36,7 @@ final readonly class IntegrationTokenManager
      * Exchanges the refresh token for a new token set and persists it.
      * A refresh token rejected by the provider (400 or 401) removes the token from database.
      *
-     * @param \Closure(string $refreshToken, IntegrationToken $token): array $onRenew
+     * @param \Closure(string $refreshToken, IntegrationToken $token): array<string, mixed> $onRenew
      */
     public function renewToken(IntegrationToken $integrationToken, \Closure $onRenew): IntegrationToken
     {
@@ -56,6 +56,9 @@ final readonly class IntegrationTokenManager
         return $this->refreshToken($integrationToken, $data);
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private function refreshToken(IntegrationToken $integrationToken, array $data): IntegrationToken
     {
         $this->normalizeResponse($integrationToken, $data);
@@ -66,6 +69,9 @@ final readonly class IntegrationTokenManager
         return $integrationToken;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private function normalizeResponse(IntegrationToken $integrationToken, array $data): void
     {
         $time = time();
@@ -77,6 +83,9 @@ final readonly class IntegrationTokenManager
         $integrationToken->setToken($data);
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function persistToken(WorkspaceIntegration $workspaceIntegration, array $data, string $userId): IntegrationToken
     {
         $integrationToken = new IntegrationToken();

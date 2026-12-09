@@ -49,7 +49,7 @@ class SavedSearchAutomationOutputMapper implements OutputMapperInterface
         $output->maxAssetsPerRun = $data->getMaxAssetsPerRun();
         $output->actions = array_map(fn (array $action): array => [
             'type' => $action['type'],
-            'config' => $this->secretsHandler->mask($action['type'], $action['config'] ?? []),
+            'config' => $this->secretsHandler->mask($action['type'], $action['config']),
         ], $data->getActions());
         $output->nextRunAt = $data->getNextRunAt();
         $output->lastRunAt = $data->getLastRunAt();

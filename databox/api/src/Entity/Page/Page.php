@@ -106,10 +106,16 @@ class Page extends AbstractUuidEntity implements AuditableInterface, OwnerPersis
     #[Groups([self::GROUP_LIST, self::GROUP_WRITE])]
     private bool $enabled = false;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     #[Groups([self::GROUP_READ, self::GROUP_WRITE])]
     private array $data = [];
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private array $options = [];
 
@@ -168,6 +174,9 @@ class Page extends AbstractUuidEntity implements AuditableInterface, OwnerPersis
         $this->enabled = $enabled;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getData(): ?array
     {
         if (empty($this->data)) {
@@ -177,16 +186,25 @@ class Page extends AbstractUuidEntity implements AuditableInterface, OwnerPersis
         return $this->data;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function setData(array $data): void
     {
         $this->data = $data;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getOptions(): array
     {
         return $this->options;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function setOptions(array $options): void
     {
         $this->options = $options;

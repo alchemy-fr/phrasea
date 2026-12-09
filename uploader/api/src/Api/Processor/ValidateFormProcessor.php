@@ -15,6 +15,8 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * The errors tell the fields and constraints of the form: only for whoever may read the target, as its form.
+ *
+ * @implements ProcessorInterface<FormData, JsonResponse>
  */
 final readonly class ValidateFormProcessor implements ProcessorInterface
 {

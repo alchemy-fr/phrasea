@@ -20,7 +20,7 @@ abstract class AbstractBuiltInAttribute implements BuiltInAttributeInterface
         return TextAttributeType::NAME;
     }
 
-    public function resolveGroupValue(string $name, $value): GroupValue
+    public function resolveGroupValue(string $name, mixed $value): GroupValue
     {
         if ($value instanceof Collection) {
             $keys = [];
@@ -47,12 +47,17 @@ abstract class AbstractBuiltInAttribute implements BuiltInAttributeInterface
         return $value;
     }
 
+    /**
+     * @param array<array<string, mixed>> $buckets
+     *
+     * @return array<array<string, mixed>|null>
+     */
     public function normalizeBuckets(array $buckets): array
     {
         return $buckets;
     }
 
-    protected function resolveCollectionItem($item)
+    protected function resolveCollectionItem(mixed $item): mixed
     {
         return $item;
     }
@@ -60,14 +65,14 @@ abstract class AbstractBuiltInAttribute implements BuiltInAttributeInterface
     /**
      * Returns the object containing necessary properties for client display.
      *
-     * @return object|null
+     * @return object|array<string, mixed>|null
      */
     protected function resolveItem(mixed $value)
     {
         return null;
     }
 
-    protected function resolveLabel($value): string
+    protected function resolveLabel(mixed $value): string
     {
         if (BooleanAttributeType::NAME === $this->getType()) {
             return $value ? 'True' : 'False';
@@ -76,7 +81,7 @@ abstract class AbstractBuiltInAttribute implements BuiltInAttributeInterface
         return $value ?? '';
     }
 
-    protected function resolveKey($value): string
+    protected function resolveKey(mixed $value): string
     {
         if (BooleanAttributeType::NAME === $this->getType()) {
             return $value ? 'true' : 'false';
@@ -109,6 +114,9 @@ abstract class AbstractBuiltInAttribute implements BuiltInAttributeInterface
         $query->addAggregation($agg);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function getAggregationMeta(TranslatorInterface $translator): array
     {
         $translationKey = $this->getAggregationTranslationKey();
@@ -148,11 +156,20 @@ abstract class AbstractBuiltInAttribute implements BuiltInAttributeInterface
 
     abstract protected function getAggregationTranslationKey(): string;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function normalizeValueForSearch(mixed $value, array $options = []): mixed
     {
         return $value;
     }
 
+    /**
+     * @param array<mixed>         $values
+     * @param array<string, mixed> $options
+     *
+     * @return array<mixed>
+     */
     public function normalizeValuesForSearch(array $values, array $options = []): array
     {
         return array_map(fn (mixed $value): mixed => $this->normalizeValueForSearch($value, $options), $values);

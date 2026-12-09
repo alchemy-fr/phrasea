@@ -16,6 +16,9 @@ class RenditionCollectionProvider extends AbstractAssetFilteredCollectionProvide
     ) {
     }
 
+    /**
+     * @return array<int, AssetRendition>
+     */
     public function provideCollection(Operation $operation, array $uriVariables = [], array $context = []): array
     {
         $asset = $this->getAsset($operation);

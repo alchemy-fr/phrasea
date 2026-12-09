@@ -33,6 +33,9 @@ class PhraseanetRenditionEnqueueMethodTest extends ApiTestCase
 
     protected static ?bool $alwaysBootKernel = true;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[\Override]
     protected static function bootKernel(array $options = []): KernelInterface
     {
@@ -108,7 +111,7 @@ class PhraseanetRenditionEnqueueMethodTest extends ApiTestCase
         $assetId = $json['id'];
 
         // The ingest starts with the check of the source content: an uploaded source has nothing to import.
-        self::assertSame([], $heavyTransport->get());
+        self::assertCount(0, $heavyTransport->get());
         $checkEnvelope = $inMemoryTransport->get()[0];
         self::assertEquals('check_content', $checkEnvelope->getMessage()->getJobId());
         $this->consumeEvent($checkEnvelope, $queueName);

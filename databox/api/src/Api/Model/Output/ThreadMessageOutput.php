@@ -25,9 +25,15 @@ class ThreadMessageOutput extends AbstractUuidOutput
     #[Groups([Message::GROUP_LIST, Message::GROUP_READ])]
     public ?string $content = null;
 
+    /**
+     * @var list<array<string, mixed>>|null
+     */
     #[Groups([Message::GROUP_LIST, Message::GROUP_READ])]
     public ?array $attachments = null;
 
+    /**
+     * @var array<string, bool>
+     */
     #[ApiProperty(jsonSchemaContext: [
         'type' => 'object',
         'properties' => [

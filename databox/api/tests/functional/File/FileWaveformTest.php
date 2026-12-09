@@ -206,6 +206,9 @@ final class FileWaveformTest extends AbstractDataboxTestCase
         return $file;
     }
 
+    /**
+     * @param array<string, mixed> $inputs
+     */
     private function createRunContext(array $inputs): RunContext
     {
         return new RunContext(

@@ -222,6 +222,9 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
     #[Assert\NotBlank]
     private ?string $value = null;
 
+    /**
+     * @var array<string, list<string>>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     #[Groups([
         self::GROUP_LIST,
@@ -276,6 +279,9 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
     #[ApiProperty(securityPostDenormalize: 'is_granted("'.EntityListVoter::EDIT_VALUES.'", object.getList())')]
     private int $status = self::STATUS_APPROVED;
 
+    /**
+     * @var array<string, string>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $data = null;
 
@@ -287,6 +293,9 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
     #[ApiProperty(writable: false)]
     private ?ImageSet $image = null;
 
+    /**
+     * @var array<string, string>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     #[Groups([
         self::GROUP_LIST,
@@ -322,11 +331,17 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
         $this->position = $position;
     }
 
+    /**
+     * @return array<string, string>|null
+     */
     public function getTranslations(): ?array
     {
         return $this->translations;
     }
 
+    /**
+     * @param array<string, string>|null $translations
+     */
     public function setTranslations(?array $translations): void
     {
         if (null !== $translations) {
@@ -365,6 +380,9 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
         $this->list = $list;
     }
 
+    /**
+     * @return array<string, list<string>>|null
+     */
     public function getSynonyms(): ?array
     {
         if (empty($this->synonyms)) {
@@ -374,6 +392,9 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
         return $this->synonyms;
     }
 
+    /**
+     * @param array<mixed>|null $synonyms the lists indexed by locale, the other keys left out
+     */
     public function setSynonyms(?array $synonyms): void
     {
         if (null !== $synonyms) {
@@ -436,6 +457,10 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
      * keys would be stored as a JSON object.
      *
      * Entries other than strings are kept for the validation to reject them.
+     *
+     * @param array<mixed> $synonyms
+     *
+     * @return list<mixed>
      */
     private static function normalizeSynonymList(array $synonyms): array
     {
@@ -453,6 +478,9 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
         return $list;
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function getSynonymsOfLocale(string $locale): ?array
     {
         if (null === $this->synonyms) {
@@ -531,7 +559,7 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
 
     public function __toString(): string
     {
-        return $this->value ?? $this->getId() ?? '';
+        return $this->value ?? $this->getId();
     }
 
     public function getNote(): ?string

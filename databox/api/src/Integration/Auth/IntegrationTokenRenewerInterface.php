@@ -14,7 +14,7 @@ use App\Integration\IntegrationConfig;
 interface IntegrationTokenRenewerInterface
 {
     /**
-     * @return array The raw token response (access_token, refresh_token, expires_in, ...)
+     * @return array<string, mixed> The raw token response (access_token, refresh_token, expires_in, ...)
      *
      * @throws \Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface when the refresh token is rejected
      */

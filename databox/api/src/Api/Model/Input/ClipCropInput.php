@@ -47,6 +47,9 @@ class ClipCropInput
         }
     }
 
+    /**
+     * @return array{x: float|null, y: float|null, w: float|null, h: float|null}
+     */
     public function toArray(): array
     {
         return [

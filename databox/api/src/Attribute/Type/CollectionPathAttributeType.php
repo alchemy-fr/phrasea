@@ -21,6 +21,9 @@ final class CollectionPathAttributeType extends AbstractAttributeType
         return 'text';
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     #[\Override]
     public function getElasticSearchMapping(string $locale): ?array
     {
@@ -33,6 +36,9 @@ final class CollectionPathAttributeType extends AbstractAttributeType
         return false;
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function validate(mixed $value): ?array
     {
         throw new \LogicException('Should never be called');

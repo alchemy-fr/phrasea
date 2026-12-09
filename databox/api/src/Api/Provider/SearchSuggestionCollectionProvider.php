@@ -15,6 +15,9 @@ use App\Elasticsearch\SearchDebugMeta;
 use App\Elasticsearch\SuggestionSearch;
 use Psr\Log\LoggerInterface;
 
+/**
+ * @implements ProviderInterface<ApiMetaWrapperOutput>
+ */
 class SearchSuggestionCollectionProvider implements ProviderInterface
 {
     use ParameterValuesTrait;

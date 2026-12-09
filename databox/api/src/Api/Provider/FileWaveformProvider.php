@@ -16,6 +16,8 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 /**
  * The waveform of a file, `{duration, peaks}`: null (404) while it is not computed,
  * or when the content of the file is refused.
+ *
+ * @implements ProviderInterface<JsonResponse>
  */
 final class FileWaveformProvider implements ProviderInterface
 {

@@ -71,6 +71,9 @@ class FileOutput extends AbstractUuidOutput
         AssetRendition::GROUP_LIST])]
     private ?array $alternateUrls = [];
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[Groups([
         File::GROUP_LIST,
         File::GROUP_READ,
@@ -134,6 +137,9 @@ class FileOutput extends AbstractUuidOutput
     ])]
     public ?\DateTimeImmutable $analyzedAt = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[Groups([File::GROUP_METADATA])]
     public ?array $metadata = null;
 
@@ -183,6 +189,9 @@ class FileOutput extends AbstractUuidOutput
         return $this->alternateUrls;
     }
 
+    /**
+     * @param AlternateUrlOutput[]|null $alternateUrls
+     */
     public function setAlternateUrls(?array $alternateUrls): void
     {
         $this->alternateUrls = $alternateUrls;

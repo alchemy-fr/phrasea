@@ -204,7 +204,10 @@ final class AssetDataTemplateListTest extends AbstractSearchTestCase
     }
 
     /**
-     * @param string[]|null $groups the user's groups, instead of its ones in the IdP mock
+     * @param array<string, mixed> $query
+     * @param list<string>|null    $groups the user's groups, instead of its ones in the IdP mock
+     *
+     * @return list<string>
      */
     private function listNames(?string $userId, array $query, ?array $groups = null): array
     {

@@ -134,6 +134,9 @@ class WorkspaceIntegrationTest extends AbstractDataboxTestCase
         $this->assertNotContains($scoped['id'], $ids);
     }
 
+    /**
+     * @return list<string>
+     */
     private function listIntegrationIds(string $userId): array
     {
         self::getEntityManager()->clear();
@@ -208,6 +211,9 @@ class WorkspaceIntegrationTest extends AbstractDataboxTestCase
         $this->assertSame('Publie les paniers sous forme de galeries publiques sur Phrasea Expose.', $response->toArray()['description']);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function duplicate(string $id, ?string $userId): array
     {
         self::getEntityManager()->clear();
@@ -361,6 +367,9 @@ class WorkspaceIntegrationTest extends AbstractDataboxTestCase
         $this->assertSame('Expose (copy 2)', $second['name']);
     }
 
+    /**
+     * @return array<string, string>
+     */
     private function getAuthHeaders(string $userId): array
     {
         return [

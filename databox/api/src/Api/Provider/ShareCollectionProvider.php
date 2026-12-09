@@ -6,6 +6,7 @@ namespace App\Api\Provider;
 
 use ApiPlatform\Metadata\Operation;
 use App\Entity\Core\Share;
+use App\Repository\Core\ShareRepository;
 use App\Security\Voter\AbstractVoter;
 
 final class ShareCollectionProvider extends AbstractAssetFilteredCollectionProvider
@@ -15,6 +16,9 @@ final class ShareCollectionProvider extends AbstractAssetFilteredCollectionProvi
     ) {
     }
 
+    /**
+     * @return list<Share>
+     */
     protected function provideCollection(
         Operation $operation,
         array $uriVariables = [],
@@ -26,8 +30,10 @@ final class ShareCollectionProvider extends AbstractAssetFilteredCollectionProvi
         // Reading the asset is not enough: only the shares the user may manage
         // (his own, or those whose every asset he can share) are listed, as
         // they expose their token.
+        /** @var ShareRepository $repository */
+        $repository = $this->em->getRepository(Share::class);
         $shares = array_filter(
-            $this->em->getRepository(Share::class)->getSharesOfAssets([$asset->getId()]),
+            $repository->getSharesOfAssets([$asset->getId()]),
             fn (Share $share): bool => $this->isGranted(AbstractVoter::READ, $share),
         );
 

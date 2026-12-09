@@ -30,6 +30,10 @@ final class AttributeFilterRuleApiTest extends AbstractDataboxTestCase
         $this->condition = sprintf('tags = "%s"', $this->findOrCreateTagEntity('foo', $this->workspace)->getId());
     }
 
+    /**
+     * @param list<string> $userIds
+     * @param list<string> $groupIds
+     */
     private function createRule(?Workspace $workspace = null, array $userIds = [self::OTHER], array $groupIds = []): AttributeFilterRule
     {
         $rule = new AttributeFilterRule();
@@ -44,6 +48,11 @@ final class AttributeFilterRuleApiTest extends AbstractDataboxTestCase
         return $rule;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
     private function postRule(?string $userId, array $data): array
     {
         return $this->api('POST', '/attribute-filter-rules', $userId, array_merge([
@@ -53,6 +62,11 @@ final class AttributeFilterRuleApiTest extends AbstractDataboxTestCase
         ], $data))->toArray(false);
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return list<string>
+     */
     private function listIds(string $userId, array $query = []): array
     {
         $response = $this->api('GET', '/attribute-filter-rules', $userId, options: ['query' => $query]);
@@ -126,6 +140,7 @@ final class AttributeFilterRuleApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: POST /attribute-filter-rules with an unknown "workspaceId" answers 500: AttributeFilterRuleInputTransformer calls DoctrineUtil::findStrict() without $throw404 (src/Api/InputTransformer/AttributeFilterRuleInputTransformer.php:34)');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->setUpScene();
 
         $this->postRule(self::USER, ['workspaceId' => '9b2a7f5e-0000-4000-8000-000000000000']);
@@ -136,6 +151,7 @@ final class AttributeFilterRuleApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: POST /attribute-filter-rules without "workspaceId" answers 500: AttributeFilterRuleInputTransformer throws a plain \InvalidArgumentException (src/Api/InputTransformer/AttributeFilterRuleInputTransformer.php:38) instead of a BadRequestHttpException');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->setUpScene();
 
         $this->postRule(self::USER, ['workspaceId' => null]);

@@ -12,6 +12,9 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
+/**
+ * @extends ServiceEntityRepository<SavedSearch>
+ */
 class SavedSearchRepository extends ServiceEntityRepository
 {
     public function __construct(
@@ -20,6 +23,9 @@ class SavedSearchRepository extends ServiceEntityRepository
         parent::__construct($registry, SavedSearch::class);
     }
 
+    /**
+     * @param string[] $groupIds
+     */
     public function createQueryBuilderAcl(?string $userId, array $groupIds): QueryBuilder
     {
         $queryBuilder = $this

@@ -46,6 +46,9 @@ final readonly class TargetTools
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_target',
         description: 'Get an upload target.',
@@ -59,7 +62,7 @@ final readonly class TargetTools
     }
 
     /**
-     * @return array{targetId: string, form: array|null}
+     * @return array{targetId: string, form: array<string, mixed>|null}
      */
     #[McpTool(
         name: 'get_target_form_schema',
@@ -79,6 +82,8 @@ final readonly class TargetTools
     }
 
     /**
+     * @param string[]|null $ids
+     *
      * @return array{items: list<array{value: string, label: string, color: string|null, emoji: string|null}>, page: int, hasNextPage: bool}
      */
     #[McpTool(
@@ -115,6 +120,8 @@ final readonly class TargetTools
     }
 
     /**
+     * @param array<string, mixed> $data
+     *
      * @return array{valid: bool, errors: array<string, list<string>>}
      */
     #[McpTool(
@@ -140,6 +147,9 @@ final readonly class TargetTools
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_target_settings',
         description: 'Get a target with its delivery settings: target URL, default destination, authorization scheme, whether it has an authorization key (never the key itself) and the Keycloak groups allowed to upload. Requires the admin role.',
@@ -152,6 +162,11 @@ final readonly class TargetTools
         return $this->client->get('/targets/'.rawurlencode($id).'/settings');
     }
 
+    /**
+     * @param string[]|null $allowedGroups
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_target',
         description: 'Create an upload target. Each commit is notified to "targetUrl" (https, e.g. the incoming-commit URL of a Databox Uploader integration) with "authorizationScheme" and "authorizationKey"; without URL, the destination lists the commits itself (pull mode). Set its form with update_target_form afterwards. Requires the admin role.',
@@ -186,6 +201,12 @@ final readonly class TargetTools
         ));
     }
 
+    /**
+     * @param string[]|null $allowedGroups
+     * @param string[]|null $clear
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_target',
         description: 'Update an upload target: only the given fields change, and the ones listed in "clear" are removed. Changing the origin of the target URL removes the authorization key, unless a key is given along with it. Returns the target with its settings. Requires the admin role.',
@@ -247,7 +268,9 @@ final readonly class TargetTools
     }
 
     /**
-     * @return array{targetId: string, form: array|null}
+     * @param array<string, mixed>|null $form
+     *
+     * @return array{targetId: string, form: array<string, mixed>|null}
      */
     #[McpTool(
         name: 'update_target_form',
@@ -271,7 +294,7 @@ final readonly class TargetTools
     }
 
     /**
-     * @return array{targetId: string, data: array|null}
+     * @return array{targetId: string, data: array<string, mixed>|null}
      */
     #[McpTool(
         name: 'get_target_data',
@@ -291,7 +314,9 @@ final readonly class TargetTools
     }
 
     /**
-     * @return array{targetId: string, data: array|null}
+     * @param array<string, mixed>|null $data
+     *
+     * @return array{targetId: string, data: array<string, mixed>|null}
      */
     #[McpTool(
         name: 'update_target_data',
@@ -314,6 +339,11 @@ final readonly class TargetTools
         ];
     }
 
+    /**
+     * @param string[]|null $allowedGroups
+     *
+     * @return array<string, mixed>
+     */
     private static function buildBody(
         ?string $name,
         ?string $slug,

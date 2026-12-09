@@ -39,6 +39,9 @@ final class InvalidIdentifierTest extends AbstractDataboxTestCase
         yield 'delete assets by keys, workspaceId' => ['DELETE', '/assets-by-keys', ['keys' => ['k'], 'workspaceId' => self::INVALID]];
     }
 
+    /**
+     * @param array<mixed>|null $json
+     */
     #[DataProvider('invalidIdProvider')]
     public function testMalformedIdIsABadRequest(string $method, string $uri, ?array $json): void
     {
@@ -102,6 +105,9 @@ final class InvalidIdentifierTest extends AbstractDataboxTestCase
         return $integration;
     }
 
+    /**
+     * @param array<mixed>|null $json
+     */
     private function request(string $method, string $uri, ?array $json = null): void
     {
         self::getEntityManager()->clear();

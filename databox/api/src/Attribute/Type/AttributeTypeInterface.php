@@ -22,7 +22,7 @@ interface AttributeTypeInterface
     public function getElasticSearchSearchType(): ?SearchType;
 
     /**
-     * @return array<string, int>
+     * @return array<string, int|float>
      */
     public function getAdditionalSubFields(int $boost): array;
 
@@ -36,6 +36,9 @@ interface AttributeTypeInterface
 
     public function supportsAggregation(): bool;
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getElasticSearchMapping(string $locale): ?array;
 
     /**
@@ -74,12 +77,17 @@ interface AttributeTypeInterface
     public function supportsTranslations(): bool;
 
     /**
-     * @return array Errors
+     * @return list<string>|null the errors
      */
     public function validate(mixed $value): ?array;
 
     public function getAggregationField(): ?string;
 
+    /**
+     * @param list<array<string, mixed>> $buckets
+     *
+     * @return list<array<string, mixed>|null>
+     */
     public function normalizeBuckets(array $buckets): array;
 
     public function isListed(): bool;

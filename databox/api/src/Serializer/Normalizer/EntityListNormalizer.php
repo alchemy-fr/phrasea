@@ -65,6 +65,9 @@ final class EntityListNormalizer implements NormalizerInterface, NormalizerAware
         ];
     }
 
+    /**
+     * @param array<string, mixed> $context
+     */
     private function isServedAsRootResource(array $context): bool
     {
         $operation = $context['root_operation'] ?? $context['operation'] ?? null;

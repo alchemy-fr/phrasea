@@ -79,6 +79,11 @@ final class ExposePublishActionTest extends AbstractDataboxTestCase
         return $action;
     }
 
+    /**
+     * @param array<string, mixed> $overrides
+     *
+     * @return array<string, mixed>
+     */
     private function config(array $overrides = []): array
     {
         return array_merge([
@@ -87,6 +92,11 @@ final class ExposePublishActionTest extends AbstractDataboxTestCase
         ], $overrides);
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     private function validate(array $config, string $userId = self::OWNER): array
     {
         $action = $this->createAction();
@@ -97,6 +107,7 @@ final class ExposePublishActionTest extends AbstractDataboxTestCase
     /**
      * Runs the action as the runner does, on batches of assets, then finishes it.
      *
+     * @param array<string, mixed>                 $config
      * @param list<array{0: Asset[], 1?: Asset[]}> $batches      the assets to process, and the other assets
      *                                                           of the results (failed by a previous action)
      * @param bool                                 $runTruncated whether the run stopped at its limit of assets
@@ -143,7 +154,7 @@ final class ExposePublishActionTest extends AbstractDataboxTestCase
     }
 
     /**
-     * @return array<string, array> the assets of the publication, by title
+     * @return array<string, array<string, mixed>> the assets of the publication, by title
      */
     private function published(): array
     {
@@ -171,6 +182,9 @@ final class ExposePublishActionTest extends AbstractDataboxTestCase
         ])));
     }
 
+    /**
+     * @return array<string, array{0: array<string, mixed>, 1: string}>
+     */
     public static function invalidConfigs(): array
     {
         return [
@@ -182,6 +196,9 @@ final class ExposePublishActionTest extends AbstractDataboxTestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed> $overrides
+     */
     #[DataProvider('invalidConfigs')]
     public function testInvalidConfigs(array $overrides, string $path): void
     {

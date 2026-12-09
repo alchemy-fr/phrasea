@@ -19,6 +19,9 @@ class NaturalSortKeyTest extends TestCase
         $this->assertSame($expected, NaturalSortKey::fromString($input));
     }
 
+    /**
+     * @return array<string, array{string, string|null}>
+     */
     public static function getKeys(): array
     {
         return [

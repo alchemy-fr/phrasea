@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Integration\Core\Rendition;
 
+/**
+ * @implements \ArrayAccess<string, mixed>
+ */
 final readonly class AssetAttributeAccessor implements \ArrayAccess
 {
     public function __construct(

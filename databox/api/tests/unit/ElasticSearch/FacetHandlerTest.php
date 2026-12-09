@@ -60,6 +60,8 @@ class FacetHandlerTest extends TestCase
     /**
      * The @owner facet requires the role set in API_ASSET_OWNER_PROPERTY_REQUIRED_ROLE, if any:
      * an anonymous user has none.
+     *
+     * @param list<string> $expectedAggregations
      */
     #[DataProvider('getOwnerFacetCases')]
     public function testBuiltInFacetsSkipTheAttributesDisabledForTheUser(string $requiredRole, array $expectedAggregations): void
@@ -81,6 +83,9 @@ class FacetHandlerTest extends TestCase
         $this->assertSame($expectedAggregations, array_keys($query->toArray()['aggs'] ?? []));
     }
 
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
     public static function getOwnerFacetCases(): iterable
     {
         yield 'no required role' => ['', [OwnerBuiltInAttribute::KEY, OwnerBuiltInAttribute::KEY.FacetHandler::MISSING_SUFFIX]];

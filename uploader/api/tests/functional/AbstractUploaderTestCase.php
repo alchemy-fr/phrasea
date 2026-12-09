@@ -9,8 +9,8 @@ use Alchemy\TestBundle\Helper\FixturesTrait;
 use ApiPlatform\Test\ApiTestCase;
 use ApiPlatform\Test\Client;
 use App\Databox\DataboxClient;
-use App\Databox\DataboxClientInterface;
 use App\Entity\Target;
+use App\Tests\Functional\Databox\FakeDataboxClient;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
@@ -30,8 +30,11 @@ abstract class AbstractUploaderTestCase extends ApiTestCase
     /**
      * Answers the Databox calls of the requests when set.
      */
-    protected ?DataboxClientInterface $databox = null;
+    protected ?FakeDataboxClient $databox = null;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected static function bootKernel(array $options = []): KernelInterface
     {
         return static::bootKernelWithFixtures($options);
@@ -88,6 +91,9 @@ abstract class AbstractUploaderTestCase extends ApiTestCase
         return $client;
     }
 
+    /**
+     * @param array<string, mixed>|null $data
+     */
     protected function request(?string $accessToken, string $method, string $url, ?array $data = null): ResponseInterface
     {
         $client = $this->createClientWithDatabox();

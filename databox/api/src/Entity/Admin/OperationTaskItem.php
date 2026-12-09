@@ -8,6 +8,7 @@ use Alchemy\CoreBundle\Entity\AbstractUuidEntity;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Ramsey\Uuid\Doctrine\UuidType;
+use Ramsey\Uuid\Uuid;
 use Ramsey\Uuid\UuidInterface;
 
 /**
@@ -28,19 +29,19 @@ class OperationTaskItem extends AbstractUuidEntity
     private OperationTask $task;
 
     #[ORM\Column(type: UuidType::NAME, nullable: false)]
-    private UuidInterface|string $assetId;
+    private UuidInterface $assetId;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: false)]
     private \DateTimeImmutable $claimedAt;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
-    private ?\DateTimeImmutable $doneAt = null;
+    private ?\DateTimeImmutable $doneAt = null; // @phpstan-ignore property.unusedType (hydrated by Doctrine, written by DQL updates only)
 
     public function __construct(OperationTask $task, string $assetId, \DateTimeImmutable $claimedAt)
     {
         parent::__construct();
         $this->task = $task;
-        $this->assetId = $assetId;
+        $this->assetId = Uuid::fromString($assetId);
         $this->claimedAt = $claimedAt;
     }
 

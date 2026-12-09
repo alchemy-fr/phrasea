@@ -121,6 +121,12 @@ final readonly class TemplateSecurityPolicy implements SecurityPolicyInterface
         Asset::class => ['name'],
     ];
 
+    /**
+     * @param string[] $tags
+     * @param string[] $filters
+     * @param string[] $functions
+     * @param string[] $tests
+     */
     public function checkSecurity($tags, $filters, $functions, array $tests = []): void
     {
         foreach ($tags as $tag) {

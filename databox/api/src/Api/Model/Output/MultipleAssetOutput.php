@@ -13,6 +13,8 @@ class MultipleAssetOutput
 {
     /**
      * @var AssetOutput[]
+     *
+     * @phpstan-var list<Asset>
      */
     #[Groups([Asset::GROUP_LIST])]
     public array $assets = [];

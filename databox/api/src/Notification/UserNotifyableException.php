@@ -8,6 +8,9 @@ use Alchemy\CoreBundle\Exception\IgnoreSentryExceptionInterface;
 
 class UserNotifyableException extends \RuntimeException implements IgnoreSentryExceptionInterface
 {
+    /**
+     * @var string[]
+     */
     private array $subscribers = [];
     private string $notificationId = 'user:exception';
 
@@ -34,11 +37,17 @@ class UserNotifyableException extends \RuntimeException implements IgnoreSentryE
         parent::__construct($message, $code, $previous);
     }
 
+    /**
+     * @param string[] $subscribers
+     */
     public function addSubscribers(array $subscribers): void
     {
         $this->subscribers = array_unique(array_merge($this->subscribers, $subscribers));
     }
 
+    /**
+     * @return string[]
+     */
     public function getSubscribers(): array
     {
         return $this->subscribers;

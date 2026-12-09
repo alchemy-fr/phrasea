@@ -7,6 +7,10 @@ use Alchemy\MessengerBundle\Attribute\MessengerMessage;
 #[MessengerMessage('p2')]
 final readonly class Download
 {
+    /**
+     * @param array<string, mixed>|null $data
+     * @param array<string, mixed>|null $formData
+     */
     public function __construct(
         public string $url,
         public string $userId,

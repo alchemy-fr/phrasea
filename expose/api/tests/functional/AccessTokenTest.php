@@ -51,6 +51,9 @@ class AccessTokenTest extends AbstractExposeTestCase
         $this->assertSame(200, $response->getStatusCode());
     }
 
+    /**
+     * @param array<string, mixed> $claims
+     */
     private function createUserJwt(array $claims): string
     {
         return KeycloakClientTestMock::createJwt([

@@ -16,6 +16,8 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  * Cancels a pending or running task. The cancellation is cooperative: a running
  * task stops at its next progress update, a pending one is skipped by the worker.
  * The workflows still running of a workspace ingestion are cancelled.
+ *
+ * @implements ProcessorInterface<OperationTask, OperationTask>
  */
 final readonly class CancelOperationTaskProcessor implements ProcessorInterface
 {

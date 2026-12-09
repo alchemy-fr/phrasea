@@ -10,6 +10,9 @@ use PHPUnit\Framework\TestCase;
 
 class FileNameSanitizerTest extends TestCase
 {
+    /**
+     * @return iterable<string, array{0: string, 1: string}>
+     */
     public static function fileNameProvider(): iterable
     {
         yield 'plain' => ['photo.jpg', 'photo.jpg'];

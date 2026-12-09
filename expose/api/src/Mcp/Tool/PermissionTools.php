@@ -63,6 +63,11 @@ final readonly class PermissionTools
         return ['items' => array_map(self::withPermissionNames(...), is_array($aces) ? array_values($aces) : [])];
     }
 
+    /**
+     * @param list<string> $permissions
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'set_publication_permission',
         description: <<<'TXT'
@@ -191,6 +196,11 @@ final readonly class PermissionTools
         return $mask;
     }
 
+    /**
+     * @param array<string, mixed> $ace
+     *
+     * @return array<string, mixed>
+     */
     private static function withPermissionNames(array $ace): array
     {
         $mask = (int) ($ace['mask'] ?? 0);

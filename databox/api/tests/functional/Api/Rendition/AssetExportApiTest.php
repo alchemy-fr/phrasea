@@ -91,6 +91,7 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: AssetExportProcessor uses DoctrineUtil::findStrict() without $throw404 (src/Api/Processor/AssetExportProcessor.php:37): an unknown asset ID raises an \InvalidArgumentException, i.e. a 500.');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->jsonRequest('POST', '/asset-exports', self::OWNER, [
             'assets' => ['f1b4b4a8-0000-4000-8000-000000000000'],
             'renditions' => ['f1b4b4a8-0000-4000-8000-000000000001'],
@@ -320,6 +321,8 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
 
     /**
      * An image of 200x100 as source and main rendition, stored in the (local) storage.
+     *
+     * @param array<string, mixed>|null $roi
      */
     private function createImageAsset(Workspace $workspace, RenditionDefinition $main, ?array $roi = null): Asset
     {
@@ -362,6 +365,8 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
 
     /**
      * Requests the export then processes it, as the worker does.
+     *
+     * @param array<string, mixed> $payload
      */
     private function runExport(array $payload, string $userId = self::OWNER): AssetExport
     {
@@ -381,6 +386,8 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
     }
 
     /**
+     * @param array<string, mixed> $payload
+     *
      * @return list<array{int, int}> the sizes of the exported images, in the order of their names
      */
     private function export(array $payload, string $userId = self::OWNER): array
@@ -396,6 +403,8 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
     }
 
     /**
+     * @param array<string, mixed> $payload
+     *
      * @return array<string, string> the contents of the exported images, by name
      */
     private function exportImages(array $payload, string $userId = self::OWNER): array
@@ -714,6 +723,8 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
     }
 
     /**
+     * @param array<string, mixed> $payload
+     *
      * @return array<string, string> the XMP-dc values of the single exported file, by tag
      */
     private function readExportedMetadata(array $payload, string $userId): array

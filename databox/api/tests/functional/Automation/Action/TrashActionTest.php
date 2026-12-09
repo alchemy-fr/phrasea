@@ -30,6 +30,8 @@ final class TrashActionTest extends AbstractDataboxTestCase
     }
 
     /**
+     * @param Envelope[] $envelopes
+     *
      * @return string[][] the IDs of the assets of each AssetsDelete message
      */
     private static function getDeletedIds(array $envelopes): array

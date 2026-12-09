@@ -30,7 +30,9 @@ final class InstancePermissionTest extends AbstractDataboxTestCase
     private const string GROUP = KeycloakClientTestMock::GROUP_UID;
 
     /**
-     * @param string[]|null $groups the groups of the token
+     * @param array<string, mixed>|null $json
+     * @param string[]|null             $groups the groups of the token
+     * @param array<string, mixed>      $query
      */
     private function request(string $method, string $uri, ?string $userId, ?array $json = null, ?array $groups = null, array $query = []): ResponseInterface
     {
@@ -51,6 +53,10 @@ final class InstancePermissionTest extends AbstractDataboxTestCase
         return static::createClient()->request($method, $uri, $options);
     }
 
+    /**
+     * @param array<string, mixed>|null $json
+     * @param string[]|null             $groups
+     */
     private function assertRequestStatus(int $expected, string $method, string $uri, ?string $userId, ?array $json = null, ?array $groups = null): ResponseInterface
     {
         $response = $this->request($method, $uri, $userId, $json, $groups);
@@ -68,6 +74,11 @@ final class InstancePermissionTest extends AbstractDataboxTestCase
         self::getPermissionManager()->updateOrCreateAce($userType, $userId, $objectType, null, 0, [$capability]);
     }
 
+    /**
+     * @param string[]|null $groups
+     *
+     * @return array<string, bool>
+     */
     private function getCapabilities(string $userId, ?array $groups = null): array
     {
         return $this->assertRequestStatus(200, 'GET', '/capabilities', $userId, groups: $groups)->toArray();
@@ -100,6 +111,9 @@ final class InstancePermissionTest extends AbstractDataboxTestCase
         $this->assertRequestStatus(401, 'GET', '/capabilities', null);
     }
 
+    /**
+     * @return iterable<string, array{0: string, 1: int, 2: string}>
+     */
     public static function getCapabilityGrants(): iterable
     {
         yield 'create workspace' => [Workspace::OBJECT_TYPE, DataboxExtraPermissionInterface::PERM_CREATE_WORKSPACE, 'createWorkspace'];

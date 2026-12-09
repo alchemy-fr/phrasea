@@ -17,6 +17,8 @@ use App\Service\Asset\DuplicateAssetResolver;
  * Resolves the duplicates of a quarantined asset's source file into the actual
  * duplicate assets, so the client "merge" flow can display them and let the
  * user pick which one to keep.
+ *
+ * @implements ProviderInterface<AssetDuplicateOutput>
  */
 final class AssetDuplicatesProvider implements ProviderInterface
 {

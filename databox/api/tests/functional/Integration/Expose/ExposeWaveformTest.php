@@ -144,6 +144,9 @@ final class ExposeWaveformTest extends AbstractDataboxTestCase
         return $asset;
     }
 
+    /**
+     * @param array<string, mixed>|null $clip
+     */
     private function createBasketData(Asset $asset, ?array $clip = null): IntegrationData
     {
         $em = self::getEntityManager();

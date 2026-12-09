@@ -292,6 +292,9 @@ final class FileContentCheckTest extends AbstractDataboxTestCase
         return $context;
     }
 
+    /**
+     * @param array<string, mixed> $inputs
+     */
     private function createRunContext(array $inputs): RunContext
     {
         return new RunContext(

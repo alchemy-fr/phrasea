@@ -128,7 +128,7 @@ class AssetImport extends AbstractUuidEntity
      * The number of entries, known once the whole file is read.
      */
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
-    private ?int $total = null;
+    private ?int $total = null; // @phpstan-ignore property.unusedType (hydrated by Doctrine, written by DQL updates only)
 
     #[ORM\Column(type: Types::INTEGER, nullable: false, options: ['default' => 0])]
     private int $created = 0;
@@ -143,10 +143,10 @@ class AssetImport extends AbstractUuidEntity
      * The fatal error that stopped the import (e.g. an unreadable file).
      */
     #[ORM\Column(type: Types::TEXT, nullable: true)]
-    private ?string $error = null;
+    private ?string $error = null; // @phpstan-ignore property.unusedType (hydrated by Doctrine, written by DQL updates only)
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
-    private ?\DateTimeImmutable $endedAt = null;
+    private ?\DateTimeImmutable $endedAt = null; // @phpstan-ignore property.unusedType (hydrated by Doctrine, written by DQL updates only)
 
     public function getWorkspace(): ?Workspace
     {

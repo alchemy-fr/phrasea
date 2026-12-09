@@ -66,6 +66,9 @@ final readonly class AssetEmbeddingManager
         return true;
     }
 
+    /**
+     * @return float[]|null
+     */
     public function getAssetVector(Asset $asset): ?array
     {
         $embedding = $this->em->getRepository(AssetEmbedding::class)

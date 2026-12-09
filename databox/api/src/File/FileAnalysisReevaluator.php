@@ -62,6 +62,9 @@ final readonly class FileAnalysisReevaluator
         $this->em->flush();
     }
 
+    /**
+     * @param array<string, int> $remainingByAnalyzer
+     */
     private function rewriteAnalysis(File $file, array $remainingByAnalyzer): void
     {
         $analysis = $file->getAnalysis();

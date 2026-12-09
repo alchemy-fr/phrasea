@@ -12,6 +12,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The share of a token, public: the same 404 for an unknown, expired or revoked token.
+ *
+ * @implements ProviderInterface<PublicationShare>
  */
 final readonly class PublicationShareResolveProvider implements ProviderInterface
 {

@@ -45,6 +45,9 @@ class PopulateLockTest extends KernelTestCase
 
     private bool $aliased = false;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[\Override]
     protected static function bootKernel(array $options = []): KernelInterface
     {

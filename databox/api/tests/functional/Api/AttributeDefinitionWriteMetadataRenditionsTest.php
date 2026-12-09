@@ -127,6 +127,9 @@ class AttributeDefinitionWriteMetadataRenditionsTest extends AbstractDataboxTest
         );
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
     public static function provideRefusedTags(): iterable
     {
         yield 'hard link' => ['File:HardLink', 'File:HardLink'];

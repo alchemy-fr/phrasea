@@ -23,6 +23,9 @@ final class ExposeHttpClientMock implements HttpClientInterface
 
     private ?string $baseUri = null;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function request(string $method, string $url, array $options = []): ResponseInterface
     {
         $absoluteUrl = str_contains($url, '://') ? $url : rtrim((string) $this->baseUri, '/').$url;
@@ -33,6 +36,9 @@ final class ExposeHttpClientMock implements HttpClientInterface
         return $this->client->request($method, $url, $options);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function withOptions(array $options): static
     {
         $clone = $this->decoratedWithOptions($options);

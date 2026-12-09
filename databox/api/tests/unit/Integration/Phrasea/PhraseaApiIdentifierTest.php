@@ -74,6 +74,9 @@ class PhraseaApiIdentifierTest extends TestCase
             ->assertIsExposeApi(self::EXPOSE_API_URL);
     }
 
+    /**
+     * @return iterable<string, array{MockResponse}>
+     */
     public static function getUnidentifiedAnswers(): iterable
     {
         yield 'Phrasea API without app' => [new JsonMockResponse(['version' => '5.0.0', 'commit' => 'abc'])];
@@ -97,6 +100,9 @@ class PhraseaApiIdentifierTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{MockResponse}>
+     */
     public static function getUnreachableAnswers(): iterable
     {
         yield 'server error' => [new MockResponse('<html>Bad gateway</html>', ['http_code' => 502])];
@@ -145,7 +151,7 @@ class PhraseaApiIdentifierTest extends TestCase
     }
 
     /**
-     * @param list<array{0: string, 1: array}> $requests
+     * @param list<array{0: string, 1: array<string, mixed>}> $requests
      */
     private function createIdentifier(MockResponse $response, array &$requests = []): PhraseaApiIdentifier
     {

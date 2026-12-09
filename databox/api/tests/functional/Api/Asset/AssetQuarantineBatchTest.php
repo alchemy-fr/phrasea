@@ -373,6 +373,12 @@ final class AssetQuarantineBatchTest extends AbstractDataboxTestCase
         return array_column($data['items'], null, 'id');
     }
 
+    /**
+     * @param list<array<string, mixed>> $items
+     * @param array<string, mixed>       $extra
+     *
+     * @return array<string, mixed>
+     */
     private function batch(string $userId, string $action, array $items, array $extra = []): array
     {
         $data = $this->request('POST', '/assets/quarantine/batch', $userId, array_merge([
@@ -385,7 +391,8 @@ final class AssetQuarantineBatchTest extends AbstractDataboxTestCase
     }
 
     /**
-     * @param string[] $eligible the actions the item is eligible to, the others must not be
+     * @param string[]             $eligible the actions the item is eligible to, the others must not be
+     * @param array<string, mixed> $item
      */
     private function assertEligibility(array $eligible, array $item): void
     {

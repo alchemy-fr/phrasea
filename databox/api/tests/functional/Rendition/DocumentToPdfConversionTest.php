@@ -37,6 +37,9 @@ class DocumentToPdfConversionTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{0: string, 1: string}>
+     */
     public static function getRealConversions(): iterable
     {
         yield 'docx' => ['docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
@@ -63,6 +66,9 @@ class DocumentToPdfConversionTest extends TestCase
         $this->assertSame([], $this->findLibreofficeProcesses(), 'No LibreOffice process survives the conversion');
     }
 
+    /**
+     * @return iterable<string, array{0: string}>
+     */
     public static function getLinkedImageDocuments(): iterable
     {
         yield 'docx' => ['docx'];

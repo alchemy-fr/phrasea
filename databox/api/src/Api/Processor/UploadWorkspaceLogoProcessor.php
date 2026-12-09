@@ -11,6 +11,9 @@ use App\Service\Storage\MultipartUploadResolver;
 use App\Service\Workspace\LogoManager;
 use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @implements ProcessorInterface<Workspace, Workspace>
+ */
 final readonly class UploadWorkspaceLogoProcessor implements ProcessorInterface
 {
     public function __construct(

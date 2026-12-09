@@ -18,6 +18,9 @@ class BasketOutput extends AbstractUuidOutput
     use UpdatedAtDTOTrait;
     use CapabilitiesDTOTrait;
 
+    /**
+     * @var array<string, bool>
+     */
     #[ApiProperty(jsonSchemaContext: [
         'type' => 'object',
         'properties' => [
@@ -57,21 +60,33 @@ class BasketOutput extends AbstractUuidOutput
     #[Groups([Basket::GROUP_LIST, Basket::GROUP_READ])]
     public bool $isArchived = false;
 
+    /**
+     * @return array<string, bool>
+     */
     public function getCapabilities(): array
     {
         return $this->capabilities;
     }
 
+    /**
+     * @param array<string, bool> $capabilities
+     */
     public function setCapabilities(array $capabilities): void
     {
         $this->capabilities = $capabilities;
     }
 
+    /**
+     * @return AssetOutput[]|null
+     */
     public function getAssets(): ?array
     {
         return $this->assets;
     }
 
+    /**
+     * @param AssetOutput[]|null $assets
+     */
     public function setAssets(?array $assets): void
     {
         $this->assets = $assets;

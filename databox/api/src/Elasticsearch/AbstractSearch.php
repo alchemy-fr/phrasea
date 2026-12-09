@@ -50,6 +50,9 @@ abstract class AbstractSearch
     /**
      * Applies the `limit` and `page` options, capping the page size.
      *
+     * @template T
+     *
+     * @param Pagerfanta<T>        $pager
      * @param array<string, mixed> $options
      */
     protected static function applyPagination(Pagerfanta $pager, array $options, int $maxLimit): void
@@ -169,6 +172,8 @@ abstract class AbstractSearch
      * $memberMinPrivacy are open to them: the voter of the indexed items decides that threshold
      * (a collection lists its name from PRIVATE_IN_WORKSPACE, an asset opens its content from
      * PUBLIC_IN_WORKSPACE). Anonymous users only see the PUBLIC documents of the public workspaces.
+     *
+     * @param string[] $groupIds
      *
      * @throws NoWorkspaceAllowedException
      */

@@ -11,6 +11,9 @@ enum ExportStatusEnum: int
     case Ready = 2;
     case Failed = 3;
 
+    /**
+     * @return array<string, self>
+     */
     public static function getChoices(): array
     {
         return [

@@ -36,6 +36,9 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         WorkerQueue::BULK_HEAVY_LOW,
     ];
 
+    /**
+     * @return array<string, string>
+     */
     private function headers(?string $userId): array
     {
         return null === $userId ? [] : [
@@ -43,6 +46,9 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     private function createTask(string $name, array $payload = [], int $status = OperationTask::STATUS_PENDING, string $createdAt = 'now'): OperationTask
     {
         $em = self::getEntityManager();
@@ -62,6 +68,9 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         return $task;
     }
 
+    /**
+     * @return iterable<string, array{string|null, string, string, int}>
+     */
     public static function getForbiddenCalls(): iterable
     {
         yield 'anonymous list' => [null, 'GET', '/operation-tasks', 401];
@@ -195,6 +204,7 @@ final class OperationTaskTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: an unknown task name makes OperationTaskRegistry::getTask() throw an \InvalidArgumentException: POST /operation-tasks answers 500 instead of 400/422 (src/OperationTask/OperationTaskRegistry.php:19).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         static::createClient()->request('POST', '/operation-tasks', [
             'headers' => $this->headers(KeycloakClientTestMock::ADMIN_UID),
             'json' => ['task' => 'format_hard_drive'],
@@ -204,12 +214,18 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         $this->assertSame(0, self::getEntityManager()->getRepository(OperationTask::class)->count([]));
     }
 
+    /**
+     * @return iterable<string, array{int}>
+     */
     public static function getCancellableStatuses(): iterable
     {
         yield 'pending' => [OperationTask::STATUS_PENDING];
         yield 'in progress' => [OperationTask::STATUS_IN_PROGRESS];
     }
 
+    /**
+     * @return iterable<string, array{int}>
+     */
     public static function getTerminatedStatuses(): iterable
     {
         yield 'completed' => [OperationTask::STATUS_COMPLETED];
@@ -217,6 +233,9 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         yield 'cancelled' => [OperationTask::STATUS_CANCELLED];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cancel(string $id, ?string $userId = KeycloakClientTestMock::ADMIN_UID): array
     {
         return static::createClient()->request('POST', '/operation-tasks/'.$id.'/cancel', [
@@ -353,6 +372,9 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         $this->assertNotNull($this->findTask($task->getId()));
     }
 
+    /**
+     * @return iterable<string, array{string|null, string, int, int}>
+     */
     public static function getForbiddenTaskActions(): iterable
     {
         yield 'anonymous cancel' => [null, 'cancel', OperationTask::STATUS_IN_PROGRESS, 401];

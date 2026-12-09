@@ -10,6 +10,9 @@ use ApiPlatform\State\ProcessorInterface;
 use App\Api\Model\Input\Attribute\AttributeBatchUpdateInput;
 use App\Attribute\BatchAttributeManager;
 
+/**
+ * @implements ProcessorInterface<AttributeBatchUpdateInput, null>
+ */
 final class BatchAttributeUpdateProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;

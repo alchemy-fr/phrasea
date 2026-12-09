@@ -10,12 +10,19 @@ use PHPUnit\Framework\TestCase;
 
 class ArrayUtilTest extends TestCase
 {
+    /**
+     * @param array<string, mixed> $a
+     * @param array<string, mixed> $b
+     */
     #[DataProvider('arraysAreSameProvider')]
     public function testArraysAreSame(array $a, array $b, bool $expected): void
     {
         $this->assertSame($expected, ArrayUtil::arrayAreSame($a, $b));
     }
 
+    /**
+     * @return iterable<int, array{array<string, mixed>, array<string, mixed>, bool}>
+     */
     public static function arraysAreSameProvider(): iterable
     {
         yield [

@@ -12,6 +12,9 @@ final readonly class MatomoClient
     {
     }
 
+    /**
+     * @return array<mixed> the rows of the report
+     */
     public function getStats(int $offset = 0, int $limit = 100): array
     {
         $response = $this->client->request('GET', '/', [

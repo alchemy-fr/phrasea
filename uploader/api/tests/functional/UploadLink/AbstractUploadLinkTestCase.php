@@ -100,7 +100,8 @@ abstract class AbstractUploadLinkTestCase extends AbstractUploaderTestCase
     }
 
     /**
-     * @param string|null $session the browser session of the holder of the link (X-Upload-Session)
+     * @param array<string, mixed>|null $data
+     * @param string|null               $session the browser session of the holder of the link (X-Upload-Session)
      */
     protected function linkRequest(string $token, string $method, string $url, ?array $data = null, ?string $session = null): ResponseInterface
     {

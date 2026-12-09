@@ -31,6 +31,10 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 
 class AttributeSearchTest extends TestCase
 {
+    /**
+     * @param list<array<string, mixed>> $definitions
+     * @param list<array<string, mixed>> $expectedClusters
+     */
     #[DataProvider('getCases')]
     public function testAttributeClustering(array $definitions, array $expectedClusters): void
     {
@@ -179,6 +183,11 @@ class AttributeSearchTest extends TestCase
         ], $clusters);
     }
 
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @param list<AssetPolicy>          $policies
+     * @param list<Collection>           $collections
+     */
     private function createAttributeSearch(array $rows = [], array $policies = [], array $collections = []): AttributeSearch
     {
         $attributeTypeRegistry = AttributeTypeRegistryTestFactory::create();
@@ -215,7 +224,8 @@ class AttributeSearchTest extends TestCase
     }
 
     /**
-     * @param string[] $hiddenDefinitionIds
+     * @param string[]                   $hiddenDefinitionIds
+     * @param list<array<string, mixed>> $conditions
      */
     private static function createPolicy(Workspace $workspace, array $hiddenDefinitionIds, array $conditions = []): AssetPolicy
     {
@@ -230,6 +240,9 @@ class AttributeSearchTest extends TestCase
         return $policy;
     }
 
+    /**
+     * @return array{id: string, allowed: bool, searchable: bool, slug: string, type: string, multiple: bool, workspaceId: string, searchBoost: int|null, translatable: bool, enabledLocales: list<string>}
+     */
     private static function createRow(bool $allowed, string $wsId, string $slug, bool $searchable = true, ?string $id = null): array
     {
         return [
@@ -246,6 +259,9 @@ class AttributeSearchTest extends TestCase
         ];
     }
 
+    /**
+     * @return list<array{list<array<string, mixed>>, list<array<string, mixed>>}>
+     */
     public static function getCases(): array
     {
         $createField = (fn (bool $allowed, string $wsId, string $slug, ?int $boost = null, $type = TextAttributeType::NAME, bool $multiple = false, bool $translatable = false): array => [

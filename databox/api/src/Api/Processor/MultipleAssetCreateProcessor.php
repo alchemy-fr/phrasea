@@ -14,6 +14,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
+/**
+ * @implements ProcessorInterface<MultipleAssetInput, MultipleAssetOutput>
+ */
 final readonly class MultipleAssetCreateProcessor implements ProcessorInterface
 {
     public function __construct(

@@ -11,15 +11,18 @@ abstract class AbstractSearchTestCase extends AbstractDataboxTestCase
 {
     use SearchTestTrait;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[\Override]
     protected static function bootKernel(array $options = []): KernelInterface
     {
         if (static::$kernel) {
             return static::$kernel;
         }
-        static::bootKernelWithFixtures($options);
-        self::bootSearch(static::$kernel);
+        $kernel = static::bootKernelWithFixtures($options);
+        self::bootSearch($kernel);
 
-        return static::$kernel;
+        return $kernel;
     }
 }

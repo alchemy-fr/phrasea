@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Doctrine\Listener;
 
 use App\Entity\Core\CollectionAsset;
+use App\Repository\Core\CollectionAssetRepository;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\Event\PostFlushEventArgs;
 use Doctrine\ORM\Event\PrePersistEventArgs;
@@ -37,9 +38,9 @@ class CollectionAssetPositionListener
         $collectionId = $entity->getCollection()->getId();
 
         if (!isset($this->nextPositions[$collectionId])) {
-            $maxPosition = $args->getObjectManager()
-                ->getRepository(CollectionAsset::class)
-                ->getMaxPosition($collectionId);
+            /** @var CollectionAssetRepository $repository */
+            $repository = $args->getObjectManager()->getRepository(CollectionAsset::class);
+            $maxPosition = $repository->getMaxPosition($collectionId);
             $this->nextPositions[$collectionId] = null === $maxPosition ? 0 : $maxPosition + 1;
         }
 

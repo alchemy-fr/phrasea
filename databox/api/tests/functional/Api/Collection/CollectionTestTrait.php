@@ -31,6 +31,9 @@ trait CollectionTestTrait
      */
     protected const string SEP = "\u{a0}/\u{a0}";
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createTestWorkspace(array $options = []): Workspace
     {
         $options = array_merge([
@@ -60,6 +63,9 @@ trait CollectionTestTrait
         return $workspace;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function request(string $method, string $uri, ?string $userId = null, array $options = []): ResponseInterface
     {
         $headers = $options['headers'] ?? [];

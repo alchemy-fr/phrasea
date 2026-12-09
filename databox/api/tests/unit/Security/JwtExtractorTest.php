@@ -73,6 +73,9 @@ class JwtExtractorTest extends TestCase
         $this->assertNotContains(JwtUser::ROLE_KEYCLOAK_MANAGE_CLIENTS, $user->getRoles());
     }
 
+    /**
+     * @param array<string, array{roles: list<string>}>|null $resourceAccess
+     */
     private function getUser(string $userId, ?array $resourceAccess = null): JwtUser
     {
         $extractor = new JwtExtractor(new RoleMapper('databox'), [], new NullLogger());

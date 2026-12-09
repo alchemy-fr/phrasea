@@ -47,6 +47,11 @@ final class PositionBuiltInAttribute extends AbstractBuiltInAttribute implements
         return NumberAttributeType::getName();
     }
 
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>
+     */
     public function createSortClause(string $way, array $options): array
     {
         $collection = $this->resolveCollection($options);
@@ -66,6 +71,9 @@ final class PositionBuiltInAttribute extends AbstractBuiltInAttribute implements
         ];
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function resolveCollection(array $options): Collection
     {
         if (isset($options['story'])) {

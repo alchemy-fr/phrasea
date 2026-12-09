@@ -96,6 +96,8 @@ readonly class InitialAttributeValuesResolver
 
     /**
      * @param string[] $initialValues
+     *
+     * @return list<Attribute>
      */
     private function createAttributes(
         Asset $asset,
@@ -125,7 +127,7 @@ readonly class InitialAttributeValuesResolver
             $input->origin = Attribute::ORIGIN_LABELS[Attribute::ORIGIN_INITIAL];
             $input->definitionId = $definition->getId();
             $input->position = $position++;
-            $input->status = Attribute::STATUS_VALID;
+            $input->status = Attribute::STATUS_LABELS[Attribute::STATUS_VALID];
 
             $attribute = new Attribute();
             $attribute->setDefinition($definition);

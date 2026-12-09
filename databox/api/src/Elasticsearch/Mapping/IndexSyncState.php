@@ -35,6 +35,9 @@ readonly class IndexSyncState
         $this->em->persist($state);
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getStateMapping(string $indexName): ?array
     {
         /** @var ESIndexState|null $state */
@@ -45,6 +48,9 @@ readonly class IndexSyncState
         return $state?->getMapping();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getCurrentConfigMapping(string $indexName): array
     {
         $indexConfig = $this->configManager->getIndexConfiguration($indexName);

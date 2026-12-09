@@ -9,8 +9,14 @@ use Symfony\Contracts\Service\Attribute\Required;
 
 trait ItemProviderAwareTrait
 {
+    /**
+     * @var ProviderInterface<object>
+     */
     protected ProviderInterface $itemProvider;
 
+    /**
+     * @param ProviderInterface<object> $itemProvider
+     */
     #[Required]
     public function setItemProvider(ProviderInterface $itemProvider): void
     {

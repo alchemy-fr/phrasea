@@ -12,6 +12,9 @@ use App\Entity\Core\CollectionAsset;
 use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @implements ProcessorInterface<Asset, void>
+ */
 class RemoveAssetFromCollectionProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;

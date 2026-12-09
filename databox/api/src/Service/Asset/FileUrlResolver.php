@@ -34,7 +34,7 @@ final class FileUrlResolver
     public function __construct(
         private readonly UrlSigner $urlSigner,
         #[Autowire(service: 'signed_url.cache')]
-        private readonly AdapterInterface $signedUrlCache,
+        private readonly AdapterInterface&CacheInterface $signedUrlCache,
         TemporaryCacheFactory $cacheFactory,
         private readonly int $maxSharedTtl = self::DEFAULT_MAX_SHARED_TTL,
     ) {

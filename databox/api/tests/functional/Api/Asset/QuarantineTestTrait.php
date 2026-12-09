@@ -32,6 +32,8 @@ trait QuarantineTestTrait
     }
 
     /**
+     * @param array<string, mixed> $options
+     *
      * @return array{Asset, File}
      */
     protected function createQuarantinedAsset(Workspace $workspace, array $options = []): array
@@ -52,6 +54,9 @@ trait QuarantineTestTrait
         return [$asset, $file];
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createAssetWithSource(Workspace $workspace, array $options = []): Asset
     {
         $file = $this->createFile($workspace, ['checksum' => self::CHECKSUM]);

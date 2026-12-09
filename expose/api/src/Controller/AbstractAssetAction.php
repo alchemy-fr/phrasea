@@ -25,7 +25,7 @@ class AbstractAssetAction extends AbstractController
     protected PublicationDownloadPolicy $downloadPolicy;
     protected ValidatorInterface $validator;
 
-    protected function getPublication(string $publicationId, $permission = PublicationVoter::READ_DETAILS): Publication
+    protected function getPublication(string $publicationId, string $permission = PublicationVoter::READ_DETAILS): Publication
     {
         $publication = $this->em
             ->getRepository(Publication::class)

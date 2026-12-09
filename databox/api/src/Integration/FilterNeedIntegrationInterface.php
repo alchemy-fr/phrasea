@@ -14,6 +14,8 @@ interface FilterNeedIntegrationInterface extends IntegrationInterface
     /**
      * Get the list of jobs that are needed for this integration.
      * Return null if all jobs are needed.
+     *
+     * @return list<string>|null
      */
     public function getNeededJobs(IntegrationConfig $config, IntegrationConfig $neededIntegrationConfig, Job $job): ?array;
 }

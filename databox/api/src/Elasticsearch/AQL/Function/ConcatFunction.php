@@ -6,6 +6,9 @@ namespace App\Elasticsearch\AQL\Function;
 
 final readonly class ConcatFunction implements AQLFunctionInterface
 {
+    /**
+     * @param list<mixed> $arguments
+     */
     public function resolve(array $arguments): mixed
     {
         return sprintf('%s%s', $arguments[0], $arguments[1]);
@@ -16,6 +19,9 @@ final readonly class ConcatFunction implements AQLFunctionInterface
         return 'concat';
     }
 
+    /**
+     * @return list<Argument>
+     */
     public static function getArguments(): array
     {
         return [

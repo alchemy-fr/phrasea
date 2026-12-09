@@ -163,6 +163,9 @@ class Profile extends AbstractUuidEntity implements AuditableInterface, WithOwne
     #[ORM\Column(type: Types::BOOLEAN, nullable: false)]
     private bool $public = false;
 
+    /**
+     * @var Collection<int, ProfileItem>|null
+     */
     #[ORM\OneToMany(mappedBy: 'profile', targetEntity: ProfileItem::class)]
     #[ORM\JoinColumn(nullable: false)]
     private ?Collection $items = null;
@@ -204,7 +207,7 @@ class Profile extends AbstractUuidEntity implements AuditableInterface, WithOwne
     }
 
     /**
-     * @return ProfileItem[]|Collection
+     * @return Collection<int, ProfileItem>
      */
     public function getItems(): Collection
     {
@@ -251,6 +254,9 @@ class Profile extends AbstractUuidEntity implements AuditableInterface, WithOwne
         $this->data = $data;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function assignData(array $data): void
     {
         $this->data ??= new ProfileData();

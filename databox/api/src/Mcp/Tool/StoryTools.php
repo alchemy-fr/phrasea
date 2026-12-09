@@ -42,6 +42,9 @@ final readonly class StoryTools
         ]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'set_story_cover',
         description: 'Make one of the assets of a story its cover: the source file of that asset becomes the thumbnail of the story. Returns the story.',

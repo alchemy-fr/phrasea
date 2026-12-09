@@ -87,15 +87,27 @@ class AssetPolicy extends AbstractUuidEntity implements OwnerPersistableInterfac
     #[Column(type: Types::INTEGER, nullable: false)]
     private int $priority = 0;
 
+    /**
+     * @var list<array<string, mixed>>
+     */
     #[Column(type: Types::JSON, nullable: false)]
     private array $conditions = [];
 
+    /**
+     * @var list<array<string, mixed>>
+     */
     #[Column(type: Types::JSON, nullable: false)]
     private array $actions = [];
 
+    /**
+     * @var Collection<int, AssetPolicyUser>|null
+     */
     #[ORM\OneToMany(mappedBy: 'policy', targetEntity: AssetPolicyUser::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
     private ?Collection $users = null;
 
+    /**
+     * @var Collection<int, AssetPolicyDependency>|null
+     */
     #[ORM\OneToMany(mappedBy: 'policy', targetEntity: AssetPolicyDependency::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
     private ?Collection $dependencies = null;
 
@@ -126,31 +138,49 @@ class AssetPolicy extends AbstractUuidEntity implements OwnerPersistableInterfac
         $this->priority = $priority;
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function getConditions(): array
     {
         return $this->conditions;
     }
 
+    /**
+     * @param list<array<string, mixed>> $conditions
+     */
     public function setConditions(array $conditions): void
     {
         $this->conditions = $conditions;
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function getActions(): array
     {
         return $this->actions;
     }
 
+    /**
+     * @param list<array<string, mixed>> $actions
+     */
     public function setActions(array $actions): void
     {
         $this->actions = $actions;
     }
 
+    /**
+     * @return Collection<int, AssetPolicyUser>
+     */
     public function getUsers(): Collection
     {
         return $this->users;
     }
 
+    /**
+     * @return list<string|null>
+     */
     public function getUserIdsOfType(int $type): array
     {
         return $this->users
@@ -159,11 +189,17 @@ class AssetPolicy extends AbstractUuidEntity implements OwnerPersistableInterfac
             ->getValues();
     }
 
+    /**
+     * @return Collection<int, AssetPolicyDependency>|null
+     */
     public function getDependencies(): ?Collection
     {
         return $this->dependencies;
     }
 
+    /**
+     * @param Collection<int, AssetPolicyDependency>|null $dependencies
+     */
     public function setDependencies(?Collection $dependencies): void
     {
         $this->dependencies = $dependencies;
@@ -179,11 +215,17 @@ class AssetPolicy extends AbstractUuidEntity implements OwnerPersistableInterfac
         $this->enabled = $enabled;
     }
 
+    /**
+     * @return list<string|null>
+     */
     public function getUserIds(): array
     {
         return $this->getUserIdsOfType(AssetPolicyUser::TYPE_USER);
     }
 
+    /**
+     * @return list<string|null>
+     */
     public function getGroupIds(): array
     {
         return $this->getUserIdsOfType(AssetPolicyUser::TYPE_GROUP);

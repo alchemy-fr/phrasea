@@ -190,6 +190,9 @@ class AssetRendition extends AbstractUuidEntity
     #[CustomAssert\ValidRenditionDefinitionConstraint]
     private ?string $buildDefinition = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $buildOptions = null;
 
@@ -224,6 +227,8 @@ class AssetRendition extends AbstractUuidEntity
 
     /**
      * Hash based on the build process.
+     *
+     * @var list<list<string>>|null
      */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $moduleHashes = null;
@@ -284,11 +289,17 @@ class AssetRendition extends AbstractUuidEntity
         $this->buildDefinition = $buildDefinition;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getBuildOptions(): ?array
     {
         return $this->buildOptions;
     }
 
+    /**
+     * @param array<string, mixed>|null $buildOptions
+     */
     public function setBuildOptions(?array $buildOptions): void
     {
         $this->buildOptions = $buildOptions;
@@ -348,11 +359,17 @@ class AssetRendition extends AbstractUuidEntity
         $this->buildHash = $buildHash;
     }
 
+    /**
+     * @return list<list<string>>|null
+     */
     public function getModuleHashes(): ?array
     {
         return $this->moduleHashes;
     }
 
+    /**
+     * @param list<list<string>>|null $moduleHashes
+     */
     public function setModuleHashes(?array $moduleHashes): void
     {
         $this->moduleHashes = $moduleHashes;

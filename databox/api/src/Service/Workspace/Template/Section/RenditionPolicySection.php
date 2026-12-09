@@ -18,6 +18,9 @@ final class RenditionPolicySection extends AbstractTemplateSection
         return 'RenditionPolicy';
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array
     {
         return array_map(fn (RenditionPolicy $item): array => [
@@ -29,6 +32,9 @@ final class RenditionPolicySection extends AbstractTemplateSection
         ], $this->findByWorkspace(RenditionPolicy::class, $workspace));
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     public function import(array $data, TemplateImportContext $context): void
     {
         $ws = $context->workspace;

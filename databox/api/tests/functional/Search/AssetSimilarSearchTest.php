@@ -316,11 +316,17 @@ class AssetSimilarSearchTest extends AbstractSearchTestCase
         return $file;
     }
 
+    /**
+     * @return float[]|null
+     */
     private function getIndexedEmbedding(Asset $asset): ?array
     {
         return self::$documentIndices['asset']->getDocument($asset->getId())->getData()['embedding'] ?? null;
     }
 
+    /**
+     * @param float[] $vector
+     */
     private function persistEmbedding(Asset $asset, array $vector): void
     {
         $em = self::getEntityManager();
@@ -332,6 +338,10 @@ class AssetSimilarSearchTest extends AbstractSearchTestCase
         $em->flush();
     }
 
+    /**
+     * @param float[]|null         $vector
+     * @param array<string, mixed> $options
+     */
     private function createEmbeddedAsset(Workspace $workspace, string $name, ?array $vector, array $options = []): Asset
     {
         $asset = $this->createAsset(array_merge($options, [

@@ -58,16 +58,31 @@ class IntegrationDataManager
         return $data;
     }
 
+    /**
+     * @param array<string, mixed>       $criteria
+     * @param array<string, string>|null $orderBy
+     *
+     * @return list<IntegrationData>
+     */
     public function findBy(array $criteria, ?array $orderBy = null, ?int $limit = null, ?int $offset = null): array
     {
         return $this->repository->findBy($this->normalizeCriteria($criteria), $orderBy, $limit, $offset);
     }
 
+    /**
+     * @param array<string, mixed>       $criteria
+     * @param array<string, string>|null $orderBy
+     */
     public function findOneBy(array $criteria, ?array $orderBy = null): ?IntegrationData
     {
         return $this->repository->findOneBy($this->normalizeCriteria($criteria), $orderBy);
     }
 
+    /**
+     * @param array<string, mixed> $criteria
+     *
+     * @return array<string, mixed>
+     */
     private function normalizeCriteria(array $criteria): array
     {
         if (array_key_exists('object', $criteria)) {
@@ -85,6 +100,9 @@ class IntegrationDataManager
         return $criteria;
     }
 
+    /**
+     * @return ($multiple is true ? list<IntegrationData> : IntegrationData|null)
+     */
     public function getData(WorkspaceIntegration $workspaceIntegration, ?string $userId, ?AbstractUuidEntity $object, string $name, ?string $keyId = null, bool $multiple = false): IntegrationData|array|null
     {
         $criteria = [
@@ -112,7 +130,7 @@ class IntegrationDataManager
     {
         $data = $this->getById($workspaceIntegration, $id, $userId);
         $this->em->remove($data);
-        $this->em->flush($data);
+        $this->em->flush();
     }
 
     public function getById(WorkspaceIntegration $workspaceIntegration, string $id, ?string $userId): IntegrationData
@@ -138,7 +156,7 @@ class IntegrationDataManager
 
     public function getByIdTrusted(string $id): IntegrationData
     {
-        /** @var IntegrationData $data */
+        /** @var IntegrationData|null $data */
         $data = $this->repository->find($id);
         if (null === $data) {
             throw new \InvalidArgumentException(sprintf('%s "%s" not found', IntegrationData::class, $id));

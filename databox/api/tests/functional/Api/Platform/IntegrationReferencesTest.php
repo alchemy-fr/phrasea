@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Api\Platform;
 
+use App\Integration\IntegrationConfig;
 use App\Integration\IntegrationManager;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -34,6 +35,9 @@ final class IntegrationReferencesTest extends AbstractDataboxTestCase
         parent::tearDown();
     }
 
+    /**
+     * @return iterable<string, array{string, array<string, mixed>, string, string}>
+     */
     public static function getConfigInfoReferences(): iterable
     {
         yield 'uploader security key' => ['phrasea.uploader', ['securityKey' => self::REFERENCE], 'Security Key', self::REFERENCE];
@@ -46,6 +50,9 @@ final class IntegrationReferencesTest extends AbstractDataboxTestCase
         ], 'Webhook URL', '?token='.self::REFERENCE];
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     #[DataProvider('getConfigInfoReferences')]
     public function testTheConfigurationInfoShowsTheReferencesAsWritten(string $type, array $config, string $label, string $expected): void
     {
@@ -150,7 +157,7 @@ final class IntegrationReferencesTest extends AbstractDataboxTestCase
         $this->assertSame(self::INSTANCE_VALUE, $this->getResolvedConfig($integration->getId())['unknownLabel']);
     }
 
-    private function getResolvedConfig(string $integrationId): \ArrayAccess
+    private function getResolvedConfig(string $integrationId): IntegrationConfig
     {
         $manager = self::getService(IntegrationManager::class);
 

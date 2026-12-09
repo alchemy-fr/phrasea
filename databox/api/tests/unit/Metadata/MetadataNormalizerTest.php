@@ -79,13 +79,16 @@ class MetadataNormalizerTest extends TestCase
         $this->assertSame(['Paris'], $roundTripped['IPTC:City']);
     }
 
+    /**
+     * @param string|list<string> $value
+     */
     private function createMeta(string $tagGroupId, string|array $value): Metadata
     {
         return $this->manipulator->createMetadata($tagGroupId)->setValue($value);
     }
 
     /**
-     * @return array<string, array> map of tag-group id => values
+     * @return array<string, list<mixed>> map of tag-group id => values
      */
     private function indexBag(MetadataBag $bag): array
     {

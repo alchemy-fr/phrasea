@@ -14,6 +14,7 @@ use App\Integration\Ai\Llm\LlmSettings;
  */
 class FakeLlmClientFactory extends LlmClientFactory implements LlmClientInterface
 {
+    /** @var array<string, mixed> */
     private array $result = [];
     private ?\Throwable $exception = null;
 
@@ -42,6 +43,9 @@ class FakeLlmClientFactory extends LlmClientFactory implements LlmClientInterfac
         return $this->result;
     }
 
+    /**
+     * @param array<string, mixed> $result
+     */
     public function answer(array $result): void
     {
         $this->result = $result;

@@ -71,6 +71,8 @@ class AutomationRunOutput extends AbstractUuidOutput
 
     /**
      * Per action: {type, status, processed, failed, skipped, errors: [{assetId?, message}]}.
+     *
+     * @var array<int, array<string, mixed>>
      */
     #[Groups([AutomationRun::GROUP_LIST, AutomationRun::GROUP_READ])]
     public array $actionResults = [];

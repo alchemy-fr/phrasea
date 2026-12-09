@@ -48,6 +48,9 @@ class InitialAttributeValuesResolverTest extends TestCase
         );
     }
 
+    /**
+     * @return array<string, array{array<string, array<string, mixed>>, array<string, string|string[]>|null, array<string, string|list<string>|array<string, string|list<string>>>}>
+     */
     public static function dataProvider(): array
     {
         return array_map(
@@ -65,7 +68,9 @@ class InitialAttributeValuesResolverTest extends TestCase
     }
 
     /**
-     * @param array<string, string|string[]> $metadata
+     * @param array<string, array<string, mixed>>                                   $definitions
+     * @param array<string, string|string[]>                                        $metadata
+     * @param array<string, string|list<string>|array<string, string|list<string>>> $expected
      */
     #[DataProvider('dataProvider')]
     public function testResolveInitialAttributes(array $definitions, ?array $metadata, array $expected): void
@@ -100,7 +105,6 @@ class InitialAttributeValuesResolverTest extends TestCase
             $attributeDefinitions[] = $ad;
         }
 
-        /** @var AttributeDefinitionRepository $adr */
         $adr = $this->createMock(AttributeDefinitionRepository::class);
         $adr
             ->method('getWorkspaceInitializeDefinitions')
@@ -187,6 +191,11 @@ class InitialAttributeValuesResolverTest extends TestCase
         );
     }
 
+    /**
+     * @param array<string, string|list<string>|array<string, string|list<string>>> $expected
+     *
+     * @return array<string, array<string, list<string>>>
+     */
     private function normalizeExpected(array $expected): array
     {
         $normalized = [];
@@ -211,28 +220,12 @@ class InitialAttributeValuesResolverTest extends TestCase
         return $normalized;
     }
 
-    private function isNumericArray($a): bool
+    private function isNumericArray(mixed $a): bool
     {
         if (!is_array($a)) {
             return false;
         }
 
         return array_all($a, fn ($v, $k) => is_numeric($k));
-    }
-
-    private function normalizeMetadata($data): array
-    {
-        if (null === $data) {
-            return [];
-        }
-        $normalized = [];
-        $data = is_array($data) ? $data : [$data];
-        foreach ($data as $key => $value) {
-            $values = is_array($value) ? array_values($value) : [$value];
-            [$group, $tag] = explode(':', (string) $key, 2);
-            $normalized[$group][$tag] = $values;
-        }
-
-        return $normalized;
     }
 }

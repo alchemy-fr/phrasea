@@ -77,6 +77,9 @@ class OperationTask extends AbstractUuidEntity
     #[ORM\Column(type: Types::STRING, length: 255, nullable: false)]
     private ?string $task = null;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private array $payload = [];
 
@@ -110,7 +113,7 @@ class OperationTask extends AbstractUuidEntity
      * (see OperationTaskItem). Only written by atomic DQL updates.
      */
     #[ORM\Column(name: 'item_cursor', type: UuidType::NAME, nullable: true)]
-    private UuidInterface|string|null $itemCursor = null;
+    private UuidInterface|string|null $itemCursor = null; // @phpstan-ignore property.unusedType, property.unusedType (hydrated by Doctrine, written by DQL updates only)
 
     public ?UserOutput $owner = null;
 
@@ -124,11 +127,17 @@ class OperationTask extends AbstractUuidEntity
         $this->task = $task;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getPayload(): array
     {
         return $this->payload;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function setPayload(array $payload): void
     {
         $this->payload = $payload;

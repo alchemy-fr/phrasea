@@ -217,9 +217,9 @@ final readonly class DescriptionSchemaBuilder
 
     private static function getLanguageName(string $locale): string
     {
-        $name = \Locale::getDisplayName($locale, 'en');
+        $name = (string) \Locale::getDisplayName($locale, 'en');
 
-        return is_string($name) && '' !== $name && $name !== $locale ? sprintf('%s (%s)', $name, $locale) : $locale;
+        return '' !== $name && $name !== $locale ? sprintf('%s (%s)', $name, $locale) : $locale;
     }
 
     /**

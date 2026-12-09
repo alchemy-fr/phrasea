@@ -21,6 +21,9 @@ class AwsTranscribeClient
         ]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function extractTextFromAudio(string $assetId, string $fileId, string $s3Uri, string $mimeType, IntegrationConfig $options): array
     {
         $client = $this->createClient($options);
@@ -48,6 +51,9 @@ class AwsTranscribeClient
         return $res->toArray();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getJob(string $jobName, IntegrationConfig $options): array
     {
         $client = $this->createClient($options);

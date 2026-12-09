@@ -13,6 +13,9 @@ use Symfony\Component\Messenger\Stamp\StampInterface;
  */
 final readonly class AuditContextStamp implements StampInterface
 {
+    /**
+     * @param array<string, mixed> $context
+     */
     public function __construct(
         public array $context = [],
     ) {

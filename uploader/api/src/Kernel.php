@@ -4,6 +4,7 @@ namespace App;
 
 use App\Security\Factory\AssetTokenFactory;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
+use Symfony\Bundle\SecurityBundle\DependencyInjection\SecurityExtension;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -30,6 +31,7 @@ class Kernel extends BaseKernel
         parent::build($container);
 
         $extension = $container->getExtension('security');
+        assert($extension instanceof SecurityExtension);
         $extension->addAuthenticatorFactory(new AssetTokenFactory());
     }
 

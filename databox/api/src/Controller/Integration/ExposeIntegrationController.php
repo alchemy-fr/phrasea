@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Controller\Integration;
 
-use App\Integration\Auth\IntegrationTokenManager;
 use App\Integration\Auth\IntegrationTokenTrait;
 use App\Integration\IntegrationManager;
 use App\Integration\Phrasea\Expose\ExposeClient;
@@ -28,7 +27,6 @@ class ExposeIntegrationController extends AbstractController
 
     public function __construct(
         private readonly IntegrationManager $integrationManager,
-        private readonly IntegrationTokenManager $integrationTokenManager,
         private readonly ExposeClient $exposeClient,
     ) {
     }
@@ -96,6 +94,9 @@ class ExposeIntegrationController extends AbstractController
         );
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function proxifyApi(
         string $integrationId,
         string $method,

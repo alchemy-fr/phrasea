@@ -105,7 +105,10 @@ class MessageAttachmentRemovalTest extends AbstractDataboxTestCase
     }
 
     /**
-     * @param string[] $annotationIds
+     * @param string[]                   $annotationIds
+     * @param list<array<string, mixed>> $attachments
+     *
+     * @return array<string, mixed>
      */
     private function postMessage(Client $client, string $content, array $annotationIds, array $attachments = []): array
     {
@@ -145,6 +148,11 @@ class MessageAttachmentRemovalTest extends AbstractDataboxTestCase
         return [$data['id'], $this->getAttachmentIds($data)[0]];
     }
 
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
     private function putMessage(Client $client, string $id, array $data, string $userId = KeycloakClientTestMock::ADMIN_UID): array
     {
         return $client->request('PATCH', '/messages/'.$id, [
@@ -164,6 +172,8 @@ class MessageAttachmentRemovalTest extends AbstractDataboxTestCase
     }
 
     /**
+     * @param array<string, mixed> $message
+     *
      * @return string[]
      */
     private function getAttachmentIds(array $message): array

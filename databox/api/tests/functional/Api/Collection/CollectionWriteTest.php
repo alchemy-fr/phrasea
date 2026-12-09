@@ -275,6 +275,7 @@ final class CollectionWriteTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: no validation of the privacy value (src/Api/InputTransformer/AbstractInputTransformer.php:33 and WorkspacePrivacyTrait::setPrivacy()): any integer is stored');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createTestWorkspace(['ownerId' => self::USER]);
 
         $this->request('POST', '/collections', self::USER, [
@@ -356,6 +357,7 @@ final class CollectionWriteTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: CollectionInputTransformer (src/Api/InputTransformer/CollectionInputTransformer.php:30) sets the name on the new Collection before swapping it for the one found by key: the upsert updates privacy, translations or extraMetadata, but never the name');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createTestWorkspace(['ownerId' => self::USER]);
         $collection = $this->createCollection(['workspace' => $workspace, 'name' => 'First']);
         $collection->setKey('my-key');
@@ -511,6 +513,7 @@ final class CollectionWriteTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: PATCH is not partial: CollectionInputTransformer (src/Api/InputTransformer/CollectionInputTransformer.php:30) always calls setName($data->name), so a PATCH without "name" resets it and fails with a 422');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createTestWorkspace(['ownerId' => self::USER]);
         $collection = $this->createCollection(['workspace' => $workspace, 'name' => 'Kept']);
 
@@ -558,6 +561,9 @@ final class CollectionWriteTest extends AbstractDataboxTestCase
         $this->assertSame($workspace->getId(), $this->findCollection($collection->getId())->getWorkspaceId());
     }
 
+    /**
+     * @return iterable<string, array{int|string, int}>
+     */
     public static function getEditMatrix(): iterable
     {
         yield 'collection owner' => ['owner', 200];
@@ -611,6 +617,9 @@ final class CollectionWriteTest extends AbstractDataboxTestCase
         );
     }
 
+    /**
+     * @return iterable<string, array{int|string, int}>
+     */
     public static function getDeleteMatrix(): iterable
     {
         yield 'collection owner' => ['owner', 204];

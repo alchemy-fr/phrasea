@@ -6,5 +6,8 @@ namespace App\Entity;
 
 interface MergeableValueObjectInterface
 {
-    public function mergeWith(self $object): self;
+    /**
+     * @param static $object
+     */
+    public function mergeWith(self $object): static;
 }

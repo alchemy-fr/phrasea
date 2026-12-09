@@ -231,7 +231,10 @@ class BasketSearchTest extends AbstractSearchTestCase
     }
 
     /**
-     * @param string[]|null $groups
+     * @param array<string, mixed> $query
+     * @param string[]|null        $groups
+     *
+     * @return list<array<string, mixed>>
      */
     private function requestBaskets(array $query, string $userId = self::USER_ID, ?array $groups = null): array
     {
@@ -245,6 +248,10 @@ class BasketSearchTest extends AbstractSearchTestCase
         return $response->toArray()['member'];
     }
 
+    /**
+     * @param list<string|null>          $expectedNames
+     * @param list<array<string, mixed>> $baskets
+     */
     private function assertBasketNames(array $expectedNames, array $baskets): void
     {
         $this->assertSame($expectedNames, array_map(static fn (array $b): ?string => $b['name'] ?? null, $baskets));
@@ -261,6 +268,8 @@ class BasketSearchTest extends AbstractSearchTestCase
 
     /**
      * @param string[]|null $groups
+     *
+     * @return array{Authorization: string}
      */
     private function getAuthHeaders(string $userId = self::USER_ID, ?array $groups = null): array
     {

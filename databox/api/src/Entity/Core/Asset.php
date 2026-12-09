@@ -591,6 +591,9 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
      */
     public ?string $name = null;
 
+    /**
+     * @var DoctrineCollection<int, CollectionAsset>|null
+     */
     #[ORM\OneToMany(mappedBy: 'asset', targetEntity: CollectionAsset::class, cascade: ['remove'])]
     #[ORM\JoinColumn(nullable: true)]
     private ?DoctrineCollection $collections = null;
@@ -606,11 +609,14 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
     private ?Collection $referenceCollection = null;
 
     /**
-     * @var Attribute[]
+     * @var DoctrineCollection<int, Attribute>|null
      */
     #[ORM\OneToMany(mappedBy: 'asset', targetEntity: Attribute::class, cascade: ['persist', 'remove'])]
     private ?DoctrineCollection $attributes = null;
 
+    /**
+     * @var DoctrineCollection<int, AssetAttachment>|null
+     */
     #[ORM\OneToMany(mappedBy: 'asset', targetEntity: AssetAttachment::class, cascade: ['remove'])]
     private ?DoctrineCollection $attachments = null;
 
@@ -620,12 +626,21 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
 
     private bool $noFileVersion = false;
 
+    /**
+     * @var DoctrineCollection<int, AssetRendition>|null
+     */
     #[ORM\OneToMany(mappedBy: 'asset', targetEntity: AssetRendition::class, cascade: ['remove'])]
     private ?DoctrineCollection $renditions = null;
 
+    /**
+     * @var DoctrineCollection<int, AssetFileVersion>|null
+     */
     #[ORM\OneToMany(mappedBy: 'asset', targetEntity: AssetFileVersion::class, cascade: ['remove'])]
     private ?DoctrineCollection $fileVersions = null;
 
+    /**
+     * @var array<array<mixed>>|null
+     */
     private ?array $highlights = null;
 
     /**
@@ -641,6 +656,8 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
     /**
      * Region of interest: time ranges and/or crop of the source file (see MediaClip),
      * applied to the display, the exports and the publications. Removed when the source changes.
+     *
+     * @var array<string, mixed>|null
      */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $roi = null;
@@ -683,11 +700,17 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
         $this->workspace = $workspace;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getRoi(): ?array
     {
         return $this->roi;
     }
 
+    /**
+     * @param array<string, mixed>|null $roi
+     */
     public function setRoi(?array $roi): void
     {
         $this->roi = empty($roi) ? null : $roi;
@@ -736,13 +759,16 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
     }
 
     /**
-     * @return CollectionAsset[]
+     * @return DoctrineCollection<int, CollectionAsset>
      */
     public function getCollections(): DoctrineCollection
     {
         return $this->collections;
     }
 
+    /**
+     * @param array<string, mixed>|null $extraMetadata
+     */
     public function addToCollection(
         Collection $collection,
         bool $checkUnique = false,
@@ -836,7 +862,7 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
     }
 
     /**
-     * @return Attribute[]
+     * @return DoctrineCollection<int, Attribute>
      */
     public function getAttributes(): DoctrineCollection
     {
@@ -844,19 +870,33 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
     }
 
     /**
-     * @return AssetRendition[]
+     * @return DoctrineCollection<int, AssetRendition>
      */
     public function getRenditions(): DoctrineCollection
     {
         return $this->renditions;
     }
 
+    /**
+     * @return DoctrineCollection<int, AssetFileVersion>
+     */
+    public function getFileVersions(): DoctrineCollection
+    {
+        return $this->fileVersions;
+    }
+
+    /**
+     * @param array<array<mixed>> $highlights
+     */
     public function setElasticHighlights(array $highlights): void
     {
         $this->highlights = $highlights;
     }
 
-    public function getElasticHighlights()
+    /**
+     * @return array<array<mixed>>|null
+     */
+    public function getElasticHighlights(): ?array
     {
         return $this->highlights;
     }
@@ -882,16 +922,10 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
     #[Groups(['dates'])]
     public function getEditedAt(): ?\DateTimeImmutable
     {
-        $date = max(
+        return max(
             $this->attributesEditedAt,
             $this->updatedAt,
         );
-
-        if (!$date instanceof \DateTimeImmutable) {
-            return \DateTimeImmutable::createFromMutable($date);
-        }
-
-        return $date;
     }
 
     public function getAttributesEditedAt(): ?\DateTimeImmutable
@@ -1015,6 +1049,9 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
             || $this->workspace->isDeleted();
     }
 
+    /**
+     * @return DoctrineCollection<int, AssetAttachment>|null
+     */
     public function getAttachments(): ?DoctrineCollection
     {
         return $this->attachments;

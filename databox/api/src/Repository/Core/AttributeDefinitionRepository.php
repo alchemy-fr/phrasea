@@ -17,6 +17,9 @@ use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Contracts\Cache\CacheInterface;
 
+/**
+ * @extends ServiceEntityRepository<AttributeDefinition>
+ */
 class AttributeDefinitionRepository extends ServiceEntityRepository
 {
     use SecurityAwareTrait;
@@ -33,6 +36,9 @@ class AttributeDefinitionRepository extends ServiceEntityRepository
         $this->cache = $cacheFactory->createCache();
     }
 
+    /**
+     * @param string[] $groupIds
+     */
     public function addAclConditions(
         QueryBuilder $queryBuilder,
         ?string $userId,
@@ -92,6 +98,9 @@ class AttributeDefinitionRepository extends ServiceEntityRepository
         return $queryBuilder;
     }
 
+    /**
+     * @param string[] $groupIds
+     */
     public function createQueryBuilderAcl(?string $userId, array $groupIds, bool $withConditions = true): QueryBuilder
     {
         return $this->addAclConditions($this->createQueryBuilder('t'), $userId, $groupIds, $withConditions);
@@ -105,6 +114,9 @@ class AttributeDefinitionRepository extends ServiceEntityRepository
         ]);
     }
 
+    /**
+     * @return AttributeDefinition[]
+     */
     public function getAttributeDefinitions(string $workspaceId): iterable
     {
         return $this->findBy([
@@ -114,6 +126,8 @@ class AttributeDefinitionRepository extends ServiceEntityRepository
 
     /**
      * Every definition, searchable or not, with whether the user may read its values ("allowed").
+     *
+     * @param string[] $groupIds
      *
      * @return iterable<array<string, mixed>>
      */
@@ -171,6 +185,8 @@ class AttributeDefinitionRepository extends ServiceEntityRepository
      * Returns every searchable attribute definition, regardless of user permissions.
      * Filter rule conditions are authored by workspace admins and must resolve
      * even when the target user cannot read the referenced attributes.
+     *
+     * @return iterable<array<string, mixed>>
      */
     public function getAllSearchableAttributes(): iterable
     {
@@ -212,6 +228,9 @@ class AttributeDefinitionRepository extends ServiceEntityRepository
     }
 
     /**
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     *
      * @return AttributeDefinition[]
      */
     public function getSearchableAttributes(?string $userId, array $groupIds, array $options = []): array
@@ -417,6 +436,8 @@ class AttributeDefinitionRepository extends ServiceEntityRepository
     }
 
     /**
+     * @param string[] $ids
+     *
      * @return AttributeDefinition[]
      */
     public function findByIds(array $ids): array

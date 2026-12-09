@@ -31,36 +31,58 @@ interface IntegrationInterface
 
     public function buildConfiguration(NodeBuilder $builder): void;
 
+    /**
+     * @param array<string, mixed> $userConfig
+     *
+     * @return array<string, mixed>
+     */
     public function generateConfigurationDefaults(array $userConfig): array;
 
     /**
      * Prepares the (normalized) configuration of an integration copy, e.g. to renew its secrets.
+     *
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
      */
     public function prepareDuplicateConfiguration(array $config): array;
 
     public function validateConfiguration(IntegrationConfig $config): void;
 
-    // Normalize configuration to be persisted to database
+    /**
+     * Normalizes the configuration to be persisted to database.
+     *
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function normalizeConfiguration(array $config, ?Workspace $workspace): array;
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function denormalizeConfiguration(array $config, ?Workspace $workspace): array;
 
     /**
      * Shown to the editors of the integration. Like resolveClientConfiguration(), it never
      * holds a resolved reference (instance variables, secrets): a configuration value comes
      * from IntegrationConfig::getClientValue().
+     *
+     * @return list<array{label: string, description: string, value: string}>
      */
     public function getConfigurationInfo(IntegrationConfig $config): array;
 
     /**
-     * @return array The exposed configuration through API, to every user of the integration
+     * @return array<string, mixed> The exposed configuration through API, to every user of the integration
      */
     public function resolveClientConfiguration(WorkspaceIntegration $workspaceIntegration, IntegrationConfig $config): array;
 
     /**
      * This is used to filter integrations from client.
      *
-     * @return string[]
+     * @return list<IntegrationContext>
      */
     public function getSupportedContexts(): array;
 }

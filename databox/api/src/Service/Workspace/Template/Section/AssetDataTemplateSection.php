@@ -25,6 +25,9 @@ final class AssetDataTemplateSection extends AbstractTemplateSection
         return 'AssetDataTemplate';
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array
     {
         $o = [];
@@ -57,6 +60,9 @@ final class AssetDataTemplateSection extends AbstractTemplateSection
         return $o;
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     public function import(array $data, TemplateImportContext $context): void
     {
         $ws = $context->workspace;
@@ -106,6 +112,9 @@ final class AssetDataTemplateSection extends AbstractTemplateSection
         }
     }
 
+    /**
+     * @param array<string, mixed> $item
+     */
     private function resolveCollection(array $item, TemplateImportContext $context): ?Collection
     {
         if (empty($item['collection'])) {

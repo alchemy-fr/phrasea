@@ -7,10 +7,21 @@ namespace App\Api\Provider;
 use ApiPlatform\State\Pagination\PaginatorInterface;
 use Pagerfanta\Pagerfanta;
 
+/**
+ * @implements PaginatorInterface<object>
+ * @implements \IteratorAggregate<mixed, object>
+ */
 final class PagerFantaApiPlatformPaginator implements PaginatorInterface, \IteratorAggregate
 {
+    /**
+     * @var (callable(mixed): mixed)|null
+     */
     private $transformer;
 
+    /**
+     * @param Pagerfanta<mixed>             $pagerfanta
+     * @param (callable(mixed): mixed)|null $transformer
+     */
     public function __construct(private readonly Pagerfanta $pagerfanta, ?callable $transformer = null)
     {
         $this->transformer = $transformer;
@@ -18,7 +29,7 @@ final class PagerFantaApiPlatformPaginator implements PaginatorInterface, \Itera
 
     public function count(): int
     {
-        return count($this->pagerfanta->getIterator()->getArrayCopy());
+        return iterator_count($this->pagerfanta->getIterator());
     }
 
     public function getLastPage(): float

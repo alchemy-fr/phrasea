@@ -97,6 +97,9 @@ final class InitialValuesDocumentationGenerator extends DocumentationGenerator
         $output .= sprintf("%s```\n", $tab);
     }
 
+    /**
+     * @param array<string, mixed> $expected
+     */
     private function dumpExpected(string &$output, array $expected, int $indent = 0): void
     {
         $tab = str_repeat('  ', $indent);
@@ -131,7 +134,7 @@ final class InitialValuesDocumentationGenerator extends DocumentationGenerator
         }
     }
 
-    private function isNumericArray($a): bool
+    private function isNumericArray(mixed $a): bool
     {
         if (!is_array($a)) {
             return false;

@@ -22,8 +22,8 @@ class AssetPolicyDependency extends AbstractUuidEntity
     #[Column(type: UuidType::NAME, nullable: false)]
     #[ObjectReference(keyLength: 15)]
     private \Closure|AbstractUuidEntity|null $object = null;
-    private ?string $objectType = null;
-    private UuidInterface|string|null $objectId = null;
+    private ?string $objectType = null; // @phpstan-ignore property.unusedType (written by the ObjectReference listener through reflection)
+    private UuidInterface|string|null $objectId = null; // @phpstan-ignore property.unusedType, property.unusedType (written by the ObjectReference listener through reflection)
 
     public function getPolicy(): ?AssetPolicy
     {

@@ -20,6 +20,11 @@ use PHPUnit\Framework\TestCase;
  */
 final class RemoteExportActionTest extends TestCase
 {
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     private function validate(array $config): array
     {
         $action = new RemoteExportAction(
@@ -33,6 +38,11 @@ final class RemoteExportActionTest extends TestCase
         return $action->validateConfig($config);
     }
 
+    /**
+     * @param array<string, mixed> $overrides
+     *
+     * @return array<string, mixed>
+     */
     private static function s3Config(array $overrides = []): array
     {
         return array_merge([
@@ -81,6 +91,9 @@ final class RemoteExportActionTest extends TestCase
         ]));
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
     public static function invalidConfigs(): array
     {
         return [
@@ -99,6 +112,9 @@ final class RemoteExportActionTest extends TestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     #[DataProvider('invalidConfigs')]
     public function testInvalidConfigs(array $config, string $path): void
     {

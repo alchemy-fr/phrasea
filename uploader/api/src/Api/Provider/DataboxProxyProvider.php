@@ -20,6 +20,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The Databox catalog of the form builder.
+ *
+ * @implements ProviderInterface<JsonResponse>
  */
 final readonly class DataboxProxyProvider implements ProviderInterface
 {

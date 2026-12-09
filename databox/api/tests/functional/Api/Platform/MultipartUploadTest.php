@@ -44,7 +44,7 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
     private Client $client;
 
     /**
-     * @var array<array{name: string, args: array}>
+     * @var list<array{name: string, args: array<string, mixed>}>
      */
     private array $s3Commands = [];
 
@@ -101,6 +101,9 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
         });
     }
 
+    /**
+     * @return array<string, string>
+     */
     private function headers(string $userId = KeycloakClientTestMock::USER_UID): array
     {
         return [
@@ -108,11 +111,28 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
         ];
     }
 
+    /**
+     * @return list<string>
+     */
     private function getS3CommandNames(): array
     {
         return array_column($this->s3Commands, 'name');
     }
 
+    /**
+     * @return array<string, mixed> the arguments of the first sent command of this name
+     */
+    private function getS3CommandArgs(string $name): array
+    {
+        $index = array_search($name, $this->getS3CommandNames(), true);
+        $this->assertIsInt($index);
+
+        return $this->s3Commands[$index]['args'];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function createUpload(int $size = 1000, string $filename = 'photo.jpg', string $type = 'image/jpeg', string $userId = KeycloakClientTestMock::USER_UID): array
     {
         $response = $this->client->request('POST', '/uploads', [
@@ -227,6 +247,9 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(404);
     }
 
+    /**
+     * @return iterable<string, array{array<string, mixed>, int}>
+     */
     public static function getInvalidUploads(): iterable
     {
         yield 'blank filename' => [['filename' => '', 'type' => 'image/jpeg', 'size' => 10], 422];
@@ -238,6 +261,9 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
         yield 'size above the maximum file size of databox' => [['filename' => 'a.jpg', 'type' => 'image/jpeg', 'size' => 107_374_182_401], 400];
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     #[DataProvider('getInvalidUploads')]
     public function testInvalidUploadsAreRejectedBeforeReachingS3(array $payload, int $expectedCode): void
     {
@@ -344,6 +370,9 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
         $this->assertSame(1, $data['partCount']);
     }
 
+    /**
+     * @return iterable<string, array{int|string|float}>
+     */
     public static function getInvalidFromValues(): iterable
     {
         yield 'zero' => [0];
@@ -399,7 +428,7 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
 
         $this->assertResponseStatusCodeSame(204);
         $this->assertContains('AbortMultipartUpload', $this->getS3CommandNames());
-        $abort = $this->s3Commands[array_search('AbortMultipartUpload', $this->getS3CommandNames(), true)]['args'];
+        $abort = $this->getS3CommandArgs('AbortMultipartUpload');
         $this->assertSame(self::S3_UPLOAD_ID, $abort['UploadId']);
     }
 
@@ -449,6 +478,9 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
         $this->assertArrayNotHasKey('ownerId', $data);
     }
 
+    /**
+     * @return iterable<string, array{string, string, array<string, mixed>|null}>
+     */
     public static function getOwnerOperations(): iterable
     {
         yield 'get' => ['GET', '', null];
@@ -456,6 +488,9 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
         yield 'cancel' => ['DELETE', '', null];
     }
 
+    /**
+     * @param array<string, mixed>|null $payload
+     */
     #[DataProvider('getOwnerOperations')]
     public function testAnotherUserCannotUseTheUpload(string $method, string $route, ?array $payload): void
     {
@@ -470,6 +505,9 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
         $this->assertSame([], $this->s3Commands);
     }
 
+    /**
+     * @param array<string, mixed>|null $payload
+     */
     #[DataProvider('getOwnerOperations')]
     public function testAnUploadWithoutOwnerIsLeftToTheAdmins(string $method, string $route, ?array $payload): void
     {
@@ -540,6 +578,9 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
         $this->assertSame('image/png', $this->findUpload($upload->getId())->getType());
     }
 
+    /**
+     * @return iterable<string, array{string, string, string, string}>
+     */
     public static function getRefusedContents(): iterable
     {
         yield 'html declared as an image' => ['photo.jpg', 'image/jpeg', '<!DOCTYPE html><html><body><script>alert(1)</script></body></html>', 'content is "text/html"'];
@@ -565,6 +606,9 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
         $this->assertNull($this->findUpload($upload->getId()));
     }
 
+    /**
+     * @return iterable<string, array{string|null, string}>
+     */
     public static function getForeignOwners(): iterable
     {
         yield 'another user' => [KeycloakClientTestMock::USER_UID, KeycloakClientTestMock::OTHER_USER_UID];
@@ -660,6 +704,9 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
         $this->assertTrue($this->findUpload($upload->getId())->isComplete());
     }
 
+    /**
+     * @return iterable<string, array{int, int}>
+     */
     public static function getWrongSizes(): iterable
     {
         yield 'bigger than declared' => [1, 5_242_880];
@@ -766,6 +813,9 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
             ->execute();
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function prune(array $options = []): CommandTester
     {
         $tester = new CommandTester(new Application(self::$kernel)->find('alchemy:storage:prune-multipart-uploads'));
@@ -828,6 +878,9 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
         $this->assertSame([], $this->s3Commands);
     }
 
+    /**
+     * @return list<array{string}>
+     */
     public static function getNonIntegerMinAges(): array
     {
         return [['abc'], ['4.5'], ['']];

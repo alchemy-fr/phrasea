@@ -12,6 +12,9 @@ use App\Model\MetadataTag;
 use App\Service\Metadata\WritableMetadataPolicy;
 use PHPExiftool\Exception\TagUnknown;
 
+/**
+ * @implements ProviderInterface<MetadataTag>
+ */
 final readonly class MetadataTagProvider implements ProviderInterface
 {
     use ParameterValuesTrait;

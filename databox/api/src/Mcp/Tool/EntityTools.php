@@ -49,6 +49,8 @@ final readonly class EntityTools
     }
 
     /**
+     * @param array<string, string>|null $order
+     *
      * @return array{items: list<array>, totalItems: int|null, page: int, hasNextPage: bool}
      */
     #[McpTool(
@@ -93,6 +95,9 @@ final readonly class EntityTools
         return $this->client->getCollection('/attribute-entities', $params);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_entity',
         description: 'Get an entity (a value of an entity list) with its translations, synonyms, emoji and color.',
@@ -105,6 +110,12 @@ final readonly class EntityTools
         return $this->client->get('/attribute-entities/'.rawurlencode($id));
     }
 
+    /**
+     * @param array<string, string>|null       $translations
+     * @param array<string, list<string>>|null $synonyms
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_entity',
         description: 'Add an entity (a value) to an entity list. When the list does not approve the new values automatically ("approveNewValues"), a value added by a user who cannot manage the list stays pending until a moderator approves it. The emoji, color, translations and synonyms are only shown when the list enables them (get_entity_list).',
@@ -142,6 +153,12 @@ final readonly class EntityTools
         ]));
     }
 
+    /**
+     * @param array<string, string>|null       $translations
+     * @param array<string, list<string>>|null $synonyms
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_entity',
         description: 'Update an entity (a value of an entity list): the assets having it show the new value. Only the given fields are changed; "" removes the emoji, the color or the note. Only the moderators of the list change the status.',
@@ -200,6 +217,11 @@ final readonly class EntityTools
         return ['deleted' => $id];
     }
 
+    /**
+     * @param array<int, string> $mergedIds
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'merge_entities',
         description: 'Merge duplicate entities of the same list into one: the assets having one of them get the kept entity instead, their values become synonyms of the kept one, and they are deleted. Done in the background for the assets.',

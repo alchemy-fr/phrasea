@@ -18,6 +18,8 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 /**
  * Records a search of the current user: the same search (see RecentSearch::hashData()) is moved to
  * the top of the history with its latest sort, and the history is pruned to its most recent entries.
+ *
+ * @implements ProcessorInterface<RecentSearchInput, RecentSearch>
  */
 final class RecentSearchProcessor implements ProcessorInterface
 {

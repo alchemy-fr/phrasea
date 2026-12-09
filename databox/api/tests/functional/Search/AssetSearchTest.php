@@ -234,6 +234,9 @@ class AssetSearchTest extends AbstractSearchTestCase
         self::waitForESIndex('asset');
     }
 
+    /**
+     * @return list<array{0: string, 1: list<string>}>
+     */
     public function getSearchCases(): array
     {
         return [
@@ -373,6 +376,9 @@ class AssetSearchTest extends AbstractSearchTestCase
         }
     }
 
+    /**
+     * @return list<array{0: string, 1: string}>
+     */
     public function getBuiltInSortCases(): array
     {
         return [
@@ -567,6 +573,10 @@ class AssetSearchTest extends AbstractSearchTestCase
         $this->assertResponseStatusCodeSame(400);
     }
 
+    /**
+     * @param array<string, string> $order
+     * @param list<string|null>     $expectedNames
+     */
     private function assertSortedNames(array $order, array $expectedNames): void
     {
         $client = self::createClient();
@@ -584,6 +594,9 @@ class AssetSearchTest extends AbstractSearchTestCase
         ), sprintf('Invalid result order for sort %s', json_encode($order)));
     }
 
+    /**
+     * @param list<string> $expectedResults
+     */
     private function assertSearchResults(string $queryString, array $expectedResults): void
     {
         $client = self::createClient();

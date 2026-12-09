@@ -24,7 +24,10 @@ final readonly class ActionConfigSecretsHandler
     /**
      * Encrypts the secrets of a written configuration. An empty secret keeps the previous one.
      *
-     * @param array|null $previousConfig the stored (encrypted) configuration of the same action, if any
+     * @param array<string, mixed>      $config
+     * @param array<string, mixed>|null $previousConfig the stored (encrypted) configuration of the same action, if any
+     *
+     * @return array<string, mixed>
      */
     public function encrypt(string $type, array $config, ?array $previousConfig = null): array
     {
@@ -47,6 +50,10 @@ final readonly class ActionConfigSecretsHandler
 
     /**
      * Hides the secrets of a stored configuration.
+     *
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
      */
     public function mask(string $type, array $config): array
     {
@@ -59,6 +66,11 @@ final readonly class ActionConfigSecretsHandler
         return $config;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function decrypt(string $type, array $config): array
     {
         foreach ($this->getSecretFields($type) as $path) {
@@ -79,6 +91,9 @@ final readonly class ActionConfigSecretsHandler
         return $this->registry->has($type) ? $this->registry->get($type)->getSecretFields() : [];
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private static function getValue(array $config, string $path): mixed
     {
         foreach (explode('.', $path) as $key) {
@@ -91,6 +106,11 @@ final readonly class ActionConfigSecretsHandler
         return $config;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     private static function setValue(array $config, string $path, mixed $value): array
     {
         $keys = explode('.', $path);
@@ -107,6 +127,11 @@ final readonly class ActionConfigSecretsHandler
         return $config;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     private static function unsetValue(array $config, string $path): array
     {
         $keys = explode('.', $path);

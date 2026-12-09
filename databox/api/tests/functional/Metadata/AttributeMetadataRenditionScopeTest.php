@@ -104,7 +104,7 @@ class AttributeMetadataRenditionScopeTest extends AbstractDataboxTestCase
     }
 
     /**
-     * @return array<string, array>
+     * @return array<string, list<mixed>>
      */
     private function buildBag(Asset $asset, ?RenditionDefinition $renditionDefinition): array
     {

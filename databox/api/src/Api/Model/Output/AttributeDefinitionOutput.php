@@ -80,24 +80,32 @@ class AttributeDefinitionOutput extends AbstractUuidOutput
 
     /**
      * Resolve this template (TWIG syntax) if no user value provided.
+     *
+     * @var array<string, string|null>|null
      */
     #[Groups([AttributeDefinition::GROUP_LIST])]
     public ?array $fallback = null;
 
     /**
      * Language-indexed Twig templates resolved to create initial attribute value(s).
+     *
+     * @var array<string, string|null>|null
      */
     #[Groups([AttributeDefinition::GROUP_LIST])]
     public ?array $initialValues = null;
 
     /**
      * Ordered list of metadata tag names read to initialize the attribute (first found wins).
+     *
+     * @var string[]|null
      */
     #[Groups([AttributeDefinition::GROUP_LIST])]
     public ?array $readFromMetadata = null;
 
     /**
      * List of metadata tag names into which the attribute value is written on export.
+     *
+     * @var string[]|null
      */
     #[Groups([AttributeDefinition::GROUP_LIST])]
     public ?array $writeMetadata = null;
@@ -115,6 +123,9 @@ class AttributeDefinitionOutput extends AbstractUuidOutput
      */
     public ?string $key = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[Groups([AttributeDefinition::GROUP_READ])]
     public ?array $labels = null;
 
@@ -154,9 +165,15 @@ class AttributeDefinitionOutput extends AbstractUuidOutput
     #[Groups([AttributeDefinition::GROUP_LIST])]
     public ?bool $canEdit = null;
 
+    /**
+     * @var list<array<string, mixed>>|null
+     */
     #[Groups([AttributeDefinition::GROUP_LIST])]
     public ?array $lastErrors = null;
 
+    /**
+     * @return list<string>|null
+     */
     #[Groups([AttributeDefinition::GROUP_LIST, Share::GROUP_PUBLIC_READ])]
     public function getLocales(): ?array
     {
@@ -167,6 +184,9 @@ class AttributeDefinitionOutput extends AbstractUuidOutput
         return null;
     }
 
+    /**
+     * @var array<string, array<string, mixed>>|null
+     */
     #[Groups([AttributeDefinition::GROUP_LIST, AttributeDefinition::GROUP_READ])]
     public ?array $translations = null;
 

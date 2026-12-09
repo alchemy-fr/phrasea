@@ -14,7 +14,7 @@ use Symfony\Component\DomCrawler\Crawler;
 
 class AdminTest extends AbstractAdminTestCase
 {
-    public function testAdmin()
+    public function testAdmin(): void
     {
         $this->doTestAllPages();
     }

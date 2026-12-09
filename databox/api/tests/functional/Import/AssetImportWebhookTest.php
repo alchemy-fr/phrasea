@@ -222,6 +222,9 @@ final class AssetImportWebhookTest extends AbstractDataboxTestCase
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function createImportIntegration(Workspace $workspace, array $config = [], bool $enabled = true): WorkspaceIntegration
     {
         $integration = $this->createIntegration($workspace, AssetImportIntegration::NAME, $config + ['securityKey' => self::KEY]);
@@ -231,6 +234,9 @@ final class AssetImportWebhookTest extends AbstractDataboxTestCase
         return $integration;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function createIntegration(Workspace $workspace, string $type, array $config): WorkspaceIntegration
     {
         $em = self::getEntityManager();

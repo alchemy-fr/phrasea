@@ -19,6 +19,8 @@ final class SoftDeletedWorkspaceTest extends AbstractDataboxTestCase
     private const string USER = KeycloakClientTestMock::USER_UID;
 
     /**
+     * @param array<string, mixed> $options
+     *
      * @return array<string, string> ids of the workspace content, by kind
      */
     private function createPopulatedWorkspace(array $options): array
@@ -75,6 +77,8 @@ final class SoftDeletedWorkspaceTest extends AbstractDataboxTestCase
 
     /**
      * A new client each time: the workspace voter caches its decisions.
+     *
+     * @param array<string, mixed> $query
      *
      * @return array{0: int, 1: string[]} the status code and the listed ids
      */

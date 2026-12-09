@@ -6,7 +6,10 @@ namespace App\Elasticsearch\AQL;
 
 final readonly class AQLFunctionHandler
 {
-    public static function parseFunction(&$result): void
+    /**
+     * @param array<string, mixed> $result
+     */
+    public static function parseFunction(array &$result): void
     {
         $args = [];
         if (isset($result['first'])) {

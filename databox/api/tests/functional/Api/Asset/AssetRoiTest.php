@@ -109,7 +109,7 @@ final class AssetRoiTest extends AbstractDataboxTestCase
     }
 
     /**
-     * @return iterable<string, array{string|null, array}>
+     * @return iterable<string, array{string|null, array<string, mixed>}>
      */
     public static function provideInapplicableRois(): iterable
     {
@@ -123,6 +123,9 @@ final class AssetRoiTest extends AbstractDataboxTestCase
         yield 'no source' => [null, $crop];
     }
 
+    /**
+     * @param array<string, mixed> $roi
+     */
     #[DataProvider('provideInapplicableRois')]
     public function testInapplicableRoiIsRejected(?string $type, array $roi): void
     {

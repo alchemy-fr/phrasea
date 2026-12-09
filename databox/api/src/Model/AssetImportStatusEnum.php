@@ -27,6 +27,9 @@ enum AssetImportStatusEnum: int
         };
     }
 
+    /**
+     * @return array<string, self>
+     */
     public static function getChoices(): array
     {
         $choices = [];

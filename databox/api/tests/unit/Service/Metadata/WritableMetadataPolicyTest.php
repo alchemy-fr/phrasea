@@ -19,6 +19,9 @@ class WritableMetadataPolicyTest extends TestCase
         $policy->assertWritable($tagGroupId);
     }
 
+    /**
+     * @return iterable<int, array{string}>
+     */
     public static function provideAllowedTags(): iterable
     {
         yield ['IPTC:Keywords'];
@@ -54,6 +57,9 @@ class WritableMetadataPolicyTest extends TestCase
         $policy->assertWritable($tagGroupId);
     }
 
+    /**
+     * @return iterable<int, array{string}>
+     */
     public static function provideRefusedTags(): iterable
     {
         yield ['File:HardLink'];

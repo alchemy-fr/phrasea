@@ -22,6 +22,10 @@ final readonly class ElasticSearchClient
     ) {
     }
 
+    /**
+     * @param array<string, mixed>|null   $query
+     * @param string|array<string, mixed> $script
+     */
     public function updateByQuery(string $indexName, ?array $query, string|array $script): void
     {
         $index = $this->getIndexName($indexName);
@@ -37,6 +41,9 @@ final readonly class ElasticSearchClient
         $this->request($index.'/_update_by_query?conflicts=proceed', $data);
     }
 
+    /**
+     * @param array<string, mixed> $query
+     */
     public function deleteByQuery(string $indexName, array $query): void
     {
         $index = $this->getIndexName($indexName);
@@ -62,6 +69,9 @@ final readonly class ElasticSearchClient
         return $this->{$key.'Index'}->getName();
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function request(string $path, array $data = [], string $method = 'POST'): Elasticsearch
     {
         $request = $this->createRequest(

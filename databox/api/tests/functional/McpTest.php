@@ -23,6 +23,7 @@ use App\Entity\SavedSearch\SavedSearch;
 use App\Entity\Template\AssetDataTemplate;
 use App\Entity\Template\TemplateAttribute;
 use App\Model\ExportStatusEnum;
+use App\Repository\Core\CollectionAssetRepository;
 use App\Tests\Functional\Api\Rendition\RenditionTestTrait;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -491,6 +492,7 @@ class McpTest extends AbstractDataboxTestCase
             'storyId' => $story['id'],
         ]));
         self::getEntityManager()->clear();
+        /** @var CollectionAssetRepository $repository */
         $repository = self::getEntityManager()->getRepository(CollectionAsset::class);
         $this->assertSame(0, $repository->findCollectionAsset($second, $storyCollectionId)->getPosition());
         $this->assertSame(1, $repository->findCollectionAsset($first, $storyCollectionId)->getPosition());

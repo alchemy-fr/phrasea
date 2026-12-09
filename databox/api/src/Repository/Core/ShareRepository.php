@@ -9,6 +9,9 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\AbstractQuery;
 use Doctrine\Persistence\ManagerRegistry;
 
+/**
+ * @extends ServiceEntityRepository<Share>
+ */
 class ShareRepository extends ServiceEntityRepository
 {
     public function __construct(
@@ -18,6 +21,8 @@ class ShareRepository extends ServiceEntityRepository
     }
 
     /**
+     * @param string[] $assetIds
+     *
      * @return Share[]
      */
     public function getSharesOfAssets(array $assetIds): array
@@ -31,6 +36,9 @@ class ShareRepository extends ServiceEntityRepository
             ->getResult();
     }
 
+    /**
+     * @param string[] $assetIds
+     */
     public function getShareCount(array $assetIds): int
     {
         return (int) ($this->createQueryBuilder('s')

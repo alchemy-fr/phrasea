@@ -6,6 +6,7 @@ namespace App\Tests\Functional\Api;
 
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\MessengerBundle\Transport\TestTransport;
+use ApiPlatform\Test\Client;
 use App\Consumer\Handler\Rendition\BuildDynamicRendition;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Workspace;
@@ -194,6 +195,9 @@ YAML;
         )));
     }
 
+    /**
+     * @return iterable<string, array{\Closure(Asset): mixed, string}>
+     */
     public static function getRefusedSources(): iterable
     {
         yield 'content rejected' => [
@@ -214,7 +218,7 @@ YAML;
         return $testTransport->intercept();
     }
 
-    private function createAssetWithSource($client): string
+    private function createAssetWithSource(Client $client): string
     {
         $response = $client->request('POST', '/assets', [
             'headers' => [

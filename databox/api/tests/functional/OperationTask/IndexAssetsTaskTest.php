@@ -83,6 +83,9 @@ class IndexAssetsTaskTest extends AbstractSearchTestCase
         return $id;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     private function runTask(array $payload): OperationTask
     {
         $em = self::getEntityManager();

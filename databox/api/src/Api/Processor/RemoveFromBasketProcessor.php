@@ -6,7 +6,6 @@ namespace App\Api\Processor;
 
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use Alchemy\CoreBundle\Util\DoctrineUtil;
-use ApiPlatform\Metadata\IriConverterInterface;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Api\Model\Input\RemoveFromBasketInput;
@@ -17,13 +16,15 @@ use App\Repository\Basket\BasketRepository;
 use App\Security\Voter\AbstractVoter;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<RemoveFromBasketInput, Basket>
+ */
 class RemoveFromBasketProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
 
     public function __construct(
         private readonly BasketRepository $basketRepository,
-        private readonly IriConverterInterface $iriConverter,
         private readonly MessageBusInterface $bus,
     ) {
     }

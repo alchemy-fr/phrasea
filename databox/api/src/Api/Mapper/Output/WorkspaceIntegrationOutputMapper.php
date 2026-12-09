@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Api\Mapper\Output;
 
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
+use Alchemy\CoreBundle\Entity\AbstractUuidEntity;
 use Alchemy\CoreBundle\Util\UuidUtil;
 use ApiPlatform\Metadata\IriConverterInterface;
 use App\Api\Model\Output\WorkspaceIntegrationOutput;
@@ -72,6 +73,7 @@ class WorkspaceIntegrationOutputMapper implements OutputMapperInterface
             $objectId = UuidUtil::assertValid($objectId, 'objectId');
             $objectType = $filters['objectType'] ?? throw new BadRequestHttpException('Missing "objectType" to fetch data');
             try {
+                /** @var class-string<AbstractUuidEntity> $class */
                 $class = $this->objectMapper->getClassName(\is_string($objectType) ? $objectType : '');
             } catch (\InvalidArgumentException $e) {
                 throw new BadRequestHttpException('Invalid "objectType"', $e);

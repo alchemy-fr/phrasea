@@ -25,6 +25,12 @@ class AttributeEntitySearch extends AbstractSearch
     ) {
     }
 
+    /**
+     * @param string[]             $workspaceIds
+     * @param array<string, mixed> $options
+     *
+     * @return Pagerfanta<AttributeEntity>
+     */
     public function search(
         array $workspaceIds,
         array $options = [],
@@ -57,7 +63,7 @@ class AttributeEntitySearch extends AbstractSearch
             ],
         ]);
 
-        /** @var FantaPaginatorAdapter $adapter */
+        /** @var FantaPaginatorAdapter<AttributeEntity> $adapter */
         $adapter = $this->finder->findPaginated($query)->getAdapter();
         $result = new Pagerfanta(new FilteredPager(fn (AttributeEntity $entity): bool => $this->isGranted(AbstractVoter::READ, $entity), $adapter));
         self::applyPagination($result, $options, $maxLimit);

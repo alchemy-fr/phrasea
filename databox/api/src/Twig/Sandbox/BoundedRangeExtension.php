@@ -8,6 +8,7 @@ use Symfony\Component\DependencyInjection\Attribute\Exclude;
 use Twig\Environment;
 use Twig\Error\RuntimeError;
 use Twig\Extension\AbstractExtension;
+use Twig\Node\Expression\AbstractExpression;
 use Twig\Node\Expression\Binary\RangeBinary;
 use Twig\Node\Node;
 use Twig\NodeVisitor\NodeVisitorInterface;
@@ -39,6 +40,8 @@ final class BoundedRangeExtension extends AbstractExtension implements NodeVisit
     /**
      * Same arguments as the PHP function.
      *
+     * @return list<mixed>
+     *
      * @throws RuntimeError
      */
     public static function range(mixed $start, mixed $end, int|float $step = 1): array
@@ -58,10 +61,15 @@ final class BoundedRangeExtension extends AbstractExtension implements NodeVisit
         return $node;
     }
 
-    public function leaveNode(Node $node, Environment $env): ?Node
+    public function leaveNode(Node $node, Environment $env): Node
     {
         if ($node instanceof RangeBinary && !$node instanceof BoundedRangeBinary) {
-            return new BoundedRangeBinary($node->getNode('left'), $node->getNode('right'), $node->getTemplateLine());
+            /** @var AbstractExpression $left */
+            $left = $node->getNode('left');
+            /** @var AbstractExpression $right */
+            $right = $node->getNode('right');
+
+            return new BoundedRangeBinary($left, $right, $node->getTemplateLine());
         }
 
         return $node;

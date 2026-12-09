@@ -24,6 +24,9 @@ final readonly class RenditionTools
     ) {
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_rendition_build_reference',
         description: 'Get the reference of the YAML build configuration of the rendition definitions: the global structure ("reference") then one section per transformation module ("references"). Read it before writing a "definition".',
@@ -63,6 +66,9 @@ final readonly class RenditionTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_rendition_definition',
         description: 'Get a rendition definition, with its build configuration.',
@@ -75,6 +81,13 @@ final readonly class RenditionTools
         return $this->client->get('/rendition-definitions/'.rawurlencode($id));
     }
 
+    /**
+     * @param array<string, string>|null                $metadata
+     * @param array<string, mixed>|null                 $labels
+     * @param array<string, array<string, string>>|null $translations
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_rendition_definition',
         description: 'Create a rendition definition in a workspace. With a "key" already used in the workspace, the existing definition is updated instead. An invalid build configuration is refused with the reason.',
@@ -148,6 +161,13 @@ final readonly class RenditionTools
         ]));
     }
 
+    /**
+     * @param array<string, string>|null                $metadata
+     * @param array<string, mixed>|null                 $labels
+     * @param array<string, array<string, string>>|null $translations
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_rendition_definition',
         description: 'Update a rendition definition. Only the given fields are changed. An invalid build configuration is refused with the reason.',
@@ -217,6 +237,9 @@ final readonly class RenditionTools
         return $this->client->patch('/rendition-definitions/'.rawurlencode($id), $body);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'duplicate_rendition_definition',
         description: 'Copy a rendition definition in its workspace.',
@@ -230,6 +253,8 @@ final readonly class RenditionTools
     }
 
     /**
+     * @param array<int, string> $ids
+     *
      * @return array{sorted: list<string>}
      */
     #[McpTool(
@@ -284,6 +309,11 @@ final readonly class RenditionTools
         ]);
     }
 
+    /**
+     * @param array<string, mixed>|null $labels
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_rendition_policy',
         description: 'Create a rendition policy in a workspace.',
@@ -309,6 +339,11 @@ final readonly class RenditionTools
         ]));
     }
 
+    /**
+     * @param array<string, mixed>|null $labels
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_rendition_policy',
         description: 'Update a rendition policy. Only the given fields are changed.',
@@ -365,6 +400,9 @@ final readonly class RenditionTools
         return $this->client->getCollection('/renditions', ['assetId' => $assetId]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'build_custom_rendition',
         description: 'Build a custom rendition of an asset (e.g. a crop or a resized copy) from an inline YAML build configuration, in the background: it is listed by list_asset_renditions under its name, without a rendition definition. Read get_rendition_build_reference first. A name already used by a custom rendition of the asset is refused: delete it first (delete_rendition) to build it again.',
@@ -391,6 +429,9 @@ final readonly class RenditionTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'set_rendition_from_url',
         description: 'Replace the file of a rendition of an asset (e.g. its thumbnail) by the file at a URL, for a substitutable rendition definition of its workspace. The file substitutes the built one: the builds no longer overwrite it.',

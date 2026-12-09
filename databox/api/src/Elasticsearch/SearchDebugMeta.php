@@ -32,6 +32,9 @@ final readonly class SearchDebugMeta
         return $this->debug || $this->authorizationChecker->isGranted(JwtUser::ROLE_TECH);
     }
 
+    /**
+     * @param array<string, mixed> $queryJson
+     */
     public function apply(ApiMetaWrapperOutput $response, array $queryJson, SearchTimings $timings): void
     {
         if (!$this->isAllowed()) {

@@ -11,19 +11,20 @@ use ApiPlatform\State\ProcessorInterface;
 use App\Api\Model\Input\CollectionsRestoreInput;
 use App\Consumer\Handler\Collection\CollectionsRestore;
 use App\Entity\Core\Collection;
-use App\Repository\Core\AssetRepository;
 use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<CollectionsRestoreInput, Response>
+ */
 class CollectionsRestoreProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
 
     public function __construct(
         private readonly EntityManagerInterface $em,
-        private readonly AssetRepository $assetRepository,
         private readonly MessageBusInterface $bus,
     ) {
     }

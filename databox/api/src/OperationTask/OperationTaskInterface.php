@@ -11,7 +11,13 @@ interface OperationTaskInterface
 
     public static function getName(): string;
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function handle(array $payload, RunContext $context): void;
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function validate(array $payload): void;
 }

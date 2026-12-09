@@ -97,6 +97,9 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         $this->assertSame(0, self::getEntityManager()->getRepository(WorkspaceIntegration::class)->count(['integration' => 'remove.bg']));
     }
 
+    /**
+     * @return iterable<string, array{array<string, mixed>, int, string}>
+     */
     public static function getInvalidIntegrations(): iterable
     {
         yield 'unknown integration type' => [['integration' => 'acme.unknown', 'public' => true], 422, 'config'];
@@ -105,6 +108,9 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         yield 'missing public flag' => [['integration' => 'remove.bg'], 422, 'public'];
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     #[DataProvider('getInvalidIntegrations')]
     public function testInvalidIntegrationsAreRejected(array $payload, int $expectedCode, string $path): void
     {
@@ -140,6 +146,9 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         $this->assertStringContainsString('Invalid YAML configuration', $response->toArray(false)['description']);
     }
 
+    /**
+     * @return iterable<string, array{string, array<string, mixed>, string}>
+     */
     public static function getInvalidConfigurations(): iterable
     {
         yield 'out of range option' => ['core.face_recognition', ['attribute' => 'faces', 'minConfidence' => 2], 'config.minConfidence'];
@@ -151,6 +160,9 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         yield 'URL referring to a variable, former syntax' => ['core.webhook', ['url' => 'https://hook.test/?key=$AWS_ACCESS_KEY_SECRET'], 'config.url'];
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     #[DataProvider('getInvalidConfigurations')]
     public function testConfigurationViolationsPointToTheOption(string $type, array $config, string $path): void
     {
@@ -170,6 +182,9 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         $this->assertSame([$path], array_column($response->toArray(false)['violations'], 'propertyPath'));
     }
 
+    /**
+     * @return iterable<string, array{string, string, string, string|null}>
+     */
     public static function getPhraseaApiAnswers(): iterable
     {
         yield 'Uploader answering as Databox' => ['phrasea.uploader', self::UPLOADER_API_URL, 'databox', 'The URL answers as the Databox API, not the Uploader API: set the base URL of the Uploader API.'];
@@ -630,6 +645,11 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         $this->assertSame('enum', $checksum['properties']['max_severity']['type']);
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return list<string>
+     */
     private function listIntegrationIds(string $userId, array $query = []): array
     {
         $response = static::createClient()->request('GET', '/integrations', [
@@ -641,6 +661,11 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         return array_column($response->toArray()['member'], 'id');
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return list<string>
+     */
     private function listIntegrationTypes(string $userId, array $query = []): array
     {
         $response = static::createClient()->request('GET', '/integrations', [

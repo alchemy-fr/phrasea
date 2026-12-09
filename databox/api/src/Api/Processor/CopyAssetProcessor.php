@@ -13,6 +13,7 @@ use App\Api\Model\Input\CopyAssetInput;
 use App\Consumer\Handler\Asset\AssetCopy;
 use App\Entity\Core\Asset;
 use App\Entity\Core\RenditionDefinition;
+use App\Repository\Core\AssetRepository;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\Voter\AbstractVoter;
 use App\Security\Voter\CollectionVoter;
@@ -22,6 +23,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<CopyAssetInput, Response>
+ */
 class CopyAssetProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
@@ -41,13 +45,13 @@ class CopyAssetProcessor implements ProcessorInterface
      */
     public function process($data, Operation $operation, array $uriVariables = [], array $context = []): Response
     {
-        /** @var JwtUser $user */
         $user = $this->getUser();
         $userId = $user instanceof JwtUser ? $user->getId() : $data->getOwnerId();
         $userGroups = $user instanceof JwtUser ? $user->getGroups() : [];
 
-        $assets = $this->em->getRepository(Asset::class)
-            ->findByIds($data->ids);
+        /** @var AssetRepository $assetRepository */
+        $assetRepository = $this->em->getRepository(Asset::class);
+        $assets = $assetRepository->findByIds($data->ids);
         $this->attributeFilterChecker->preloadForCurrentUser($assets);
 
         $dest = $this->iriConverter->getResourceFromIri($data->destination);

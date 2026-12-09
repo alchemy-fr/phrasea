@@ -70,6 +70,9 @@ final class RemoteExportActionTest extends AbstractDataboxTestCase
             {
             }
 
+            /**
+             * @param array<string, mixed> $options
+             */
             protected function createAdapter(?string $protocol, array $options): FilesystemAdapter
             {
                 return new LocalFilesystemAdapter($this->dir);
@@ -125,7 +128,8 @@ final class RemoteExportActionTest extends AbstractDataboxTestCase
      * Runs the action on batches of assets, as the runner does, with a configuration
      * validated by the owner.
      *
-     * @param Asset[][] $batches
+     * @param array<string, mixed> $config
+     * @param Asset[][]            $batches
      */
     private function process(RemoteExportAction $action, array $config, array $batches, string $userId = self::OWNER, ?AutomationActionState $state = null): AutomationActionState
     {
@@ -157,6 +161,11 @@ final class RemoteExportActionTest extends AbstractDataboxTestCase
         return $state;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     private function validate(array $config, ?RemoteExportAction $action = null): array
     {
         $action ??= self::getService(RemoteExportAction::class);
@@ -164,6 +173,11 @@ final class RemoteExportActionTest extends AbstractDataboxTestCase
         return self::getService(UserContextSwitcher::class)->runAs(self::OWNER, fn (): array => $action->validateConfig($config));
     }
 
+    /**
+     * @param array<string, mixed> $overrides
+     *
+     * @return array<string, mixed>
+     */
     private static function s3Config(array $overrides = []): array
     {
         return array_merge([
@@ -192,6 +206,9 @@ final class RemoteExportActionTest extends AbstractDataboxTestCase
         return $file;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createAssetWithSource(string $name, ?File $source, array $options = []): Asset
     {
         $asset = $this->createAsset([
@@ -338,6 +355,9 @@ final class RemoteExportActionTest extends AbstractDataboxTestCase
         ]], $state->getErrors());
     }
 
+    /**
+     * @return array<string, array{0: array<string, mixed>}>
+     */
     public static function unreachableDestinations(): array
     {
         return [
@@ -346,6 +366,9 @@ final class RemoteExportActionTest extends AbstractDataboxTestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     #[DataProvider('unreachableDestinations')]
     public function testAnUnreachableDestinationFailsTheRemainingAssets(array $config): void
     {

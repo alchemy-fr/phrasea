@@ -108,6 +108,11 @@ final class FaceIndexPersister implements ObjectPersisterInterface
         return $object instanceof Attribute && null !== $object->getEmbedding();
     }
 
+    /**
+     * @param array<object> $objects
+     *
+     * @return list<object>
+     */
     private static function filterFaces(array $objects): array
     {
         return array_values(array_filter($objects, self::isFace(...)));

@@ -22,6 +22,9 @@ class MapOptions extends AbstractOptions
     #[Groups([PublicationProfile::GROUP_READ, Publication::GROUP_ADMIN_READ])]
     private ?string $mapLayout = null;
 
+    /**
+     * @return array{lat?: float, lng?: float, zoom?: int, mapLayout?: string}
+     */
     public function jsonSerialize(): array
     {
         return array_filter([
@@ -32,6 +35,9 @@ class MapOptions extends AbstractOptions
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function fromJson(array $options = []): void
     {
         $this->lat = $options['lat'] ?? null;

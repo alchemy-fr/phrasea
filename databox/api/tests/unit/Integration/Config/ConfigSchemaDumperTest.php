@@ -12,6 +12,9 @@ use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 
 class ConfigSchemaDumperTest extends TestCase
 {
+    /**
+     * @var array<string, array<string, mixed>>
+     */
     private array $properties;
 
     protected function setUp(): void
@@ -242,6 +245,9 @@ class ConfigSchemaDumperTest extends TestCase
         $this->assertSame($expected, ConfigSchemaDumper::humanize($key));
     }
 
+    /**
+     * @return iterable<int, array{string, string}>
+     */
     public static function getKeys(): iterable
     {
         yield ['maxImageSize', 'Max image size'];

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\ElasticSearch\Filter;
 
+use ApiPlatform\Metadata\BackwardCompatibleFilterDescriptionTrait;
+use ApiPlatform\Metadata\FilterInterface;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\Metadata\Parameters;
@@ -49,6 +51,9 @@ class ElasticsearchParameterApplierTest extends TestCase
         $this->assertEmpty((array) $query->bool->toArray()['bool']);
     }
 
+    /**
+     * @param array<string, object> $services
+     */
     private function createApplier(array $services): ElasticsearchParameterApplier
     {
         $locator = $this->createMock(ContainerInterface::class);
@@ -59,8 +64,13 @@ class ElasticsearchParameterApplierTest extends TestCase
     }
 }
 
-final class SpyElasticsearchFilter implements ElasticsearchFilterInterface
+final class SpyElasticsearchFilter implements FilterInterface, ElasticsearchFilterInterface
 {
+    use BackwardCompatibleFilterDescriptionTrait;
+
+    /**
+     * @var list<array<string, mixed>>
+     */
     public array $calls = [];
 
     public function applyToElasticsearch(SearchQuery $query, string $resourceClass, ?Operation $operation = null, array $context = []): void

@@ -24,6 +24,9 @@ final readonly class MatomoManager
     ) {
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getMediaMetrics(string $trackingId, string $type): array
     {
         return $this->analyticsCache->get('metrics_'.$trackingId, function (ItemInterface $item) use (

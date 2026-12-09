@@ -23,6 +23,9 @@ final class AssetPolicySection extends AbstractTemplateSection
         return 'AssetPolicy';
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array
     {
         return array_map(fn (AssetPolicy $item): array => [
@@ -40,6 +43,9 @@ final class AssetPolicySection extends AbstractTemplateSection
         ], $this->findByWorkspace(AssetPolicy::class, $workspace, ['priority' => 'DESC', 'name' => 'ASC']));
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     public function import(array $data, TemplateImportContext $context): void
     {
         $ws = $context->workspace;

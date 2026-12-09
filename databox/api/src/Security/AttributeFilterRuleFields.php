@@ -17,7 +17,7 @@ use App\Elasticsearch\BuiltInAttribute\SimilarBuiltInAttribute;
 final class AttributeFilterRuleFields
 {
     /**
-     * @param array $ast the parsed condition (AQLParser)
+     * @param array<string, mixed> $ast the parsed condition (AQLParser)
      *
      * @throws UnsupportedEvaluationException
      */
@@ -28,6 +28,9 @@ final class AttributeFilterRuleFields
         }
     }
 
+    /**
+     * @param array<mixed> $node
+     */
     private static function findUnsupportedField(array $node): ?string
     {
         if (isset($node['field']) && is_string($node['field'])

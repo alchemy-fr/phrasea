@@ -21,6 +21,8 @@ use Ramsey\Uuid\Uuid;
  * Builds the input of POST /assets from a normalized entry (see ImportEntryNormalizer):
  * files are always imported from their URL, and the given renditions are substituted
  * so that the ingest workflow does not build them again.
+ *
+ * @phpstan-import-type ImportEntry from ImportEntryNormalizer
  */
 final readonly class AssetImportInputFactory
 {
@@ -31,6 +33,7 @@ final readonly class AssetImportInputFactory
     }
 
     /**
+     * @param ImportEntry $entry
      * @param string|null $pathCollectionId the collection resolved from the "path" of the entry
      *
      * @throws InvalidImportEntryException

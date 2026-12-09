@@ -32,6 +32,9 @@ final class TermsSection extends AbstractTemplateSection
         return 'Terms';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array
     {
         $terms = $this->termsManager->getCurrentTerms($workspace);
@@ -45,6 +48,9 @@ final class TermsSection extends AbstractTemplateSection
         ];
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     public function import(array $data, TemplateImportContext $context): void
     {
         if (!isset($data['text'])) {

@@ -24,6 +24,9 @@ final class WorkflowRunControlTest extends AbstractDataboxTestCase
     private const string OWNER = KeycloakClientTestMock::USER_UID;
     private const string OTHER = KeycloakClientTestMock::OTHER_USER_UID;
 
+    /**
+     * @return array<string, string>
+     */
     private function headers(?string $userId): array
     {
         return null === $userId ? [] : [
@@ -66,6 +69,9 @@ final class WorkflowRunControlTest extends AbstractDataboxTestCase
         return $state;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function getRun(string $userId, string $id): array
     {
         $response = static::createClient()->request('GET', '/workflows/'.$id, [
@@ -76,6 +82,9 @@ final class WorkflowRunControlTest extends AbstractDataboxTestCase
         return $response->toArray();
     }
 
+    /**
+     * @param array<string, mixed> $run
+     */
     private function getFirstJobId(array $run): string
     {
         return $run['stages'][0]['jobs'][0]['jobId'];
@@ -233,6 +242,9 @@ final class WorkflowRunControlTest extends AbstractDataboxTestCase
         $this->assertSame([], $this->getStateRepository()->getJobStates($state->getId(), $jobId));
     }
 
+    /**
+     * @return iterable<string, array{string|null, int}>
+     */
     public static function getUnauthorizedCallers(): iterable
     {
         yield 'anonymous' => [null, 401];

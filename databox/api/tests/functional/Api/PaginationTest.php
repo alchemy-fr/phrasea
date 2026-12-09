@@ -22,6 +22,9 @@ final class PaginationTest extends AbstractDataboxTestCase
 {
     use AttributeApiTestTrait;
 
+    /**
+     * @return array<string, array{string}>
+     */
     public static function collections(): array
     {
         return [

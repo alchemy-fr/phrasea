@@ -8,7 +8,9 @@ use App\Integration\Core\FaceRecognition\FaceRecognitionClient;
 
 class FaceRecognitionClientMock extends FaceRecognitionClient
 {
+    /** @var array<array{box: array{x: float, y: float, w: float, h: float}, confidence: float, embedding: float[], age?: int, gender?: string}> */
     private array $faces = [];
+    /** @var list<string> */
     private array $calls = [];
 
     public function __construct()
@@ -16,7 +18,7 @@ class FaceRecognitionClientMock extends FaceRecognitionClient
     }
 
     /**
-     * @param array<array{box: array, confidence: float, embedding: float[], age?: int, gender?: string}> $faces
+     * @param array<array{box: array{x: float, y: float, w: float, h: float}, confidence: float, embedding: float[], age?: int, gender?: string}> $faces
      */
     public function setFaces(array $faces): void
     {
@@ -36,6 +38,9 @@ class FaceRecognitionClientMock extends FaceRecognitionClient
         ];
     }
 
+    /**
+     * @return list<string>
+     */
     public function getCalls(): array
     {
         return $this->calls;

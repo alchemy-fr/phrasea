@@ -19,6 +19,9 @@ class SavedSearchAutomationOutput extends AbstractUuidOutput
     use UpdatedAtDTOTrait;
     use CapabilitiesDTOTrait;
 
+    /**
+     * @var array<string, bool>
+     */
     #[ApiProperty(jsonSchemaContext: [
         'type' => 'object',
         'properties' => [
@@ -69,6 +72,8 @@ class SavedSearchAutomationOutput extends AbstractUuidOutput
 
     /**
      * Ordered list of {type, config}: the secrets are never output (null + "<field>Set").
+     *
+     * @var list<array{type: string, config: array<string, mixed>}>
      */
     #[Groups([SavedSearchAutomation::GROUP_LIST, SavedSearchAutomation::GROUP_READ])]
     public array $actions = [];

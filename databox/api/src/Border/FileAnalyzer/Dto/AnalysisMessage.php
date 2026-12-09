@@ -6,6 +6,9 @@ namespace App\Border\FileAnalyzer\Dto;
 
 final readonly class AnalysisMessage
 {
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function __construct(
         public LogLevelEnum $level,
         public string $type,
@@ -13,6 +16,9 @@ final readonly class AnalysisMessage
     ) {
     }
 
+    /**
+     * @return array{LogLevelEnum, string, array<string, mixed>}
+     */
     public function toArray(): array
     {
         return [$this->level, $this->type, $this->payload];

@@ -6,6 +6,11 @@ namespace App\Serializer;
 
 final readonly class GroupNormalizerContextBuilder
 {
+    /**
+     * @param array<string, mixed> $context
+     *
+     * @return array<string, mixed>
+     */
     public function buildContext(array $context = []): array
     {
         if (isset($context['groups'])) {

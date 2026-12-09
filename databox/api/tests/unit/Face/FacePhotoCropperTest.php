@@ -10,12 +10,19 @@ use PHPUnit\Framework\TestCase;
 
 class FacePhotoCropperTest extends TestCase
 {
+    /**
+     * @param array{x: float, y: float, w: float, h: float} $box
+     * @param array{x: int, y: int, side: int}              $expected
+     */
     #[DataProvider('provideSquares')]
     public function testSquare(array $box, int $width, int $height, array $expected): void
     {
         $this->assertSame($expected, FacePhotoCropper::square($box, $width, $height));
     }
 
+    /**
+     * @return iterable<string, array{array{x: float, y: float, w: float, h: float}, int, int, array{x: int, y: int, side: int}}>
+     */
     public static function provideSquares(): iterable
     {
         yield 'centered box: 1.8 times its longest side, around its center' => [

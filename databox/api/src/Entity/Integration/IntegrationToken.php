@@ -62,6 +62,9 @@ class IntegrationToken extends AbstractUuidEntity
     #[Groups([self::GROUP_LIST, WorkspaceIntegration::GROUP_LIST])]
     private ?string $userId = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private ?array $token = null;
 
@@ -82,11 +85,17 @@ class IntegrationToken extends AbstractUuidEntity
         $this->integration = $integration;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getToken(): ?array
     {
         return $this->token;
     }
 
+    /**
+     * @param array<string, mixed>|null $token
+     */
     public function setToken(?array $token): void
     {
         $this->token = $token;

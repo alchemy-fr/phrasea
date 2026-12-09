@@ -203,6 +203,9 @@ class Share extends AbstractUuidEntity implements AuditableInterface, OwnerPersi
     #[AuditIgnore(mask: true)]
     private ?string $token = null;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private array $config = [];
 
@@ -359,11 +362,17 @@ class Share extends AbstractUuidEntity implements AuditableInterface, OwnerPersi
         $this->token = $token;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getConfig(): array
     {
         return $this->config;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function setConfig(array $config): void
     {
         $this->config = $config;

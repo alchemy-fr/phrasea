@@ -80,6 +80,9 @@ final class IngestWorkspaceAssetsCommandTest extends AbstractDataboxTestCase
         $this->runIngestCommand(['workspaces' => ['unknown']]);
     }
 
+    /**
+     * @param array<string, mixed> $input
+     */
     private function runIngestCommand(array $input = []): CommandTester
     {
         $application = new Application(self::bootKernel());

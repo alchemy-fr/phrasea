@@ -20,6 +20,8 @@ final class ClusterGroup
     private array $scriptFields = [];
 
     /**
+     * @param string[]                            $workspaceIds
+     * @param string[]|null                       $locales
      * @param list<array{w: string, p: string[]}> $hiddenScopes the assets on which asset policies hide the field (see HiddenAttributeScope)
      */
     public function __construct(
@@ -73,6 +75,9 @@ final class ClusterGroup
         return $this->scriptFields;
     }
 
+    /**
+     * @return string[]
+     */
     public function getWorkspaceIds(): array
     {
         return $this->workspaceIds;
@@ -92,6 +97,9 @@ final class ClusterGroup
             && empty(array_diff($other->workspaceIds, $this->workspaceIds));
     }
 
+    /**
+     * @return string[]|null
+     */
     public function getLocales(): ?array
     {
         return $this->locales;

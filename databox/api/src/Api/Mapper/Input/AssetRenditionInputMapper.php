@@ -38,7 +38,7 @@ class AssetRenditionInputMapper extends AbstractFileInputMapper implements Input
             return $this->transformDynamicRendition($data, $target, $context);
         }
 
-        /** @var AssetRendition $object */
+        /** @var AssetRendition|null $object */
         $object = $target;
         $isNew = null === $object;
 
@@ -104,6 +104,9 @@ class AssetRenditionInputMapper extends AbstractFileInputMapper implements Input
         throw new BadRequestHttpException('Missing "definitionId" or "name"');
     }
 
+    /**
+     * @param array<string, mixed> $context
+     */
     private function transformDynamicRendition(AssetRenditionInput $data, ?object $target, array $context): AssetRendition
     {
         if (null !== $target) {

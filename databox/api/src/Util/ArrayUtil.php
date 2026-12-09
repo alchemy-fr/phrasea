@@ -6,6 +6,10 @@ namespace App\Util;
 
 abstract class ArrayUtil
 {
+    /**
+     * @param array<mixed> $a
+     * @param array<mixed> $b
+     */
     public static function arrayAreSame(array $a, array $b): bool
     {
         if (count($a) !== count($b)) {

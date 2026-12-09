@@ -24,8 +24,10 @@ final class StoryBuiltInAttribute extends AbstractEntityBuiltInAttribute
 
     /**
      * @param Asset $value
+     *
+     * @return array{name: string}
      */
-    public function resolveItem($value): array
+    public function resolveItem(mixed $value): array
     {
         return [
             'name' => $this->resolveLabel($value),
@@ -36,7 +38,7 @@ final class StoryBuiltInAttribute extends AbstractEntityBuiltInAttribute
      * @param Asset $value
      */
     #[\Override]
-    protected function resolveLabel($value): string
+    protected function resolveLabel(mixed $value): string
     {
         return $this->assetNameResolver->resolveNameAsString($value) ?? '';
     }

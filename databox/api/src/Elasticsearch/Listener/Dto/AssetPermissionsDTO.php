@@ -6,6 +6,11 @@ namespace App\Elasticsearch\Listener\Dto;
 
 final readonly class AssetPermissionsDTO
 {
+    /**
+     * @param string[] $collectionPaths
+     * @param string[] $storyCollectionPaths
+     * @param string[] $stories
+     */
     public function __construct(
         public int $privacy,
         public PermissionsDTO $permissions,
@@ -15,6 +20,9 @@ final readonly class AssetPermissionsDTO
     ) {
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function toDocument(): array
     {
         return [

@@ -11,8 +11,14 @@ use Symfony\Component\Validator\Constraints\NotNull;
 class WorkspaceIntegrationInput extends AbstractOwnerIdInput
 {
     public ?string $name = null;
+    /**
+     * @var array<string, mixed>|null
+     */
     public $config;
 
+    /**
+     * @var string|null
+     */
     #[NotNull]
     public $integration;
     public ?string $configYaml = null;

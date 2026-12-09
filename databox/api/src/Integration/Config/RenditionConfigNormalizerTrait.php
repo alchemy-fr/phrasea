@@ -22,15 +22,25 @@ trait RenditionConfigNormalizerTrait
     }
 
     /**
-     * @return string[] dot-separated config paths holding a rendition name or a list of rendition names
+     * @return list<string> dot-separated config paths holding a rendition name or a list of rendition names
      */
     abstract protected function getRenditionConfigPaths(): array;
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function normalizeConfiguration(array $config, ?Workspace $workspace): array
     {
         return $this->renditionConfigNormalizer->normalize($config, $workspace, $this->getRenditionConfigPaths());
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function denormalizeConfiguration(array $config, ?Workspace $workspace): array
     {
         return $this->renditionConfigNormalizer->denormalize($config, $workspace, $this->getRenditionConfigPaths());

@@ -61,6 +61,9 @@ final readonly class ChecksumAnalyzer extends AbstractAnalyzer
         // @formatter:on
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function analyzeFile(File $file, ?string $path, array $config): AnalysisOutput
     {
         $output = new AnalysisOutput();
@@ -134,11 +137,17 @@ final readonly class ChecksumAnalyzer extends AbstractAnalyzer
         return $tmpFile;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function requiresFileContent(File $file, array $config): bool
     {
         return true;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function validateConfiguration(array $config): void
     {
         $algorithm = $config['algorithm'] ?? self::SHA_256;

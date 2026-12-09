@@ -201,6 +201,11 @@ class NestedPublicationTest extends AbstractExposeTestCase
         $this->assertEquals('p2', $json[1]['title']);
     }
 
+    /**
+     * @param array<string, array<mixed>> $tree    the children of each publication, by title
+     * @param array<string, mixed>        $options
+     * @param array<string, string>       $ids     the publication IDs, by title
+     */
     private function createTree(array $tree, array $options, array &$ids, ?string $parentName = null): void
     {
         foreach ($tree as $pubName => $children) {

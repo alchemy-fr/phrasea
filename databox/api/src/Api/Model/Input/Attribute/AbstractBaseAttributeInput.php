@@ -9,10 +9,13 @@ use App\Entity\Core\AttributeDefinition;
 abstract class AbstractBaseAttributeInput
 {
     /**
-     * @var string|float|int|bool|array|null
+     * @var string|float|int|bool|array<mixed>|null
      */
     public $value;
 
+    /**
+     * @var string[]|null
+     */
     public ?array $errors = null;
 
     /**

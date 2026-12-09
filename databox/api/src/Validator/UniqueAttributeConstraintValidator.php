@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Validator;
 
 use App\Entity\Core\Attribute;
+use App\Repository\Core\AttributeRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
@@ -32,9 +33,9 @@ class UniqueAttributeConstraintValidator extends ConstraintValidator
             return;
         }
 
-        $duplicates = $this->em
-            ->getRepository(Attribute::class)
-            ->getDuplicates($value);
+        /** @var AttributeRepository $repository */
+        $repository = $this->em->getRepository(Attribute::class);
+        $duplicates = $repository->getDuplicates($value);
 
         if (!empty($duplicates)) {
             $this->context

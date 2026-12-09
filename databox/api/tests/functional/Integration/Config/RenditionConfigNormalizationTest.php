@@ -20,6 +20,9 @@ class RenditionConfigNormalizationTest extends AbstractDataboxTestCase
 {
     /**
      * @dataProvider provideIntegrations
+     *
+     * @param array<string, mixed> $config
+     * @param array<string, mixed> $expectedNormalized
      */
     public function testRenditionNamesAreStoredAsIdsAndExposedAsNames(string $integrationName, array $config, array $expectedNormalized): void
     {
@@ -67,6 +70,9 @@ class RenditionConfigNormalizationTest extends AbstractDataboxTestCase
         $this->assertNull($renditionManager->getAssetRenditionByName($asset->getId(), $preview->getId()), 'No rendition built yet, but the ID form is understood');
     }
 
+    /**
+     * @return iterable<string, array{0: string, 1: array<string, mixed>, 2: array<string, mixed>}>
+     */
     public static function provideIntegrations(): iterable
     {
         yield 'rendition (core)' => [
@@ -111,6 +117,12 @@ class RenditionConfigNormalizationTest extends AbstractDataboxTestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed>  $config
+     * @param array<string, string> $ids
+     *
+     * @return array<string, mixed>
+     */
     private function replaceIds(array $config, array $ids): array
     {
         array_walk_recursive($config, function (&$value) use ($ids): void {

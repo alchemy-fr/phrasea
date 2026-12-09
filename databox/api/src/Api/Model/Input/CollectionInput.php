@@ -21,11 +21,14 @@ class CollectionInput extends AbstractOwnerIdInput
     public ?string $key = null;
 
     /**
-     * @var Workspace
+     * @var Workspace|null
      */
     public $workspace;
 
     public ?Collection $parent = null;
 
+    /**
+     * @var array<string, array<string, string|null>>|null
+     */
     public ?array $translations = null;
 }

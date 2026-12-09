@@ -50,6 +50,9 @@ final readonly class DebugAnalyzer extends AbstractAnalyzer
         // @formatter:on
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function analyzeFile(File $file, ?string $path, array $config): AnalysisOutput
     {
         $output = new AnalysisOutput(
@@ -64,11 +67,17 @@ final readonly class DebugAnalyzer extends AbstractAnalyzer
         return $output;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function requiresFileContent(File $file, array $config): bool
     {
         return true;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function validateConfiguration(array $config): void
     {
     }

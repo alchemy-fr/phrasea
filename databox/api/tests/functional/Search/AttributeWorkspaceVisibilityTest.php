@@ -41,6 +41,9 @@ class AttributeWorkspaceVisibilityTest extends AbstractSearchTestCase
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createRestrictedDefinition(string $name, array $options = []): AttributeDefinition
     {
         return $this->createAttributeDefinition([
@@ -57,6 +60,9 @@ class AttributeWorkspaceVisibilityTest extends AbstractSearchTestCase
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createReadableDefinition(Workspace $workspace, string $name, array $options = []): AttributeDefinition
     {
         return $this->createAttributeDefinition([
@@ -89,6 +95,11 @@ class AttributeWorkspaceVisibilityTest extends AbstractSearchTestCase
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return array<string, mixed>
+     */
     private function searchAssets(array $query): array
     {
         $response = self::createClient()->request('GET', '/assets', ['query' => $query]);
@@ -96,6 +107,11 @@ class AttributeWorkspaceVisibilityTest extends AbstractSearchTestCase
         return $this->getDataFromResponse($response, 200);
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return list<string|null>
+     */
     private function searchNames(array $query): array
     {
         return array_column($this->searchAssets($query)['member'], 'name');

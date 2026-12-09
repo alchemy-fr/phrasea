@@ -130,6 +130,11 @@ class ShareDeliveryTest extends AbstractDataboxTestCase
         return [$asset, $definitions];
     }
 
+    /**
+     * @param array<string, mixed>|null $json
+     *
+     * @return array<string, mixed>
+     */
     private function request(Client $client, string $method, string $uri, ?string $userId = null, ?array $json = null): array
     {
         $options = [];

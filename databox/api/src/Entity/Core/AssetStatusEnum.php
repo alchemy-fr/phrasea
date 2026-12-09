@@ -12,6 +12,9 @@ enum AssetStatusEnum: int
 
     case Quarantined = 2;
 
+    /**
+     * @return array<string, self>
+     */
     public static function getChoices(): array
     {
         $choices = [];

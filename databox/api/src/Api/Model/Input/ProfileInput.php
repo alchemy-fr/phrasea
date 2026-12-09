@@ -15,5 +15,8 @@ class ProfileInput extends AbstractOwnerIdInput
      * Changing it takes the "assign default profiles" instance capability.
      */
     public ?bool $defaultProfile = null;
+    /**
+     * @var array<string, mixed>|null
+     */
     public ?array $data = null;
 }

@@ -12,6 +12,9 @@ use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Contracts\Cache\CacheInterface;
 
+/**
+ * @extends ServiceEntityRepository<AssetRendition>
+ */
 class AssetRenditionRepository extends ServiceEntityRepository
 {
     final public const string OPT_DEFINITION_IDS = 'definitionIds';
@@ -30,6 +33,8 @@ class AssetRenditionRepository extends ServiceEntityRepository
     }
 
     /**
+     * @param array<string, mixed> $options
+     *
      * @return AssetRendition[]
      */
     public function findAssetRenditions(string $assetId, array $options = []): array
@@ -44,6 +49,8 @@ class AssetRenditionRepository extends ServiceEntityRepository
     /**
      * Read-only variant of findAssetRenditions() backed by a per-request cache
      * (see prefetchAssetRenditions()). Meant for output/normalization code paths.
+     *
+     * @param array<string, mixed> $options
      *
      * @return AssetRendition[]
      */
@@ -71,7 +78,8 @@ class AssetRenditionRepository extends ServiceEntityRepository
      * Load the renditions of many assets in a single query and fill the
      * per-request cache used by getCachedAssetRenditions().
      *
-     * @param string[] $assetIds
+     * @param string[]             $assetIds
+     * @param array<string, mixed> $options
      */
     public function prefetchAssetRenditions(array $assetIds, array $options = []): void
     {
@@ -96,6 +104,9 @@ class AssetRenditionRepository extends ServiceEntityRepository
         }
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function getCacheKey(string $assetId, array $options): string
     {
         ksort($options);
@@ -103,6 +114,9 @@ class AssetRenditionRepository extends ServiceEntityRepository
         return $assetId.'_'.md5(serialize($options));
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createAssetRenditionsQueryBuilder(array $options): QueryBuilder
     {
         $queryBuilder = $this->createQueryBuilder('t')

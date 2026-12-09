@@ -13,6 +13,9 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 
 final class FileAnalyzersDocumentationGenerator extends DocumentationGenerator
 {
+    /**
+     * @param ServiceLocator<AnalyzerInterface> $analyzers
+     */
     public function __construct(
         #[AutowireLocator(AnalyzerInterface::TAG)]
         private ServiceLocator $analyzers,

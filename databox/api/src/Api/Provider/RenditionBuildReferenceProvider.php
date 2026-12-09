@@ -16,8 +16,15 @@ use App\Model\RenditionBuildReference;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
+/**
+ * @implements ProviderInterface<RenditionBuildReference>
+ */
 final readonly class RenditionBuildReferenceProvider implements ProviderInterface
 {
+    /**
+     * @param ServiceLocator<TransformerModuleInterface> $transformers
+     * @param ServiceLocator<GeneratorModuleInterface>   $generators
+     */
     public function __construct(
         #[AutowireLocator(TransformerModuleInterface::TAG)]
         private ServiceLocator $transformers,

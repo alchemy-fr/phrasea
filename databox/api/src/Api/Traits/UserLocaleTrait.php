@@ -12,11 +12,17 @@ trait UserLocaleTrait
 {
     private LocaleContext $localeContext;
 
+    /**
+     * @return list<string>
+     */
     private function getUserLocales(): array
     {
         return $this->localeContext->getUserLocales();
     }
 
+    /**
+     * @return list<string>
+     */
     protected function getPreferredLocales(Workspace $workspace): array
     {
         return $this->localeContext->getPreferredLocales($workspace);

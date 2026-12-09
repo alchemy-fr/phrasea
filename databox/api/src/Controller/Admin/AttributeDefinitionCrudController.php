@@ -156,6 +156,9 @@ class AttributeDefinitionCrudController extends AbstractAdminCrudController
         yield ChoiceField::new('target');
     }
 
+    /**
+     * @return array<string, string>
+     */
     private function getTypeChoice(): array
     {
         $typeChoices = [];

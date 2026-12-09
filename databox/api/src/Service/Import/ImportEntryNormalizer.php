@@ -11,6 +11,22 @@ use App\Service\Import\Exception\InvalidImportEntryException;
  * for compatibility with future formats). The references (collection, attribute and
  * rendition definitions) are resolved when the entry is imported.
  * A "tags" field is refused rather than ignored: tags are the values of an entity list attribute.
+ *
+ * @phpstan-type ImportEntry array{
+ *     key?: string,
+ *     externalId?: string,
+ *     name?: string,
+ *     collection?: string,
+ *     path?: string[],
+ *     sourceName?: string,
+ *     sourceType?: string,
+ *     sourceUrl?: string,
+ *     previewUrl?: string,
+ *     thumbnailUrl?: string,
+ *     privacy?: int|string,
+ *     attributes?: array<string, scalar|list<scalar>>,
+ *     renditions?: array<string, string>,
+ * }
  */
 final class ImportEntryNormalizer
 {
@@ -31,21 +47,9 @@ final class ImportEntryNormalizer
     ];
 
     /**
-     * @return array{
-     *     key?: string,
-     *     externalId?: string,
-     *     name?: string,
-     *     collection?: string,
-     *     path?: string[],
-     *     sourceName?: string,
-     *     sourceType?: string,
-     *     sourceUrl?: string,
-     *     previewUrl?: string,
-     *     thumbnailUrl?: string,
-     *     privacy?: int|string,
-     *     attributes?: array<string, scalar|list<scalar>>,
-     *     renditions?: array<string, string>,
-     * }
+     * @param array<string, mixed> $entry
+     *
+     * @return ImportEntry
      *
      * @throws InvalidImportEntryException
      */
@@ -118,6 +122,9 @@ final class ImportEntryNormalizer
         return $normalized;
     }
 
+    /**
+     * @param array<string, mixed> $entry
+     */
     private static function getString(array $entry, string $field): ?string
     {
         $value = $entry[$field] ?? null;

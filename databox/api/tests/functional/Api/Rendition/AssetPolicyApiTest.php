@@ -25,6 +25,11 @@ final class AssetPolicyApiTest extends AbstractDataboxTestCase
     private const string READER = KeycloakClientTestMock::OTHER_USER_UID;
     private const string ADMIN = KeycloakClientTestMock::ADMIN_UID;
 
+    /**
+     * @param list<string>               $userIds
+     * @param list<array<string, mixed>> $actions
+     * @param array<string, mixed>       $options
+     */
     private function createAssetPolicy(Workspace $workspace, string $name, array $userIds, array $actions, array $options = []): AssetPolicy
     {
         $em = self::getEntityManager();
@@ -177,6 +182,7 @@ final class AssetPolicyApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: POST /asset-policies has no "security" expression; an anonymous call reaches AssetPolicyInputTransformer::getStrictUser() (src/Api/InputTransformer/AssetPolicyInputTransformer.php:41) and answers 403 instead of 401.');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
 
         $this->jsonRequest('POST', '/asset-policies', null, [
@@ -438,6 +444,7 @@ final class AssetPolicyApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: AssetPolicyInput does not validate the shape of "actions" (src/Api/Model/Input/AssetPolicyInput.php:39): a "hide_rendition" action without "definitionId" is stored, then AssetPolicyManager::applyPolicyToOutput() reads $action[\'definitionId\'] (src/Service/Asset/AssetPolicy/AssetPolicyManager.php:79) on every rendition read of the targeted users, which then fail with a TypeError (500).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
         $this->addUserOnWorkspace(self::READER, $ws->getId());
         $asset = $this->createAsset(['workspace' => $ws, 'ownerId' => self::EDITOR]);

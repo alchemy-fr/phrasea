@@ -21,6 +21,8 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 /**
  * The shares of a publication (GET), or the new share of a publication to populate
  * with the request body (POST): both need the OPERATOR right on the publication.
+ *
+ * @implements ProviderInterface<PublicationShare>
  */
 final readonly class PublicationSharesProvider implements ProviderInterface
 {
@@ -32,7 +34,7 @@ final readonly class PublicationSharesProvider implements ProviderInterface
     }
 
     /**
-     * @return PublicationShare[]|PublicationShare
+     * @return list<PublicationShare>|PublicationShare
      */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array|PublicationShare
     {

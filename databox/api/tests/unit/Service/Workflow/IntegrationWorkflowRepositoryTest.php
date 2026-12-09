@@ -76,6 +76,9 @@ final class IntegrationWorkflowRepositoryTest extends TestCase
         $this->assertSame([], $workflow->getJob(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
     }
 
+    /**
+     * @return iterable<string, array{WorkflowEvent|null}>
+     */
     public static function provideRunsWithoutTheImportJob(): iterable
     {
         yield 'source not to import' => [self::createEvent(false)];

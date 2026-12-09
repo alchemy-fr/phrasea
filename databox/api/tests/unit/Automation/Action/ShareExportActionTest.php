@@ -25,6 +25,11 @@ final class ShareExportActionTest extends TestCase
 {
     private const string UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     private function validate(array $config): array
     {
         $action = new ShareExportAction(
@@ -42,6 +47,11 @@ final class ShareExportActionTest extends TestCase
         return $action->validateConfig($config);
     }
 
+    /**
+     * @param array<string, mixed> $overrides
+     *
+     * @return array<string, mixed>
+     */
     private static function config(array $overrides = []): array
     {
         return array_merge([
@@ -88,6 +98,9 @@ final class ShareExportActionTest extends TestCase
         ]));
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
     public static function invalidConfigs(): array
     {
         return [
@@ -106,6 +119,9 @@ final class ShareExportActionTest extends TestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     #[DataProvider('invalidConfigs')]
     public function testInvalidConfigs(array $config, string $path): void
     {

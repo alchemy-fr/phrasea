@@ -37,6 +37,9 @@ final readonly class DiscussionTools
         return $this->client->getCollection('/threads/'.rawurlencode($threadId).'/messages', ['page' => $page]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'post_message',
         description: 'Post a message in the discussion of an asset, as the current user: the participants of the discussion, the mentioned users and the followers of the asset and of its collections are notified. Give the threadKey of the asset ("threadKey" of get_asset, e.g. "asset:<asset ID>"), which also starts the discussion, or the ID of an existing thread. Returns the message with its thread.',
