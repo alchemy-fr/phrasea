@@ -24,7 +24,8 @@ use Doctrine\ORM\EntityManagerInterface;
  * - a new ingest when none of these jobs ran in the latest workflow.
  *
  * A refusal no enabled content check can review any more (integration removed
- * or disabled since) is lifted: the analysis decides.
+ * or disabled since) is lifted, the analysis deciding, only when the caller may
+ * bypass the quarantine: otherwise nothing is rerun.
  *
  * The asset stays quarantined until a job accepts its file.
  */
@@ -40,7 +41,11 @@ final readonly class QuarantineAnalysisRerunner
     ) {
     }
 
-    public function rerun(Asset $asset): QuarantineAnalysisRerunResult
+    /**
+     * @param bool $canLiftRefusal whether a refusal no content check can review may be lifted
+     *                             (AssetVoter::QUARANTINE_BYPASS on the asset)
+     */
+    public function rerun(Asset $asset, bool $canLiftRefusal = false): QuarantineAnalysisRerunResult
     {
         $source = $asset->getSource();
         $rejected = $source?->isContentRejected() ?? false;
@@ -48,6 +53,10 @@ final readonly class QuarantineAnalysisRerunner
         $analyzerJobIds = $this->ingestWorkflowLocator->getIntegrationJobIds($asset, FileAnalyzerIntegration::getName());
 
         if ($rejected && empty($checkJobIds)) {
+            if (!$canLiftRefusal) {
+                return new QuarantineAnalysisRerunResult(reason: QuarantineResolver::REASON_FORBIDDEN);
+            }
+
             // No enabled content check could review the refusal any more
             $source->clearContentRejection();
             $this->em->persist($source);
