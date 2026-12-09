@@ -165,7 +165,7 @@ function InfoTab({basket}: TabProps) {
 function EditTab({basket, refresh}: TabProps) {
     const {t} = useTranslation();
     const upsert = useBasketStore(s => s.upsert);
-    const [name, setName] = useState(basket.name);
+    const [name, setName] = useState(basket.name ?? '');
     const [description, setDescription] = useState(basket.description ?? '');
     const [saving, setSaving] = useState(false);
     const {markSaved} = useDirtyState({name, description});

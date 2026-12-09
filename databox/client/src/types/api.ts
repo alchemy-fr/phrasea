@@ -658,7 +658,8 @@ export type MatomoMediaMetrics = Record<string, string | number>;
 // Baskets, saved searches, profiles, pages
 
 export interface Basket extends WithCapabilities<{share: boolean}>, Entity {
-    name: string;
+    /** Unset for a basket created without a name */
+    name?: string;
     nameHighlight?: string;
     description?: string;
     descriptionHighlight?: string;

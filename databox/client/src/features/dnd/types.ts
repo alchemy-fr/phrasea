@@ -46,8 +46,7 @@ export type DropReason =
     | 'deleted';
 
 export type DropVerdict =
-    | {ok: true; op: DropOp}
-    | {ok: false; reason: DropReason};
+    {ok: true; op: DropOp} | {ok: false; reason: DropReason};
 
 /** Registered by an asset card: resolved into a `DragPayload` at drag start */
 export type AssetDragSource = {
@@ -97,7 +96,7 @@ export function targetName(target: DropTarget): string {
         case 'workspace':
             return target.workspace.displayName ?? target.workspace.name;
         case 'basket':
-            return target.basket.name;
+            return target.basket.name ?? '';
         case 'story':
             return target.story.name ?? '';
         default:
