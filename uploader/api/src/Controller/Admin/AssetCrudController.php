@@ -14,6 +14,9 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
+use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
+use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
+use EasyCorp\Bundle\EasyAdminBundle\Exception\ForbiddenActionException;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
@@ -24,6 +27,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Filter\DateTimeFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\NullFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
+use Symfony\Component\HttpFoundation\Response;
 
 class AssetCrudController extends AbstractAdminCrudController
 {
@@ -38,11 +42,28 @@ class AssetCrudController extends AbstractAdminCrudController
         return Asset::class;
     }
 
+    /**
+     * The assets are only listed, viewed and deleted. Removing an action does not forbid its URL
+     * for an admin (the AdminVoter grants everything): new() and edit() refuse it.
+     */
     public function configureActions(Actions $actions): Actions
     {
         return parent::configureActions($actions)
             ->remove(Crud::PAGE_INDEX, Action::EDIT)
-            ->remove(Crud::PAGE_INDEX, Action::NEW);
+            ->remove(Crud::PAGE_INDEX, Action::NEW)
+            ->remove(Crud::PAGE_DETAIL, Action::EDIT);
+    }
+
+    #[\Override]
+    public function new(AdminContext $context): KeyValueStore|Response
+    {
+        throw new ForbiddenActionException($context);
+    }
+
+    #[\Override]
+    public function edit(AdminContext $context): KeyValueStore|Response
+    {
+        throw new ForbiddenActionException($context);
     }
 
     /**

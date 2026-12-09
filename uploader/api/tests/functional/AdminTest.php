@@ -206,6 +206,47 @@ class AdminTest extends AbstractAdminTestCase
         $this->assertStringContainsString('Target notified at', (string) $this->client->getResponse()->getContent());
     }
 
+    public function testAssetCanBeViewedButNotEdited(): void
+    {
+        /** @var EntityManagerInterface $em */
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $target = new Target();
+        $target->setName('Asset target');
+        $target->setSlug('asset-target');
+        $target->setTargetUrl('http://localhost');
+        $em->persist($target);
+
+        $commit = new Commit();
+        $commit->setTarget($target);
+        $commit->setTotalSize(1024);
+        $commit->setUserId(KeycloakClientTestMock::ADMIN_UID);
+        $commit->setToken('secret_token');
+        $em->persist($commit);
+
+        $asset = new Asset();
+        $asset->setTarget($target);
+        $asset->setMimeType('image/jpeg');
+        $asset->setCommit($commit);
+        $asset->setPath('a/b/c.jpeg');
+        $asset->setSize(1024);
+        $asset->setOriginalName('c.jpeg');
+        $asset->setUserId(KeycloakClientTestMock::ADMIN_UID);
+        $em->persist($asset);
+        $em->flush();
+        $id = $asset->getId();
+
+        $this->client->loginUser($this->getAuthAdminUser(), 'admin');
+        $crawler = $this->client->request('GET', sprintf('/admin/asset/%s', $id));
+        $this->assertResponseIsSuccessful();
+        $this->assertCount(0, $crawler->filter('.action-edit'));
+        $this->assertCount(1, $crawler->filter('.action-delete'));
+
+        $this->client->request('GET', sprintf('/admin/asset/%s/edit', $id));
+        $this->assertResponseStatusCodeSame(403);
+        $this->client->request('GET', '/admin/asset/new');
+        $this->assertResponseStatusCodeSame(403);
+    }
+
     public function testRealtimePage(): void
     {
         $this->doTestRealtimePage();
