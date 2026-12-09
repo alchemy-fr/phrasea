@@ -42,7 +42,10 @@ final class AcceptDetectedTypeProcessor implements ProcessorInterface
             throw new BadRequestHttpException(sprintf('The detected type of this asset cannot be accepted: %s', $reason));
         }
 
-        $this->quarantineResolver->acceptDetectedType($data);
+        $reason = $this->quarantineResolver->acceptDetectedType($data);
+        if (null !== $reason) {
+            throw new BadRequestHttpException(sprintf('The detected type is accepted, but the check of this asset cannot be rerun: %s', $reason));
+        }
 
         return $data;
     }
