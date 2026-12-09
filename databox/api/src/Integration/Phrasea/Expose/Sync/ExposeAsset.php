@@ -16,6 +16,9 @@ final readonly class ExposeAsset
         public string $fileId,
         public ?string $title,
         public ?string $description,
+        /**
+         * @var array<string, mixed>
+         */
         public array $translations,
         /**
          * @var array<ExposeSubDefinition>

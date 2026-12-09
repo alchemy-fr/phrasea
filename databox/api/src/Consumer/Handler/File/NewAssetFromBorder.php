@@ -9,6 +9,11 @@ use Alchemy\MessengerBundle\Attribute\MessengerMessage;
 #[MessengerMessage('p1')]
 final readonly class NewAssetFromBorder
 {
+    /**
+     * @param string[]                  $collectionIds
+     * @param array<string, mixed>|null $formData
+     * @param array<string, mixed>|null $relationExtraMetadata
+     */
     public function __construct(
         private string $userId,
         private string $fileId,
@@ -31,6 +36,9 @@ final readonly class NewAssetFromBorder
         return $this->fileId;
     }
 
+    /**
+     * @return string[]
+     */
     public function getCollectionIds(): array
     {
         return $this->collectionIds;
@@ -46,6 +54,9 @@ final readonly class NewAssetFromBorder
         return $this->filename;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getFormData(): ?array
     {
         return $this->formData;
@@ -56,6 +67,9 @@ final readonly class NewAssetFromBorder
         return $this->locale;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getRelationExtraMetadata(): ?array
     {
         return $this->relationExtraMetadata;

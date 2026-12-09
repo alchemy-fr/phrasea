@@ -17,7 +17,7 @@ class IntegrationDataOutput extends AbstractUuidOutput
     private ?string $keyId = null;
 
     #[Groups([WorkspaceIntegration::GROUP_LIST, IntegrationData::GROUP_LIST])]
-    private $value;
+    private mixed $value = null;
 
     public function getName(): string
     {
@@ -29,12 +29,12 @@ class IntegrationDataOutput extends AbstractUuidOutput
         $this->name = $name;
     }
 
-    public function getValue()
+    public function getValue(): mixed
     {
         return $this->value;
     }
 
-    public function setValue($value): void
+    public function setValue(mixed $value): void
     {
         $this->value = $value;
     }

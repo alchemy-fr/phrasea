@@ -17,20 +17,21 @@ use App\Service\Asset\AssetPolicy\AssetPolicyManager;
 use App\Service\Asset\Attribute\AssetNameResolver;
 use App\Service\Asset\FileUrlResolver;
 use App\Service\Share\ShareRenditionUrlGenerator;
-use App\Service\Storage\RenditionManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * @implements ProviderInterface<Response>
+ */
 final class ShareRenditionProvider implements ProviderInterface
 {
     use SecurityAwareTrait;
 
     public function __construct(
         private readonly EntityManagerInterface $em,
-        private readonly RenditionManager $renditionManager,
         private readonly FileUrlResolver $fileUrlResolver,
         private readonly ShareRepository $shareRepository,
         private readonly TerminateStackListener $terminateStackListener,

@@ -24,6 +24,9 @@ final class CopyNameGeneratorTest extends TestCase
         ));
     }
 
+    /**
+     * @return array<string, array{string, list<string>, string}>
+     */
     public static function getCases(): array
     {
         return [

@@ -16,7 +16,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 class AttributeDefinitionInput
 {
     /**
-     * @var Workspace
+     * @var Workspace|null
      */
     public $workspace;
 
@@ -33,7 +33,7 @@ class AttributeDefinitionInput
     public $name;
 
     /**
-     * @var string
+     * @var string|null
      */
     public $type;
 
@@ -171,7 +171,7 @@ class AttributeDefinitionInput
     public $key;
 
     /**
-     * @var array|null
+     * @var array<string, mixed>|null
      */
     public $labels;
 
@@ -180,12 +180,15 @@ class AttributeDefinitionInput
      */
     public $position;
 
+    /**
+     * @var array<string, array<string, string|null>>|null
+     */
     public ?array $translations = null;
 
     public ?int $target = null;
 
     #[Assert\Callback()]
-    public function validate(ExecutionContextInterface $context)
+    public function validate(ExecutionContextInterface $context): void
     {
         if (EntityAttributeType::NAME === $this->type && !$this->entityList) {
             $context

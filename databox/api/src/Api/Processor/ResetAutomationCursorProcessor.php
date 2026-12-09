@@ -23,6 +23,8 @@ use Symfony\Component\Validator\ConstraintViolationList;
 /**
  * "empty" forgets the handled assets at once; "current" marks the current results
  * as handled in the worker (the search is run as the owner).
+ *
+ * @implements ProcessorInterface<ResetCursorInput, Response>
  */
 final class ResetAutomationCursorProcessor implements ProcessorInterface
 {

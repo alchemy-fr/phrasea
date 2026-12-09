@@ -20,6 +20,9 @@ trait UserSpaceTestTrait
     protected const string OTHER = KeycloakClientTestMock::OTHER_USER_UID;
     protected const string ADMIN = KeycloakClientTestMock::ADMIN_UID;
 
+    /**
+     * @return array<string, string>
+     */
     protected static function authHeaders(?string $userId): array
     {
         if (null === $userId) {
@@ -32,7 +35,10 @@ trait UserSpaceTestTrait
     }
 
     /**
-     * @param string|null $userId null for an anonymous request
+     * @param string|null               $userId  null for an anonymous request
+     * @param array<string, mixed>|null $json
+     * @param array<string, mixed>      $query
+     * @param array<string, string>     $headers
      */
     protected function api(string $method, string $uri, ?string $userId = self::USER, ?array $json = null, array $query = [], array $headers = []): ResponseInterface
     {
@@ -53,6 +59,9 @@ trait UserSpaceTestTrait
     }
 
     /**
+     * @param array<string, mixed>|null $json
+     * @param array<string, mixed>      $query
+     *
      * @return array<string, mixed>
      */
     protected function apiJson(string $method, string $uri, ?string $userId = self::USER, ?array $json = null, array $query = [], ?int $expectedStatus = null): array
@@ -72,6 +81,10 @@ trait UserSpaceTestTrait
         return $response->toArray(false);
     }
 
+    /**
+     * @param array<string, mixed>|null $json
+     * @param array<string, mixed>      $query
+     */
     protected function assertStatus(int $expected, string $method, string $uri, ?string $userId = self::USER, ?array $json = null, array $query = []): void
     {
         $response = $this->api($method, $uri, $userId, $json, $query);
@@ -83,6 +96,8 @@ trait UserSpaceTestTrait
     }
 
     /**
+     * @param array<string, mixed> $collection
+     *
      * @return list<array<string, mixed>>
      */
     protected function members(array $collection): array
@@ -90,6 +105,11 @@ trait UserSpaceTestTrait
         return $collection['member'] ?? $collection['member'] ?? [];
     }
 
+    /**
+     * @param array<string, mixed> $collection
+     *
+     * @return list<string>
+     */
     protected function memberIds(array $collection): array
     {
         return array_column($this->members($collection), 'id');

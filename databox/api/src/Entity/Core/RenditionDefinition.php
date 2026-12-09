@@ -244,6 +244,8 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
 
     /**
      * Arbitrary configuration for the rendition definition (e.g. metadata).
+     *
+     * @var array<string, mixed>|null
      */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $config = null;
@@ -283,11 +285,14 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
     #[Assert\NotNull]
     private int $priority = 0;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $labels = null;
 
     /**
-     * @var AssetRendition[]
+     * @var DoctrineCollection<int, AssetRendition>|null
      */
     #[ORM\OneToMany(mappedBy: 'definition', targetEntity: AssetRendition::class, cascade: ['remove'])]
     protected ?DoctrineCollection $renditions = null;
@@ -458,11 +463,7 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
 
     public function __toString(): string
     {
-        if (null !== $name = $this->getName()) {
-            return sprintf('%s (%s)', $name, $this->getWorkspace()->getName());
-        }
-
-        return $this->getId();
+        return sprintf('%s (%s)', $this->getName(), $this->getWorkspace()->getName());
     }
 
     public function isDownload(): bool
@@ -495,11 +496,17 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
         $this->key = $key;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getLabels(): ?array
     {
         return $this->labels;
     }
 
+    /**
+     * @param array<string, mixed>|null $labels
+     */
     public function setLabels(?array $labels): void
     {
         $this->labels = $labels;
@@ -515,11 +522,17 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
         $this->substitutable = $substitutable;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getConfig(): ?array
     {
         return $this->config;
     }
 
+    /**
+     * @param array<string, mixed>|null $config
+     */
     public function setConfig(?array $config): void
     {
         $this->config = $config;

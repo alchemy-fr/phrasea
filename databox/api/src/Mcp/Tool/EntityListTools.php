@@ -39,6 +39,9 @@ final readonly class EntityListTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_entity_list',
         description: 'Get an entity list with its options.',
@@ -51,6 +54,9 @@ final readonly class EntityListTools
         return $this->client->get('/entity-lists/'.rawurlencode($id));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_entity_list',
         description: 'Create an entity list in a workspace.',
@@ -88,6 +94,9 @@ final readonly class EntityListTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_entity_list',
         description: 'Update an entity list. Only the given fields are changed.',
@@ -117,6 +126,9 @@ final readonly class EntityListTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'import_entity_list_values',
         description: 'Add values to an entity list in bulk. "raw": one value per line, the values already in the list are skipped. "csv": a header line then one entity per line; the columns are "value" (required), "id", "external_id", "emoji", "color", "status" (0 = approved, 1 = pending, 2 = rejected) and "translation_<locale>" (e.g. "translation_fr"). A line updates the entity of its "id", else the one of its "external_id", else the one with the same value, or adds it; any invalid line rejects the whole import. Read the current values with export_entity_list_values.',

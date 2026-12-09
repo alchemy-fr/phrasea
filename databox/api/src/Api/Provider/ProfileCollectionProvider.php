@@ -8,6 +8,7 @@ use Alchemy\AuthBundle\Security\JwtUser;
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use ApiPlatform\Metadata\Operation;
 use App\Entity\Profile\Profile;
+use App\Repository\Profile\ProfileRepository;
 
 class ProfileCollectionProvider extends AbstractCollectionProvider
 {
@@ -22,9 +23,9 @@ class ProfileCollectionProvider extends AbstractCollectionProvider
         $userId = $user instanceof JwtUser ? $user->getId() : null;
         $groupIds = $user instanceof JwtUser ? $user->getGroups() : [];
 
-        $queryBuilder = $this->em->getRepository(Profile::class)
-            ->createQueryBuilderAcl($userId, $groupIds)
-        ;
+        /** @var ProfileRepository $repository */
+        $repository = $this->em->getRepository(Profile::class);
+        $queryBuilder = $repository->createQueryBuilderAcl($userId, $groupIds);
 
         return $queryBuilder
             ->addOrderBy('t.name', 'ASC')

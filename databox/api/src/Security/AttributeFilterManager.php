@@ -56,6 +56,8 @@ readonly class AttributeFilterManager
     /**
      * Cached for the request.
      *
+     * @param string[] $groupIds
+     *
      * @return array<string, string[]> AQL conditions indexed by workspace ID
      */
     public function getUserRules(?string $userId, array $groupIds): array

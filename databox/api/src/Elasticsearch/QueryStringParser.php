@@ -6,6 +6,9 @@ namespace App\Elasticsearch;
 
 class QueryStringParser
 {
+    /**
+     * @return array{must: list<string>, should: string, filters: list<array{in: string}>}
+     */
     public function parseQuery(string $query): array
     {
         $filters = [];

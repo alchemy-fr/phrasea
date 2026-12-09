@@ -99,6 +99,9 @@ YAML;
         $this->assertSame(RenditionBuildAction::SKIP_DEFINITION_DISABLED, $context->getSkipReason());
     }
 
+    /**
+     * @param array<string, mixed> $inputs
+     */
     private function createRunContext(array $inputs): RunContext
     {
         return new RunContext(

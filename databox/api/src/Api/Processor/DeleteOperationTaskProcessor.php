@@ -12,6 +12,8 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Deletes a task that has reached a final state: a pending or running one must be cancelled first.
+ *
+ * @implements ProcessorInterface<OperationTask, null>
  */
 final readonly class DeleteOperationTaskProcessor implements ProcessorInterface
 {

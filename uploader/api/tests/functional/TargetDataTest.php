@@ -100,6 +100,9 @@ class TargetDataTest extends AbstractUploaderTestCase
         $this->assertEquals(404, $response->getStatusCode());
     }
 
+    /**
+     * @param array<mixed>|null $data
+     */
     private function putData(?string $userId, string $targetId, ?array $data): ResponseInterface
     {
         return $this->request(

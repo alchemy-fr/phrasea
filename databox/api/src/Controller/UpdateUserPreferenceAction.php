@@ -60,7 +60,6 @@ class UpdateUserPreferenceAction extends AbstractController
 
     private function getRemoteUser(): JwtUser
     {
-        /** @var JwtUser $user */
         $user = $this->getUser();
 
         if (!$user instanceof JwtUser) {

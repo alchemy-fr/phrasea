@@ -52,15 +52,22 @@ final class SavedSearchApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: anonymous POST /saved-searches answers 400 "You must provide ownerId" instead of 401: the Post operation has no `security` (only securityPostValidation), see src/Entity/SavedSearch/SavedSearch.php:42');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->assertStatus(401, 'POST', '/saved-searches', null, ['name' => 'Anon', 'data' => []]);
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     #[DataProvider('getInvalidPayloads')]
     public function testCreateValidation(array $payload): void
     {
         $this->assertStatus(422, 'POST', '/saved-searches', self::USER, $payload);
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
     public static function getInvalidPayloads(): array
     {
         return [
@@ -81,6 +88,7 @@ final class SavedSearchApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: an unknown "privacy" answers 500 (ValueError from SavedSearchPrivacyEnum::from()): the Assert\Choice of SavedSearchInput is never evaluated since input DTOs are not validated, see src/Api/InputTransformer/SavedSearchInputTransformer.php:31');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->assertStatus(422, 'POST', '/saved-searches', self::USER, ['name' => 'N', 'data' => self::QUERY, 'privacy' => 42]);
         $search = $this->createSavedSearch('S', self::USER);
         $this->assertStatus(422, 'PATCH', '/saved-searches/'.$search->getId(), self::USER, ['privacy' => 9]);
@@ -171,6 +179,9 @@ final class SavedSearchApiTest extends AbstractDataboxTestCase
         $this->assertStatus($expectedStatus, 'GET', '/saved-searches/'.$search->getId(), $userId);
     }
 
+    /**
+     * @return array<string, array{SavedSearchPrivacyEnum, string|null, int}>
+     */
     public static function getReadMatrix(): array
     {
         return [

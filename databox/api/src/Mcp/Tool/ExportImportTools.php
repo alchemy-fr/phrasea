@@ -22,6 +22,12 @@ final readonly class ExportImportTools
     ) {
     }
 
+    /**
+     * @param array<int, string> $assetIds
+     * @param array<int, string> $renditionDefinitionIds
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_asset_export',
         description: 'Export renditions of assets as an archive to download. The archive is built in the background: the result is the export, pending; call get_asset_export with its ID until it is ready, then give its "downloadUrl" to the user. '.self::EXPORT_STATUS.'.',
@@ -42,6 +48,9 @@ final readonly class ExportImportTools
         ]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_asset_export',
         description: 'Get an export of the current user, to follow it: '.self::EXPORT_STATUS.'.',

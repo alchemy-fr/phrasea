@@ -85,8 +85,10 @@ class DownloadUrlTest extends AbstractUploaderTestCase
         $limiter->create(KeycloakClientTestMock::USER_UID)->reset();
         $limiter->create(KeycloakClientTestMock::OTHER_USER_UID)->reset();
 
-        $this->assertSame(200, $this->download(KeycloakClientTestMock::USER_UID)->getStatusCode());
-        $this->assertSame(200, $this->download(KeycloakClientTestMock::USER_UID)->getStatusCode());
+        $response = $this->download(KeycloakClientTestMock::USER_UID);
+        $this->assertSame(200, $response->getStatusCode());
+        $response = $this->download(KeycloakClientTestMock::USER_UID);
+        $this->assertSame(200, $response->getStatusCode());
 
         $response = $this->download(KeycloakClientTestMock::USER_UID);
         $this->assertSame(429, $response->getStatusCode());

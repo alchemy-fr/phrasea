@@ -12,6 +12,10 @@ class RestrictedProcessBuilderFactoryTest extends TestCase
 {
     private const array WHITELIST = ['-protocol_whitelist', 'file,pipe'];
 
+    /**
+     * @param list<string> $command
+     * @param list<string> $expected
+     */
     #[DataProvider('getFFMpegCommands')]
     public function testFFMpegInputsAreRestricted(array $command, array $expected): void
     {
@@ -20,6 +24,9 @@ class RestrictedProcessBuilderFactoryTest extends TestCase
         $this->assertSame($expected, $factory->restrictArguments($command));
     }
 
+    /**
+     * @return iterable<string, array{list<string>, list<string>}>
+     */
     public static function getFFMpegCommands(): iterable
     {
         yield 'each input' => [
@@ -44,6 +51,10 @@ class RestrictedProcessBuilderFactoryTest extends TestCase
         ];
     }
 
+    /**
+     * @param list<string> $command
+     * @param list<string> $expected
+     */
     #[DataProvider('getFFProbeCommands')]
     public function testFFProbeInputIsRestricted(array $command, array $expected): void
     {
@@ -52,6 +63,9 @@ class RestrictedProcessBuilderFactoryTest extends TestCase
         $this->assertSame($expected, $factory->restrictArguments($command));
     }
 
+    /**
+     * @return iterable<string, array{list<string>, list<string>}>
+     */
     public static function getFFProbeCommands(): iterable
     {
         yield 'path first' => [

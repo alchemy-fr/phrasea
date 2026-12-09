@@ -19,6 +19,9 @@ abstract class AbstractServiceContainerMigration extends AbstractMigration
         $this->container = $container;
     }
 
+    /**
+     * @var array<string, object>
+     */
     private array $services = [];
 
     public function setService(string $name, object $service): void

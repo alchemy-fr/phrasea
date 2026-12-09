@@ -40,6 +40,9 @@ class VideoLimitsTest extends TestCase
         VideoSummaryTransformerModule::resolveInputDuration($formatDuration, $streamDuration);
     }
 
+    /**
+     * @return iterable<string, array{string|null, string|null}>
+     */
     public static function getInvalidDurations(): iterable
     {
         yield 'above a day' => ['10000000', '9000000'];
@@ -71,6 +74,9 @@ class VideoLimitsTest extends TestCase
         FFMpegHelper::resolveTimeout($timeout, 600);
     }
 
+    /**
+     * @return iterable<string, array{int|string}>
+     */
     public static function getInvalidTimeouts(): iterable
     {
         yield 'above' => [601];
@@ -88,6 +94,9 @@ class VideoLimitsTest extends TestCase
         $this->processTimeout(7200);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function processTimeout(mixed $timeout): array
     {
         $treeBuilder = new TreeBuilder('options');

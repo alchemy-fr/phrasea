@@ -61,6 +61,11 @@ final class WebhookAction extends AbstractAutomationAction
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function validateConfig(array $config): array
     {
         $url = self::getRequiredString($config, 'url');
@@ -151,6 +156,9 @@ final class WebhookAction extends AbstractAutomationAction
         }
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function finish(AutomationActionState $state, array $config, AutomationRunContext $context): void
     {
         if (self::MODE_SUMMARY !== ($config['mode'] ?? self::MODE_PER_BATCH)) {
@@ -171,6 +179,9 @@ final class WebhookAction extends AbstractAutomationAction
     }
 
     /**
+     * @param array<string, mixed> $config
+     * @param array<string, mixed> $payload
+     *
      * @throws \RuntimeException
      */
     private function send(array $config, string $event, array $payload): void
@@ -278,6 +289,9 @@ final class WebhookAction extends AbstractAutomationAction
         return $normalized;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function createPayload(string $event, AutomationRunContext $context): array
     {
         return [
@@ -297,6 +311,9 @@ final class WebhookAction extends AbstractAutomationAction
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function describeAsset(Asset $asset, bool $includeAttributes): array
     {
         $index = $this->attributesResolver->resolveAssetAttributes($asset, true);

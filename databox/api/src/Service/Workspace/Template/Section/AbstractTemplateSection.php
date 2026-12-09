@@ -22,7 +22,8 @@ abstract class AbstractTemplateSection implements WorkspaceTemplateSectionInterf
     /**
      * @template T of object
      *
-     * @param class-string<T> $class
+     * @param class-string<T>             $class
+     * @param array<string, 'ASC'|'DESC'> $orderBy
      *
      * @return T[]
      */
@@ -40,12 +41,17 @@ abstract class AbstractTemplateSection implements WorkspaceTemplateSectionInterf
 
     /**
      * Owner of an imported entity: the exported one, if the template carries the owners.
+     *
+     * @param array<string, mixed> $item
      */
     protected function resolveOwnerId(array $item, TemplateImportContext $context): ?string
     {
         return $item['ownerId'] ?? $context->workspace->getOwnerId();
     }
 
+    /**
+     * @return array{ownerId?: string|null}
+     */
     protected function exportOwnerId(?string $ownerId, WorkspaceTemplateOptions $options): array
     {
         return $options->withAccessControl ? ['ownerId' => $ownerId] : [];

@@ -14,6 +14,9 @@ use App\Service\Workflow\AssetWorkflowTrigger;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
+/**
+ * @implements ProcessorInterface<Asset, Asset>
+ */
 final class TriggerAssetWorkflowProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;

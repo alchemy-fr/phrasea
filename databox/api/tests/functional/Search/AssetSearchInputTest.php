@@ -114,6 +114,9 @@ class AssetSearchInputTest extends AbstractSearchTestCase
         $this->assertSame(['Only'], $this->getNames($this->search(['limit' => 1000, 'page' => 1])));
     }
 
+    /**
+     * @param array<string, mixed> $query
+     */
     private function assertSearchRefused(array $query, string $detail): void
     {
         $response = $this->search($query);
@@ -121,6 +124,9 @@ class AssetSearchInputTest extends AbstractSearchTestCase
         $this->assertSame($detail, $response->toArray(false)['detail'] ?? null, json_encode($query));
     }
 
+    /**
+     * @param array<string, mixed> $query
+     */
     private function search(array $query): ResponseInterface
     {
         self::getEntityManager()->clear();

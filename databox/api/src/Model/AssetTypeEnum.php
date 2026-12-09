@@ -10,6 +10,9 @@ enum AssetTypeEnum: int
     case Story = 2;
     case Both = 3;
 
+    /**
+     * @return list<int>
+     */
     public static function values(): array
     {
         return [
@@ -19,6 +22,9 @@ enum AssetTypeEnum: int
         ];
     }
 
+    /**
+     * @return array<string, self>
+     */
     public static function getChoices(): array
     {
         $choices = [];

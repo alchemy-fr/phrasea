@@ -58,6 +58,9 @@ final readonly class FilenameAnalyzer extends AbstractAnalyzer
         ;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function validateConfiguration(array $config): void
     {
         foreach (['allowed_patterns', 'disallowed_patterns'] as $key) {
@@ -67,6 +70,9 @@ final readonly class FilenameAnalyzer extends AbstractAnalyzer
         }
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function analyzeFile(File $file, ?string $path, array $config): AnalysisOutput
     {
         $output = new AnalysisOutput();
@@ -125,6 +131,9 @@ final readonly class FilenameAnalyzer extends AbstractAnalyzer
         return $output;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function requiresFileContent(File $file, array $config): bool
     {
         return false;

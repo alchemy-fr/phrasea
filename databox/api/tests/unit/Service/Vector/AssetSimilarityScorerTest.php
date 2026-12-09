@@ -15,6 +15,9 @@ class AssetSimilarityScorerTest extends TestCase
     private const string ASSET_ID = 'fa2a50ea-ec37-45a1-8fbc-227344e25e9d';
     private const string OTHER_ASSET_ID = '2b2c8b1e-0000-4000-8000-0000000000ff';
 
+    /**
+     * @param array<string|array{query?: string, inversed?: bool, disabled?: bool}> $conditions
+     */
     #[DataProvider('getReferenceCases')]
     public function testGetReferenceAssetId(array $conditions, ?string $expected): void
     {
@@ -23,6 +26,9 @@ class AssetSimilarityScorerTest extends TestCase
         $this->assertSame($expected, $scorer->getReferenceAssetId($conditions));
     }
 
+    /**
+     * @return array<string, array{list<string|array{query?: string, inversed?: bool, disabled?: bool}>, string|null}>
+     */
     public static function getReferenceCases(): array
     {
         $similar = sprintf('@similar = "%s"', self::ASSET_ID);

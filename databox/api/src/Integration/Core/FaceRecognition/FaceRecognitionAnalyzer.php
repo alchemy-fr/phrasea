@@ -234,6 +234,8 @@ final class FaceRecognitionAnalyzer
     }
 
     /**
+     * @param array<string, mixed> $box
+     *
      * @return array{x: float, y: float, w: float, h: float}
      */
     private static function normalizeBox(array $box): array

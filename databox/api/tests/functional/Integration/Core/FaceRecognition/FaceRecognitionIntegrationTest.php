@@ -858,11 +858,17 @@ class FaceRecognitionIntegrationTest extends AbstractDataboxTestCase
         return $this->workspace;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function createConfig(array $config = []): IntegrationConfig
     {
         return self::getService(IntegrationManager::class)->getIntegrationConfiguration($this->createIntegration($config));
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function createIntegration(array $config = []): WorkspaceIntegration
     {
         $em = self::getEntityManager();
@@ -882,6 +888,12 @@ class FaceRecognitionIntegrationTest extends AbstractDataboxTestCase
         return $integration;
     }
 
+    /**
+     * @param array{x: float, y: float, w: float, h: float} $box
+     * @param float[]                                       $embedding
+     *
+     * @return array{box: array{x: float, y: float, w: float, h: float}, confidence: float, embedding: float[], age: int, gender: string}
+     */
     private static function face(array $box, array $embedding, float $confidence = 0.9): array
     {
         return [
@@ -905,6 +917,9 @@ class FaceRecognitionIntegrationTest extends AbstractDataboxTestCase
         return array_pad($dimensions, 512, 0.0);
     }
 
+    /**
+     * @return array<string, float>
+     */
     private static function boxOf(Attribute $face): array
     {
         return array_map('floatval', array_intersect_key(FaceRecognitionAnalyzer::boxOf($face) ?? [], array_flip(['x', 'y', 'w', 'h'])));

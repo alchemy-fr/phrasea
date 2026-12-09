@@ -12,7 +12,6 @@ final readonly class MessagePostTransformListener implements EventSubscriberInte
 {
     public function hydrateDocument(PostTransformEvent $event): void
     {
-        /** @var Message $message */
         if (!($message = $event->getObject()) instanceof Message) {
             return;
         }

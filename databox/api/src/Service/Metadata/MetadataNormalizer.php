@@ -23,6 +23,8 @@ final readonly class MetadataNormalizer
      * normalize metadata from metadataManipulator bundle (for File.metadata).
      *
      * The map is grouped by tag namespace: [ '<group>' => [ '<name>' => [values...] ] ].
+     *
+     * @return array<string, array<string, list<string>>>
      */
     public function normalize(MetadataBag $bag): array
     {
@@ -51,6 +53,9 @@ final readonly class MetadataNormalizer
         return $a;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function denormalize(array $data): MetadataBag
     {
         $bag = new MetadataBag();

@@ -24,13 +24,15 @@ class AdminTest extends AbstractAdminTestCase
 
     /**
      * Restores the empty database at each boot, as the other functional tests expect.
+     *
+     * @param array<string, mixed> $options
      */
     protected static function bootKernel(array $options = []): KernelInterface
     {
         return static::bootKernelWithFixtures($options);
     }
 
-    public function testAdmin()
+    public function testAdmin(): void
     {
         $this->doTestAllPages();
     }

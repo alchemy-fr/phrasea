@@ -26,6 +26,8 @@ use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
  *
  * Wrong passwords are limited by client IP and share, and logged in the audit log; the
  * attempts refused while the limit is reached are not.
+ *
+ * @implements ProcessorInterface<Share, Response>
  */
 final readonly class ShareUnlockProcessor implements ProcessorInterface
 {

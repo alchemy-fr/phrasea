@@ -49,6 +49,9 @@ class AssetPolicyHiddenAttributeTest extends AbstractSearchTestCase
         $this->secretCollection = $this->createCollection(['workspace' => $this->workspace, 'public' => true, 'name' => 'Secret']);
     }
 
+    /**
+     * @param list<array{0: AttributeDefinition, 1: mixed}> $attributes
+     */
     private function createPublicAsset(string $name, ?Collection $referenceCollection, array $attributes): Asset
     {
         return $this->createAsset([
@@ -61,7 +64,8 @@ class AssetPolicyHiddenAttributeTest extends AbstractSearchTestCase
     }
 
     /**
-     * @param AttributeDefinition[] $definitions
+     * @param AttributeDefinition[]      $definitions
+     * @param list<array<string, mixed>> $conditions
      */
     private function hideFromTarget(array $definitions, array $conditions): void
     {
@@ -85,11 +89,19 @@ class AssetPolicyHiddenAttributeTest extends AbstractSearchTestCase
         $em->flush();
     }
 
+    /**
+     * @return list<array{field: string, operator: string, value: string}>
+     */
     private function inCollection(Collection $collection): array
     {
         return [['field' => 'collection', 'operator' => '=', 'value' => $collection->getId()]];
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return array<string, mixed>
+     */
     private function search(string $userId, array $query, int $expectedCode = 200): array
     {
         $response = $this->api('GET', '/assets', $userId, options: ['query' => $query]);
@@ -98,6 +110,11 @@ class AssetPolicyHiddenAttributeTest extends AbstractSearchTestCase
         return $response->toArray(false);
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return list<string>
+     */
     private function searchIds(string $userId, array $query): array
     {
         return array_column($this->search($userId, $query)['member'], 'id');

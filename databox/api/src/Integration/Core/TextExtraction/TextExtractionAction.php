@@ -119,7 +119,7 @@ final class TextExtractionAction extends AbstractIntegrationAction implements If
     {
         $i = new AttributeActionInput();
         $i->name = $config['attribute'];
-        $i->origin = Attribute::ORIGIN_MACHINE;
+        $i->origin = Attribute::ORIGIN_LABELS[Attribute::ORIGIN_MACHINE];
         $i->originVendor = TextExtractionIntegration::NAME;
         $i->originVendorContext = 'v'.TextExtractionIntegration::VERSION;
 

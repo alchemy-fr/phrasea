@@ -18,6 +18,9 @@ final class AlternateUrlSection extends AbstractTemplateSection
         return 'AlternateUrl';
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array
     {
         return array_map(fn (AlternateUrl $item): array => [
@@ -26,6 +29,9 @@ final class AlternateUrlSection extends AbstractTemplateSection
         ], $this->findByWorkspace(AlternateUrl::class, $workspace, ['type' => 'ASC']));
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     public function import(array $data, TemplateImportContext $context): void
     {
         $ws = $context->workspace;

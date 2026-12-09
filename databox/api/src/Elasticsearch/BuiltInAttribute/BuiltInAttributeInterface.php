@@ -20,9 +20,14 @@ interface BuiltInAttributeInterface
      */
     public function denormalizeValue(?string $value): mixed;
 
+    /**
+     * @param array<array<string, mixed>> $buckets
+     *
+     * @return array<array<string, mixed>|null>
+     */
     public function normalizeBuckets(array $buckets): array;
 
-    public function resolveGroupValue(string $name, $value): GroupValue;
+    public function resolveGroupValue(string $name, mixed $value): GroupValue;
 
     public static function getName(): string;
 
@@ -45,7 +50,7 @@ interface BuiltInAttributeInterface
     public function includesMissing(): bool;
 
     /**
-     * @param array $options the search options (see AQLToESQuery::OPT_TRUSTED_CONDITIONS)
+     * @param array<string, mixed> $options the search options (see AQLToESQuery::OPT_TRUSTED_CONDITIONS)
      */
     public function normalizeValueForSearch(mixed $value, array $options = []): mixed;
 
@@ -53,8 +58,10 @@ interface BuiltInAttributeInterface
      * Normalizes the values of a list in a condition at once, with the same rules as
      * normalizeValueForSearch() applied to each value.
      *
-     * @param array $values  the values, keys preserved in their order
-     * @param array $options the search options (see AQLToESQuery::OPT_TRUSTED_CONDITIONS)
+     * @param array<mixed>         $values  the values, keys preserved in their order
+     * @param array<string, mixed> $options the search options (see AQLToESQuery::OPT_TRUSTED_CONDITIONS)
+     *
+     * @return array<mixed>
      */
     public function normalizeValuesForSearch(array $values, array $options = []): array;
 

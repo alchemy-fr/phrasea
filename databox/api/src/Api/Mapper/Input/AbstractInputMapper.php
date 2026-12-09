@@ -46,6 +46,8 @@ abstract class AbstractInputMapper
     /**
      * Whether a property was sent, null included (a merge patch removes a value with null).
      * A null value only counts when its key is at the root of the request body.
+     *
+     * @param array<string, mixed> $context
      */
     protected static function hasKey(string $key, mixed $value, array $context): bool
     {
@@ -66,7 +68,7 @@ abstract class AbstractInputMapper
     }
 
     /**
-     * @template T
+     * @template T of object
      *
      * @param class-string<T> $class
      *

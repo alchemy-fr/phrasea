@@ -86,9 +86,9 @@ final readonly class AssetHighlight
     }
 
     /**
-     * @param array $query the "query" part of the search request, as an array
+     * @param array<string, mixed> $query the "query" part of the search request, as an array
      *
-     * @return array|null null when the highlight is disabled
+     * @return array<string, mixed>|null null when the highlight is disabled
      */
     public function create(array $query): ?array
     {
@@ -133,6 +133,8 @@ final readonly class AssetHighlight
     }
 
     /**
+     * @param array<string, mixed> $query
+     *
      * @return string[] the attribute fields, locale wildcards kept (e.g. "attrs.*.title_text_s")
      */
     private static function collectAttributeFields(array $query): array
@@ -144,6 +146,7 @@ final readonly class AssetHighlight
     }
 
     /**
+     * @param array<mixed>        $node
      * @param array<string, true> $fields
      */
     private static function walk(array $node, array &$fields): void
@@ -180,7 +183,10 @@ final readonly class AssetHighlight
     }
 
     /**
-     * @param bool $found set to true when the query has a fuzzy clause
+     * @param array<mixed> $node
+     * @param bool         $found set to true when the query has a fuzzy clause
+     *
+     * @return array<mixed>
      */
     private function tuneFuzziness(array $node, bool &$found): array
     {

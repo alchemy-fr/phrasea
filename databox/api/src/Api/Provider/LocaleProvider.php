@@ -10,6 +10,9 @@ use ApiPlatform\State\ProviderInterface;
 use App\Model\Locale;
 use Symfony\Component\Intl\Locales;
 
+/**
+ * @implements ProviderInterface<Locale>
+ */
 final readonly class LocaleProvider implements ProviderInterface
 {
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): object|array|null

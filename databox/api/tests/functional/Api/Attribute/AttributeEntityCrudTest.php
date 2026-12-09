@@ -25,6 +25,8 @@ final class AttributeEntityCrudTest extends AbstractDataboxTestCase
 
     /**
      * USER owns (hence edits) the workspace, OTHER is a mere member.
+     *
+     * @param array<string, mixed> $listOptions
      */
     private function setUpScene(array $listOptions = []): void
     {
@@ -33,6 +35,11 @@ final class AttributeEntityCrudTest extends AbstractDataboxTestCase
         $this->list = $this->createEntityList(array_merge(['name' => 'Colors'], $listOptions));
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return list<string>
+     */
     private function listValues(?string $userId, array $query = []): array
     {
         $response = $this->api('GET', '/attribute-entities', $userId, options: ['query' => $query]);
@@ -41,6 +48,11 @@ final class AttributeEntityCrudTest extends AbstractDataboxTestCase
         return array_column($response->toArray()['member'], 'value');
     }
 
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
     private function postEntity(string $userId, array $data): array
     {
         return $this->api('POST', '/attribute-entities', $userId, array_merge([

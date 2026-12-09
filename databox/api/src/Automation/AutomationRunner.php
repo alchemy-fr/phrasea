@@ -163,12 +163,12 @@ final readonly class AutomationRunner
 
         $actions = [];
         foreach ($automation->getActions() as $definition) {
-            $type = (string) ($definition['type'] ?? '');
+            $type = $definition['type'];
             $state = new AutomationActionState($type);
             $states[] = $state;
             $actions[] = [
                 'action' => $this->actionRegistry->get($type),
-                'config' => $this->secretsHandler->decrypt($type, $definition['config'] ?? []),
+                'config' => $this->secretsHandler->decrypt($type, $definition['config']),
                 'state' => $state,
             ];
         }
@@ -241,8 +241,8 @@ final readonly class AutomationRunner
     /**
      * Applies the actions in order: an asset failed by an action is not handed to the next ones.
      *
-     * @param Asset[]                                                                                     $assets
-     * @param list<array{action: AutomationActionInterface, config: array, state: AutomationActionState}> $actions
+     * @param Asset[]                                                                                                    $assets
+     * @param list<array{action: AutomationActionInterface, config: array<string, mixed>, state: AutomationActionState}> $actions
      *
      * @return string[] the IDs of the assets every action succeeded on
      */
@@ -382,6 +382,8 @@ final readonly class AutomationRunner
 
     /**
      * @param \ArrayObject<int, AutomationActionState> $states
+     *
+     * @return array<int, array{type: string, status: string, processed: int, failed: int, skipped: int, errors: list<array{assetId?: string, message: string}>}>
      */
     private static function normalizeStates(\ArrayObject $states): array
     {

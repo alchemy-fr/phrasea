@@ -35,6 +35,8 @@ trait MultipartUploadTestTrait
 
     /**
      * The "multipart" payload completing the upload.
+     *
+     * @return array{uploadId: string, parts: list<array{ETag: string, PartNumber: int}>}
      */
     private static function multipartPayload(MultipartUpload $upload): array
     {

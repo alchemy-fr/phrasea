@@ -16,6 +16,9 @@ use Symfony\Component\Serializer\SerializerInterface;
  */
 final class ProblemNormalizerTest extends KernelTestCase
 {
+    /**
+     * @return array<string, mixed>
+     */
     private static function render(\Throwable $exception): array
     {
         /** @var SerializerInterface $serializer */

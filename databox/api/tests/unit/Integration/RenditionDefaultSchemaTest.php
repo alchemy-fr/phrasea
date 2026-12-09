@@ -37,6 +37,8 @@ class RenditionDefaultSchemaTest extends TestCase
      * The schema built as IntegrationManager::getIntegrationSchema() does.
      *
      * @param class-string<IntegrationInterface> $integrationClass
+     *
+     * @return array<string, mixed>
      */
     private function getRenditionSchema(string $integrationClass): array
     {

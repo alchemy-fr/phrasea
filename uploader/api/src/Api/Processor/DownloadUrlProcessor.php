@@ -23,6 +23,8 @@ use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 /**
  * Each download holds a worker until the file is fetched (see DownloadHandler): they are rate limited per user
  * (DOWNLOAD_RATE_LIMIT per hour).
+ *
+ * @implements ProcessorInterface<DownloadUrlInput, Response>
  */
 final class DownloadUrlProcessor implements ProcessorInterface
 {
@@ -77,7 +79,7 @@ final class DownloadUrlProcessor implements ProcessorInterface
             $data->url,
             $userId,
             $target->getId(),
-            $request->getLocale() ?? $request->getDefaultLocale(),
+            $request->getLocale(),
             $data->data,
             $formData,
         ));

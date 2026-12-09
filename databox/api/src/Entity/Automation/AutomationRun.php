@@ -101,6 +101,8 @@ class AutomationRun extends AbstractUuidEntity
 
     /**
      * Per action: {type, status, processed, failed, skipped, errors: [{assetId?, message}]}.
+     *
+     * @var array<int, array<string, mixed>>
      */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private array $actionResults = [];
@@ -228,11 +230,17 @@ class AutomationRun extends AbstractUuidEntity
         $this->limitReached = $limitReached;
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function getActionResults(): array
     {
         return $this->actionResults;
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $actionResults
+     */
     public function setActionResults(array $actionResults): void
     {
         $this->actionResults = $actionResults;

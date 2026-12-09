@@ -9,10 +9,13 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 class IntegrationRegistry
 {
     /**
-     * @var IntegrationInterface[]
+     * @var array<string, IntegrationInterface>
      */
     private array $integrations;
 
+    /**
+     * @param iterable<string, IntegrationInterface> $integrations
+     */
     public function __construct(
         #[AutowireIterator(tag: 'app.integration', indexAttribute: 'key')]
         iterable $integrations,
@@ -35,7 +38,7 @@ class IntegrationRegistry
     }
 
     /**
-     * @return IntegrationInterface[]
+     * @return list<IntegrationInterface>
      */
     public function getSupportingIntegrations(IntegrationContext $context): array
     {
@@ -52,7 +55,7 @@ class IntegrationRegistry
     }
 
     /**
-     * @return IntegrationInterface[]
+     * @return array<string, IntegrationInterface>
      */
     public function getIntegrations(): array
     {

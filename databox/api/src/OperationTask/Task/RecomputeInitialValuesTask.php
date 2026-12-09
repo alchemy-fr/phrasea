@@ -30,6 +30,9 @@ final readonly class RecomputeInitialValuesTask implements OperationTaskInterfac
         return self::NAME;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function validate(array $payload): void
     {
         if (empty($payload['definitionId'] ?? null)) {
@@ -37,6 +40,9 @@ final readonly class RecomputeInitialValuesTask implements OperationTaskInterfac
         }
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function handle(array $payload, RunContext $context): void
     {
         $this->runner->run(

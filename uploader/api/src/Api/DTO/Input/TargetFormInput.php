@@ -16,6 +16,8 @@ final class TargetFormInput
 
     /**
      * A definition of the form builder, null to remove the form.
+     *
+     * @var array<string, mixed>|null
      */
     #[Groups([self::GROUP])]
     public ?array $form = null;

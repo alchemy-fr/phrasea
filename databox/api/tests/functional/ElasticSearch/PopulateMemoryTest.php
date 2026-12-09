@@ -59,6 +59,9 @@ final class PopulateMemoryTest extends KernelTestCase
     private const int FACES_PER_ASSET = 3;
     private const int ASSETS_WITH_EMBEDDING = 3;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[\Override]
     protected static function bootKernel(array $options = []): KernelInterface
     {
@@ -435,14 +438,14 @@ final class PopulateMemoryTest extends KernelTestCase
     }
 
     /**
-     * @return array<string, array<string, array{value: string, values: list<string>}>>
+     * @return array<string, array<string, list<string>>>
      */
     private function createMetadata(int $seed): array
     {
         $metadata = [];
         for ($i = 0; $i < self::METADATA_TAGS; ++$i) {
             $value = sprintf('value %d of file %d %s', $i, $seed, str_repeat('x', 64));
-            $metadata['Group'.($i % 10)]['Tag'.$i] = ['value' => $value, 'values' => [$value]];
+            $metadata['Group'.($i % 10)]['Tag'.$i] = [$value];
         }
 
         return $metadata;

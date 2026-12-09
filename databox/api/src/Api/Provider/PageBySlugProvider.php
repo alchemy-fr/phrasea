@@ -11,6 +11,9 @@ use App\Entity\Page\Page;
 use App\Repository\Page\PageRepository;
 use App\Security\Voter\AbstractVoter;
 
+/**
+ * @implements ProviderInterface<Page>
+ */
 final class PageBySlugProvider implements ProviderInterface
 {
     use SecurityAwareTrait;

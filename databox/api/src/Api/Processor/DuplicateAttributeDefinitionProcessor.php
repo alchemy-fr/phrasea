@@ -18,6 +18,8 @@ use function Symfony\Component\String\u;
 
 /**
  * Creates a copy of an attribute definition in its workspace, without its key nor the attribute values.
+ *
+ * @implements ProcessorInterface<AttributeDefinition, AttributeDefinition>
  */
 final class DuplicateAttributeDefinitionProcessor implements ProcessorInterface
 {

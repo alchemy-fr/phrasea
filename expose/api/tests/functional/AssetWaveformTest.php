@@ -89,6 +89,9 @@ class AssetWaveformTest extends AbstractExposeTestCase
         $this->assertSame($expectedStatus, $response->getStatusCode(), (string) $response->getContent());
     }
 
+    /**
+     * @return iterable<string, array{0: mixed, 1: int}>
+     */
     public static function getInvalidWaveforms(): iterable
     {
         yield 'not an object' => ['flat', 400];
@@ -100,6 +103,9 @@ class AssetWaveformTest extends AbstractExposeTestCase
         yield 'unknown key' => [['duration' => 1, 'peaks' => [0.5], 'rate' => 3], 422];
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     private function postAsset(string $publicationId, array $params): Response
     {
         return $this->request($this->getAdminToken(), 'POST', '/assets', [
@@ -110,6 +116,9 @@ class AssetWaveformTest extends AbstractExposeTestCase
         ]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function getAsset(string $id): array
     {
         $this->clearEmBeforeApiCall();
@@ -119,6 +128,9 @@ class AssetWaveformTest extends AbstractExposeTestCase
         return $this->decode($response);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function decode(Response $response): array
     {
         return json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);

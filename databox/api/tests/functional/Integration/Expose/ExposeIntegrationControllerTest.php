@@ -38,6 +38,9 @@ final class ExposeIntegrationControllerTest extends AbstractDataboxTestCase
         parent::tearDown();
     }
 
+    /**
+     * @param array<string, mixed> $json
+     */
     private function createPublication(string $userId, array $json): ResponseInterface
     {
         return static::createClient()->request('POST', '/integrations/expose/'.$this->integration->getId().'/publications', [
@@ -48,11 +51,17 @@ final class ExposeIntegrationControllerTest extends AbstractDataboxTestCase
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $json
+     */
     private function runSync(string $userId, array $json): ResponseInterface
     {
         return $this->runAction('sync', $userId, $json);
     }
 
+    /**
+     * @param array<string, mixed> $json
+     */
     private function runAction(string $action, string $userId, array $json): ResponseInterface
     {
         return static::createClient()->request('POST', '/integrations/'.$this->integration->getId().'/actions/'.$action, [

@@ -16,6 +16,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
+/**
+ * @implements ProcessorInterface<Share, Share>
+ */
 class ShareProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
@@ -24,6 +27,9 @@ class ShareProcessor implements ProcessorInterface
     final public const int PASSWORD_MIN_LENGTH = 4;
     final public const int PASSWORD_MAX_LENGTH = 255;
 
+    /**
+     * @param ProcessorInterface<mixed, mixed> $decorated
+     */
     public function __construct(
         private readonly ShareReadProvider $shareReadProvider,
         #[Autowire(service: 'api_platform.doctrine.orm.state.persist_processor')]

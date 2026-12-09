@@ -82,6 +82,9 @@ class JsonWorkflowDumper implements WorkflowDumperInterface
         $output->write(json_encode($out, JSON_THROW_ON_ERROR));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private static function dumpJobState(?JobState $jobState): array
     {
         if (null === $jobState) {
@@ -108,6 +111,11 @@ class JsonWorkflowDumper implements WorkflowDumperInterface
         return $job;
     }
 
+    /**
+     * @param array<string, mixed> $job
+     *
+     * @return array<string, mixed>
+     */
     private static function filterNulls(array $job): array
     {
         return array_filter($job, static fn ($v): bool => null !== $v);

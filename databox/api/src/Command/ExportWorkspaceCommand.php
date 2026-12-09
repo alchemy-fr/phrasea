@@ -33,7 +33,6 @@ class ExportWorkspaceCommand extends Command
         #[Option('Include the encrypted secret values (only importable on the same instance)')]
         bool $withSecrets = false,
     ): int {
-        /** @var Workspace $workspace */
         $workspace = $this->em->find(Workspace::class, $workspaceId);
         if (!$workspace instanceof Workspace) {
             throw new \InvalidArgumentException(sprintf('Workspace "%s" not found', $workspaceId));

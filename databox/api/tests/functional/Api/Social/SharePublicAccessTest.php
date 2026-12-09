@@ -118,6 +118,9 @@ final class SharePublicAccessTest extends AbstractDataboxTestCase
         yield 'not started yet' => [['startsAt' => '+1 hour']];
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[DataProvider('unavailableShareProvider')]
     public function testUnavailableShareRejectsItsToken(array $options): void
     {

@@ -14,6 +14,9 @@ use App\Entity\Core\Asset;
 use App\Security\Voter\AssetVoter;
 use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @implements ProcessorInterface<AssetAttributeBatchUpdateInput, Asset>
+ */
 final class AssetAttributeBatchUpdateProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;

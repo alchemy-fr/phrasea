@@ -26,7 +26,7 @@ class FileOutputAnalysisTest extends AbstractDataboxTestCase
      * `accepted === null` (i.e. `analysisPending === true`) only when the
      * workspace requires the analysis and none has run yet.
      *
-     * @return iterable<string, array{bool, ?array, ?bool}>
+     * @return iterable<string, array{bool, ?array<string, mixed>, ?bool}>
      */
     public static function acceptedProvider(): iterable
     {
@@ -40,6 +40,9 @@ class FileOutputAnalysisTest extends AbstractDataboxTestCase
         yield 'not enforced, failed' => [false, ['status' => File::ANALYSIS_FAILED], true];
     }
 
+    /**
+     * @param array<string, mixed>|null $analysis
+     */
     #[DataProvider('acceptedProvider')]
     public function testAcceptedAndPendingAreUnchanged(bool $enforced, ?array $analysis, ?bool $expectedAccepted): void
     {
@@ -83,6 +86,9 @@ class FileOutputAnalysisTest extends AbstractDataboxTestCase
         $this->assertNotNull($this->transform($file, [Asset::GROUP_LIST])->analysis);
     }
 
+    /**
+     * @param array<string, mixed>|null $analysis
+     */
     private function createAnalyzedFile(bool $analysisRequired, ?array $analysis): File
     {
         $em = self::getEntityManager();
@@ -103,6 +109,9 @@ class FileOutputAnalysisTest extends AbstractDataboxTestCase
         return $file;
     }
 
+    /**
+     * @param list<string> $groups
+     */
     private function transform(File $file, array $groups): FileOutput
     {
         $context = ['groups' => $groups];

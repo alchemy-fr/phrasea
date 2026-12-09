@@ -33,8 +33,8 @@ final class ComplianceScorer
     }
 
     /**
-     * @param list<array{name: string, weight?: int, blocking?: bool}> $rules
-     * @param array<string, mixed>                                     $answer the object answered by the model, a {verdict, explanation} object by rule key
+     * @param array<int, array{name: string, weight?: int, blocking?: bool}> $rules
+     * @param array<string, mixed>                                           $answer the object answered by the model, a {verdict, explanation} object by rule key
      */
     public function score(array $rules, array $answer, int $threshold): ComplianceResult
     {

@@ -26,6 +26,9 @@ final readonly class SubstringFunction implements AQLFunctionInterface
         }
         PAINLESS;
 
+    /**
+     * @param list<mixed> $arguments
+     */
     public function resolve(array $arguments): mixed
     {
         return substr((string) $arguments[0], $arguments[1], $arguments[2] ?? null);
@@ -36,6 +39,9 @@ final readonly class SubstringFunction implements AQLFunctionInterface
         return 'substring';
     }
 
+    /**
+     * @return list<Argument>
+     */
     public static function getArguments(): array
     {
         return [

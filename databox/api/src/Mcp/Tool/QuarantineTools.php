@@ -34,6 +34,11 @@ final readonly class QuarantineTools
     ) {
     }
 
+    /**
+     * @param array<int, string> $ids
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'check_quarantined_assets',
         description: 'Tell, for each quarantined asset, which action of resolve_quarantined_assets it is eligible to ("bypass", "trash", "delete", "mergeAsVersion", "mergeDiscard"), why not otherwise ("reasons"), and the existing assets it duplicates ("duplicates", with "validTarget" for a merge as a new version). Changes nothing. Find the quarantined assets with search_assets and the condition `@assetStatus IS 2`.',
@@ -48,6 +53,11 @@ final readonly class QuarantineTools
         ]);
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $items
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'resolve_quarantined_assets',
         description: 'Resolve quarantined assets with the same action, asset by asset: "bypass" accepts them despite their failed analysis, "merge" adds their file as a new version of the asset they duplicate (or discards it, with addAsVersion false) then removes them, "trash" moves them to the trash, "delete" deletes them for good. A no longer eligible asset is skipped with the reason; the result tells the outcome of each one. Check them first with check_quarantined_assets.',
@@ -71,6 +81,9 @@ final readonly class QuarantineTools
         ]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'bypass_quarantine',
         description: 'Accept a quarantined asset despite its failed file analysis: it leaves the quarantine, the analysis being marked as bypassed (its results are kept).',

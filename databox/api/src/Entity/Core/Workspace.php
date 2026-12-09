@@ -192,9 +192,15 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
     #[ORM\Column(type: Types::BOOLEAN, nullable: false)]
     private bool $public = false;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private array $config = [];
 
+    /**
+     * @var list<string>
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     #[Assert\All([
         new Assert\NotBlank(),
@@ -205,35 +211,38 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
     ])]
     private array $enabledLocales = ['en'];
 
+    /**
+     * @var list<string>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private ?array $localeFallbacks = ['en'];
 
     /**
-     * @var DoctrineCollection<Collection>
+     * @var DoctrineCollection<int, Collection>|null
      */
     #[ORM\OneToMany(mappedBy: 'workspace', targetEntity: Collection::class)]
     protected ?DoctrineCollection $collections = null;
 
     /**
-     * @var DoctrineCollection<RenditionPolicy>
+     * @var DoctrineCollection<int, RenditionPolicy>|null
      */
     #[ORM\OneToMany(mappedBy: 'workspace', targetEntity: RenditionPolicy::class)]
     protected ?DoctrineCollection $renditionPolicies = null;
 
     /**
-     * @var DoctrineCollection<RenditionDefinition>
+     * @var DoctrineCollection<int, RenditionDefinition>|null
      */
     #[ORM\OneToMany(mappedBy: 'workspace', targetEntity: RenditionDefinition::class)]
     protected ?DoctrineCollection $renditionDefinitions = null;
 
     /**
-     * @var AttributeDefinition[]
+     * @var DoctrineCollection<int, AttributeDefinition>|null
      */
     #[ORM\OneToMany(mappedBy: 'workspace', targetEntity: AttributeDefinition::class)]
     protected ?DoctrineCollection $attributeDefinitions = null;
 
     /**
-     * @var File[]
+     * @var DoctrineCollection<int, File>|null
      */
     #[ORM\OneToMany(mappedBy: 'workspace', targetEntity: File::class)]
     protected ?DoctrineCollection $files = null;
@@ -262,6 +271,9 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
         $this->name = $name;
     }
 
+    /**
+     * @return DoctrineCollection<int, Collection>
+     */
     public function getCollections(): DoctrineCollection
     {
         return $this->collections;
@@ -278,11 +290,17 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
         return $this->getOwnerId() ?? '';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getConfig(): array
     {
         return $this->config;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function setConfig(array $config): void
     {
         $this->config = $config;
@@ -360,11 +378,17 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
         $this->logo = $logo;
     }
 
+    /**
+     * @return list<string>
+     */
     public function getEnabledLocales(): array
     {
         return $this->enabledLocales;
     }
 
+    /**
+     * @param array<string> $enabledLocales
+     */
     public function setEnabledLocales(array $enabledLocales): void
     {
         $this->enabledLocales = array_values($enabledLocales);
@@ -380,14 +404,20 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
         $this->slug = $slug;
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function getLocaleFallbacks(): ?array
     {
         return $this->localeFallbacks;
     }
 
+    /**
+     * @param array<string>|null $localeFallbacks
+     */
     public function setLocaleFallbacks(?array $localeFallbacks): void
     {
-        $this->localeFallbacks = array_values($localeFallbacks);
+        $this->localeFallbacks = null !== $localeFallbacks ? array_values($localeFallbacks) : null;
     }
 
     public function isPublic(): bool

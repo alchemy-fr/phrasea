@@ -304,6 +304,9 @@ class PublicationPasswordTest extends AbstractExposeTestCase
         $this->assertSame(PasswordSecurityMethodInterface::ERROR_INVALID_PASSWORD, $json['authorizationError']);
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function patchConfig(string $id, array $config): void
     {
         $response = $this->request(KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::ADMIN_UID), 'PATCH', '/publications/'.$id, [
@@ -312,6 +315,11 @@ class PublicationPasswordTest extends AbstractExposeTestCase
         $this->assertSame(200, $response->getStatusCode(), $this->describe($response));
     }
 
+    /**
+     * @param array<string, string> $passwords the passwords by publication ID
+     *
+     * @return array<string, mixed>
+     */
     private function getWithPasswords(string $id, array $passwords): array
     {
         $response = $this->request(null, 'GET', '/publications/'.$id, [], [], [
@@ -322,6 +330,9 @@ class PublicationPasswordTest extends AbstractExposeTestCase
         return json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function getJson(string $uri, string $accessToken): array
     {
         $response = $this->request($accessToken, 'GET', $uri);

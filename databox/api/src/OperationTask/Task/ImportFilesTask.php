@@ -33,6 +33,9 @@ final readonly class ImportFilesTask implements OperationTaskInterface
         return self::NAME;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function validate(array $payload): void
     {
         if (empty($payload['workspaceId'] ?? null)) {
@@ -40,6 +43,9 @@ final readonly class ImportFilesTask implements OperationTaskInterface
         }
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function handle(array $payload, RunContext $context): void
     {
         $dispatched = 0;

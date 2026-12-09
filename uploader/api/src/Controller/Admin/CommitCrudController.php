@@ -25,6 +25,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Filter\BooleanFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\DateTimeFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 
 class CommitCrudController extends AbstractAdminCrudController
 {
@@ -110,8 +111,11 @@ class CommitCrudController extends AbstractAdminCrudController
             ->hideOnForm();
     }
 
+    /**
+     * @param AdminContext<Commit> $adminContext
+     */
     #[AdminRoute(path: '/{entityId}/trigger-again', name: 'trigger_again')]
-    public function triggerAgain(AdminContext $adminContext, AdminUrlGenerator $adminUrlGenerator)
+    public function triggerAgain(AdminContext $adminContext, AdminUrlGenerator $adminUrlGenerator): RedirectResponse
     {
         $commit = $adminContext->getEntity()->getInstance();
         if (!$commit instanceof Commit) {

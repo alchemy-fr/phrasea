@@ -62,6 +62,9 @@ YAML;
         $this->runValidateCommand(['--workspace' => 'unknown']);
     }
 
+    /**
+     * @param array<string, mixed> $input
+     */
     private function runValidateCommand(array $input = []): CommandTester
     {
         $application = new Application(self::bootKernel());

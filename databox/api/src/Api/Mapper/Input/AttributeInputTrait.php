@@ -19,9 +19,6 @@ use App\Repository\Core\AttributeDefinitionRepository;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Contracts\Service\Attribute\Required;
 
-/**
- * @extends AbstractInputMapper
- */
 trait AttributeInputTrait
 {
     private AttributeValidator $attributeValidator;
@@ -39,6 +36,9 @@ trait AttributeInputTrait
         $this->attributeDefinitionRepository = $attributeDefinitionRepository;
     }
 
+    /**
+     * @param array<string, mixed> $context
+     */
     protected function getAttributeDefinitionFromInput(AbstractBaseAttributeInput $data, ?Workspace $workspace, array $context): AttributeDefinition
     {
         $definition = null;
@@ -62,10 +62,11 @@ trait AttributeInputTrait
 
     /**
      * @param AbstractBaseAttributeInput[] $attributes
+     * @param array<string, mixed>         $context
      */
     protected function assignAttributes(
         string $workspaceId,
-        AbstractInputMapper $attributeInputProcessor,
+        InputMapperInterface $attributeInputProcessor,
         Asset|AssetDataTemplate $object,
         iterable $attributes,
         array $context,
@@ -95,7 +96,7 @@ trait AttributeInputTrait
                         $attr = clone $attribute;
                         $attr->value = $value;
 
-                        /** @var Attribute|TemplateAttribute $returnedAttribute */
+                        /** @var Attribute|TemplateAttribute|null $returnedAttribute */
                         $returnedAttribute = $attributeInputProcessor->map($attr, null, $subContext);
                         if (null !== $returnedAttribute) {
                             $object->addAttribute($returnedAttribute);
@@ -107,7 +108,7 @@ trait AttributeInputTrait
                 // else add single attr below
             }
 
-            /** @var Attribute|TemplateAttribute $returnedAttribute */
+            /** @var Attribute|TemplateAttribute|null $returnedAttribute */
             $returnedAttribute = $attributeInputProcessor->map($attribute, null, $subContext);
             if (null !== $returnedAttribute) {
                 $object->addAttribute($returnedAttribute);

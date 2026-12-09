@@ -68,6 +68,8 @@ class IntegrationType
 
     /**
      * The configuration tree described for the form (see ConfigSchemaDumper).
+     *
+     * @var array<string, mixed>
      */
     #[Groups(self::GROUP_READ)]
     public array $schema = [];

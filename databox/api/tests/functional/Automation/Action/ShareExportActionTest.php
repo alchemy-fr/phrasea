@@ -26,6 +26,7 @@ use App\Entity\Core\Share;
 use App\Entity\Core\Workspace;
 use App\Model\AssetTypeEnum;
 use App\Model\AutomationTriggerEnum;
+use App\Repository\Automation\AutomationShareRepository;
 use App\Service\Asset\Attribute\AssetNameResolver;
 use App\Service\Asset\Attribute\AttributesResolver;
 use App\Service\Share\ShareRenditionUrlGenerator;
@@ -80,6 +81,9 @@ final class ShareExportActionTest extends AbstractDataboxTestCase
             {
             }
 
+            /**
+             * @param array<string, mixed> $options
+             */
             protected function createAdapter(?string $protocol, array $options): FilesystemAdapter
             {
                 return new LocalFilesystemAdapter($this->dir);
@@ -90,10 +94,12 @@ final class ShareExportActionTest extends AbstractDataboxTestCase
     private function createAction(?RemoteFilesystemFactory $factory = null): ShareExportAction
     {
         $em = self::getEntityManager();
+        /** @var AutomationShareRepository $automationShareRepository */
+        $automationShareRepository = $em->getRepository(AutomationShare::class);
         $action = new ShareExportAction(
             $em,
             $factory ?? $this->createLocalFactory(),
-            $em->getRepository(AutomationShare::class),
+            $automationShareRepository,
             self::getService(ShareRenditionUrlGenerator::class),
             self::getService(AttributesResolver::class),
             self::getService(AttributeTypeRegistry::class),
@@ -111,7 +117,8 @@ final class ShareExportActionTest extends AbstractDataboxTestCase
      * Runs the action on batches of assets as the runner does (the entity manager cleared between
      * batches), with a configuration validated by the owner.
      *
-     * @param Asset[][] $batches
+     * @param array<string, mixed> $config
+     * @param Asset[][]            $batches
      */
     private function process(array $config, array $batches, string $userId = self::OWNER, ?ShareExportAction $action = null, bool $withWorkspace = true): AutomationActionState
     {
@@ -145,6 +152,11 @@ final class ShareExportActionTest extends AbstractDataboxTestCase
         return $state;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     private function validate(array $config, ?ShareExportAction $action = null): array
     {
         $action ??= $this->createAction();
@@ -152,6 +164,11 @@ final class ShareExportActionTest extends AbstractDataboxTestCase
         return self::getService(UserContextSwitcher::class)->runAs(self::OWNER, fn (): array => $action->validateConfig($config));
     }
 
+    /**
+     * @param array<string, mixed> $overrides
+     *
+     * @return array<string, mixed>
+     */
     private static function config(array $overrides = []): array
     {
         return array_merge([
@@ -167,6 +184,9 @@ final class ShareExportActionTest extends AbstractDataboxTestCase
 
     /**
      * @param RenditionDefinition[] $definitions
+     * @param array<string, mixed>  $overrides
+     *
+     * @return array<string, mixed>
      */
     private static function renditionConfig(array $definitions, array $overrides = []): array
     {
@@ -198,6 +218,10 @@ final class ShareExportActionTest extends AbstractDataboxTestCase
         return $definition;
     }
 
+    /**
+     * @param RenditionDefinition[] $definitions
+     * @param array<string, mixed>  $options
+     */
     private function createAssetWithRenditions(string $name, array $definitions, array $options = []): Asset
     {
         $em = self::getEntityManager();
@@ -266,6 +290,9 @@ final class ShareExportActionTest extends AbstractDataboxTestCase
         return array_map(fn (array $row): array => array_pad($row, $width, ''), $rows);
     }
 
+    /**
+     * @phpstan-impure
+     */
     private function findAutomationShare(?Workspace $workspace = null): ?AutomationShare
     {
         $em = self::getEntityManager();
@@ -543,6 +570,11 @@ final class ShareExportActionTest extends AbstractDataboxTestCase
         $this->assertCount(1, $this->findAutomationShare()->getShare()->getAssetsList());
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, string>
+     */
     private function getAutomationViolations(array $config, ?Workspace $workspace): array
     {
         $em = self::getEntityManager();

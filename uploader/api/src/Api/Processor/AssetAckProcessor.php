@@ -11,6 +11,9 @@ use App\Entity\Asset;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<Asset, JsonResponse>
+ */
 final readonly class AssetAckProcessor implements ProcessorInterface
 {
     public function __construct(private MessageBusInterface $bus)

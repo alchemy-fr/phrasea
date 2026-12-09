@@ -6,6 +6,7 @@ namespace App\Api\Mapper\Input;
 
 use App\Api\Model\Input\AssetInput;
 use App\Api\Model\Input\MultipleAssetInput;
+use App\Entity\Core\Asset;
 
 class MultipleAssetInputMapper extends AbstractFileInputMapper
 {
@@ -14,7 +15,10 @@ class MultipleAssetInputMapper extends AbstractFileInputMapper
     }
 
     /**
-     * @param MultipleAssetInput $data
+     * @param MultipleAssetInput   $data
+     * @param array<string, mixed> $context
+     *
+     * @return list<Asset>
      */
     public function map(object $data, array $context = []): array
     {
@@ -24,7 +28,7 @@ class MultipleAssetInputMapper extends AbstractFileInputMapper
         if ($data->isStory && !empty($data->assets)) {
             $ref = $data->assets[0];
             $storyAssetInput = new AssetInput();
-            $storyAssetInput->name = $data->story?->name ?? $data->assets[0]->name ?? 'Story';
+            $storyAssetInput->name = $data->story->name ?? $data->assets[0]->name ?? 'Story';
             $storyAssetInput->isStory = true;
             $storyAssetInput->attributes = $data->story?->attributes;
             $storyAssetInput->workspace = $ref->workspace;

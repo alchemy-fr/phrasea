@@ -92,6 +92,9 @@ class SavedSearch extends AbstractUuidEntity implements AuditableInterface, With
     #[ORM\Column(type: Types::SMALLINT, nullable: false, enumType: SavedSearchPrivacyEnum::class, options: ['default' => SavedSearchPrivacyEnum::Secret->value])]
     private SavedSearchPrivacyEnum $privacy = SavedSearchPrivacyEnum::Secret;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private array $data = [];
 
@@ -110,11 +113,17 @@ class SavedSearch extends AbstractUuidEntity implements AuditableInterface, With
         $this->name = $name;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getData(): array
     {
         return $this->data;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function setData(array $data): void
     {
         $this->data = $data;

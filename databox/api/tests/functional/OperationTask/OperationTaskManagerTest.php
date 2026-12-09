@@ -29,6 +29,7 @@ class OperationTaskManagerTest extends AbstractDataboxTestCase
         $task = new class($run, $calls) implements OperationTaskInterface {
             public function __construct(
                 private readonly \Closure $run,
+                /** @var \ArrayObject<string, int> */
                 private readonly \ArrayObject $calls,
             ) {
             }
@@ -38,10 +39,16 @@ class OperationTaskManagerTest extends AbstractDataboxTestCase
                 return 'fake_task';
             }
 
+            /**
+             * @param array<string, mixed> $payload
+             */
             public function validate(array $payload): void
             {
             }
 
+            /**
+             * @param array<string, mixed> $payload
+             */
             public function handle(array $payload, RunContext $context): void
             {
                 ++$this->calls['started'];
@@ -125,7 +132,7 @@ class OperationTaskManagerTest extends AbstractDataboxTestCase
 
     public function testATaskCancelledWhileRunningStopsAtItsNextProgressUpdate(): void
     {
-        $taskId = null;
+        $taskId = '';
         [$manager, $calls] = $this->createManager(function (RunContext $context) use (&$taskId): void {
             $context->start(10);
             $context->advance();

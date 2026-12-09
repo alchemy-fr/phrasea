@@ -23,7 +23,10 @@ final readonly class RenditionConfigNormalizer
     /**
      * Rendition names -> IDs.
      *
-     * @param string[] $paths dot-separated paths of the config values holding a rendition name (or a list of names)
+     * @param array<string, mixed> $config
+     * @param list<string>         $paths  dot-separated paths of the config values holding a rendition name (or a list of names)
+     *
+     * @return array<string, mixed>
      */
     public function normalize(array $config, ?Workspace $workspace, array $paths): array
     {
@@ -39,7 +42,10 @@ final readonly class RenditionConfigNormalizer
     /**
      * Rendition IDs -> names.
      *
-     * @param string[] $paths
+     * @param array<string, mixed> $config
+     * @param list<string>         $paths
+     *
+     * @return array<string, mixed>
      */
     public function denormalize(array $config, ?Workspace $workspace, array $paths): array
     {
@@ -63,7 +69,10 @@ final readonly class RenditionConfigNormalizer
     }
 
     /**
-     * @param string[] $paths
+     * @param array<string, mixed> $config
+     * @param list<string>         $paths
+     *
+     * @return array<string, mixed>
      */
     private function transform(array $config, array $paths, \Closure $callback): array
     {
@@ -74,6 +83,12 @@ final readonly class RenditionConfigNormalizer
         return $config;
     }
 
+    /**
+     * @param array<array-key, mixed> $config
+     * @param list<string>            $segments
+     *
+     * @return array<array-key, mixed>
+     */
     private function transformPath(array $config, array $segments, \Closure $callback): array
     {
         $key = array_shift($segments);

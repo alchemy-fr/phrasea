@@ -84,11 +84,11 @@ class Commit extends AbstractUuidEntity
      */
     public const int MAX_FILES = 10_000;
     /**
-     * @var Asset[]|Collection
+     * @var Collection<int, Asset>
      */
     #[ORM\OneToMany(mappedBy: 'commit', targetEntity: Asset::class, cascade: ['remove'])]
     #[Groups([self::GROUP_READ, self::GROUP_WRITE])]
-    private ?Collection $assets = null;
+    private Collection $assets;
 
     #[ORM\ManyToOne(targetEntity: Target::class)]
     #[ORM\JoinColumn(nullable: false)]
@@ -101,6 +101,9 @@ class Commit extends AbstractUuidEntity
     #[ORM\Column(type: Types::BIGINT, options: ['unsigned' => true])]
     private ?string $totalSize = null;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON)]
     #[Groups(['asset:read', self::GROUP_READ, self::GROUP_WRITE])]
     private array $formData = [];
@@ -109,6 +112,9 @@ class Commit extends AbstractUuidEntity
     #[Groups(['asset:read', self::GROUP_READ])]
     private ?string $formLocale = null;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[Groups(['asset:read', self::GROUP_READ, self::GROUP_WRITE])]
     #[ORM\Column(type: Types::JSON)]
     private array $options = [];
@@ -146,6 +152,7 @@ class Commit extends AbstractUuidEntity
      * When the target was notified of the commit (see CommitNotifier), null while it has to be.
      */
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    // @phpstan-ignore property.unusedType (written in DQL by CommitRepository, hydrated by Doctrine)
     private ?\DateTimeImmutable $notifyDispatchedAt = null;
 
     #[ApiProperty]
@@ -162,6 +169,8 @@ class Commit extends AbstractUuidEntity
 
     /**
      * Not mapped.
+     *
+     * @var array<mixed> the IDs of the assets, as sent until CommitProcessor checks them
      */
     #[Groups([self::GROUP_WRITE])]
     private array $files = [];
@@ -179,21 +188,33 @@ class Commit extends AbstractUuidEntity
         return parent::getId();
     }
 
+    /**
+     * @return array<mixed>
+     */
     public function getFiles(): array
     {
         return $this->files;
     }
 
+    /**
+     * @param array<mixed> $files
+     */
     public function setFiles(array $files): void
     {
         $this->files = $files;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getFormData(): array
     {
         return $this->formData;
     }
 
+    /**
+     * @param array<string, mixed> $formData
+     */
     public function setFormData(array $formData): void
     {
         $this->formData = $formData;
@@ -220,7 +241,7 @@ class Commit extends AbstractUuidEntity
     }
 
     /**
-     * @return Asset[]
+     * @return Collection<int, Asset>
      */
     public function getAssets(): Collection
     {
@@ -309,16 +330,22 @@ class Commit extends AbstractUuidEntity
         return (int) $this->totalSize;
     }
 
-    public function setTotalSize($totalSize): void
+    public function setTotalSize(int $totalSize): void
     {
         $this->totalSize = (string) $totalSize;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getOptions(): array
     {
         return $this->options;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function setOptions(array $options): void
     {
         $this->options = $options;

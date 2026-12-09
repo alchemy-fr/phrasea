@@ -41,7 +41,8 @@ final readonly class MessageAttachmentManager
     }
 
     /**
-     * @param string $ownerId user identifier of the author, who must own the uploads
+     * @param array<mixed>|null $attachments the attachments of the input, checked here
+     * @param string            $ownerId     user identifier of the author, who must own the uploads
      */
     public function handleNewAttachments(Message $message, ?array $attachments, string $ownerId): void
     {
@@ -103,6 +104,8 @@ final readonly class MessageAttachmentManager
     /**
      * Removes the attachments whose content `id` is listed. Their files, unlinked
      * from the message, are removed unless something else uses them.
+     *
+     * @param string[] $ids
      */
     public function removeAttachments(Message $message, array $ids): void
     {
@@ -133,9 +136,10 @@ final readonly class MessageAttachmentManager
      * Splits the attachments into the kept ones and the ones whose content
      * `id` is listed.
      *
-     * @param string[] $ids
+     * @param list<array<string, mixed>> $attachments
+     * @param string[]                   $ids
      *
-     * @return array{0: array, 1: array}
+     * @return array{0: list<array<string, mixed>>, 1: list<array<string, mixed>>}
      */
     public static function partitionAttachments(array $attachments, array $ids): array
     {
@@ -166,6 +170,10 @@ final readonly class MessageAttachmentManager
 
     /**
      * Adds the (signed) download URL to the file attachments.
+     *
+     * @param list<array<string, mixed>>|null $attachments
+     *
+     * @return list<array<string, mixed>>|null
      */
     public function resolveAttachments(?array $attachments, ?Thread $thread): ?array
     {
@@ -175,8 +183,8 @@ final readonly class MessageAttachmentManager
 
         $workspaceId = false;
 
-        return array_map(function (mixed $attachment) use ($thread, &$workspaceId): mixed {
-            if (!is_array($attachment) || self::TYPE_FILE !== ($attachment['type'] ?? null)) {
+        return array_map(function (array $attachment) use ($thread, &$workspaceId): array {
+            if (self::TYPE_FILE !== ($attachment['type'] ?? null)) {
                 return $attachment;
             }
 

@@ -40,7 +40,6 @@ class CreateTargetCommand extends Command
         #[Option('Whether the target is hidden')]
         bool $hidden = false,
     ): int {
-        /** @var Target $target */
         $target = $this->em->getRepository(Target::class)->findOneBy([
             'slug' => $slug,
         ]);

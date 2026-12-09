@@ -12,6 +12,9 @@ use App\Repository\Core\WorkspaceRepository;
 use App\Security\Voter\WorkspaceVoter;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+/**
+ * @implements ProviderInterface<Workspace>
+ */
 final class WorkspaceBySlugProvider implements ProviderInterface
 {
     use SecurityAwareTrait;

@@ -20,8 +20,14 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
+/**
+ * @implements ProcessorInterface<object, object>
+ */
 final readonly class ExposeDataPersister implements ProcessorInterface
 {
+    /**
+     * @param ProcessorInterface<object, mixed> $decorated
+     */
     public function __construct(
         private ProcessorInterface $decorated,
         private EntityManagerInterface $em,
@@ -89,7 +95,7 @@ final readonly class ExposeDataPersister implements ProcessorInterface
         }
 
         foreach (['cover' => $publication->getCover(), 'package' => $publication->getPackage()] as $property => $asset) {
-            if (null !== $asset && $asset->getPublication()?->getId() !== $publication->getId()) {
+            if (null !== $asset && $asset->getPublication()->getId() !== $publication->getId()) {
                 throw new BadRequestHttpException(sprintf('The %s must be an asset of the publication', $property));
             }
         }

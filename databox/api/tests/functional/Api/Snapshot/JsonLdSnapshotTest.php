@@ -45,6 +45,9 @@ final class JsonLdSnapshotTest extends AbstractSearchTestCase
         'policy' => '5a000000-0000-4000-8000-00000000000c',
     ];
 
+    /**
+     * @return iterable<string, array{string}>
+     */
     public static function getEndpoints(): iterable
     {
         yield 'asset item' => ['/assets/{asset}'];

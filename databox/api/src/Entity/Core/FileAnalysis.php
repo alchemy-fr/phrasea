@@ -39,6 +39,8 @@ class FileAnalysis extends AbstractUuidEntity
 
     /**
      * One entry per analyzer: ['name' => string, 'output' => array, 'actions' => ?string[]].
+     *
+     * @var list<array<string, mixed>>
      */
     #[ORM\Column(type: Types::JSON)]
     private array $results = [];
@@ -79,11 +81,17 @@ class FileAnalysis extends AbstractUuidEntity
         $this->message = $message;
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function getResults(): array
     {
         return $this->results;
     }
 
+    /**
+     * @param array<array<string, mixed>> $results
+     */
     public function setResults(array $results): void
     {
         $this->results = array_values($results);
@@ -91,6 +99,8 @@ class FileAnalysis extends AbstractUuidEntity
 
     /**
      * Payload exposed to the API and the workflows.
+     *
+     * @return array{status: string, message?: string, results?: list<array<string, mixed>>, hash?: string}
      */
     public function toArray(): array
     {

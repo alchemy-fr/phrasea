@@ -37,7 +37,7 @@ class BlurhashAction extends AbstractIntegrationAction implements IfActionInterf
         $input = new AssetAttributeBatchUpdateInput();
         $i = new AttributeActionInput();
         $i->originVendor = BlurhashIntegration::getName();
-        $i->origin = Attribute::ORIGIN_MACHINE;
+        $i->origin = Attribute::ORIGIN_LABELS[Attribute::ORIGIN_MACHINE];
         $i->originVendorContext = 'v'.BlurhashIntegration::VERSION;
         $i->name = $config['attribute'];
 

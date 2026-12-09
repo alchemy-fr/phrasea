@@ -12,6 +12,9 @@ use App\Service\Asset\Attribute\Index\AttributeIndex;
 
 final class AssetMetadataContainer implements MetadataContainerInterface
 {
+    /**
+     * @var array<string, mixed>|null
+     */
     private ?array $attributes = null;
     private ?AttributeIndex $attributeIndex = null;
 
@@ -57,6 +60,9 @@ final class AssetMetadataContainer implements MetadataContainerInterface
         }
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getTemplatingContext(): array
     {
         return [

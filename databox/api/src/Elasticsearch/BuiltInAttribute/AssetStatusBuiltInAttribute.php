@@ -28,7 +28,7 @@ final class AssetStatusBuiltInAttribute extends AbstractLabelledBuiltInAttribute
      * @param int|AssetStatusEnum $value
      */
     #[\Override]
-    public function resolveLabel($value): string
+    public function resolveLabel(mixed $value): string
     {
         return (AssetStatusEnum::tryFrom($value) ?? AssetStatusEnum::Accepted)->name
                 |> strtolower(...)
@@ -43,7 +43,7 @@ final class AssetStatusBuiltInAttribute extends AbstractLabelledBuiltInAttribute
     }
 
     #[\Override]
-    protected function resolveKey($value): string
+    protected function resolveKey(mixed $value): string
     {
         return (string) $value;
     }
@@ -73,6 +73,9 @@ final class AssetStatusBuiltInAttribute extends AbstractLabelledBuiltInAttribute
         return false;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function createFilterQuery(mixed $value, ConditionOperatorEnum $operator, array $options): Query\AbstractQuery
     {
         $boolQuery = new BoolQuery();
@@ -116,6 +119,8 @@ final class AssetStatusBuiltInAttribute extends AbstractLabelledBuiltInAttribute
     /**
      * The assets the user may see whatever their status: the accepted ones, and the others
      * when the user has access to the quarantine.
+     *
+     * @param array<string, mixed> $options
      */
     public function createVisibleFilterQuery(array $options): Query\AbstractQuery
     {
@@ -127,6 +132,9 @@ final class AssetStatusBuiltInAttribute extends AbstractLabelledBuiltInAttribute
         return $boolQuery;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createQuarantineAccessQuery(array $options): Query\AbstractQuery
     {
         $userId = $options['userId'] ?? null;

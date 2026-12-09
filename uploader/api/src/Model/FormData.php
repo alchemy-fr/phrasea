@@ -21,17 +21,26 @@ use Symfony\Component\Validator\Constraints as Assert;
 )]
 final class FormData
 {
+    /**
+     * @var array<string, mixed>|null
+     */
     #[Assert\NotNull]
     private ?array $data = null;
 
     #[Assert\NotNull]
     private ?Target $target = null;
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getData(): array
     {
         return $this->data;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function setData(array $data): void
     {
         $this->data = $data;

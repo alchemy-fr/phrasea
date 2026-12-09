@@ -25,7 +25,7 @@ class AppElasticaToModelTransformer extends ElasticaToModelTransformer
      * Transforms an array of elastica objects into an array of
      * model objects fetched from the doctrine repository.
      *
-     * @param array $elasticaObjects of elastica objects
+     * @param Result[] $elasticaObjects of elastica objects
      *
      **/
     #[\Override]

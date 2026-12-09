@@ -155,6 +155,9 @@ EOL;
         $this->assertEquals($expectedCount, count($results));
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[\Override]
     protected static function bootKernel(array $options = []): KernelInterface
     {

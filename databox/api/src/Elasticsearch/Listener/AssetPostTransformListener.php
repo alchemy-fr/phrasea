@@ -16,6 +16,7 @@ use App\Elasticsearch\Mapping\FieldNameResolver;
 use App\Elasticsearch\Suggestion\SuggestionLocales;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
+use App\Repository\Core\AttributeRepository;
 use App\Service\Asset\Attribute\AttributesResolver;
 use App\Service\Asset\Attribute\Index\AttributeIndex;
 use Doctrine\ORM\EntityManagerInterface;
@@ -46,7 +47,6 @@ final readonly class AssetPostTransformListener implements EventSubscriberInterf
 
     public function hydrateDocument(PostTransformEvent $event): void
     {
-        /** @var Asset $asset */
         if (!($asset = $event->getObject()) instanceof Asset) {
             return;
         }
@@ -102,6 +102,8 @@ final readonly class AssetPostTransformListener implements EventSubscriberInterf
     /**
      * The rank of the asset in each of its collections, so that a search narrowed
      * down to one collection or story can sort on it.
+     *
+     * @return list<array{collection: string, position: int}>
      */
     private function compileCollectionPositions(Asset $asset): array
     {
@@ -116,6 +118,9 @@ final readonly class AssetPostTransformListener implements EventSubscriberInterf
         return $positions;
     }
 
+    /**
+     * @return array<array<string, mixed>> the values by locale and field
+     */
     private function compileAttributes(AttributeIndex $attributeIndex): array
     {
         $data = [];
@@ -195,8 +200,10 @@ final readonly class AssetPostTransformListener implements EventSubscriberInterf
     private function compileAttributeValues(Asset $asset): array
     {
         $values = [];
+        /** @var AttributeRepository $attributeRepository */
+        $attributeRepository = $this->em->getRepository(Attribute::class);
         /** @var Attribute $attribute */
-        foreach ($this->em->getRepository(Attribute::class)->getCachedAssetAttributes($asset->getId()) as $attribute) {
+        foreach ($attributeRepository->getCachedAssetAttributes($asset->getId()) as $attribute) {
             $entry = [
                 'attributeId' => $attribute->getId(),
                 'definitionId' => $attribute->getDefinition()->getId(),
@@ -221,6 +228,8 @@ final readonly class AssetPostTransformListener implements EventSubscriberInterf
      * Translatable values keep the workspace locale of their attribute ("_" when untranslated).
      * Entities get one label per suggestion locale of the workspace, their translation for that
      * locale falling back to the base label, so that the query can select exactly one per entity.
+     *
+     * @return list<array{definitionId: string, locale: string, value: string, entityId?: string}>
      */
     private function compileSuggestions(AttributeIndex $attributeIndex): array
     {
@@ -269,6 +278,9 @@ final readonly class AssetPostTransformListener implements EventSubscriberInterf
         return array_values($suggestions);
     }
 
+    /**
+     * @param array<string, array{definitionId: string, locale: string, value: string, entityId?: string}> $suggestions
+     */
     private function addSuggestion(array &$suggestions, string $definitionId, string $locale, ?string $value, ?string $entityId = null): void
     {
         if (null === $value || '' === $value || mb_strlen($value) > self::SUGGESTION_MAX_LENGTH) {

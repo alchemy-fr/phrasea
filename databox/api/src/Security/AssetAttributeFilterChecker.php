@@ -167,6 +167,9 @@ final readonly class AssetAttributeFilterChecker
         $this->cache->clear();
     }
 
+    /**
+     * @param string[] $groupIds
+     */
     private static function getDecisionKey(string $assetId, ?string $userId, array $groupIds): string
     {
         $groupIds = array_values(array_unique($groupIds));
@@ -177,6 +180,7 @@ final readonly class AssetAttributeFilterChecker
 
     /**
      * @param string[] $conditions
+     * @param string[] $groupIds
      */
     private function evaluate(Asset $asset, string $workspaceId, array $conditions, ?string $userId, array $groupIds): bool
     {
@@ -228,6 +232,11 @@ final readonly class AssetAttributeFilterChecker
     /**
      * The parsed condition, once its search query is known to be built: the search hides the whole
      * workspace when it cannot be. Both only depend on the condition and the user, not on the asset.
+     *
+     * @param list<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>       $options
+     *
+     * @return array<string, mixed>
      *
      * @throws \Throwable the condition is refused
      */

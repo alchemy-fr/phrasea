@@ -15,6 +15,9 @@ use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Contracts\Cache\CacheInterface;
 
+/**
+ * @extends ServiceEntityRepository<Workspace>
+ */
 class WorkspaceRepository extends ServiceEntityRepository
 {
     private readonly CacheInterface $cache;
@@ -59,6 +62,8 @@ class WorkspaceRepository extends ServiceEntityRepository
      * A workspace whose terms are not signed is still listed by the workspace
      * endpoints (READ_NO_TERMS), so that the user can sign them.
      *
+     * @param string[] $groupIds
+     *
      * @return string[]
      */
     public function getReadableWorkspaceIds(?string $userId, array $groupIds, bool $isAdmin): array
@@ -78,6 +83,9 @@ class WorkspaceRepository extends ServiceEntityRepository
         });
     }
 
+    /**
+     * @param string[] $groupIds
+     */
     private function createAllowedWorkspacesQueryBuilder(?string $userId, ?array $groupIds, bool $isAdmin): QueryBuilder
     {
         $queryBuilder = $this->createQueryBuilder('t')

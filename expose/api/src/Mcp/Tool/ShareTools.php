@@ -34,6 +34,9 @@ final readonly class ShareTools
         return $this->client->getCollection('/publications/'.rawurlencode($publicationId).'/shares');
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_publication_share',
         description: 'Get a share link of a publication.',
@@ -46,6 +49,9 @@ final readonly class ShareTools
         return $this->client->get('/publication-shares/'.rawurlencode($id));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_publication_share',
         description: 'Create a share link: its "url" opens the publication (not its sub-publications) without password nor sign-in, even when the publication is disabled or not visible yet. Requires the operator right on the publication.',
@@ -65,6 +71,9 @@ final readonly class ShareTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_publication_share',
         description: 'Rename a share link or change its expiration. Only the given fields are changed; a revoked link cannot be modified.',
@@ -92,6 +101,9 @@ final readonly class ShareTools
         return $this->client->patch('/publication-shares/'.rawurlencode($id), $body);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'revoke_publication_share',
         description: 'Revoke a share link: it stops working for good but stays listed, with who revoked it and when. Revoking it again changes nothing.',

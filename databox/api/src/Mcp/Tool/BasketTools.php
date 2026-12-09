@@ -39,6 +39,9 @@ final readonly class BasketTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_basket',
         description: 'Create a basket.',
@@ -54,6 +57,9 @@ final readonly class BasketTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_basket',
         description: 'Rename a basket or change its description. Only the given fields are changed.',
@@ -88,6 +94,11 @@ final readonly class BasketTools
         return ['deleted' => $id];
     }
 
+    /**
+     * @param array<int, string> $assetIds
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'add_to_basket',
         description: 'Add assets to a basket, or to the default basket of the current user (created if needed) when no basket is given.',
@@ -105,6 +116,11 @@ final readonly class BasketTools
         );
     }
 
+    /**
+     * @param array<int, string> $itemIds
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'remove_from_basket',
         description: 'Remove items from a basket. Items are identified by their own ID (see list_basket_assets), not by the asset ID.',

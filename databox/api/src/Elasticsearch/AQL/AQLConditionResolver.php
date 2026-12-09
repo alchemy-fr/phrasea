@@ -41,7 +41,10 @@ final readonly class AQLConditionResolver
     }
 
     /**
-     * @return ClusterGroup[]
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $options
+     *
+     * @return list<ClusterGroup>
      */
     public function getFieldNames(array $fieldClusters, string $fieldSlug, array $options): array
     {
@@ -97,6 +100,10 @@ final readonly class AQLConditionResolver
      * Resolves a criteria comparing a field to a value that does not depend on the asset, against one
      * of the fields returned by {@see getFieldNames()}. The built-in attributes building their own
      * filter ({@see CustomFilterQueryBuiltInAttributeInterface}) get the operator and value as written.
+     *
+     * @param array<string, mixed> $field
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $options
      */
     public function resolveCriteria(array $field, array $data, array $options): ResolvedCriteria
     {
@@ -295,6 +302,9 @@ final readonly class AQLConditionResolver
         ;
     }
 
+    /**
+     * @param array<string, mixed> $functionNode
+     */
     private function hasResolvableArguments(array $functionNode): bool
     {
         foreach ($functionNode['arguments'] as $arg) {
@@ -306,6 +316,9 @@ final readonly class AQLConditionResolver
         return true;
     }
 
+    /**
+     * @param array<string, mixed> $functionNode
+     */
     private function resolveFunctionValue(array $functionNode): mixed
     {
         $functionHandle = $this->getCheckedFunctionHandle($functionNode);
@@ -323,6 +336,9 @@ final readonly class AQLConditionResolver
         return $result;
     }
 
+    /**
+     * @param array<string, mixed> $exprNode
+     */
     public function resolveValueExpression(array $exprNode): mixed
     {
         $operator = ExpressionOperatorEnum::tryFrom($exprNode['operator']);
@@ -351,6 +367,8 @@ final readonly class AQLConditionResolver
 
     /**
      * The function of a call node, once its argument count checked.
+     *
+     * @param array<string, mixed> $functionNode
      */
     public function getCheckedFunctionHandle(array $functionNode): AQLFunctionInterface
     {
@@ -411,6 +429,8 @@ final readonly class AQLConditionResolver
      * A field with a raw sub-field is read from it (text fields have no doc values, the value of an
      * entity is its ID), except a date, whose raw value is not comparable to a timestamp.
      *
+     * @param array<string, mixed> $options
+     *
      * @return array<int|string, string> the field names, indexed by locale for a translatable field
      */
     public function resolveScriptFieldNames(ClusterGroup $field, array $options): array
@@ -437,6 +457,9 @@ final readonly class AQLConditionResolver
         return $names;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function resolveValue(mixed $data, ?BuiltInAttributeInterface $builtInAttribute = null, array $options = []): mixed
     {
         if (is_array($data)) {

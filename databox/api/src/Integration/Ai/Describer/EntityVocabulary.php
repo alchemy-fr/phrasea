@@ -67,7 +67,7 @@ final class EntityVocabulary
 
     public function getLabel(AttributeEntity $entity): string
     {
-        $translations = array_filter($entity->getTranslations() ?? [], static fn (mixed $t): bool => is_string($t) && '' !== trim($t));
+        $translations = array_filter($entity->getTranslations() ?? [], static fn (string $t): bool => '' !== trim($t));
         $locale = [] !== $translations ? LocaleUtil::getBestLocale(array_keys($translations), [$this->language]) : null;
 
         return trim((string) ((null !== $locale ? $translations[$locale] ?? null : null) ?? $entity->getValue()));
@@ -115,21 +115,17 @@ final class EntityVocabulary
     }
 
     /**
-     * @return string[]
+     * @return list<string>
      */
     private static function getNames(AttributeEntity $entity): array
     {
         $names = [(string) $entity->getValue()];
         foreach ($entity->getTranslations() ?? [] as $translation) {
-            if (is_string($translation)) {
-                $names[] = $translation;
-            }
+            $names[] = $translation;
         }
         foreach ($entity->getSynonyms() ?? [] as $synonyms) {
-            foreach (is_array($synonyms) ? $synonyms : [] as $synonym) {
-                if (is_string($synonym)) {
-                    $names[] = $synonym;
-                }
+            foreach ($synonyms as $synonym) {
+                $names[] = $synonym;
             }
         }
 

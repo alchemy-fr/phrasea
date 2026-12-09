@@ -20,6 +20,11 @@ abstract class AbstractEntityBuiltInAttribute extends AbstractBuiltInAttribute
         return KeywordAttributeType::NAME;
     }
 
+    /**
+     * @param array<array<string, mixed>> $buckets
+     *
+     * @return array<array<string, mixed>|null>
+     */
     #[\Override]
     public function normalizeBuckets(array $buckets): array
     {
@@ -52,10 +57,13 @@ abstract class AbstractEntityBuiltInAttribute extends AbstractBuiltInAttribute
     }
 
     #[\Override]
-    protected function resolveKey($value): string
+    protected function resolveKey(mixed $value): string
     {
         return $value->getId();
     }
 
+    /**
+     * @return class-string
+     */
     abstract protected function getEntityClass(): string;
 }

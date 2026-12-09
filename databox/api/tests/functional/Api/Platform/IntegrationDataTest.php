@@ -22,6 +22,11 @@ final class IntegrationDataTest extends AbstractDataboxTestCase
 {
     use IntegrationTestTrait;
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return list<array<string, mixed>>
+     */
     private function listData(string $userId, string $integrationId, array $query = []): array
     {
         $response = static::createClient()->request('GET', '/integrations/'.$integrationId.'/data', [
@@ -105,6 +110,7 @@ final class IntegrationDataTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: IntegrationDataProvider checks READ on $integration->getWorkspace() without handling instance-wide integrations (null workspace, e.g. Expose used from baskets): only admins pass, users get a 403. IntegrationTokenDataProvider does skip the check when there is no workspace (src/Api/Provider/IntegrationDataProvider.php:31).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $global = $this->createIntegration(null, 'phrasea.expose', self::EXPOSE_CONFIG, public: true, ownerId: KeycloakClientTestMock::ADMIN_UID);
         $basket = $this->createBasket(['ownerId' => self::MEMBER]);
         $data = $this->createIntegrationData($global, self::MEMBER, $basket, 'publication');
@@ -374,6 +380,9 @@ final class IntegrationDataTest extends AbstractDataboxTestCase
         $this->assertSame('Missing "id"', $response->toArray(false)['detail']);
     }
 
+    /**
+     * @return iterable<string, array{string, string, int}>
+     */
     public static function getInvalidActionCalls(): iterable
     {
         yield 'unknown integration' => ['unknown-integration', 'delete', 404];
@@ -387,6 +396,7 @@ final class IntegrationDataTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: the integration action endpoint turns client errors into 500: unknown integration (IntegrationManager::loadIntegration throws \InvalidArgumentException, src/Integration/IntegrationManager.php:62), integration without user actions (src/Integration/IntegrationManager.php:49), unknown action (\InvalidArgumentException in TuiPhotoEditorIntegration::handleUserAction, src/Integration/ToastUi/TuiPhotoEditorIntegration.php:65, same in RemoveBgIntegration) and missing "fileId" (TypeError in FileUserActionsTrait::getFile, src/Integration/Action/FileUserActionsTrait.php:36).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         [$integrationId, $fileId] = $this->createPhotoEditorSetup();
         $payload = ['fileId' => $fileId, 'id' => 'x'];
         if ('unknown-integration' === $target) {

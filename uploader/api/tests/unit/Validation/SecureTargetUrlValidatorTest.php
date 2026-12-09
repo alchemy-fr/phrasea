@@ -22,6 +22,9 @@ class SecureTargetUrlValidatorTest extends ConstraintValidatorTestCase
         return new SecureTargetUrlValidator($this->environment);
     }
 
+    /**
+     * @return iterable<string, array{0: string|null}>
+     */
     public static function acceptedProvider(): iterable
     {
         yield 'none' => [null];
@@ -40,6 +43,9 @@ class SecureTargetUrlValidatorTest extends ConstraintValidatorTestCase
         $this->assertNoViolation();
     }
 
+    /**
+     * @return iterable<string, array{0: string}>
+     */
     public static function refusedProvider(): iterable
     {
         yield 'http' => ['http://phraseanet.example.com/api/v1/upload/enqueue/'];

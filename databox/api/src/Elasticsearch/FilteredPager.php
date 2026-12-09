@@ -6,8 +6,17 @@ namespace App\Elasticsearch;
 
 use Pagerfanta\Adapter\AdapterInterface;
 
+/**
+ * @template T
+ *
+ * @implements AdapterInterface<T>
+ */
 final readonly class FilteredPager implements AdapterInterface
 {
+    /**
+     * @param \Closure(T): bool   $filter
+     * @param AdapterInterface<T> $decorated
+     */
     public function __construct(private \Closure $filter, private AdapterInterface $decorated)
     {
     }

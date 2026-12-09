@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Discussion;
 
 use Alchemy\CoreBundle\Entity\AbstractUuidEntity;
+use App\Entity\Discussion\Message;
 use App\Entity\Discussion\Thread;
 use App\Repository\Discussion\MessageRepository;
 use App\Repository\Discussion\ThreadRepository;
@@ -48,6 +49,7 @@ final readonly class DiscussionManager
         }
 
         try {
+            /** @var class-string $className */
             $className = $this->objectMapper->getClassName($objectKey);
         } catch (\InvalidArgumentException) {
             return null;
@@ -72,6 +74,9 @@ final readonly class DiscussionManager
         return sprintf('%s:%s', $objectKey, $object->getId());
     }
 
+    /**
+     * @return iterable<Message>
+     */
     public function getThreadMessages(string $threadId): iterable
     {
         return $this->messageRepository->getThreadMessages($threadId);

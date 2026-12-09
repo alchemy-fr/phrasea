@@ -17,6 +17,8 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  * AssetInputMapper already reuses the existing asset when the key is
  * known, but two concurrent POSTs with the same key both pass that lookup
  * before either flush.
+ *
+ * @implements ProcessorInterface<mixed, mixed>
  */
 final readonly class CreateAssetProcessor implements ProcessorInterface
 {

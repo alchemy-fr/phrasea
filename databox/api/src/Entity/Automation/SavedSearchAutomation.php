@@ -147,6 +147,8 @@ class SavedSearchAutomation extends AbstractUuidEntity implements AuditableInter
 
     /**
      * Ordered list of {type, config}, secrets of the config being encrypted.
+     *
+     * @var list<array{type: string, config: array<string, mixed>}>
      */
     #[Assert\Count(min: 1, minMessage: 'An automation needs at least one action.')]
     #[ORM\Column(type: Types::JSON, nullable: false)]
@@ -265,7 +267,7 @@ class SavedSearchAutomation extends AbstractUuidEntity implements AuditableInter
     }
 
     /**
-     * @return list<array{type: string, config: array}>
+     * @return list<array{type: string, config: array<string, mixed>}>
      */
     public function getActions(): array
     {
@@ -273,7 +275,7 @@ class SavedSearchAutomation extends AbstractUuidEntity implements AuditableInter
     }
 
     /**
-     * @param list<array{type: string, config: array}> $actions
+     * @param list<array{type: string, config: array<string, mixed>}> $actions
      */
     public function setActions(array $actions): void
     {

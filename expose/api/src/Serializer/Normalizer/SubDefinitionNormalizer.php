@@ -6,12 +6,12 @@ namespace App\Serializer\Normalizer;
 
 use App\Entity\SubDefinition;
 
+/**
+ * @extends AbstractRouterNormalizer<SubDefinition>
+ */
 class SubDefinitionNormalizer extends AbstractRouterNormalizer
 {
-    /**
-     * @param SubDefinition $object
-     */
-    public function normalize($object, array &$context = []): void
+    public function normalize(object $object, array &$context = []): void
     {
         // None without the details of the publication or downloads disabled
         $object->setDownloadUrl($this->generateSubDefinitionDownloadUrl($object));
@@ -21,7 +21,7 @@ class SubDefinitionNormalizer extends AbstractRouterNormalizer
         }
     }
 
-    public function support($object): bool
+    public function support(mixed $object): bool
     {
         return $object instanceof SubDefinition;
     }

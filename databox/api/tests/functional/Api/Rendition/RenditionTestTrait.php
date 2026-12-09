@@ -64,6 +64,9 @@ trait RenditionTestTrait
         return $policy;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createRenditionDefinition(Workspace $workspace, RenditionPolicy $policy, string $name, array $options = []): RenditionDefinition
     {
         $em = self::getEntityManager();
@@ -111,6 +114,9 @@ trait RenditionTestTrait
         return $file;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createAssetRendition(Asset $asset, RenditionDefinition $definition, ?File $file, array $options = []): AssetRendition
     {
         $em = self::getEntityManager();
@@ -128,6 +134,10 @@ trait RenditionTestTrait
         return $rendition;
     }
 
+    /**
+     * @param array<mixed>|null    $json
+     * @param array<string, mixed> $options
+     */
     private function jsonRequest(string $method, string $uri, ?string $userId, ?array $json = null, array $options = []): ResponseInterface
     {
         // The first request shares the entity manager used to set the test up:

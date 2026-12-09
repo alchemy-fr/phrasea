@@ -28,7 +28,7 @@ final class MainScheduleTest extends KernelTestCase
             $context = new MessageContext('main', $recurringMessage->getId(), $recurringMessage->getTrigger(), new \DateTimeImmutable());
             foreach ($recurringMessage->getMessages($context) as $message) {
                 if (!$message instanceof RunCommandMessage) {
-                    $tasks[] = $message::class;
+                    $tasks[] = get_debug_type($message);
                     continue;
                 }
                 $name = explode(' ', $message->input, 2)[0];

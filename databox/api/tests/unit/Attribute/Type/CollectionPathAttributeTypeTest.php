@@ -17,7 +17,7 @@ class CollectionPathAttributeTypeTest extends AbstractAttributeTypeTestCase
 
     #[\Override]
     #[DataProvider('getValidationCases')]
-    public function testValidation($value, ?array $expected): void
+    public function testValidation(mixed $value, ?array $expected): void
     {
         $this->expectException(\LogicException::class);
         $this->getType()->validate($value);

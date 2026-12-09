@@ -7,6 +7,11 @@ use Alchemy\MessengerBundle\Attribute\MessengerMessage;
 #[MessengerMessage('p1')]
 final readonly class CommitMessage
 {
+    /**
+     * @param string[]             $files
+     * @param array<string, mixed> $form
+     * @param array<string, mixed> $options
+     */
     public function __construct(
         private string $targetId,
         private string $userId,
@@ -29,11 +34,17 @@ final readonly class CommitMessage
         return $this->userId;
     }
 
+    /**
+     * @return string[]
+     */
     public function getFiles(): array
     {
         return $this->files;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getForm(): array
     {
         return $this->form;
@@ -49,6 +60,9 @@ final readonly class CommitMessage
         return $this->locale;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getOptions(): array
     {
         return $this->options;

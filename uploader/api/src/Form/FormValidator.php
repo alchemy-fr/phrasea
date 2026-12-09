@@ -20,6 +20,8 @@ final readonly class FormValidator
     }
 
     /**
+     * @param array<string, mixed> $data
+     *
      * @return array<string, string[]> the messages by field key, "_form" for the whole form
      */
     public function validateForm(array $data, Target $target): array
@@ -39,6 +41,10 @@ final readonly class FormValidator
     /**
      * The data to store with the commit. A form keeps its own fields only and imposes its hidden values;
      * without form, the data is kept as is.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
      */
     public function prepareData(array $data, Target $target): array
     {
@@ -50,6 +56,11 @@ final readonly class FormValidator
         return $data;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
     public static function cleanExtraFields(array $data): array
     {
         foreach ($data as $key => $v) {

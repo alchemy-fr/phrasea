@@ -21,6 +21,9 @@ final readonly class AttributeDataImporter
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function importAttributes(Asset $asset, array $data, ?string $locale): void
     {
         $workspaceId = $asset->getWorkspaceId();
@@ -79,7 +82,7 @@ final readonly class AttributeDataImporter
         }
     }
 
-    private function createAttribute(Asset $asset, AttributeDefinition $definition, $value, ?string $locale): void
+    private function createAttribute(Asset $asset, AttributeDefinition $definition, mixed $value, ?string $locale): void
     {
         if (null === $value) {
             return;

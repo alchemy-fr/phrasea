@@ -152,11 +152,11 @@ class Asset extends AbstractUuidEntity
     #[ORM\Column(type: Types::STRING, length: 255)]
     private ?string $path = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     #[Groups(self::GROUP_READ)]
-    /**
-     * @var array<string, mixed>
-     */
     private ?array $data = [];
 
     /**
@@ -263,6 +263,9 @@ class Asset extends AbstractUuidEntity
         return null !== $this->commit;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     #[Groups(self::GROUP_READ)]
     public function getFormData(): ?array
     {
@@ -336,11 +339,17 @@ class Asset extends AbstractUuidEntity
         $this->target = $target;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getData(): array
     {
         return $this->data ?? [];
     }
 
+    /**
+     * @param array<string, mixed>|null $data
+     */
     public function setData(?array $data): void
     {
         $this->data = $data;

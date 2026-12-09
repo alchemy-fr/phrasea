@@ -30,6 +30,11 @@ final class AttributePolicyTest extends AbstractDataboxTestCase
         $this->addUserOnWorkspace(self::OTHER, $this->workspace->getId());
     }
 
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
     private function policyPayload(array $data = []): array
     {
         return array_merge([
@@ -40,6 +45,11 @@ final class AttributePolicyTest extends AbstractDataboxTestCase
         ], $data);
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return list<string>
+     */
     private function listNames(string $userId, array $query = []): array
     {
         $response = $this->api('GET', '/attribute-policies', $userId, options: ['query' => $query]);

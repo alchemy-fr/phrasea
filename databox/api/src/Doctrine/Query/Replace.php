@@ -15,9 +15,9 @@ use Doctrine\ORM\Query\TokenType;
  */
 final class Replace extends FunctionNode
 {
-    private Node|string $string;
-    private Node|string $from;
-    private Node|string $to;
+    private Node $string;
+    private Node $from;
+    private Node $to;
 
     public function parse(Parser $parser): void
     {

@@ -222,6 +222,7 @@ final class AssetQuarantineTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: AddAsAssetVersionProcessor resolves targetAssetId with DoctrineUtil::findStrict() without $throw404, whose \\InvalidArgumentException is answered as a 500 instead of a 404/400 (src/Api/Processor/AddAsAssetVersionProcessor.php:46).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createQuarantineWorkspace();
         [$quarantined] = $this->createQuarantinedAsset($workspace);
 

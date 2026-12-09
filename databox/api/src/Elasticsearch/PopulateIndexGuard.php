@@ -6,6 +6,7 @@ namespace App\Elasticsearch;
 
 use App\Elasticsearch\Exception\PopulateIndexNotReadyException;
 use App\Elasticsearch\Mapping\IndexSyncState;
+use FOS\ElasticaBundle\Configuration\IndexConfig;
 use FOS\ElasticaBundle\Configuration\ManagerInterface;
 use FOS\ElasticaBundle\Elastica\Client;
 use FOS\ElasticaBundle\Index\IndexManager;
@@ -43,7 +44,7 @@ final readonly class PopulateIndexGuard
      */
     public function getBuiltIndexName(string $indexName): ?string
     {
-        if (!$this->configManager->getIndexConfiguration($indexName)->isUseAlias()) {
+        if (!$this->getIndexConfig($indexName)->isUseAlias()) {
             return null;
         }
 
@@ -96,7 +97,7 @@ final readonly class PopulateIndexGuard
      */
     public function restoreIndexName(string $indexName): void
     {
-        $config = $this->configManager->getIndexConfiguration($indexName);
+        $config = $this->getIndexConfig($indexName);
         $index = $this->indexManager->getIndex($indexName);
         if ($config->isUseAlias() && $index->getName() !== $config->getElasticSearchName()) {
             $index->overrideName($config->getElasticSearchName());
@@ -138,5 +139,13 @@ final readonly class PopulateIndexGuard
         if ([] !== $mismatches) {
             throw new PopulateIndexNotReadyException(\sprintf('The mapping of the index "%s" is not the configured one (%s)', $physicalIndexName, implode(', ', $mismatches)));
         }
+    }
+
+    private function getIndexConfig(string $indexName): IndexConfig
+    {
+        $config = $this->configManager->getIndexConfiguration($indexName);
+        assert($config instanceof IndexConfig);
+
+        return $config;
     }
 }

@@ -50,7 +50,7 @@ class SavedSearchAutomationInput
     /**
      * Ordered list of {type, config}. A secret left empty keeps its current value.
      *
-     * @var array<int, array{type: string, config: array}>|null
+     * @var array<int, mixed>|null
      */
     public ?array $actions = null;
 }

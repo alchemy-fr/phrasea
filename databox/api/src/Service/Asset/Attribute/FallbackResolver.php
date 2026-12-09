@@ -16,6 +16,11 @@ readonly class FallbackResolver
     ) {
     }
 
+    /**
+     * @param string[] $parentDefinitions
+     *
+     * @return list<Attribute>
+     */
     public function resolveAttrFallback(
         Asset $asset,
         string $locale,

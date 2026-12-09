@@ -55,6 +55,9 @@ class LogAdminTest extends AbstractDataboxAdminTestCase
         $this->assertStringContainsString(self::KEPT_IP, $crawler->filter('body')->text());
     }
 
+    /**
+     * @return array<string, array{0: string, 1: class-string<AuditLog|ChangeLog>}>
+     */
     public static function getLogCruds(): array
     {
         return [

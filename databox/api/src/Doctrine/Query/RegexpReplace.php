@@ -15,7 +15,7 @@ use Doctrine\ORM\Query\TokenType;
  */
 final class RegexpReplace extends FunctionNode
 {
-    private Node|string $string;
+    private Node $string;
     private Node|string $pattern;
     private Node|string $replacement;
     private Node|string|null $flags = null;

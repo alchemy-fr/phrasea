@@ -13,6 +13,9 @@ use App\Security\Voter\EntityListVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<AttributeEntity, AttributeEntity>
+ */
 class AddAttributeEntityProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
@@ -28,7 +31,7 @@ class AddAttributeEntityProcessor implements ProcessorInterface
      */
     public function process($data, Operation $operation, array $uriVariables = [], array $context = []): AttributeEntity
     {
-        $data->setCreatorId($this->getStrictUserOrOAuthClient()?->getUserIdentifier());
+        $data->setCreatorId($this->getStrictUserOrOAuthClient()->getUserIdentifier());
 
         if (!$data->getList()->isApproveNewValues() && !$this->isGranted(EntityListVoter::EDIT_VALUES, $data->getList())) {
             $data->setStatus(AttributeEntity::STATUS_PENDING);

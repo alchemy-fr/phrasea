@@ -6,23 +6,22 @@ namespace App\Api\Processor;
 
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use Alchemy\CoreBundle\Util\DoctrineUtil;
-use ApiPlatform\Metadata\IriConverterInterface;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Api\Model\Input\RemoveFromProfileInput;
 use App\Entity\Profile\Profile;
 use App\Repository\Profile\ProfileRepository;
 use App\Security\Voter\AbstractVoter;
-use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<RemoveFromProfileInput, Profile>
+ */
 class RemoveFromProfileProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
 
     public function __construct(
         private readonly ProfileRepository $repository,
-        private readonly IriConverterInterface $iriConverter,
-        private readonly MessageBusInterface $bus,
     ) {
     }
 

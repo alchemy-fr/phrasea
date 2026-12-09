@@ -45,6 +45,9 @@ final class NotificationApiTest extends AbstractDataboxTestCase
         return $subscriber;
     }
 
+    /**
+     * @param array<string, mixed>|null $payload
+     */
     private function notify(string $userId, string $subject, bool $read = false, string $createdAt = 'now', string $topic = BuiltInTopic::ADMIN_MESSAGE, ?array $payload = null): Notification
     {
         $em = self::getEntityManager();
@@ -233,8 +236,9 @@ final class NotificationApiTest extends AbstractDataboxTestCase
         $subscriberId = $this->getSubscriber(self::USER)->getId();
         /** @var NotificationDigestRepository $digests */
         $digests = self::getService(NotificationDigestRepository::class);
-        $digests->append($subscriberId, 'discussion:new_comment', 'email', ['params' => []], new \DateTimeImmutable());
-        $digests->append($subscriberId, 'asset:update', 'email', ['params' => []], new \DateTimeImmutable());
+        $now = new \DateTimeImmutable();
+        $digests->append($subscriberId, 'discussion:new_comment', 'email', ['params' => [], 'at' => $now->format(\DateTimeInterface::ATOM)], $now);
+        $digests->append($subscriberId, 'asset:update', 'email', ['params' => [], 'at' => $now->format(\DateTimeInterface::ATOM)], $now);
 
         $client->request('POST', sprintf('/notifications/%s/read', $notification->getId()), self::auth(self::USER));
         $this->assertResponseIsSuccessful();
@@ -348,7 +352,7 @@ final class NotificationApiTest extends AbstractDataboxTestCase
     }
 
     /**
-     * @return iterable<string, array{array}>
+     * @return iterable<string, array{array<string, mixed>}>
      */
     public static function invalidPreferencesProvider(): iterable
     {
@@ -362,6 +366,9 @@ final class NotificationApiTest extends AbstractDataboxTestCase
         yield 'too many items' => [['items' => array_fill(0, 101, ['topic' => 'asset:update', 'channel' => 'email', 'enabled' => false])]];
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     #[DataProvider('invalidPreferencesProvider')]
     public function testInvalidPreferencesAreRejected(array $payload): void
     {

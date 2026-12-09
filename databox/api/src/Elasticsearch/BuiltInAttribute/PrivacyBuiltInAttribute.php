@@ -23,7 +23,7 @@ final class PrivacyBuiltInAttribute extends AbstractLabelledBuiltInAttribute
      * @param int $value
      */
     #[\Override]
-    public function resolveLabel($value): string
+    public function resolveLabel(mixed $value): string
     {
         return $this->translator->trans(sprintf('privacy.%s', WorkspaceItemPrivacyInterface::KEYS[$value]));
     }
@@ -35,7 +35,7 @@ final class PrivacyBuiltInAttribute extends AbstractLabelledBuiltInAttribute
     }
 
     #[\Override]
-    protected function resolveKey($value): string
+    protected function resolveKey(mixed $value): string
     {
         return (string) $value;
     }

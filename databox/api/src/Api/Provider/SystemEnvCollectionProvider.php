@@ -12,6 +12,9 @@ use App\Integration\Env\EnvResolver;
 use App\Model\SystemEnv;
 use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @implements ProviderInterface<SystemEnv>
+ */
 final class SystemEnvCollectionProvider implements ProviderInterface
 {
     use SecurityAwareTrait;

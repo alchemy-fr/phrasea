@@ -24,6 +24,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * asset is checked again (its state may have changed since the selection):
  * a no longer eligible asset is skipped, and an asset failing does not stop
  * the others.
+ *
+ * @implements ProcessorInterface<QuarantineBatchInput, QuarantineBatchOutput>
  */
 final readonly class QuarantineBatchProcessor implements ProcessorInterface
 {

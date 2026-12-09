@@ -24,8 +24,11 @@ abstract class AbstractAttributeTypeTestCase extends TestCase
 {
     abstract protected function getType(): AttributeTypeInterface;
 
+    /**
+     * @param list<string>|null $expected
+     */
     #[DataProvider('getValidationCases')]
-    public function testValidation($value, ?array $expected): void
+    public function testValidation(mixed $value, ?array $expected): void
     {
         $type = $this->getType();
 
@@ -39,7 +42,7 @@ abstract class AbstractAttributeTypeTestCase extends TestCase
     }
 
     #[DataProvider('getNormalizationCases')]
-    public function testNormalization($value, $expected): void
+    public function testNormalization(mixed $value, mixed $expected): void
     {
         $type = $this->getType();
 
@@ -52,7 +55,7 @@ abstract class AbstractAttributeTypeTestCase extends TestCase
     }
 
     #[DataProvider('getConvertToDbValueCases')]
-    public function testConvertToDbValue($value, $expected): void
+    public function testConvertToDbValue(mixed $value, ?string $expected): void
     {
         $type = $this->getType();
 
@@ -60,7 +63,7 @@ abstract class AbstractAttributeTypeTestCase extends TestCase
     }
 
     #[DataProvider('getDenormalizationCases')]
-    public function testDenormalization(?string $value, $expected): void
+    public function testDenormalization(?string $value, mixed $expected): void
     {
         $type = $this->getType();
 
@@ -73,13 +76,16 @@ abstract class AbstractAttributeTypeTestCase extends TestCase
     }
 
     #[DataProvider('getElasticsearchNormalizationCases')]
-    public function testElasticsearchNormalization(?string $value, $expected): void
+    public function testElasticsearchNormalization(?string $value, mixed $expected): void
     {
         $type = $this->getType();
 
         $this->assertSame($expected, $type->normalizeElasticsearchValue($value));
     }
 
+    /**
+     * @return array<array{mixed, list<string>|null}>
+     */
     public static function getValidationCases(): array
     {
         return [
@@ -89,6 +95,9 @@ abstract class AbstractAttributeTypeTestCase extends TestCase
         ];
     }
 
+    /**
+     * @return array<array{mixed, mixed}>
+     */
     public static function getNormalizationCases(): array
     {
         return [
@@ -115,6 +124,9 @@ abstract class AbstractAttributeTypeTestCase extends TestCase
         ];
     }
 
+    /**
+     * @return array<array{mixed, string|null}>
+     */
     public static function getConvertToDbValueCases(): array
     {
         return [
@@ -143,6 +155,9 @@ abstract class AbstractAttributeTypeTestCase extends TestCase
         ];
     }
 
+    /**
+     * @return array<array{string|null, mixed}>
+     */
     public static function getDenormalizationCases(): array
     {
         return [
@@ -152,6 +167,9 @@ abstract class AbstractAttributeTypeTestCase extends TestCase
         ];
     }
 
+    /**
+     * @return array<array{string|null, mixed}>
+     */
     public static function getElasticsearchNormalizationCases(): array
     {
         return [

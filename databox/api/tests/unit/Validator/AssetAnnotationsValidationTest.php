@@ -25,6 +25,9 @@ class AssetAnnotationsValidationTest extends TestCase
             ->getValidator();
     }
 
+    /**
+     * @return array<string, array{class-string, string}>
+     */
     public static function getAnnotatedClasses(): array
     {
         return [

@@ -9,6 +9,9 @@ use Alchemy\Workflow\Model\Step;
 
 abstract class WorkflowHelper
 {
+    /**
+     * @param array<string, mixed> $metadata
+     */
     public static function createIntegrationJob(
         IntegrationConfig $config,
         string $action,

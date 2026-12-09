@@ -10,6 +10,9 @@ use PHPUnit\Framework\TestCase;
 
 final class ExportPathTemplateTest extends TestCase
 {
+    /**
+     * @return array<string, array{string}>
+     */
     public static function invalidTemplates(): array
     {
         return [

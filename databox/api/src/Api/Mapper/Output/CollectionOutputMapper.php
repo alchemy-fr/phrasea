@@ -138,7 +138,7 @@ class CollectionOutputMapper implements OutputMapperInterface
 
             if ($context[AbstractObjectNormalizer::ENABLE_MAX_DEPTH] ?? false) {
                 $depth = $context[$key] ?? 0;
-                if (null !== $depth && $depth < 1) {
+                if ($depth < 1) {
                     if (false !== $data->getHasChildren()) {
                         $collections = $this->collectionSearch->search($context['userId'], $context['groupIds'], [
                             'parent' => $data->getId(),
@@ -267,6 +267,8 @@ class CollectionOutputMapper implements OutputMapperInterface
      *
      * The partial highlight (only the typed part of the words) comes first; the whole words one
      * remains for the words longer than the indexed edge n-grams.
+     *
+     * @param array<array<mixed>> $highlights
      */
     private static function getNameHighlight(array $highlights, ?string $displayedName): ?string
     {

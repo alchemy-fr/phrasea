@@ -111,6 +111,9 @@ class MetadataTagTest extends AbstractDataboxTestCase
         $this->assertSame([], $this->search('NotANamespace:'));
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     private function search(string $query): array
     {
         $response = static::createClient()->request('GET', '/metadata-tags', [

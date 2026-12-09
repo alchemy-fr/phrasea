@@ -10,5 +10,10 @@ namespace App\Integration\Config;
  */
 interface ConfigSchemaCustomizerInterface
 {
+    /**
+     * @param array<string, mixed> $schema
+     *
+     * @return array<string, mixed>
+     */
     public function customizeConfigSchema(array $schema): array;
 }

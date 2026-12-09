@@ -67,6 +67,9 @@ final class PageApiTest extends AbstractDataboxTestCase
         $this->assertSame(self::ADMIN, $page->getOwnerId());
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     #[DataProvider('getInvalidPayloads')]
     public function testCreateValidation(array $payload): void
     {
@@ -75,6 +78,9 @@ final class PageApiTest extends AbstractDataboxTestCase
         $this->assertStatus(422, 'POST', '/pages', self::ADMIN, $payload);
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
     public static function getInvalidPayloads(): array
     {
         return [
@@ -244,6 +250,9 @@ final class PageApiTest extends AbstractDataboxTestCase
         );
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private function createPage(string $title, ?string $slug, string $ownerId, bool $public = false, bool $enabled = false, array $data = []): Page
     {
         $em = self::getEntityManager();

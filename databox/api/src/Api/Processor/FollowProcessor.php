@@ -14,6 +14,9 @@ use App\Entity\FollowableInterface;
 use App\Security\Voter\AbstractVoter;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
+/**
+ * @implements ProcessorInterface<FollowInput, FollowableInterface>
+ */
 class FollowProcessor implements ProcessorInterface
 {
     use FollowEventResolverTrait;

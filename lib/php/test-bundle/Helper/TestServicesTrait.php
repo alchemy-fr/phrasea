@@ -13,11 +13,11 @@ use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 trait TestServicesTrait
 {
     /**
-     * @template T
+     * @template T of object
      *
-     * @param class-string<T> $name
+     * @param class-string<T>|string $name
      *
-     * @return T
+     * @return ($name is class-string<T> ? T : object)
      */
     public static function getService(string $name): object
     {
@@ -34,7 +34,7 @@ trait TestServicesTrait
         return self::getService(EntityManagerInterface::class);
     }
 
-    public function interceptMessengerEvents($queueName = 'p1'): InMemoryTransport
+    public function interceptMessengerEvents(string $queueName = 'p1'): InMemoryTransport
     {
         /** @var TestTransport $testTransport */
         $testTransport = self::getService('messenger.transport.'.$queueName);
@@ -42,7 +42,7 @@ trait TestServicesTrait
         return $testTransport->intercept();
     }
 
-    private function consumeEvent(Envelope $envelope, $queueName = 'p1'): void
+    private function consumeEvent(Envelope $envelope, string $queueName = 'p1'): void
     {
         /** @var TestTransport $testTransport */
         $testTransport = self::getService('messenger.transport.'.$queueName);

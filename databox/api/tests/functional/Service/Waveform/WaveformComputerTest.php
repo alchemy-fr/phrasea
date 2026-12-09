@@ -75,7 +75,6 @@ final class WaveformComputerTest extends KernelTestCase
         $this->assertEqualsWithDelta(3, $waveform->duration, 0.05);
         $this->assertCount(WaveformComputer::PEAK_COUNT, $waveform->peaks);
         foreach ($waveform->peaks as $peak) {
-            $this->assertIsFloat($peak);
             $this->assertGreaterThanOrEqual(0, $peak);
             $this->assertLessThanOrEqual(1, $peak);
         }
@@ -109,6 +108,9 @@ final class WaveformComputerTest extends KernelTestCase
         $this->assertNull($this->computer->compute($path));
     }
 
+    /**
+     * @param list<string> $input
+     */
     private function generate(string $name, array $input): string
     {
         $path = $this->dir.'/'.$name;

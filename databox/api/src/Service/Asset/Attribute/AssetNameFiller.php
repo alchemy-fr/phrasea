@@ -23,6 +23,9 @@ final readonly class AssetNameFiller
     ) {
     }
 
+    /**
+     * @return list<Attribute> the attributes filled from the name
+     */
     public function fillName(
         Asset $asset,
         ?string $name,

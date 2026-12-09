@@ -18,6 +18,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * @implements ProviderInterface<Response>
+ */
 final class ShareAttachmentProvider implements ProviderInterface
 {
     use SecurityAwareTrait;

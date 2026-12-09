@@ -23,6 +23,9 @@ abstract class AbstractExposeTestCase extends ApiTestCase
         configurePublication as private configurePublicationEntity;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createPublication(array $options = []): Publication
     {
         $em = self::getEntityManager();
@@ -38,6 +41,9 @@ abstract class AbstractExposeTestCase extends ApiTestCase
         return $publication;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function configurePublication(Publication $publication, array $options): void
     {
         if (isset($options['profile_id']) && !isset($options['profile'])) {
@@ -50,6 +56,9 @@ abstract class AbstractExposeTestCase extends ApiTestCase
         $this->configurePublicationEntity($publication, $options);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createProfile(array $options = []): string
     {
         $em = self::getEntityManager();
@@ -65,32 +74,20 @@ abstract class AbstractExposeTestCase extends ApiTestCase
 
     private function findProfile(string $id): ?PublicationProfile
     {
-        $em = self::getEntityManager();
-        /** @var PublicationProfile $profile */
-        $profile = $em->find(PublicationProfile::class, $id);
-
-        return $profile;
+        return self::getEntityManager()->find(PublicationProfile::class, $id);
     }
 
     private function findPublication(string $id): ?Publication
     {
-        $em = self::getEntityManager();
-        /** @var Publication $publication */
-        $publication = $em->find(Publication::class, $id);
-
-        return $publication;
+        return self::getEntityManager()->find(Publication::class, $id);
     }
 
     private function findAsset(string $id): ?Asset
     {
-        $em = self::getEntityManager();
-        /** @var Asset $asset */
-        $asset = $em->find(Asset::class, $id);
-
-        return $asset;
+        return self::getEntityManager()->find(Asset::class, $id);
     }
 
-    protected function addPublicationChild($parentId, $childId): void
+    protected function addPublicationChild(string $parentId, string $childId): void
     {
         $em = self::getEntityManager();
         /** @var Publication $parent */
@@ -157,6 +154,9 @@ abstract class AbstractExposeTestCase extends ApiTestCase
         return self::getService(PathGeneratorInterface::class);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createAsset(Publication $publication, array $options = []): string
     {
         $em = self::getEntityManager();
@@ -191,6 +191,9 @@ abstract class AbstractExposeTestCase extends ApiTestCase
         return $asset->getId();
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createSubDefinition(string $assetId, array $options = []): string
     {
         $em = self::getEntityManager();

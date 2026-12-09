@@ -14,6 +14,9 @@ final readonly class IntegrationChoiceField
     {
     }
 
+    /**
+     * @return array<string, string>
+     */
     private function getChoices(): array
     {
         $choices = [];

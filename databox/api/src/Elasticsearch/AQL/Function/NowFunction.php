@@ -8,6 +8,9 @@ use App\Elasticsearch\AQL\InvalidAQLException;
 
 final readonly class NowFunction implements AQLFunctionInterface
 {
+    /**
+     * @param list<mixed> $arguments
+     */
     public function resolve(array $arguments): mixed
     {
         return time();
@@ -18,6 +21,9 @@ final readonly class NowFunction implements AQLFunctionInterface
         return 'now';
     }
 
+    /**
+     * @return list<Argument>
+     */
     public static function getArguments(): array
     {
         return [];

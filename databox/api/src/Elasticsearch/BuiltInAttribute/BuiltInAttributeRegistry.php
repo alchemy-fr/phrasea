@@ -9,6 +9,9 @@ use Symfony\Contracts\Service\ServiceProviderInterface;
 
 final readonly class BuiltInAttributeRegistry
 {
+    /**
+     * @param ServiceProviderInterface<BuiltInAttributeInterface> $items
+     */
     public function __construct(
         #[AutowireLocator(BuiltInAttributeInterface::TAG)]
         private ServiceProviderInterface $items,

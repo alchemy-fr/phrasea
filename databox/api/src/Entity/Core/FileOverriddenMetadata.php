@@ -25,15 +25,23 @@ class FileOverriddenMetadata extends AbstractUuidEntity
 
     /**
      * Normalized metadata: [ '<group>' => [ '<name>' => [values...] ] ].
+     *
+     * @var array<string, array<string, list<mixed>>>
      */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private array $metadata = [];
 
+    /**
+     * @return array<string, array<string, list<mixed>>>
+     */
     public function getMetadata(): array
     {
         return $this->metadata;
     }
 
+    /**
+     * @param array<string, array<string, list<mixed>>> $metadata
+     */
     public function setMetadata(array $metadata): void
     {
         $this->metadata = $metadata;
@@ -44,6 +52,9 @@ class FileOverriddenMetadata extends AbstractUuidEntity
         return [] === $this->metadata;
     }
 
+    /**
+     * @return list<mixed>|null
+     */
     public function getMetadataNameValues(string $name): ?array
     {
         [$group, $tag] = self::splitName($name, false);
@@ -55,7 +66,7 @@ class FileOverriddenMetadata extends AbstractUuidEntity
     }
 
     /**
-     * @return array<string, array> values indexed by "Group:Tag"
+     * @return array<string, list<mixed>> values indexed by "Group:Tag"
      */
     public function getMetadataValues(): array
     {
@@ -70,7 +81,7 @@ class FileOverriddenMetadata extends AbstractUuidEntity
     }
 
     /**
-     * @param string[] $seedValues values to start from when appending to a tag not overridden yet
+     * @param list<mixed> $seedValues values to start from when appending to a tag not overridden yet
      */
     public function setMetadataValue(string $name, mixed $value, bool $append = false, array $seedValues = []): void
     {

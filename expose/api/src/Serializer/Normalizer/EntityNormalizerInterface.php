@@ -6,12 +6,22 @@ namespace App\Serializer\Normalizer;
 
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 
+/**
+ * @template T of object
+ */
 #[AutoconfigureTag(self::TAG)]
 interface EntityNormalizerInterface
 {
     final public const string TAG = 'app.entity_normalizer';
 
-    public function normalize($object, array &$context = []): void;
+    /**
+     * @param T                    $object
+     * @param array<string, mixed> $context
+     */
+    public function normalize(object $object, array &$context = []): void;
 
-    public function support($object): bool;
+    /**
+     * @phpstan-assert-if-true T $object
+     */
+    public function support(mixed $object): bool;
 }

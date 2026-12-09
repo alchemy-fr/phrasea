@@ -12,6 +12,9 @@ use Symfony\Component\Filesystem\Filesystem;
 
 class ImageDownscalerTest extends TestCase
 {
+    /**
+     * @var list<string>
+     */
     private array $tmpFiles = [];
     private string $tmpDir;
 

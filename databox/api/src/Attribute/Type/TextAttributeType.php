@@ -46,6 +46,9 @@ class TextAttributeType extends AbstractAttributeType
         return true;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     #[\Override]
     public function getElasticSearchMapping(string $locale): ?array
     {
@@ -88,6 +91,9 @@ class TextAttributeType extends AbstractAttributeType
         return true;
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function validate(mixed $value): ?array
     {
         if (!is_string($value) && !(is_object($value) && method_exists($value, '__toString'))) {

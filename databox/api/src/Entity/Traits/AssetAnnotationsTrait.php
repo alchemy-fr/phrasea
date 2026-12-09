@@ -12,6 +12,9 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 trait AssetAnnotationsTrait
 {
+    /**
+     * @var list<array<string, mixed>>|null
+     */
     #[Assert\All([
         new Assert\Collection(
             fields: [
@@ -24,11 +27,17 @@ trait AssetAnnotationsTrait
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $assetAnnotations = null;
 
+    /**
+     * @return list<array<string, mixed>>|null
+     */
     public function getAssetAnnotations(): ?array
     {
         return $this->assetAnnotations;
     }
 
+    /**
+     * @param list<array<string, mixed>>|null $assetAnnotations
+     */
     public function setAssetAnnotations(?array $assetAnnotations): void
     {
         $this->assetAnnotations = $assetAnnotations;

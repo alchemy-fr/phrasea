@@ -18,6 +18,7 @@ use App\Entity\Core\Workspace;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Security\Voter\DataboxExtraPermissionInterface;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Contracts\Cache\CacheInterface;
 
@@ -121,12 +122,16 @@ final class AssetPermissionComputer
 
     public function clearCollectionCache(): void
     {
-        $this->collectionCache?->clear();
+        if ($this->collectionCache instanceof CacheItemPoolInterface) {
+            $this->collectionCache->clear();
+        }
     }
 
     public function clearAssetCache(): void
     {
-        $this->assetCache?->clear();
+        if ($this->assetCache instanceof CacheItemPoolInterface) {
+            $this->assetCache->clear();
+        }
     }
 
     public function setAssetCache(CacheInterface $assetCache): void

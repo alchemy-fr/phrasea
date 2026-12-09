@@ -11,6 +11,9 @@ use App\Entity\Commit;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<Commit, JsonResponse>
+ */
 final readonly class CommitAckProcessor implements ProcessorInterface
 {
     public function __construct(private MessageBusInterface $bus)

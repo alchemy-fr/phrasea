@@ -108,7 +108,7 @@ class WatermarkAction extends AbstractIntegrationAction implements IfActionInter
         if (str_ends_with($pos, '%')) {
             $pos = str_replace('%', '', $pos);
 
-            return (int) round($size * $pos * 0.01);
+            return (int) round($size * (float) $pos * 0.01);
         }
 
         return (int) $pos;

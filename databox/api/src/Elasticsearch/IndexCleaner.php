@@ -45,6 +45,8 @@ readonly class IndexCleaner
      * database. `ignore_unavailable` covers an index that was never created (or
      * already dropped) and `conflicts=proceed` covers documents concurrently
      * reindexed — neither should abort a deletion.
+     *
+     * @param array<string, mixed> $query
      */
     private function deleteByQuery(string $indexName, Index $index, array $query): void
     {

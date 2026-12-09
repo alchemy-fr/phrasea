@@ -12,6 +12,9 @@ use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use Ramsey\Uuid\Doctrine\UuidType;
 
+/**
+ * @extends ServiceEntityRepository<Asset>
+ */
 class AssetRepository extends ServiceEntityRepository
 {
     public function __construct(
@@ -51,7 +54,9 @@ class AssetRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return Asset[]
+     * @param string[] $keys
+     *
+     * @return iterable<Asset>
      */
     public function findByKeys(array $keys, string $workspaceId): iterable
     {
@@ -65,6 +70,8 @@ class AssetRepository extends ServiceEntityRepository
     }
 
     /**
+     * @param string[] $ids
+     *
      * @return Asset[]
      */
     public function findByIds(array $ids): array

@@ -77,6 +77,9 @@ final class WebhookActionTest extends AbstractDataboxTestCase
         );
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createOwnedAsset(array $options = []): Asset
     {
         return $this->createAsset([
@@ -161,7 +164,7 @@ final class WebhookActionTest extends AbstractDataboxTestCase
         $this->processAction($action, $config, $first, state: $state);
         $this->processAction($action, $config, $second, state: $state);
 
-        $this->assertSame([], $this->requests);
+        $this->assertCount(0, $this->requests);
         $this->assertSame(3, $state->getProcessed());
 
         $action->finish($state, $this->validateActionConfig($action, $config), self::createRunContext());

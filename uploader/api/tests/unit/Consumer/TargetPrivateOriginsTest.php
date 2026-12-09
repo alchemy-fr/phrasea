@@ -18,6 +18,9 @@ class TargetPrivateOriginsTest extends TestCase
         $this->assertSame($expected, $origins->isAllowed($url));
     }
 
+    /**
+     * @return array<string, array{0: string|null, 1: string|null, 2: string, 3: bool}>
+     */
     public static function getCases(): array
     {
         $databox = 'https://api-databox.phrasea.local';

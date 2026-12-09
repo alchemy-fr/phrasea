@@ -71,12 +71,18 @@ class AQLDocumentEvaluatorTest extends TestCase
 
     private AttributeTypeRegistry $typeRegistry;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[DataProvider('getCases')]
     public function testEvaluate(string $condition, bool $expected, array $options = []): void
     {
         $this->assertSame($expected, $this->evaluate($condition, self::getDocument(), $options), $condition);
     }
 
+    /**
+     * @return iterable<int, array{string, bool}>
+     */
     public static function getCases(): iterable
     {
         // keyword
@@ -284,6 +290,9 @@ class AQLDocumentEvaluatorTest extends TestCase
         $this->evaluate($condition, self::getDocument());
     }
 
+    /**
+     * @return iterable<int, array{0: string, 1: string, 2?: class-string<\Throwable>}>
+     */
     public static function getRefusedCases(): iterable
     {
         yield ['unknown_field = "press"', 'Field "unknown_field" not found'];
@@ -353,6 +362,10 @@ class AQLDocumentEvaluatorTest extends TestCase
 
     /**
      * The conditions are trusted, as those of the attribute filter rules, unless the options say otherwise.
+     *
+     * @param array<string, mixed>            $document
+     * @param array<string, mixed>            $options
+     * @param list<array<string, mixed>>|null $fieldClusters
      */
     private function evaluate(string $condition, array $document, array $options = [], ?array $fieldClusters = null): bool
     {
@@ -365,6 +378,9 @@ class AQLDocumentEvaluatorTest extends TestCase
         ]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private static function getDocument(): array
     {
         return [
@@ -403,6 +419,9 @@ class AQLDocumentEvaluatorTest extends TestCase
         ];
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     private function getFieldClusters(): array
     {
         $registry = $this->createTypeRegistry();
@@ -535,6 +554,8 @@ class AQLDocumentEvaluatorTest extends TestCase
     }
 
     /**
+     * @param list<string> $ids
+     *
      * @return array<string, Collection>
      */
     private function findCollectionStubs(array $ids): array

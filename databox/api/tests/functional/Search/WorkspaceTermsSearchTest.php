@@ -73,6 +73,9 @@ class WorkspaceTermsSearchTest extends AbstractSearchTestCase
         $this->assertSame(['GatedTag', 'OpenTag'], $tags);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function getAsUser(string $uri): array
     {
         $response = self::createClient()->request('GET', $uri, [

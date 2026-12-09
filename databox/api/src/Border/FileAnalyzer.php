@@ -20,6 +20,9 @@ final readonly class FileAnalyzer
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function shouldAnalyze(File $file, array $config, bool $force = false): bool
     {
         // The analysis would replace the refusal of the content check
@@ -41,11 +44,17 @@ final readonly class FileAnalyzer
         return $hash !== $newHash;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function computeHash(File $file, array $config): string
     {
         return md5($file->getId().':'.serialize($config));
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function analyzeFile(File $file, array $config): void
     {
         if (File::STORAGE_S3_MAIN !== $file->getStorage()) {
@@ -63,6 +72,9 @@ final readonly class FileAnalyzer
         }
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function analyzeFileSource(string $filePath, File $file, array $config): void
     {
         $outputs = [];
@@ -86,6 +98,11 @@ final readonly class FileAnalyzer
         $this->assignAnalysis($file, $status, $outputs, $config, $duplicatesByAnalyzer);
     }
 
+    /**
+     * @param list<array<string, mixed>> $outputs
+     * @param array<string, mixed>       $config
+     * @param array<string, string[]>    $duplicatesByAnalyzer
+     */
     private function assignAnalysis(File $file, string $status, array $outputs, array $config, array $duplicatesByAnalyzer): void
     {
         $file->setAnalysisResult($status, $outputs, $this->computeHash($file, $config));
@@ -93,12 +110,17 @@ final readonly class FileAnalyzer
         $this->fileDuplicateManager->replaceDuplicates($file, $duplicatesByAnalyzer);
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function limitSeverity(AnalysisOutput $analysisOutput, array $config): AnalysisOutput
     {
         return $analysisOutput->limitSeverity(LogLevelEnum::fromLabel($config[FileAnalyzerConfigHelper::MAX_SEVERITY]));
     }
 
     /**
+     * @param array<string, mixed> $config
+     *
      * @return bool Whether to proceed File analysis
      */
     public function preAnalyzeFile(File $file, array $config): bool
@@ -132,6 +154,11 @@ final readonly class FileAnalyzer
         return false;
     }
 
+    /**
+     * @param array<string, mixed> $analyzerConfig
+     *
+     * @return array<string, mixed>
+     */
     private function getOutputData(AnalysisOutput $output, array $analyzerConfig): array
     {
         $data = [

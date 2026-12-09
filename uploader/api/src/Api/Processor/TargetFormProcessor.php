@@ -12,6 +12,9 @@ use App\Entity\Target;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
+/**
+ * @implements ProcessorInterface<TargetFormInput, JsonResponse>
+ */
 final readonly class TargetFormProcessor implements ProcessorInterface
 {
     public function __construct(

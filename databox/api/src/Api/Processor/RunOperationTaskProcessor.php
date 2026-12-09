@@ -11,14 +11,15 @@ use ApiPlatform\Validator\ValidatorInterface;
 use App\Api\Model\Input\OperationTaskInput;
 use App\Entity\Admin\OperationTask;
 use App\OperationTask\OperationTaskManager;
-use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @implements ProcessorInterface<OperationTaskInput, OperationTask>
+ */
 class RunOperationTaskProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
 
     public function __construct(
-        private readonly EntityManagerInterface $em,
         private readonly OperationTaskManager $operationTaskManager,
         private readonly ValidatorInterface $validator,
     ) {

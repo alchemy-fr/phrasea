@@ -144,6 +144,11 @@ final readonly class DataboxCatalog
         return array_values(array_diff($ids, $found));
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return list<array<string, mixed>>
+     */
     private function getAll(string $path, array $query = []): array
     {
         $items = [];
@@ -158,16 +163,29 @@ final readonly class DataboxCatalog
         return $items;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return list<array<string, mixed>>
+     */
     private static function members(array $data): array
     {
         return array_values(array_filter($data['member'] ?? $data['hydra:member'] ?? [], is_array(...)));
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private static function hasNext(array $data): bool
     {
         return isset($data['view']['next']) || isset($data['hydra:view']['hydra:next']);
     }
 
+    /**
+     * @param array<string, mixed> $workspace
+     *
+     * @return array{id: string, name: string, enabledLocales: string[]}
+     */
     private static function mapWorkspace(array $workspace): array
     {
         return [

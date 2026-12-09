@@ -30,6 +30,11 @@ final class MoveToCollectionAction extends AbstractAutomationAction
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function validateConfig(array $config): array
     {
         $collectionId = self::normalizeId(self::getRequiredString($config, 'collectionId'));

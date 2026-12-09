@@ -87,6 +87,9 @@ EOF,
     }
 }
 
+/**
+ * @param array<string, mixed>|null $op
+ */
 function dumpOperation(string $name, ?array $op, bool $itemOp): string
 {
     $op ??= [];
@@ -114,6 +117,7 @@ function dumpOperation(string $name, ?array $op, bool $itemOp): string
             'PUT' => 'Put',
             'PATCH' => 'Patch',
             'GET' => 'Get',
+            default => throw new \InvalidArgumentException(sprintf('Unsupported method "%s" for operation "%s"', $op['method'], $name)),
         };
     }
 
@@ -180,6 +184,9 @@ function i(int $indent): string
     return str_repeat(' ', $indent * 4);
 }
 
+/**
+ * @param array<mixed> $a
+ */
 function dumpArray(array $a, int $indent): string
 {
     $assoc = isAssociativeArray($a);
@@ -205,6 +212,9 @@ function dumpArray(array $a, int $indent): string
     return $o;
 }
 
+/**
+ * @param array<mixed> $arr
+ */
 function isAssociativeArray(array $arr): bool
 {
     return array_keys($arr) !== range(0, count($arr) - 1);

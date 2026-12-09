@@ -16,6 +16,8 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * Creates a disabled copy of an integration, owned by the current user, without its data, tokens nor ACEs.
+ *
+ * @implements ProcessorInterface<WorkspaceIntegration, WorkspaceIntegration>
  */
 final class DuplicateWorkspaceIntegrationProcessor implements ProcessorInterface
 {

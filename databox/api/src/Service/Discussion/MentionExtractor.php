@@ -13,6 +13,9 @@ final readonly class MentionExtractor
     ) {
     }
 
+    /**
+     * @return string[] the usernames of the mentioned users
+     */
     public function extractMentions(string $text): array
     {
         if (0 === preg_match_all('#@\[[^]]+]\(([^)]+)\)#', $text, $matches)) {

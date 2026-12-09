@@ -13,6 +13,7 @@ use App\Entity\Core\Workspace;
 use App\Entity\Integration\WorkspaceIntegration;
 use App\Integration\Core\Rendition\RenditionIntegration;
 use App\Integration\Core\Similarity\SimilarityIntegration;
+use App\Integration\FilterNeedIntegrationInterface;
 use App\Integration\IntegrationManager;
 use App\Service\Storage\RenditionManager;
 use App\Service\Vector\AssetEmbeddingManager;
@@ -115,11 +116,13 @@ final class AssetEmbeddingManagerTest extends AbstractDataboxTestCase
         $integrationManager = self::getService(IntegrationManager::class);
         $similarityConfig = $integrationManager->getIntegrationConfiguration($similarity);
         $renditionConfig = $integrationManager->getIntegrationConfiguration($rendition);
+        $similarityIntegration = $similarityConfig->getIntegration();
+        $this->assertInstanceOf(FilterNeedIntegrationInterface::class, $similarityIntegration);
 
         $this->assertSame([
             RenditionIntegration::getJobId($renditionConfig, $preview->getId()),
             RenditionIntegration::getJobId($renditionConfig, $thumbnail->getId()),
-        ], $similarityConfig->getIntegration()->getNeededJobs($similarityConfig, $renditionConfig, new Job('similarity')));
+        ], $similarityIntegration->getNeededJobs($similarityConfig, $renditionConfig, new Job('similarity')));
     }
 
     /**

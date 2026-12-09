@@ -306,6 +306,9 @@ final class FileImportTest extends AbstractDataboxTestCase
         return FileAnalyzerIntegration::getName().':'.$integration->getId();
     }
 
+    /**
+     * @return array{url: string, originalName: string, type: string, isPrivate: bool, importFile: bool}
+     */
     private static function importedSourceFile(): array
     {
         return [

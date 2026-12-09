@@ -135,11 +135,14 @@ class ProfileItem extends AbstractUuidEntity
     #[ORM\Column(type: Types::STRING, length: 150, nullable: true)]
     private ?string $key = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $options = [];
 
     #[ORM\Column(type: Types::INTEGER, nullable: false)]
-    private ?int $position = 0;
+    private int $position = 0;
 
     public function getProfile(): ?Profile
     {
@@ -470,7 +473,8 @@ class ProfileItem extends AbstractUuidEntity
         }
 
         if (self::SECTION_GRID === $this->section) {
-            $placement = $this->getPlacement();
+            // Raw value: the stored placement is not trusted to have the shape getPlacement() exposes
+            $placement = $this->options['placement'] ?? null;
             if (null === $placement) {
                 $context->buildViolation('A placement is required for grid items.')
                     ->atPath('placement')

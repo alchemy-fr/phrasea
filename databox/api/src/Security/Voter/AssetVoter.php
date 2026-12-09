@@ -31,6 +31,9 @@ class AssetVoter extends AbstractVoter
         $this->attributeFilterChecker = $attributeFilterChecker;
     }
 
+    /**
+     * @return array<string, string[]>
+     */
     #[\Override]
     protected function getScopeHierarchy(): array
     {

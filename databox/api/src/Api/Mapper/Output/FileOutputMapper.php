@@ -114,6 +114,9 @@ class FileOutputMapper implements OutputMapperInterface
         return $output;
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     private function resolveUsages(File $file): array
     {
         $usages = [];

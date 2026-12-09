@@ -24,6 +24,9 @@ class DateNormalizerTest extends TestCase
         }
     }
 
+    /**
+     * @return list<array{string, string|int}>
+     */
     public static function getCases(): array
     {
         return [

@@ -54,6 +54,9 @@ class AttributeFilterRuleTest extends AbstractDataboxTestCase
         $this->assertSame(0, self::getEntityManager()->getRepository(AttributeFilterRule::class)->count([]));
     }
 
+    /**
+     * @return array<string, array{string}>
+     */
     public static function getUnsupportedConditions(): array
     {
         return [

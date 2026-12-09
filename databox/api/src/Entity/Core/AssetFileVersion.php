@@ -62,6 +62,9 @@ class AssetFileVersion extends AbstractUuidEntity implements ESIndexableDependen
     #[Groups([AssetFileVersion::GROUP_LIST])]
     private ?File $file = null;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON)]
     private array $context = [];
 
@@ -101,11 +104,17 @@ class AssetFileVersion extends AbstractUuidEntity implements ESIndexableDependen
         $this->file = $file;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getContext(): array
     {
         return $this->context;
     }
 
+    /**
+     * @param array<string, mixed> $context
+     */
     public function setContext(array $context): void
     {
         $this->context = $context;

@@ -217,7 +217,7 @@ class PhraseanetIntegrationController extends AbstractController
 
     #[Route(path: '/{integrationId}/workflows/{workflowId}/assets/{assetId}', name: 'asset', methods: ['GET'])]
     public function assetAction(
-        $integrationId,
+        string $integrationId,
         string $workflowId,
         string $assetId,
         FileUrlResolver $fileUrlResolver,

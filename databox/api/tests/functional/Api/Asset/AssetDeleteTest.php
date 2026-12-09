@@ -400,6 +400,7 @@ final class AssetDeleteTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: PrepareDeleteAssetProcessor::process() sets canDelete as soon as ONE asset is deletable (`if (!$canDelete && isGranted(DELETE))`), whereas AssetsDeleteProcessor denies the whole batch when one asset is not (src/Api/Processor/PrepareDeleteAssetProcessor.php:40).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createOwnedWorkspace();
         $this->addUserOnWorkspace(self::OTHER, $workspace->getId());
         $mine = $this->createAsset(['ownerId' => self::OTHER]);
@@ -414,6 +415,9 @@ final class AssetDeleteTest extends AbstractDataboxTestCase
         $this->assertFalse($data['canDelete']);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createKeyedAsset(string $key, array $options = []): Asset
     {
         $asset = $this->createAsset(array_merge(['ownerId' => self::OWNER], $options, ['no_flush' => true]));

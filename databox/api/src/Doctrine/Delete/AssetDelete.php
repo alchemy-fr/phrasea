@@ -22,7 +22,8 @@ final readonly class AssetDelete
     }
 
     /**
-     * @param string|null $reason why the assets are deleted, when not on request (e.g. "trash_retention")
+     * @param string|null $reason   why the assets are deleted, when not on request (e.g. "trash_retention")
+     * @param string[]    $assetIds
      */
     public function deleteAssets(array $assetIds, ?string $reason = null): void
     {
@@ -33,6 +34,8 @@ final readonly class AssetDelete
     /**
      * The database part of deleteAssets(), which may run within a transaction:
      * the index is left to deleteFromIndex(), once the transaction is committed.
+     *
+     * @param string[] $assetIds
      */
     public function deleteFromDatabase(array $assetIds, ?string $reason = null): void
     {
@@ -64,6 +67,9 @@ final readonly class AssetDelete
         }
     }
 
+    /**
+     * @param string[] $assetIds
+     */
     public function deleteFromIndex(array $assetIds): void
     {
         $this->elasticSearchClient->deleteByQuery(

@@ -45,6 +45,10 @@ final readonly class ESDocumentStateManager
         return $this->getObjectPersister($object)->transformToElasticaDocument($object);
     }
 
+    /**
+     * @param array<string, mixed> $a
+     * @param array<string, mixed> $b
+     */
     private function documentAreSame(array $a, array $b): bool
     {
         $norm = function (array $data): array {

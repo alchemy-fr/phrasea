@@ -8,6 +8,9 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 final readonly class DateNormalizer
 {
+    /**
+     * @return int|string|array<mixed>
+     */
     public function normalizeDate(mixed $value, bool $allowPartialDate = false, bool $withTimeZone = true): int|string|array
     {
         $originalValue = $value;

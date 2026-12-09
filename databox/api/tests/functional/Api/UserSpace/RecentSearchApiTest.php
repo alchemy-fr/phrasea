@@ -127,12 +127,18 @@ final class RecentSearchApiTest extends AbstractDataboxTestCase
         $this->assertStatus(401, 'POST', '/recent-searches/clear', null, []);
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     #[DataProvider('getInvalidSearches')]
     public function testValidation(array $payload): void
     {
         $this->assertStatus(422, 'POST', '/recent-searches', self::USER, $payload);
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
     public static function getInvalidSearches(): array
     {
         return [
@@ -162,6 +168,9 @@ final class RecentSearchApiTest extends AbstractDataboxTestCase
         ], $data['data']);
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private function createRecentSearch(array $data, string $ownerId, string $usedAt): RecentSearch
     {
         $em = self::getEntityManager();

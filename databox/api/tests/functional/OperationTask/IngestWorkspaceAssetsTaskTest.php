@@ -53,6 +53,9 @@ final class IngestWorkspaceAssetsTaskTest extends AbstractDataboxTestCase
         $this->queues = InterceptedTransports::intercept(self::getContainer(), ...self::QUEUES);
     }
 
+    /**
+     * @return iterable<string, array{0: array<string, mixed>}>
+     */
     public static function getValidPayloads(): iterable
     {
         yield 'no concurrency' => [[]];
@@ -62,6 +65,9 @@ final class IngestWorkspaceAssetsTaskTest extends AbstractDataboxTestCase
         yield 'maximum concurrency' => [['concurrency' => IngestWorkspaceAssetsTask::MAX_CONCURRENCY]];
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     #[DataProvider('getValidPayloads')]
     public function testAValidConcurrencyIsAccepted(array $payload): void
     {
@@ -70,6 +76,9 @@ final class IngestWorkspaceAssetsTaskTest extends AbstractDataboxTestCase
         $this->addToAssertionCount(1);
     }
 
+    /**
+     * @return iterable<string, array{0: int|string}>
+     */
     public static function getInvalidConcurrencies(): iterable
     {
         yield 'zero' => [0];

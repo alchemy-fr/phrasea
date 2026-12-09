@@ -13,6 +13,9 @@ use App\Entity\PublicationProfile;
  */
 trait PublicationConfiguratorTrait
 {
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function configurePublication(Publication $publication, array $options): void
     {
         $options = array_merge([
@@ -39,6 +42,9 @@ trait PublicationConfiguratorTrait
         $publication->setTitle($options['title'] ?? 'Foo');
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function configureConfig(PublicationConfig $config, array $options): void
     {
         if (isset($options['enabled'])) {
@@ -77,6 +83,9 @@ trait PublicationConfiguratorTrait
         }
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function configureProfile(PublicationProfile $profile, array $options): void
     {
         $options = array_merge([

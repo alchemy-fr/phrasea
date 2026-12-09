@@ -28,6 +28,9 @@ class FileUrlResolverTest extends TestCase
         $this->assertSame($expectedDisposition, $query['response-content-disposition'] ?? null);
     }
 
+    /**
+     * @return array<string, array{string|null, string, string|null}>
+     */
     public static function getFileTypes(): array
     {
         $attachment = 'attachment; filename=foo.bin';
@@ -82,6 +85,9 @@ class FileUrlResolverTest extends TestCase
         $this->assertFalse($cache->hasItem($keys[0]));
     }
 
+    /**
+     * @return array<string, array{int, int, int|null}>
+     */
     public static function getSharedTtls(): array
     {
         return [
@@ -110,6 +116,9 @@ class FileUrlResolverTest extends TestCase
         $this->assertNull($this->createResolver()->resolveUrl($file));
     }
 
+    /**
+     * @return array<string, array{string}>
+     */
     public static function getUnsafeExternalUrls(): array
     {
         return [
@@ -161,6 +170,9 @@ class FileUrlResolverTest extends TestCase
         return $file;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function getQuery(string $url): array
     {
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);

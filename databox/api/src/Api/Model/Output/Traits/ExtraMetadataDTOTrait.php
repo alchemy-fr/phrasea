@@ -8,14 +8,23 @@ use Symfony\Component\Serializer\Attribute\Groups;
 
 trait ExtraMetadataDTOTrait
 {
+    /**
+     * @var array<string, mixed>|null
+     */
     #[Groups(['_'])]
     protected ?array $extraMetadata = null;
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getExtraMetadata(): ?array
     {
         return $this->extraMetadata;
     }
 
+    /**
+     * @param array<string, mixed>|null $extraMetadata
+     */
     public function setExtraMetadata(?array $extraMetadata): void
     {
         $this->extraMetadata = $extraMetadata;

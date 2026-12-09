@@ -16,7 +16,6 @@ use App\Storage\AssetManager;
 use App\Validation\CommitValidator;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -44,7 +43,6 @@ class DownloadHandlerTest extends TestCase
         ?string $expectedExtension,
         int $expectedSize = 6,
     ): void {
-        /** @var MessageBusInterface|MockObject $busMock */
         $busMock = $this->createMock(MessageBusInterface::class);
         $busMock
             ->expects($this->once())
@@ -54,11 +52,8 @@ class DownloadHandlerTest extends TestCase
             })
         ;
 
-        /** @var FileStorageManager|MockObject $storageStub */
         $storageStub = $this->createStub(FileStorageManager::class);
-        /** @var PathGeneratorInterface|MockObject $pathGeneratorStub */
         $pathGeneratorStub = $this->createMock(PathGeneratorInterface::class);
-        /** @var AssetManager|MockObject $assetManagerStub */
         $assetManagerStub = $this->createMock(AssetManager::class);
         $assetManagerStub
             ->expects($this->once())
@@ -85,7 +80,6 @@ class DownloadHandlerTest extends TestCase
             $response,
         ]);
 
-        /** @var EntityManagerInterface|MockObject $em */
         $em = $this->createMock(EntityManagerInterface::class);
         $em->method('find')
             ->with(Target::class, 'c705d014-5e18-4711-bad6-5e9e27e10099')
@@ -181,6 +175,9 @@ class DownloadHandlerTest extends TestCase
         $this->assertSame(self::JPEG.'foobarbazbaz', $stored);
     }
 
+    /**
+     * @return iterable<string, array{0: string, 1: array<string, string>, 2: string}>
+     */
     public static function refusedContentProvider(): iterable
     {
         yield 'html served as an image' => ['<!DOCTYPE html><html><body><script>alert(1)</script></body></html>', ['content-type' => 'image/jpeg'], ''];
@@ -189,6 +186,9 @@ class DownloadHandlerTest extends TestCase
         yield 'type not allowed, without declared type' => [self::GIF, [], 'image/jpeg(.jpg)'];
     }
 
+    /**
+     * @param array<string, string> $headers
+     */
     #[DataProvider('refusedContentProvider')]
     public function testARefusedContentIsNotStored(string $content, array $headers, string $allowedFileTypes): void
     {
@@ -307,6 +307,9 @@ class DownloadHandlerTest extends TestCase
         $handler(self::createMessage());
     }
 
+    /**
+     * @return iterable<string, array{0: string|null, 1: string|null}>
+     */
     public static function contentDispositionProvider(): iterable
     {
         yield 'none' => [null, null];
@@ -326,6 +329,9 @@ class DownloadHandlerTest extends TestCase
         $this->assertSame($expected, DownloadHandler::getFileNameFromContentDisposition($header));
     }
 
+    /**
+     * @return iterable<string, array{0: string, 1: string}>
+     */
     public static function urlFileNameProvider(): iterable
     {
         yield 'file' => ['http://foo.bar/a/baz.jpg', 'baz.jpg'];
@@ -392,6 +398,9 @@ class DownloadHandlerTest extends TestCase
         $handler(self::createMessage('http://foo.bar/download?id=1'));
     }
 
+    /**
+     * @return iterable<string, array{0: MockResponse, 1: int|null, 2: int}>
+     */
     public static function oversizedResponseProvider(): iterable
     {
         yield 'max_upload_file_size, announced' => [new MockResponse('0123456789', ['response_headers' => ['content-length' => '10']]), 9, 100];
@@ -425,6 +434,9 @@ class DownloadHandlerTest extends TestCase
         $handler(self::createMessage());
     }
 
+    /**
+     * @return iterable<string, array{0: int|null, 1: int|null}>
+     */
     public static function commitLimitProvider(): iterable
     {
         yield 'max_upload_commit_size' => [5, null];
@@ -459,6 +471,9 @@ class DownloadHandlerTest extends TestCase
         $handler(self::createMessage());
     }
 
+    /**
+     * @return array<int|string, array{0: string, 1: MockResponse, 2: string, 3: string|null, 4?: int}>
+     */
     public static function downloadProvider(): array
     {
         return [

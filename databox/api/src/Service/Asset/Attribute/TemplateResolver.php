@@ -34,6 +34,9 @@ final readonly class TemplateResolver implements TemplateResolverInterface
         return $twig;
     }
 
+    /**
+     * @param array<string, mixed> $values the variables of the template
+     */
     public function resolve(string $template, array $values): string
     {
         if (str_contains($template, '{')) {

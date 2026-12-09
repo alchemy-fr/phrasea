@@ -148,9 +148,11 @@ class UploadLinkUploadTest extends AbstractUploadLinkTestCase
         $link = $this->createLink($this->createTarget(), options: ['maxAssets' => 10, 'maxTotalSize' => 10 * self::FIXTURE_SIZE]);
         self::getEntityManager()->clear();
 
-        $this->assertSame(201, $this->uploadFile($link->getToken())->getStatusCode());
+        $response = $this->uploadFile($link->getToken());
+        $this->assertSame(201, $response->getStatusCode());
         self::getEntityManager()->clear();
-        $this->assertSame(201, $this->uploadFile($link->getToken())->getStatusCode());
+        $response = $this->uploadFile($link->getToken());
+        $this->assertSame(201, $response->getStatusCode());
 
         $reloaded = $this->reloadLink($link);
         $this->assertSame(2, $reloaded->getUsedAssets());

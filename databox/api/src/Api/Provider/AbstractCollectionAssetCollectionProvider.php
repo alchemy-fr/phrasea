@@ -36,6 +36,8 @@ abstract class AbstractCollectionAssetCollectionProvider extends AbstractCollect
     protected AssetSearch $assetSearch;
 
     /**
+     * @param array<string, mixed> $uriVariables
+     *
      * @return array{Collection, array<string, mixed>} the target collection, and the
      *                                                 AssetSearch filter narrowing the search down to it
      */

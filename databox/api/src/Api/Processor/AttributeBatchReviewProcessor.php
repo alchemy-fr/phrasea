@@ -24,6 +24,8 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 /**
  * Accepts or declines several suggestions at once: every suggestion of an asset the user may
  * review, or the given ones (each one needing the right to edit it).
+ *
+ * @implements ProcessorInterface<AttributeBatchReviewInput, null>
  */
 final class AttributeBatchReviewProcessor implements ProcessorInterface
 {

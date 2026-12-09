@@ -29,14 +29,23 @@ class WorkspaceTemplate extends AbstractUuidEntity implements AuditableInterface
     #[ORM\Column(type: Types::STRING, length: 255, nullable: false)]
     private ?string $name = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $data = null;
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getData(): array
     {
         return $this->data;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function setData(array $data): void
     {
         $this->data = $data;

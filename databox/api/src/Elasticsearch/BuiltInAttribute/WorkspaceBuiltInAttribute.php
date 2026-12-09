@@ -25,7 +25,7 @@ final class WorkspaceBuiltInAttribute extends AbstractEntityBuiltInAttribute
      * @param Workspace $value
      */
     #[\Override]
-    protected function resolveLabel($value): string
+    protected function resolveLabel(mixed $value): string
     {
         return $value->getTranslatedField(Workspace::TR_FIELD_NAME, $this->getPreferredLocales($value), $value->getName());
     }

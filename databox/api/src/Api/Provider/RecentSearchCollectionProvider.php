@@ -21,6 +21,9 @@ class RecentSearchCollectionProvider extends AbstractCollectionProvider
     private const int DEFAULT_LIMIT = 20;
     private const int MAX_LIMIT = 50;
 
+    /**
+     * @return RecentSearch[]
+     */
     protected function provideCollection(
         Operation $operation,
         array $uriVariables = [],

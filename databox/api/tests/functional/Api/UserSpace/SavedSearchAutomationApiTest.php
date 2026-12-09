@@ -47,6 +47,9 @@ final class SavedSearchAutomationApiTest extends AbstractDataboxTestCase
         return $this->findOrCreateTagEntity('Done', $workspace);
     }
 
+    /**
+     * @return array{type: string, config: array<string, mixed>}
+     */
     private function tagAction(AttributeEntity $tag): array
     {
         return ['type' => AttributeAction::TYPE, 'config' => [
@@ -56,6 +59,11 @@ final class SavedSearchAutomationApiTest extends AbstractDataboxTestCase
         ]];
     }
 
+    /**
+     * @param array<string, mixed> $overrides
+     *
+     * @return array<string, mixed>
+     */
     private function payload(SavedSearch $savedSearch, AttributeEntity $tag, array $overrides = []): array
     {
         return array_merge([
@@ -70,6 +78,11 @@ final class SavedSearchAutomationApiTest extends AbstractDataboxTestCase
         ], $overrides);
     }
 
+    /**
+     * @param array<string, mixed> $overrides
+     *
+     * @return array<string, mixed>
+     */
     private function createAutomation(SavedSearch $savedSearch, AttributeEntity $tag, array $overrides = []): array
     {
         return $this->apiJson('POST', '/saved-search-automations', self::USER, $this->payload($savedSearch, $tag, $overrides));
@@ -145,6 +158,9 @@ final class SavedSearchAutomationApiTest extends AbstractDataboxTestCase
         $this->assertStatus(404, 'GET', $uri, self::USER);
     }
 
+    /**
+     * @param array<string, mixed> $overrides
+     */
     #[DataProvider('getInvalidPayloads')]
     public function testValidation(array $overrides, string $expectedPath): void
     {
@@ -156,6 +172,9 @@ final class SavedSearchAutomationApiTest extends AbstractDataboxTestCase
         $this->assertContains($expectedPath, array_column($response->toArray(false)['violations'] ?? [], 'propertyPath'));
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
     public static function getInvalidPayloads(): array
     {
         return [
@@ -188,6 +207,9 @@ final class SavedSearchAutomationApiTest extends AbstractDataboxTestCase
         ]);
     }
 
+    /**
+     * @return array{type: string, config: array<string, mixed>}
+     */
     private static function shareExportAction(RenditionDefinition $definition): array
     {
         return ['type' => ShareExportAction::TYPE, 'config' => [
@@ -197,6 +219,9 @@ final class SavedSearchAutomationApiTest extends AbstractDataboxTestCase
         ]];
     }
 
+    /**
+     * @param array<string, mixed> $json
+     */
     private function assertViolation(string $expectedPath, string $method, string $uri, array $json): void
     {
         $response = $this->api($method, $uri, self::USER, $json);

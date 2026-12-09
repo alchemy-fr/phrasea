@@ -10,8 +10,14 @@ use App\Entity\Publication;
 use Doctrine\ORM\EntityManagerInterface;
 use Ramsey\Uuid\Uuid;
 
+/**
+ * @implements ProviderInterface<Publication>
+ */
 final readonly class PublicationProvider implements ProviderInterface
 {
+    /**
+     * @param ProviderInterface<Publication> $itemsProvider
+     */
     public function __construct(
         private ProviderInterface $itemsProvider,
         private EntityManagerInterface $em,

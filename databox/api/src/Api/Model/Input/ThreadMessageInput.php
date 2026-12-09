@@ -14,6 +14,9 @@ final class ThreadMessageInput
      */
     public ?string $content = null;
 
+    /**
+     * @var list<array<string, mixed>>|null
+     */
     public ?array $attachments = null;
 
     public ?string $threadKey = null;

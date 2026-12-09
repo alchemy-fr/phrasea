@@ -7,27 +7,28 @@ namespace App\Repository\Core;
 use Alchemy\AclBundle\Entity\AccessControlEntryRepository;
 use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
-use Alchemy\CoreBundle\Cache\TemporaryCacheFactory;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\RenditionPolicy;
 use App\Entity\Core\Workspace;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
-use Symfony\Contracts\Cache\CacheInterface;
 
+/**
+ * @extends ServiceEntityRepository<RenditionDefinition>
+ */
 class RenditionDefinitionRepository extends ServiceEntityRepository
 {
     use SecurityAwareTrait;
 
-    private CacheInterface $cache;
-
-    public function __construct(ManagerRegistry $registry, TemporaryCacheFactory $cacheFactory)
+    public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, RenditionDefinition::class);
-        $this->cache = $cacheFactory->createCache();
     }
 
+    /**
+     * @param string[] $groupIds
+     */
     public function addAclConditions(
         QueryBuilder $queryBuilder,
         ?string $userId,
@@ -98,6 +99,9 @@ class RenditionDefinitionRepository extends ServiceEntityRepository
         return $queryBuilder;
     }
 
+    /**
+     * @param string[] $groupIds
+     */
     public function createQueryBuilderAcl(?string $userId, array $groupIds, bool $withConditions = true): QueryBuilder
     {
         return $this->addAclConditions($this->createQueryBuilder('t'), $userId, $groupIds, $withConditions);

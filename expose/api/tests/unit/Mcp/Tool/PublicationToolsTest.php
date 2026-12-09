@@ -98,6 +98,9 @@ class PublicationToolsTest extends AbstractToolTestCase
         $this->assertLastRequest('GET', '/publications/slug-availability/foo');
     }
 
+    /**
+     * @return list<array{0: bool, 1: bool}>
+     */
     public static function getSlugAvailability(): array
     {
         return [

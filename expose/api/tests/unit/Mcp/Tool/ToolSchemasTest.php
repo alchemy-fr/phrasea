@@ -25,6 +25,9 @@ class ToolSchemasTest extends TestCase
         $this->assertSame($valid, $this->isValid(ToolSchemas::CONFIG, $config));
     }
 
+    /**
+     * @return array<string, array{0: mixed, 1: bool}>
+     */
     public static function getConfigs(): array
     {
         return [
@@ -62,6 +65,9 @@ class ToolSchemasTest extends TestCase
         $this->assertSame($valid, $this->isValid(ToolSchemas::TRANSLATIONS, $translations));
     }
 
+    /**
+     * @return array<string, array{0: mixed, 1: bool}>
+     */
     public static function getTranslations(): array
     {
         return [
@@ -93,6 +99,9 @@ class ToolSchemasTest extends TestCase
         $this->assertSame($valid, $this->isValid(ToolSchemas::WEBVTT, $webVTT));
     }
 
+    /**
+     * @return array<string, array{0: mixed, 1: bool}>
+     */
     public static function getWebVTTs(): array
     {
         return [
@@ -117,6 +126,9 @@ class ToolSchemasTest extends TestCase
         );
     }
 
+    /**
+     * @param array<string, mixed> $schema
+     */
     private function isValid(array $schema, mixed $data): bool
     {
         return (new Validator())

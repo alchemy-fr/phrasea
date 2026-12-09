@@ -31,6 +31,9 @@ final class LocaleContext
         }
     }
 
+    /**
+     * @return list<string>
+     */
     public function getUserLocales(): array
     {
         if ($this->isLocaleLess) {
@@ -50,11 +53,14 @@ final class LocaleContext
         return [];
     }
 
+    /**
+     * @return list<string>
+     */
     public function getPreferredLocales(Workspace $workspace): array
     {
         $userLocales = $this->getUserLocales();
 
-        return array_values(array_unique(array_filter(array_merge($userLocales, $workspace->getLocaleFallbacks(), [AttributeInterface::NO_LOCALE]))));
+        return array_values(array_unique(array_filter(array_merge($userLocales, $workspace->getLocaleFallbacks() ?? [], [AttributeInterface::NO_LOCALE]))));
     }
 
     public function getBestWorkspaceLocale(Workspace $workspace): ?string

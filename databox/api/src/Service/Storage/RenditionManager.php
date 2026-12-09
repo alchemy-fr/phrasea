@@ -19,6 +19,7 @@ use Ramsey\Uuid\Uuid;
 
 final class RenditionManager
 {
+    /** @var array<string, true> the IDs of the renditions to delete */
     private array $renditionsToDelete = [];
 
     public function __construct(
@@ -30,6 +31,9 @@ final class RenditionManager
     ) {
     }
 
+    /**
+     * @param list<list<string>>|null $moduleHashes
+     */
     public function createOrReplaceRenditionByPath(
         Asset $asset,
         RenditionDefinition $definition,
@@ -60,7 +64,8 @@ final class RenditionManager
     }
 
     /**
-     * @param bool $force Force replace a substitution
+     * @param list<list<string>>|null $moduleHashes
+     * @param bool                    $force        Force replace a substitution
      */
     public function createOrReplaceRenditionFile(
         Asset $asset,
@@ -112,6 +117,8 @@ final class RenditionManager
 
     /**
      * Attach a built file to an existing (dynamic) rendition and notify clients.
+     *
+     * @param list<list<string>>|null $moduleHashes
      */
     public function attachRenditionFile(
         AssetRendition $rendition,
@@ -351,6 +358,8 @@ final class RenditionManager
     }
 
     /**
+     * @param string[] $ids
+     *
      * @return RenditionDefinition[]
      */
     public function getRenditionDefinitionByIds(string $workspaceId, array $ids): array

@@ -13,6 +13,9 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
+/**
+ * @implements ProcessorInterface<mixed, null>
+ */
 final readonly class DeleteAssetsByAssetIdProcessor implements ProcessorInterface
 {
     public function __construct(

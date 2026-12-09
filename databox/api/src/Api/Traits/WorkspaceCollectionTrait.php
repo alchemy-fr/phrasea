@@ -8,6 +8,7 @@ use Alchemy\CoreBundle\Util\UuidUtil;
 use ApiPlatform\Metadata\Exception\ItemNotFoundException;
 use ApiPlatform\Metadata\Operation;
 use App\Entity\Core\Workspace;
+use App\Repository\Core\WorkspaceRepository;
 use App\Security\IntegrationUser;
 use App\Security\Voter\AbstractVoter;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -49,7 +50,9 @@ trait WorkspaceCollectionTrait
             $workspaces = [];
         } elseif (empty($workspaceIds)) {
             $user = $this->getUser();
-            $workspaces = $this->em->getRepository(Workspace::class)->getReadableWorkspaceIds($user?->getId(), $user?->getGroups() ?? [], $this->isAdmin());
+            /** @var WorkspaceRepository $workspaceRepository */
+            $workspaceRepository = $this->em->getRepository(Workspace::class);
+            $workspaces = $workspaceRepository->getReadableWorkspaceIds($user?->getId(), $user?->getGroups() ?? [], $this->isAdmin());
         } else {
             $workspaces = [];
             foreach ($workspaceIds as $workspaceId) {

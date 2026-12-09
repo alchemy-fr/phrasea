@@ -10,6 +10,9 @@ use Symfony\Component\Config\Definition\Builder\NodeBuilder;
 
 abstract class AbstractAwsIntegration extends AbstractIntegration
 {
+    /**
+     * @return list<string>
+     */
     abstract protected function getSupportedRegions(): array;
 
     protected function addRegionConfigNode(NodeBuilder $builder): void
@@ -45,6 +48,9 @@ abstract class AbstractAwsIntegration extends AbstractIntegration
             ->end();
     }
 
+    /**
+     * @param list<array{Key: string, Value: string}> $tags
+     */
     protected function getTagByKey(array $tags, string $key): ?string
     {
         foreach ($tags as $tag) {

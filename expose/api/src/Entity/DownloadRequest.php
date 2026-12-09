@@ -30,9 +30,6 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Entity]
 class DownloadRequest
 {
-    /**
-     * @var Uuid
-     */
     #[ApiProperty(identifier: true)]
     #[Groups([Publication::GROUP_INDEX, Publication::GROUP_READ, Asset::GROUP_READ])]
     #[ORM\Id]

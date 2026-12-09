@@ -10,7 +10,6 @@ use App\Api\Traits\UserLocaleTrait;
 use App\Entity\Discussion\Message;
 use App\Security\Voter\AbstractVoter;
 use App\Service\Discussion\MessageAttachmentManager;
-use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
 #[AsTaggedItem(index: ThreadMessageOutput::class)]
@@ -22,7 +21,6 @@ class ThreadMessageOutputMapper implements OutputMapperInterface
     use GroupsHelperTrait;
 
     public function __construct(
-        private readonly EntityManagerInterface $em,
         private readonly MessageAttachmentManager $attachmentManager,
     ) {
     }

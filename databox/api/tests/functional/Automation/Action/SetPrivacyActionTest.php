@@ -41,6 +41,8 @@ final class SetPrivacyActionTest extends AbstractDataboxTestCase
     }
 
     /**
+     * @param Envelope[] $envelopes
+     *
      * @return string[] the IDs of the assets scheduled for indexing
      */
     private static function getIndexedAssetIds(array $envelopes): array

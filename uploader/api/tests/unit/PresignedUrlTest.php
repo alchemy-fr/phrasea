@@ -52,7 +52,6 @@ class PresignedUrlTest extends TestCase
             $filePath
         ), (string) $request->getUri());
 
-        /** @var CloudFrontUrlGenerator $cloudFrontUrlGenerator */
         $cloudFrontUrlGenerator = $this->createStub(CloudFrontUrlGenerator::class);
         $urlSigner = new UrlSigner($s3Client, $bucketName, 15, $cloudFrontUrlGenerator);
 
@@ -63,6 +62,9 @@ class PresignedUrlTest extends TestCase
         ), $urlSigner->getSignedUrl($filePath));
     }
 
+    /**
+     * @return list<array{0: string, 1: string|null, 2: string, 3: string, 4: bool}>
+     */
     public static function getConfigs(): array
     {
         return [

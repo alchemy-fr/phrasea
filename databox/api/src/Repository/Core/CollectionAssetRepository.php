@@ -9,6 +9,9 @@ use App\Entity\Core\Collection;
 use App\Entity\Core\CollectionAsset;
 use Doctrine\ORM\EntityRepository;
 
+/**
+ * @extends EntityRepository<CollectionAsset>
+ */
 class CollectionAssetRepository extends EntityRepository
 {
     public function deleteCollectionAsset(string $assetId, string $collectionId): void
@@ -112,6 +115,8 @@ class CollectionAssetRepository extends EntityRepository
     }
 
     /**
+     * @param string[] $assetIds
+     *
      * @return string[] the IDs of the story assets whose story contains one of the given assets
      */
     public function findStoryAssetIdsContaining(array $assetIds): array

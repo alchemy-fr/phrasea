@@ -36,6 +36,9 @@ final readonly class AssetTools
         ]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_asset',
         description: 'Get an asset with its metadata, file URLs and sub-definitions (renditions).',
@@ -48,6 +51,12 @@ final readonly class AssetTools
         return $this->client->get('/assets/'.rawurlencode($id));
     }
 
+    /**
+     * @param array<string, array<string, string>>|null $translations
+     * @param array<array<string, mixed>>|null          $webVTT
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_asset',
         description: 'Update the metadata of an asset. Only the given fields are changed; "webVTT" replaces the current subtitles.',

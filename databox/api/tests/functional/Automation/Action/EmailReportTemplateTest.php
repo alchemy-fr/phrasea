@@ -22,6 +22,11 @@ final class EmailReportTemplateTest extends KernelTestCase
         $this->renderer = self::getContainer()->get(NotificationRenderer::class);
     }
 
+    /**
+     * @param list<array<string, mixed>> $assets
+     *
+     * @return array<string, mixed>
+     */
     private static function createParams(int $total, array $assets, AutomationScopeEnum $scope = AutomationScopeEnum::New, ?string $subject = null): array
     {
         return EmailReportAction::buildParams($assets, $total, ['subject' => $subject], new AutomationRunContext(
@@ -37,6 +42,9 @@ final class EmailReportTemplateTest extends KernelTestCase
         ));
     }
 
+    /**
+     * @return list<array{id: string, title: string|null, workspace: string, createdAt: string|null}>
+     */
     private static function createAssets(): array
     {
         return [

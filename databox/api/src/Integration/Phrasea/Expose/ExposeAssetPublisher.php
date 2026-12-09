@@ -47,8 +47,8 @@ final readonly class ExposeAssetPublisher
     }
 
     /**
-     * @param array                                 $publication the publication as returned by Expose (with its assets)
-     * @param callable(array $annotations): ?string $keyOf       the key of a published asset, null to ignore it
+     * @param array<string, mixed>                                 $publication the publication as returned by Expose (with its assets)
+     * @param callable(array<string, mixed> $annotations): ?string $keyOf       the key of a published asset, null to ignore it
      *
      * @return array<string, ExposeAsset> indexed by key
      */
@@ -100,10 +100,10 @@ final readonly class ExposeAssetPublisher
      * Publishes an asset which has a source file, or updates its published version: the file is
      * published again when it (or its clip) changed, the properties are patched when they changed.
      *
-     * @param MediaClip|null   $baseClip    the clip of the asset, restricted to the family of each published file
-     * @param string           $key         the key of the published asset (see readPublicationAssets())
-     * @param array            $annotations what identifies the published asset (the file and clip annotations are added)
-     * @param ExposeAsset|null $existing    the published version of the asset
+     * @param MediaClip|null       $baseClip    the clip of the asset, restricted to the family of each published file
+     * @param string               $key         the key of the published asset (see readPublicationAssets())
+     * @param array<string, mixed> $annotations what identifies the published asset (the file and clip annotations are added)
+     * @param ExposeAsset|null     $existing    the published version of the asset
      *
      * @return ExposeAsset|null the published asset, null when its source could not be clipped (nothing is published then)
      *
@@ -169,6 +169,7 @@ final readonly class ExposeAssetPublisher
 
     /**
      * @param ExposeSubDefinition[] $published
+     * @param array<string, mixed>  $annotations
      *
      * @return ExposeSubDefinition[] the sub-definitions of the published asset
      */
@@ -251,6 +252,9 @@ final readonly class ExposeAssetPublisher
     }
 
     /**
+     * @param array<string, mixed> $assetProperties
+     * @param array<string, mixed> $annotations
+     *
      * @return string|null the Expose asset id, null when the clipped file could not be produced
      *
      * @throws ExposeAssetRefusedException
@@ -287,6 +291,10 @@ final readonly class ExposeAssetPublisher
     /**
      * The clip hash is only set on clipped files: the assets published before the clips
      * existed are not uploaded again.
+     *
+     * @param array<string, mixed> $annotations
+     *
+     * @return array<string, mixed>
      */
     private static function fileAnnotations(array $annotations, ?string $clipHash): array
     {

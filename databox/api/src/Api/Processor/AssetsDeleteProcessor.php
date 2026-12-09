@@ -10,7 +10,6 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Api\Model\Input\AssetsDeleteInput;
 use App\Consumer\Handler\Asset\AssetsDelete;
-use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Repository\Core\AssetRepository;
 use App\Security\AssetAttributeFilterChecker;
@@ -19,6 +18,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<AssetsDeleteInput, Response>
+ */
 class AssetsDeleteProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
@@ -46,7 +48,7 @@ class AssetsDeleteProcessor implements ProcessorInterface
         }
 
         if (!$isUnlink) {
-            $assets = [...DoctrineUtil::iterateIds($this->em->getRepository(Asset::class), $data->ids)];
+            $assets = [...DoctrineUtil::iterateIds($this->assetRepository, $data->ids)];
             $this->attributeFilterChecker->preloadForCurrentUser($assets);
             foreach ($assets as $asset) {
                 $this->denyAccessUnlessGranted(AbstractVoter::DELETE, $asset);

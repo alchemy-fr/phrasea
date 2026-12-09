@@ -17,6 +17,7 @@ use App\Model\AuditLogActionEnum;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Ramsey\Uuid\Doctrine\UuidType;
+use Ramsey\Uuid\Uuid;
 use Ramsey\Uuid\UuidInterface;
 
 #[ApiResource(
@@ -103,14 +104,17 @@ class AuditLog extends AbstractLog
     private ?string $objectLabel = null;
 
     #[ORM\Column(type: UuidType::NAME, nullable: true)]
-    private UuidInterface|string|null $workspaceId = null;
+    private ?UuidInterface $workspaceId = null;
 
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
     private ?string $impersonatorId = null;
 
     #[ORM\Column(type: UuidType::NAME, nullable: true)]
-    private UuidInterface|string|null $correlationId = null;
+    private ?UuidInterface $correlationId = null;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     protected array $data = [];
 
@@ -191,7 +195,7 @@ class AuditLog extends AbstractLog
 
     public function setWorkspaceId(?string $workspaceId): void
     {
-        $this->workspaceId = $workspaceId;
+        $this->workspaceId = null !== $workspaceId ? Uuid::fromString($workspaceId) : null;
     }
 
     public function getImpersonatorId(): ?string
@@ -211,14 +215,20 @@ class AuditLog extends AbstractLog
 
     public function setCorrelationId(?string $correlationId): void
     {
-        $this->correlationId = $correlationId;
+        $this->correlationId = null !== $correlationId ? Uuid::fromString($correlationId) : null;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getData(): array
     {
         return $this->data;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function setData(array $data): void
     {
         $this->data = $data;

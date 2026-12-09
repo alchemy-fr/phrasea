@@ -28,6 +28,9 @@ final readonly class SwitchAttributeLocalesTask implements OperationTaskInterfac
         return self::NAME;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function validate(array $payload): void
     {
         if (empty($payload['definitionId'] ?? null)) {
@@ -41,6 +44,9 @@ final readonly class SwitchAttributeLocalesTask implements OperationTaskInterfac
         }
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function handle(array $payload, RunContext $context): void
     {
         $definition = DoctrineUtil::findStrictByRepo(

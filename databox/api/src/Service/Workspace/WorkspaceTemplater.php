@@ -32,6 +32,9 @@ final readonly class WorkspaceTemplater
     ) {
     }
 
+    /**
+     * @return array<string, array<mixed>>
+     */
     public function export(Workspace $workspace, ?WorkspaceTemplateOptions $options = null): array
     {
         $options ??= WorkspaceTemplateOptions::portable();
@@ -58,11 +61,13 @@ final readonly class WorkspaceTemplater
         return $wsTemplate;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function import(array $data, string $newName, ?string $slug, ?string $ownerId): Workspace
     {
         $this->em->beginTransaction();
         try {
-            /** @var Workspace $ws */
             if (!($ws = $this->em->getRepository(Workspace::class)->findOneBy(['name' => $newName]))) {
                 $this->logger->info(sprintf('Creating Workspace "%s"', $newName));
                 $ws = new Workspace();
@@ -88,6 +93,8 @@ final readonly class WorkspaceTemplater
      * Template items are matched with the existing entities of the workspace by their natural key
      * (name, key, …): importing twice updates them instead of creating duplicates.
      * Instance-bound data (owners, ACEs, secret values, …) are imported if the template carries them.
+     *
+     * @param array<string, mixed> $data
      */
     public function importToWorkspace(Workspace $ws, array $data, bool $addTransaction = true): void
     {

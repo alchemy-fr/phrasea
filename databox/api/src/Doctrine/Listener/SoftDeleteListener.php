@@ -9,6 +9,7 @@ use App\Consumer\Handler\Workspace\DeleteWorkspace;
 use App\Entity\Core\Workspace;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\Persistence\Event\LifecycleEventArgs;
+use Doctrine\Persistence\ObjectManager;
 use Gedmo\SoftDeleteable\SoftDeleteableListener;
 
 #[AsDoctrineListener(SoftDeleteableListener::PRE_SOFT_DELETE)]
@@ -18,6 +19,9 @@ readonly class SoftDeleteListener
     {
     }
 
+    /**
+     * @param LifecycleEventArgs<ObjectManager> $args
+     */
     public function preSoftDelete(LifecycleEventArgs $args): void
     {
         $entity = $args->getObject();

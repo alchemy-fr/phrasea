@@ -17,6 +17,8 @@ final readonly class CollectionTools
     }
 
     /**
+     * @param array<int, string>|null $workspaceIds
+     *
      * @return array{items: list<array>, totalItems: int|null, page: int, hasNextPage: bool}
      */
     #[McpTool(
@@ -48,6 +50,9 @@ final readonly class CollectionTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_collection',
         description: 'Get a collection.',
@@ -60,6 +65,11 @@ final readonly class CollectionTools
         return $this->client->get('/collections/'.rawurlencode($id));
     }
 
+    /**
+     * @param array<string, array<string, string>>|null $translations
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_collection',
         description: 'Create a collection at the root of a workspace or under a parent collection. With a "key" already used in the workspace, the existing collection is updated instead.',
@@ -88,6 +98,11 @@ final readonly class CollectionTools
         ]));
     }
 
+    /**
+     * @param array<string, array<string, string>>|null $translations
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_collection',
         description: 'Update a collection. Only the given fields are changed; use move_collection to change its parent.',
@@ -129,6 +144,8 @@ final readonly class CollectionTools
     }
 
     /**
+     * @param array<int, string> $ids
+     *
      * @return array{trashed: list<string>}
      */
     #[McpTool(
@@ -147,6 +164,8 @@ final readonly class CollectionTools
     }
 
     /**
+     * @param array<int, string> $ids
+     *
      * @return array{restored: list<string>}
      */
     #[McpTool(

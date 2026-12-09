@@ -8,7 +8,10 @@ use Doctrine\ORM\EntityManagerInterface;
 
 trait ChangeFieldListenerTrait
 {
-    protected function hasChangedField(array $fields, EntityManagerInterface $em, object $entity)
+    /**
+     * @param string[] $fields
+     */
+    protected function hasChangedField(array $fields, EntityManagerInterface $em, object $entity): bool
     {
         $uow = $em->getUnitOfWork();
         $changeSet = $uow->getEntityChangeSet($entity);
@@ -28,13 +31,16 @@ trait ChangeFieldListenerTrait
         return false;
     }
 
+    /**
+     * @return array{mixed, mixed} the old and new values
+     */
     protected function getChangedSetFor(string $propertyPath, EntityManagerInterface $em, object $entity): array
     {
         $uow = $em->getUnitOfWork();
         $changeSet = $uow->getEntityChangeSet($entity);
 
         foreach ($changeSet as $path => $changes) {
-            if ($propertyPath === $path) {
+            if ($propertyPath === $path && \is_array($changes)) {
                 return $changes;
             }
         }

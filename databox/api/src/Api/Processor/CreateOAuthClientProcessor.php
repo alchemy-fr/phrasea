@@ -25,6 +25,8 @@ use Symfony\Component\Validator\ConstraintViolationList;
  * standard flow only, allowing the redirect URI of every integration (so that it can be
  * created before the integration and shared by several ones), and with the client scope
  * giving the audience of Expose, which the Expose integration calls with its tokens.
+ *
+ * @implements ProcessorInterface<OAuthClientInput, OAuthClient>
  */
 final class CreateOAuthClientProcessor implements ProcessorInterface
 {

@@ -54,6 +54,9 @@ final class TikaHttpClientMock implements HttpClientInterface
         return $this->requests;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function request(string $method, string $url, array $options = []): ResponseInterface
     {
         return $this->client->request($method, $url, $options);
@@ -64,6 +67,9 @@ final class TikaHttpClientMock implements HttpClientInterface
         return $this->client->stream($responses, $timeout);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function withOptions(array $options): static
     {
         return $this;

@@ -6,6 +6,9 @@ use App\Entity\Target;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
+/**
+ * @extends ServiceEntityRepository<Target>
+ */
 class TargetRepository extends ServiceEntityRepository
 {
     public function __construct(

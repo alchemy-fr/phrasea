@@ -9,6 +9,7 @@ use App\Entity\Core\AttributeDefinition;
 
 final class DefinitionIndex
 {
+    /** @var array<string, Attribute|Attribute[]> */
     private array $locales;
 
     public function __construct(private readonly AttributeDefinition $definition)
@@ -16,7 +17,7 @@ final class DefinitionIndex
     }
 
     /**
-     * @return array{string, Attribute|Attribute[]}
+     * @return array<string, Attribute|Attribute[]>
      */
     public function getLocales(): array
     {

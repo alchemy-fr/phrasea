@@ -61,12 +61,18 @@ class ExposeAttributeHtmlRendererTest extends TestCase
         $this->assertStringContainsString(' lang="fr">v</div>', $html);
     }
 
+    /**
+     * @param string|array<?string>|null $value
+     */
     #[DataProvider('provideEmptyValues')]
     public function testRenderReturnsNullOnEmptyValue(string|array|null $value): void
     {
         $this->assertNull(new ExposeAttributeHtmlRenderer()->render($this->createDefinition(), $value));
     }
 
+    /**
+     * @return iterable<string, array{string|array{}|null}>
+     */
     public static function provideEmptyValues(): iterable
     {
         yield 'empty string' => [''];
@@ -86,12 +92,18 @@ class ExposeAttributeHtmlRendererTest extends TestCase
         $this->assertStringContainsString('>Title</div>', $html);
     }
 
+    /**
+     * @return iterable<string, array{string|null}>
+     */
     public static function provideLocalesWithoutLang(): iterable
     {
         yield 'no locale' => [null];
         yield 'NO_LOCALE' => [AttributeInterface::NO_LOCALE];
     }
 
+    /**
+     * @param string|array<?string>|null $value
+     */
     private function render(AttributeDefinition $definition, string|array|null $value, ?string $locale = null): string
     {
         $html = new ExposeAttributeHtmlRenderer()->render($definition, $value, $locale);

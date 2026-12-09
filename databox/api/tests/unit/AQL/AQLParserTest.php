@@ -10,6 +10,9 @@ use PHPUnit\Framework\TestCase;
 
 class AQLParserTest extends TestCase
 {
+    /**
+     * @param array<string, mixed>|null $expectedData
+     */
     #[DataProvider('getCases')]
     public function testParse(string $expression, ?array $expectedData): void
     {
@@ -24,6 +27,9 @@ class AQLParserTest extends TestCase
         }
     }
 
+    /**
+     * @return list<array{string, array<string, mixed>|null}>
+     */
     public static function getCases(): array
     {
         $fooEqualsBar = [

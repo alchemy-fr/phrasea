@@ -51,6 +51,9 @@ final class MessengerRoutingTest extends KernelTestCase
         $this->assertSame([$expectedQueue], $this->dispatch(new Envelope($message)));
     }
 
+    /**
+     * @return iterable<string, array{0: class-string, 1: string}>
+     */
     public static function getMessages(): iterable
     {
         yield 'index' => [ESIndex::class, WorkerQueue::P1];
@@ -84,6 +87,9 @@ final class MessengerRoutingTest extends KernelTestCase
         $this->assertSame([$queue], $this->dispatch(new Envelope($message, [new TransportNamesStamp([$queue])])));
     }
 
+    /**
+     * @return iterable<int, array{0: string}>
+     */
     public static function getJobQueues(): iterable
     {
         yield [WorkerQueue::HEAVY];

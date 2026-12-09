@@ -11,6 +11,9 @@ use PHPUnit\Framework\TestCase;
 
 class ExposeIntegrationTest extends TestCase
 {
+    /**
+     * @param array{id: string, ignoreRoi: bool, title: string|null, skipped: list<array<string, mixed>>, skippedTotal: int} $expected
+     */
     #[DataProvider('providePublicationData')]
     public function testReadPublicationData(string $value, array $expected): void
     {
@@ -20,6 +23,9 @@ class ExposeIntegrationTest extends TestCase
         $this->assertSame($expected, ExposeIntegration::readPublicationData($data));
     }
 
+    /**
+     * @return iterable<string, array{string, array{id: string, ignoreRoi: bool, title: string|null, skipped: list<array<string, mixed>>, skippedTotal: int}}>
+     */
     public static function providePublicationData(): iterable
     {
         $id = '2c1d7d1e-3c4b-4b8a-9d55-0d6f8b1c2a3e';

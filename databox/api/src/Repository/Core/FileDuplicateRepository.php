@@ -8,6 +8,9 @@ use App\Entity\Core\FileDuplicate;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
+/**
+ * @extends ServiceEntityRepository<FileDuplicate>
+ */
 class FileDuplicateRepository extends ServiceEntityRepository
 {
     public function __construct(
@@ -26,6 +29,8 @@ class FileDuplicateRepository extends ServiceEntityRepository
 
     /**
      * IDs of the files whose analysis references one of the given files as a duplicate.
+     *
+     * @param string[] $fileIds
      *
      * @return string[]
      */

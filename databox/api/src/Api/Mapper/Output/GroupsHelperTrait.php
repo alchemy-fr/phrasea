@@ -6,6 +6,10 @@ namespace App\Api\Mapper\Output;
 
 trait GroupsHelperTrait
 {
+    /**
+     * @param string|string[]      $group
+     * @param array<string, mixed> $context
+     */
     protected function hasGroup(string|array $group, array $context): bool
     {
         $groups = is_array($group) ? $group : [$group];

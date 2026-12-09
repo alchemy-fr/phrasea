@@ -16,7 +16,7 @@ class SubDefinitionVoter extends AbstractVoter
         return is_a($subjectType, SubDefinition::class, true);
     }
 
-    protected function supports($attribute, $subject): bool
+    protected function supports(string $attribute, mixed $subject): bool
     {
         return $subject instanceof SubDefinition;
     }

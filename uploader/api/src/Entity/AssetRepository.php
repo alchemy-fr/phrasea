@@ -6,10 +6,15 @@ namespace App\Entity;
 
 use Doctrine\ORM\EntityRepository;
 
+/**
+ * @extends EntityRepository<Asset>
+ */
 class AssetRepository extends EntityRepository
 {
     /**
      * Only the files not committed yet.
+     *
+     * @param string[] $files
      *
      * @return int the number of files attached
      */
@@ -83,6 +88,9 @@ class AssetRepository extends EntityRepository
             ->getResult();
     }
 
+    /**
+     * @param string[] $ids
+     */
     public function getAssetsTotalSize(array $ids): int
     {
         return (int) $this

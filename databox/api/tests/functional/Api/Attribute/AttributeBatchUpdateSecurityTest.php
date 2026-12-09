@@ -217,6 +217,9 @@ class AttributeBatchUpdateSecurityTest extends AbstractDataboxTestCase
         return self::getEntityManager()->getRepository(Attribute::class)->findOneBy(['asset' => $asset->getId()]);
     }
 
+    /**
+     * @param array<string, mixed> $json
+     */
     private function sendAsClient(Client $client, string $uri, string $scope, array $json): void
     {
         $client->request('POST', $uri, [
@@ -225,6 +228,9 @@ class AttributeBatchUpdateSecurityTest extends AbstractDataboxTestCase
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $json
+     */
     private function send(Client $client, string $method, string $uri, string $userId, array $json): void
     {
         $client->request($method, $uri, [

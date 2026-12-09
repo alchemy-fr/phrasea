@@ -17,6 +17,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The runs of an automation, newest first, to whoever may read the automation.
+ *
+ * @implements ProviderInterface<object>
  */
 final class AutomationRunCollectionProvider implements ProviderInterface
 {

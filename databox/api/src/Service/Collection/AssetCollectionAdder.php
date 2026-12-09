@@ -7,6 +7,7 @@ namespace App\Service\Collection;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Entity\Core\CollectionAsset;
+use App\Repository\Core\CollectionAssetRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -42,7 +43,9 @@ final readonly class AssetCollectionAdder
      */
     public function add(Collection $collection, array $assets): void
     {
-        $alreadyIn = $this->em->getRepository(CollectionAsset::class)->findAssetIdsInCollection(
+        /** @var CollectionAssetRepository $collectionAssetRepository */
+        $collectionAssetRepository = $this->em->getRepository(CollectionAsset::class);
+        $alreadyIn = $collectionAssetRepository->findAssetIdsInCollection(
             $collection->getId(),
             array_map(fn (Asset $asset): string => $asset->getId(), $assets),
         );

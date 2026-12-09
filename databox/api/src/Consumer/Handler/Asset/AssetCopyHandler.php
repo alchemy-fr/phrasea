@@ -11,6 +11,7 @@ use App\Entity\Core\Collection;
 use App\Entity\Core\CollectionAsset;
 use App\Entity\Core\Workspace;
 use App\Model\AuditLogActionEnum;
+use App\Repository\Core\CollectionAssetRepository;
 use App\Service\Asset\AssetCopier;
 use App\Service\Log\AuditLogManager;
 use Doctrine\ORM\EntityManagerInterface;
@@ -41,7 +42,9 @@ readonly class AssetCopyHandler
 
         if ($link) {
             if ($destCollection) {
-                $collectionAsset = $this->em->getRepository(CollectionAsset::class)->findCollectionAsset(
+                /** @var CollectionAssetRepository $collectionAssetRepository */
+                $collectionAssetRepository = $this->em->getRepository(CollectionAsset::class);
+                $collectionAsset = $collectionAssetRepository->findCollectionAsset(
                     $asset->getId(),
                     $destCollection->getId()
                 );

@@ -242,6 +242,9 @@ class LiFormConversionTest extends TestCase
         $this->assertCount(1, $result['warnings']);
     }
 
+    /**
+     * @param array<string, mixed> $definition
+     */
     private function assertValid(array $definition): void
     {
         // What the database gives back
@@ -250,6 +253,11 @@ class LiFormConversionTest extends TestCase
         $this->assertInstanceOf(FormDefinition::class, FormDefinition::fromArray($definition));
     }
 
+    /**
+     * @param list<array<string, mixed>> $fields
+     *
+     * @return list<array<string, mixed>>
+     */
     private static function withoutIds(array $fields): array
     {
         return array_map(static function (array $field): array {

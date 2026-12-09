@@ -8,6 +8,7 @@ use ApiPlatform\Validator\ValidatorInterface;
 use App\Entity\Asset;
 use App\Entity\Publication;
 use App\Entity\SubDefinition;
+use App\Repository\SubDefinitionRepository;
 use App\Security\Voter\PublicationVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -24,6 +25,9 @@ class AssetManager
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function createAsset(
         Publication $publication,
         string $path,
@@ -122,6 +126,9 @@ class AssetManager
         $this->em->flush();
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function createSubDefinition(
         Asset $asset,
         string $name,
@@ -130,10 +137,9 @@ class AssetManager
         int $size,
         array $options = [],
     ): SubDefinition {
-        $existingSubDef = $this
-            ->em
-            ->getRepository(SubDefinition::class)
-            ->findSubDefinitionByType($asset, $name);
+        /** @var SubDefinitionRepository $subDefinitionRepository */
+        $subDefinitionRepository = $this->em->getRepository(SubDefinition::class);
+        $existingSubDef = $subDefinitionRepository->findSubDefinitionByType($asset, $name);
 
         if ($existingSubDef instanceof SubDefinition) {
             throw new BadRequestHttpException(sprintf('Sub definition named "%s" already exists for this asset', $name));
@@ -174,6 +180,8 @@ class AssetManager
     /**
      * The waveform of an audio file, as sent with it: decoded by the JSON requests, a JSON string
      * in a multipart form. Its content is checked by the validation of the entity.
+     *
+     * @return array<mixed>
      */
     private static function decodeWaveform(mixed $waveform): array
     {

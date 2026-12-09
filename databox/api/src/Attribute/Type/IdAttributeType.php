@@ -23,6 +23,9 @@ class IdAttributeType extends KeywordAttributeType
         return false;
     }
 
+    /**
+     * @return list<string>|null
+     */
     #[\Override]
     public function validate(mixed $value): ?array
     {

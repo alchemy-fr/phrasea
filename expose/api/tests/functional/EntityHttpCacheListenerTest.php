@@ -7,7 +7,6 @@ namespace App\Tests\Functional;
 use App\Doctrine\Listener\EntityHttpCacheListener;
 use App\Entity\Asset;
 use App\Entity\Publication;
-use App\Http\Cache\ProxyCachePurger;
 use Doctrine\ORM\Event\PostUpdateEventArgs;
 use Doctrine\ORM\Events;
 
@@ -105,19 +104,8 @@ class EntityHttpCacheListenerTest extends AbstractExposeTestCase
         $this->assertContains(Asset::GET_WEBVTT_ROUTE_NAME.':'.$assetId.':'.$asset->getWebVTT()[0]['id'], $purger->purged);
     }
 
-    private function createPurgerSpy(): ProxyCachePurger
+    private function createPurgerSpy(): ProxyCachePurgerSpy
     {
-        return new class extends ProxyCachePurger {
-            public array $purged = [];
-
-            public function __construct()
-            {
-            }
-
-            public function purgeRoute(string $routeName, array $parameter = []): void
-            {
-                $this->purged[] = implode(':', [$routeName, ...array_values($parameter)]);
-            }
-        };
+        return new ProxyCachePurgerSpy();
     }
 }

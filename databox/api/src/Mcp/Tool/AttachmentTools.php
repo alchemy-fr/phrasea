@@ -35,6 +35,9 @@ final readonly class AttachmentTools
         return $this->client->getCollection('/attachments', ['assetId' => $assetId]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_attachment',
         description: 'Attach an existing asset of the same workspace to an asset. To attach a new file, create its asset first with create_asset_from_url.',

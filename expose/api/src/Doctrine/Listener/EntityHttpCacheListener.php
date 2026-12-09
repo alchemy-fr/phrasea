@@ -10,6 +10,7 @@ use App\Entity\Publication;
 use App\Entity\PublicationProfile;
 use App\Http\Cache\ProxyCachePurger;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
+use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Event\PostPersistEventArgs;
 use Doctrine\ORM\Event\PostUpdateEventArgs;
 use Doctrine\ORM\Event\PreRemoveEventArgs;
@@ -25,6 +26,9 @@ final readonly class EntityHttpCacheListener
     {
     }
 
+    /**
+     * @param LifecycleEventArgs<EntityManagerInterface> $args
+     */
     private function handle(LifecycleEventArgs $args): void
     {
         $entity = $args->getObject();

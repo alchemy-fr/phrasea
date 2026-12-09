@@ -12,6 +12,9 @@ enum AutomationScopeEnum: string
     // Every result, at each run
     case All = 'all';
 
+    /**
+     * @return array<string, self>
+     */
     public static function getChoices(): array
     {
         return [

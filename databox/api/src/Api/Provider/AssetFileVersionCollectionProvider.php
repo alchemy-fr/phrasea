@@ -9,6 +9,9 @@ use App\Entity\Core\AssetFileVersion;
 
 class AssetFileVersionCollectionProvider extends AbstractAssetFilteredCollectionProvider
 {
+    /**
+     * @return list<AssetFileVersion>
+     */
     public function provideCollection(Operation $operation, array $uriVariables = [], array $context = []): array
     {
         $asset = $this->getAsset($operation);

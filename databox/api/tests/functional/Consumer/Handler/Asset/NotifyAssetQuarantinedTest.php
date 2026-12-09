@@ -163,7 +163,7 @@ class NotifyAssetQuarantinedTest extends AbstractDataboxTestCase
                 continue;
             }
             foreach ($message->selectors as $selector) {
-                $notifications[] = [$selector->userIds, $selector->topic?->topic, $selector->topic?->params ?? []];
+                $notifications[] = [$selector->userIds, $selector->topic?->topic, $selector->topic->params ?? []];
             }
         }
 

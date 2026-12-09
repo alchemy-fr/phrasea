@@ -13,6 +13,9 @@ readonly class AQLParser
     ) {
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function parse(string $condition): ?array
     {
         $this->compile();

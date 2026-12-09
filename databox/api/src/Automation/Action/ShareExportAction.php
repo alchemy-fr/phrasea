@@ -94,6 +94,11 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
         return RemoteDestinationConfig::SECRET_FIELDS;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function validateConfig(array $config): array
     {
         $destination = RemoteDestinationConfig::validate($config);
@@ -127,6 +132,9 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
         ];
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function getAutomationViolations(array $config, SavedSearchAutomation $automation): array
     {
         $workspaceId = $automation->getWorkspaceId();
@@ -197,6 +205,9 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
         }
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function finish(AutomationActionState $state, array $config, AutomationRunContext $context): void
     {
         try {
@@ -220,6 +231,9 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
         }
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function getWriter(AutomationActionState $state, array $config): Writer
     {
         if (isset($state->data[self::STATE_WRITER])) {
@@ -260,6 +274,9 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
         $state->data = [];
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function upload(array $config, string $file, string $path): void
     {
         $filesystem = $this->filesystemFactory->create($config);
@@ -282,6 +299,8 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
     /**
      * The share of the automation for its workspace, created if missing,
      * or null when none of the chosen renditions can be shared.
+     *
+     * @param array<string, mixed> $config
      */
     private function getShare(AutomationActionState $state, array $config, AutomationRunContext $context, Workspace $workspace): ?Share
     {
@@ -328,6 +347,8 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
     /**
      * The chosen definitions a share may deliver (of a public policy), reporting the others once per run.
      *
+     * @param array<string, mixed> $config
+     *
      * @return RenditionDefinition[]
      */
     private function getSharedDefinitions(AutomationActionState $state, array $config, Workspace $workspace): array
@@ -359,6 +380,8 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
     }
 
     /**
+     * @param array<string, mixed> $config
+     *
      * @return string[]
      */
     private function getHeaders(array $config): array
@@ -387,6 +410,8 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
     }
 
     /**
+     * @param array<string, mixed> $config
+     *
      * @return array<int, string|null>
      */
     private function getRowValues(Asset $asset, ?Share $share, array $config): array
@@ -496,6 +521,8 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
     /**
      * Whether they exist in the workspace of the automation is checked by getAutomationViolations().
      *
+     * @param array<string, mixed> $config
+     *
      * @return string[] rendition definition IDs
      */
     private static function validateRenditionIds(array $config): array
@@ -509,6 +536,8 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
     }
 
     /**
+     * @param array<string, mixed> $config
+     *
      * @return string[] attribute definition IDs
      */
     private static function validateAttributeIds(array $config): array
@@ -522,6 +551,8 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
     }
 
     /**
+     * @param array<string, mixed> $config
+     *
      * @return string[]
      */
     private static function getUuidList(array $config, string $key): array
@@ -537,6 +568,9 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
         return array_values(array_unique($ids));
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private static function validateLocale(array $config): ?string
     {
         $locale = $config['locale'] ?? null;

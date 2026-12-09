@@ -34,7 +34,8 @@ final class HiddenAttributeScope
     /**
      * Whether the Elasticsearch document of an asset is in the scope: the evaluation of createQuery() in PHP.
      *
-     * @param Scope $scope
+     * @param Scope                $scope
+     * @param array<string, mixed> $document
      */
     public static function coversDocument(array $scope, array $document): bool
     {

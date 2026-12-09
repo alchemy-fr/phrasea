@@ -29,8 +29,8 @@ final readonly class AttributeEntityUpdateHandler
 
     public function __invoke(AttributeEntityUpdate $message): void
     {
-        /** @var AttributeEntity $attributeEntity */
         $id = $message->getId();
+        /** @var AttributeEntity $attributeEntity */
         $attributeEntity = DoctrineUtil::findStrictByRepo($this->attributeEntityRepository, $id);
         $workspaceId = $attributeEntity->getWorkspaceId();
         $definitions = $this->attributeDefinitionRepository->getWorkspaceDefinitionOfEntity(

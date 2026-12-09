@@ -81,6 +81,9 @@ class TikaClient
         }
     }
 
+    /**
+     * @param list<mixed> $documents
+     */
     private function parseResponse(array $documents, string $path): ?TikaResult
     {
         // The first document is the file itself, the next ones its embedded resources
@@ -104,6 +107,9 @@ class TikaClient
         );
     }
 
+    /**
+     * @param array<string, mixed> $document
+     */
     private static function getStringValue(array $document, string $key): ?string
     {
         $value = $document[$key] ?? null;

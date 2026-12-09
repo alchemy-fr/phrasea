@@ -35,7 +35,7 @@ final readonly class TranscriptionHappyscribeMessageHandler
         $assetId = $message->getAssetId();
         $sourceLanguage = $message->getSourceLanguage();
 
-        $integration = $this->integrationManager->loadIntegration($integrationId) ?? throw new \InvalidArgumentException('Integration not found: '.$integrationId);
+        $integration = $this->integrationManager->loadIntegration($integrationId);
 
         $integrationConfig = $this->integrationManager->getIntegrationConfiguration($integration);
 
@@ -103,12 +103,12 @@ final readonly class TranscriptionHappyscribeMessageHandler
         }
     }
 
-    private function exportAndSaveTranscription($transcriptionId, $integrationId, $assetId, $locale = null): void
+    private function exportAndSaveTranscription(string $transcriptionId, string $integrationId, string $assetId, ?string $locale = null): void
     {
         $this->bus->dispatch(new CreateExportMessage($transcriptionId, $integrationId, $assetId, $locale));
     }
 
-    private function translateAndSave($sourceTranscriptionId, $happyScribeToken, $integrationId, $assetId, $targetLanguage): void
+    private function translateAndSave(string $sourceTranscriptionId, string $happyScribeToken, string $integrationId, string $assetId, string $targetLanguage): void
     {
         try {
             $resTranslate = $this->happyscribeClient->request('POST', 'https://www.happyscribe.com/api/v1/task/transcription_translation', [

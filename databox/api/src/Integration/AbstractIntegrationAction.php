@@ -9,7 +9,6 @@ use Alchemy\Workflow\Executor\JobContext;
 use Alchemy\Workflow\Executor\JobExecutionContext;
 use Alchemy\Workflow\Executor\RunContext;
 use App\Entity\Core\Asset;
-use App\Entity\Integration\WorkspaceIntegration;
 use App\Entity\Traits\ErrorDisableInterface;
 use App\Notification\EntityDisableNotifyableException;
 use App\Notification\ExceptionNotifier;
@@ -28,9 +27,6 @@ abstract class AbstractIntegrationAction implements IfActionInterface
     private ExpressionParser $expressionParser;
     private ExceptionNotifier $exceptionNotifier;
 
-    /**
-     * @return array{integration: IntegrationInterface, workspaceIntegration: WorkspaceIntegration, integrationId: string, workspaceId: string}
-     */
     protected function getIntegrationConfig(JobExecutionContext|JobContext $context): IntegrationConfig
     {
         $integration = $this->integrationManager->loadIntegration($context->getInputs()['integrationId']);

@@ -36,6 +36,9 @@ readonly class IntegrationManager
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $args
+     */
     public function callIntegrationFunction(string $integrationId, string $func, array $args): void
     {
         $workspaceIntegration = $this->loadIntegration($integrationId);
@@ -71,6 +74,9 @@ readonly class IntegrationManager
         return $integration;
     }
 
+    /**
+     * @return list<WorkspaceIntegration>
+     */
     public function findIntegrationsOfContext(IntegrationContext $context): array
     {
         $types = $this->integrationRegistry->getSupportingIntegrations($context);
@@ -109,6 +115,9 @@ readonly class IntegrationManager
         $integration->normalizeConfiguration($workspaceIntegration->getConfig(), $workspaceIntegration->getWorkspace());
     }
 
+    /**
+     * @return list<array{label: string, description: string, value: string}>
+     */
     public function getIntegrationConfigInfo(WorkspaceIntegration $workspaceIntegration): array
     {
         $integration = $this->integrationRegistry->getStrictIntegration($workspaceIntegration->getIntegration());
@@ -138,6 +147,8 @@ readonly class IntegrationManager
 
     /**
      * The configuration tree described for the client form.
+     *
+     * @return array<string, mixed>
      */
     public function getIntegrationSchema(IntegrationInterface $integration): array
     {

@@ -46,6 +46,9 @@ class AssetStatusAttributeType extends KeywordAttributeType
         return self::normalizeInput($value);
     }
 
+    /**
+     * @return list<string>|null
+     */
     #[\Override]
     public function validate(mixed $value): ?array
     {

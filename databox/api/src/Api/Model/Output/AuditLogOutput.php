@@ -68,11 +68,16 @@ final class AuditLogOutput extends AbstractUuidOutput
     #[Groups([AuditLog::GROUP_READ])]
     public ?string $correlationId = null;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[Groups([AuditLog::GROUP_READ])]
     public array $data = [];
 
     /**
      * The origin of the action: "uri", "_route", "source" (api, admin, console, worker, automation, integration), "command".
+     *
+     * @var array<string, mixed>
      */
     #[Groups([AuditLog::GROUP_READ])]
     public array $meta = [];

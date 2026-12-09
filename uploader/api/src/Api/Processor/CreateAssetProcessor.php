@@ -31,6 +31,9 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
+/**
+ * @implements ProcessorInterface<mixed, Asset>
+ */
 final readonly class CreateAssetProcessor implements ProcessorInterface
 {
     public function __construct(
@@ -208,6 +211,8 @@ final readonly class CreateAssetProcessor implements ProcessorInterface
     /**
      * After the file was counted against the limits of the link: an asset that cannot be created gives back
      * what it reserved, and its file is removed.
+     *
+     * @param array<string, mixed> $data
      */
     private function createAsset(
         Target $target,

@@ -27,6 +27,9 @@ final readonly class IngestWorkspaceAssetsTask implements OperationTaskInterface
         return self::NAME;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function validate(array $payload): void
     {
         if (empty($payload['workspaceId'] ?? null)) {
@@ -39,6 +42,8 @@ final readonly class IngestWorkspaceAssetsTask implements OperationTaskInterface
     /**
      * Number of assets whose ingest workflows run at the same time. The form of the
      * client sends it as a string.
+     *
+     * @param array<string, mixed> $payload
      */
     private static function getConcurrency(array $payload): int
     {
@@ -59,6 +64,9 @@ final readonly class IngestWorkspaceAssetsTask implements OperationTaskInterface
         return $concurrency;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function handle(array $payload, RunContext $context): void
     {
         $this->workspaceAssetIngester->ingestWorkspaceAssets(

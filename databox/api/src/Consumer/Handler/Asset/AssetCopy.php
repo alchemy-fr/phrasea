@@ -9,6 +9,11 @@ use Alchemy\MessengerBundle\Attribute\MessengerMessage;
 #[MessengerMessage('heavy')]
 final readonly class AssetCopy
 {
+    /**
+     * @param string[]                  $groupsId
+     * @param array<string, mixed>      $options
+     * @param array<string, mixed>|null $extraMetadata
+     */
     public function __construct(
         private string $userId,
         private array $groupsId,
@@ -30,6 +35,9 @@ final readonly class AssetCopy
         return $this->userId;
     }
 
+    /**
+     * @return string[]
+     */
     public function getGroupsId(): array
     {
         return $this->groupsId;
@@ -50,11 +58,17 @@ final readonly class AssetCopy
         return $this->link;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getOptions(): array
     {
         return $this->options;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getExtraMetadata(): ?array
     {
         return $this->extraMetadata;

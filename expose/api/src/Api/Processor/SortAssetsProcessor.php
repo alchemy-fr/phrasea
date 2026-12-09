@@ -13,15 +13,15 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
+/**
+ * @implements ProcessorInterface<Publication, Publication>
+ */
 final readonly class SortAssetsProcessor implements ProcessorInterface
 {
     public function __construct(private EntityManagerInterface $em)
     {
     }
 
-    /**
-     * @param Publication $data
-     */
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): Publication
     {
         /** @var Request $request */

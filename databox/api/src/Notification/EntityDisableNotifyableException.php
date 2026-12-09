@@ -21,7 +21,7 @@ class EntityDisableNotifyableException extends UserNotifyableException
         parent::__construct(
             $this->entity->getOwnerId(),
             $subject,
-            $message.($appendWorkspace && $workspace ? ' (in workspace: '.$workspace?->getName().')' : ''),
+            $message.($appendWorkspace && $workspace ? ' (in workspace: '.$workspace->getName().')' : ''),
             $code,
             $previous
         );

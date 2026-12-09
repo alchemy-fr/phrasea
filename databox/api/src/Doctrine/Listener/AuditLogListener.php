@@ -111,7 +111,11 @@ final class AuditLogListener
         foreach ($uow->getScheduledEntityInsertions() as $entity) {
             if ($entity instanceof AuditableInterface) {
                 $values = [];
-                foreach ($uow->getEntityChangeSet($entity) as $field => [, $new]) {
+                foreach ($uow->getEntityChangeSet($entity) as $field => $change) {
+                    if (!\is_array($change)) {
+                        continue;
+                    }
+                    [, $new] = $change;
                     $rule = $this->getFieldRule($entity, $field);
                     if (self::RULE_IGNORE !== $rule && null !== $new) {
                         $values[$field] = self::RULE_MASK === $rule ? AuditIgnore::MASK : $new;
@@ -147,10 +151,18 @@ final class AuditLogListener
         $this->logRelations($uow, $inserted, $isGone);
     }
 
+    /**
+     * @param array{owner?: AuditableInterface, changes?: array<string, array{added: string[], removed: string[]}>} $collectionChanges
+     */
     private function logUpdate(UnitOfWork $uow, AuditableInterface $entity, array $collectionChanges): void
     {
         $changes = [];
-        foreach ($uow->getEntityChangeSet($entity) as $field => [$old, $new]) {
+        foreach ($uow->getEntityChangeSet($entity) as $field => $change) {
+            // A replaced to-many collection: its items are logged from getCollectionChanges()
+            if (!\is_array($change)) {
+                continue;
+            }
+            [$old, $new] = $change;
             $rule = $this->getFieldRule($entity, $field);
             if (self::RULE_IGNORE === $rule || $this->logSemanticChange($entity, $field, $old, $new)) {
                 continue;
@@ -228,6 +240,9 @@ final class AuditLogListener
     /**
      * The added and removed items of the to-many associations of the auditable entities.
      *
+     * @param array<int, true> $inserted
+     * @param array<int, true> $deleted
+     *
      * @return array<int, array{owner: AuditableInterface, changes: array<string, array{added: string[], removed: string[]}>}>
      */
     private function getCollectionChanges(UnitOfWork $uow, array $inserted, array $deleted): array
@@ -275,6 +290,7 @@ final class AuditLogListener
 
     /**
      * @param callable(?object): bool $isGone
+     * @param array<int, true>        $inserted
      */
     private function logRelations(UnitOfWork $uow, array $inserted, callable $isGone): void
     {
@@ -390,6 +406,9 @@ final class AuditLogListener
         }
     }
 
+    /**
+     * @param array<int, array{profile: Profile, items: list<array{op: string, itemId: string, definitionId: string|null, key: string|null}>}> $profileChanges
+     */
     private function addProfileChange(array &$profileChanges, ProfileItem $item, string $op): void
     {
         $profile = $item->getProfile();
@@ -398,7 +417,7 @@ final class AuditLogListener
         }
 
         $id = spl_object_id($profile);
-        $profileChanges[$id]['profile'] = $profile;
+        $profileChanges[$id] ??= ['profile' => $profile, 'items' => []];
         $profileChanges[$id]['items'][] = [
             'op' => $op,
             'itemId' => $item->getId(),
@@ -407,6 +426,11 @@ final class AuditLogListener
         ];
     }
 
+    /**
+     * @param array<int, array{asset: Asset, changes: list<array{definitionId: string, definitionName: string|null, locale: string|null, op: string, old: list<mixed>, new: list<mixed>}>}> $attributeChanges
+     * @param list<mixed>                                                                                                                                                                   $old
+     * @param list<mixed>                                                                                                                                                                   $new
+     */
     private function addAttributeChange(array &$attributeChanges, Attribute $attribute, array $old, array $new, ?string $locale): void
     {
         $asset = $attribute->getAsset();
@@ -416,7 +440,7 @@ final class AuditLogListener
         }
 
         $id = spl_object_id($asset);
-        $attributeChanges[$id]['asset'] = $asset;
+        $attributeChanges[$id] ??= ['asset' => $asset, 'changes' => []];
         $attributeChanges[$id]['changes'][] = [
             'definitionId' => $definition->getId(),
             'definitionName' => $definition->getName(),
@@ -429,6 +453,10 @@ final class AuditLogListener
 
     /**
      * One change per definition and locale, the values of a multi-valued attribute put together.
+     *
+     * @param list<array{definitionId: string, definitionName: string|null, locale: string|null, op: string, old: list<mixed>, new: list<mixed>}> $changes
+     *
+     * @return list<array{definitionId: string, definitionName: string|null, locale: string|null, op: string, old: list<mixed>, new: list<mixed>}>
      */
     public static function mergeAttributeChanges(array $changes): array
     {

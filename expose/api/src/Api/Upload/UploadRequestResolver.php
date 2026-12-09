@@ -118,6 +118,9 @@ final readonly class UploadRequestResolver
         throw new BadRequestHttpException('Missing file or contentType');
     }
 
+    /**
+     * @param array<string, mixed> $upload
+     */
     private static function getString(array $upload, string $key): ?string
     {
         $value = $upload[$key] ?? null;

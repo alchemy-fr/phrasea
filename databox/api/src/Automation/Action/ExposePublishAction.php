@@ -65,6 +65,11 @@ final class ExposePublishAction extends AbstractAutomationAction implements Scop
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function validateConfig(array $config): array
     {
         $integrationId = self::normalizeId(self::getRequiredString($config, 'integrationId'));
@@ -113,6 +118,9 @@ final class ExposePublishAction extends AbstractAutomationAction implements Scop
         ];
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function getScopeViolations(array $config, AutomationScopeEnum $scope): array
     {
         if (true === ($config['removeMissing'] ?? false) && AutomationScopeEnum::All !== $scope) {
@@ -197,6 +205,9 @@ final class ExposePublishAction extends AbstractAutomationAction implements Scop
         }
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function finish(AutomationActionState $state, array $config, AutomationRunContext $context): void
     {
         try {
@@ -251,6 +262,8 @@ final class ExposePublishAction extends AbstractAutomationAction implements Scop
     /**
      * Loads the integration and the Expose access of the owner (both reloaded at each batch: the entity
      * manager is cleared in between), and reads the publication once per run.
+     *
+     * @param array<string, mixed> $config
      *
      * @return array{0: IntegrationConfig, 1: IntegrationToken}
      *
@@ -331,6 +344,9 @@ final class ExposePublishAction extends AbstractAutomationAction implements Scop
         $state->markFailed($asset, $message);
     }
 
+    /**
+     * @param array<string, mixed> $publication
+     */
     private static function canEdit(array $publication): bool
     {
         return false !== ($publication['capabilities']['edit'] ?? null);
@@ -357,6 +373,9 @@ final class ExposePublishAction extends AbstractAutomationAction implements Scop
         return null;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private static function getBool(array $config, string $key): bool
     {
         $value = $config[$key] ?? false;

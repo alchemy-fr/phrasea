@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Api\Processor;
 
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
-use ApiPlatform\Metadata\IriConverterInterface;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Core\Collection;
@@ -14,16 +13,16 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<Collection, Response>
+ */
 class MoveCollectionProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
 
     public function __construct(
-        private readonly MessageBusInterface $bus,
         private readonly EntityManagerInterface $em,
-        private readonly IriConverterInterface $iriConverter,
     ) {
     }
 

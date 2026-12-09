@@ -19,6 +19,8 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * The Keycloak clients an integration can authorize its users with: enabled, public, with the
  * standard flow. The ones allowing the redirect URI of the integration come first, then the ones
  * Expose accepts.
+ *
+ * @implements ProviderInterface<OAuthClient>
  */
 final class OAuthClientProvider implements ProviderInterface
 {
@@ -80,6 +82,9 @@ final class OAuthClientProvider implements ProviderInterface
         return $clients;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private static function isCompatible(array $data): bool
     {
         return true === ($data['enabled'] ?? false)
@@ -89,6 +94,9 @@ final class OAuthClientProvider implements ProviderInterface
             && !in_array($data['clientId'] ?? null, self::BUILT_IN_CLIENT_IDS, true);
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function createClient(array $data, string $target): OAuthClient
     {
         $client = new OAuthClient();

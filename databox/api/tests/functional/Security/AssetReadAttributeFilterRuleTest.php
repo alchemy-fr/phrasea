@@ -31,6 +31,9 @@ class AssetReadAttributeFilterRuleTest extends AbstractDataboxTestCase
         $this->assertReadCodes($assets, $expectedCodes);
     }
 
+    /**
+     * @return array<string, array{0: string, 1: array<string, int>}>
+     */
     public static function getAttributeConditionsDataSet(): array
     {
         return [
@@ -50,6 +53,9 @@ class AssetReadAttributeFilterRuleTest extends AbstractDataboxTestCase
         ];
     }
 
+    /**
+     * @param list<string> $userIds
+     */
     #[DataProvider('getTargetingDataSet')]
     public function testAttributeFilterRuleTargeting(array $userIds, bool $applies): void
     {
@@ -64,6 +70,9 @@ class AssetReadAttributeFilterRuleTest extends AbstractDataboxTestCase
         ]);
     }
 
+    /**
+     * @return array<string, array{0: list<string>, 1: bool}>
+     */
     public static function getTargetingDataSet(): array
     {
         return [
@@ -195,6 +204,7 @@ class AssetReadAttributeFilterRuleTest extends AbstractDataboxTestCase
     /**
      * @param array<string, Asset> $assets
      * @param array<string, int>   $expectedCodes
+     * @param string[]|null        $groups
      */
     private function assertReadCodes(array $assets, array $expectedCodes, ?array $groups = null): void
     {

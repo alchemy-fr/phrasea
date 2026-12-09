@@ -20,6 +20,9 @@ final readonly class UploadTools
     }
 
     /**
+     * @param array<string, mixed>|null $formData
+     * @param array<string, mixed>|null $data
+     *
      * @return array{result?: true, errors?: array<string, list<string>>}
      */
     #[McpTool(

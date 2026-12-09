@@ -17,6 +17,9 @@ use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 
 trait AutomationTestTrait
 {
+    /**
+     * @param array<string, mixed> $data
+     */
     protected function createSavedSearchWith(string $ownerId, array $data): SavedSearch
     {
         $em = self::getEntityManager();
@@ -33,6 +36,9 @@ trait AutomationTestTrait
 
     /**
      * Written as is: the action configurations are not validated.
+     *
+     * @param list<array{type: string, config: array<string, mixed>}> $actions
+     * @param array<string, mixed>                                    $options
      */
     protected function createAutomationEntity(SavedSearch $savedSearch, array $actions, AutomationScopeEnum $scope = AutomationScopeEnum::New, array $options = []): SavedSearchAutomation
     {

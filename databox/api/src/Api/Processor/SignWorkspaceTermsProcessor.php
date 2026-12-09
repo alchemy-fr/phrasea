@@ -16,6 +16,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
+/**
+ * @implements ProcessorInterface<Workspace, Workspace>
+ */
 final class SignWorkspaceTermsProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;

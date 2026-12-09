@@ -14,7 +14,7 @@ class FileAnalysisStateTest extends TestCase
     use FileAnalysisTrait;
 
     /**
-     * @return iterable<string, array{?array, FileAnalysisStateEnum}>
+     * @return iterable<string, array{array<string, mixed>|null, FileAnalysisStateEnum}>
      */
     public static function analysisStateProvider(): iterable
     {
@@ -27,6 +27,9 @@ class FileAnalysisStateTest extends TestCase
         yield 'unknown status' => [['status' => 'whatever'], FileAnalysisStateEnum::NotApplicable];
     }
 
+    /**
+     * @param array<string, mixed>|null $analysis
+     */
     #[DataProvider('analysisStateProvider')]
     public function testGetAnalysisState(?array $analysis, FileAnalysisStateEnum $expected): void
     {

@@ -42,6 +42,11 @@ final readonly class FacetHandler
         }
     }
 
+    /**
+     * @param array<string, mixed> $facets
+     *
+     * @return array<string, mixed>
+     */
     public function normalizeBuckets(array $facets): array
     {
         $missing = [];

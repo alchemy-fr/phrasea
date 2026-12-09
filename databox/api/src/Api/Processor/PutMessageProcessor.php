@@ -17,6 +17,9 @@ use App\Service\Discussion\MessageAttachmentManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
+/**
+ * @implements ProcessorInterface<EditThreadMessageInput, Message>
+ */
 class PutMessageProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;

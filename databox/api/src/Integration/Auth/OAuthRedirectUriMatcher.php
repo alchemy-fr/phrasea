@@ -68,7 +68,7 @@ final readonly class OAuthRedirectUriMatcher
     public static function isAllowed(string $target, array $redirectUris, ?string $rootUrl = null): bool
     {
         foreach ($redirectUris as $uri) {
-            if (!is_string($uri) || '' === $uri || '+' === $uri[0] || '-' === $uri[0]) {
+            if ('' === $uri || '+' === $uri[0] || '-' === $uri[0]) {
                 continue;
             }
 

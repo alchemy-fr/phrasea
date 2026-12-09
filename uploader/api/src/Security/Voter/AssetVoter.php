@@ -13,6 +13,9 @@ use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
+/**
+ * @extends Voter<string, Asset>
+ */
 class AssetVoter extends Voter
 {
     final public const string ACK = 'ACK';
@@ -24,14 +27,13 @@ class AssetVoter extends Voter
     {
     }
 
-    protected function supports($attribute, $subject): bool
+    protected function supports(string $attribute, mixed $subject): bool
     {
         return $subject instanceof Asset;
     }
 
     /**
-     * @param AssetToken $token
-     * @param Asset      $subject
+     * @param Asset $subject
      */
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
     {

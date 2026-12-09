@@ -14,6 +14,9 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
  */
 class ValidationTest extends AbstractExposeTestCase
 {
+    /**
+     * @param array<string, mixed> $data
+     */
     #[DataProvider('getTooLongPublicationData')]
     public function testCreatePublicationWithTooLongValue(array $data, string $propertyPath): void
     {
@@ -22,6 +25,9 @@ class ValidationTest extends AbstractExposeTestCase
         $this->assertViolation($response->getStatusCode(), $response->getContent(), $propertyPath);
     }
 
+    /**
+     * @return list<array{0: array<string, mixed>, 1: string}>
+     */
     public static function getTooLongPublicationData(): array
     {
         return [
@@ -78,6 +84,9 @@ class ValidationTest extends AbstractExposeTestCase
         $this->assertViolation($response->getStatusCode(), $response->getContent(), 'parent');
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     #[DataProvider('getTooLongProfileData')]
     public function testCreateProfileWithTooLongValue(array $data, string $propertyPath): void
     {
@@ -86,6 +95,9 @@ class ValidationTest extends AbstractExposeTestCase
         $this->assertViolation($response->getStatusCode(), $response->getContent(), $propertyPath);
     }
 
+    /**
+     * @return list<array{0: array<string, mixed>, 1: string}>
+     */
     public static function getTooLongProfileData(): array
     {
         return [
@@ -144,6 +156,9 @@ class ValidationTest extends AbstractExposeTestCase
         $this->assertViolation($response->getStatusCode(), $response->getContent(), 'name');
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     #[DataProvider('getInvalidEmailData')]
     public function testDownloadRequestWithInvalidEmail(array $data): void
     {
@@ -161,6 +176,9 @@ class ValidationTest extends AbstractExposeTestCase
         $this->assertSame(0, self::getEntityManager()->getRepository(\App\Entity\DownloadRequest::class)->count([]));
     }
 
+    /**
+     * @return list<array{0: array<string, mixed>}>
+     */
     public static function getInvalidEmailData(): array
     {
         return [
@@ -186,6 +204,9 @@ class ValidationTest extends AbstractExposeTestCase
         return $violations;
     }
 
+    /**
+     * @return list<\App\Entity\Asset>
+     */
     private function findPublicationAssets(string $publicationId): array
     {
         return self::getEntityManager()

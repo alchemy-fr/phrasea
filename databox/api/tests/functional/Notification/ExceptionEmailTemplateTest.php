@@ -22,6 +22,9 @@ final class ExceptionEmailTemplateTest extends KernelTestCase
         $this->renderer = self::getContainer()->get(NotificationRenderer::class);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private static function createParams(): array
     {
         return [

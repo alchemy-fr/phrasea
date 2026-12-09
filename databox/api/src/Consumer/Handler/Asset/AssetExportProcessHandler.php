@@ -27,6 +27,7 @@ use App\Model\ExportStatusEnum;
 use App\Model\MediaClip;
 use App\Model\UserData;
 use App\Repository\Core\AssetRenditionRepository;
+use App\Repository\Core\AssetRepository;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\Voter\AbstractVoter;
 use App\Service\Asset\Attribute\AssetNameResolver;
@@ -115,7 +116,7 @@ class AssetExportProcessHandler
                 foreach (array_chunk($items, max(1, $this->downloadConcurrency) * self::BATCH_SIZE_FACTOR) as $batch) {
                     // The attribute filter rules of the assets of the batch, evaluated at once
                     $this->attributeFilterChecker->preload(
-                        $this->em->getRepository(Asset::class)->findByIds(array_values(array_unique(array_column($batch, 'assetId')))),
+                        $this->getAssetRepository()->findByIds(array_values(array_unique(array_column($batch, 'assetId')))),
                         $userData->id,
                         $userData->groupsId,
                     );
@@ -242,7 +243,7 @@ class AssetExportProcessHandler
     /**
      * The clip of a basket item replaces the region of interest of its asset.
      *
-     * @return list<array{assetId: string, basketAssetId: string|null, clip: array|null}>
+     * @return list<array{assetId: string, basketAssetId: string|null, clip: array<string, mixed>|null}>
      */
     private function getExportItems(AssetExport $export): array
     {
@@ -293,9 +294,9 @@ class AssetExportProcessHandler
      * The renditions of the item the user may read (rendition policies, and the asset policies that
      * apply to that user, see AssetRenditionVoter), scheduled for download into $toDownload.
      *
-     * @param array{assetId: string, basketAssetId: string|null, clip: array|null} $item
-     * @param string[]                                                             $renditionIds
-     * @param array<string, File>                                                  $toDownload
+     * @param array{assetId: string, basketAssetId: string|null, clip: array<string, mixed>|null} $item
+     * @param string[]                                                                            $renditionIds
+     * @param array<string, File>                                                                 $toDownload
      *
      * @return list<array{rendition: AssetRendition, path: string, pathPrefix: string, ext: string}>
      */
@@ -304,18 +305,18 @@ class AssetExportProcessHandler
         // The same asset may be exported twice, from two basket items
         $nameSuffix = $item['basketAssetId'] ?? $item['assetId'];
 
-        $renditions = $this->em->getRepository(AssetRendition::class)->findAssetRenditions($item['assetId'], [
+        $renditions = $this->getAssetRenditionRepository()->findAssetRenditions($item['assetId'], [
             AssetRenditionRepository::OPT_DEFINITION_IDS => $renditionIds,
             AssetRenditionRepository::OPT_WITH_FILE => true,
         ]);
 
         $tasks = [];
-        /** @var AssetRendition[] $renditions */
         foreach ($renditions as $rendition) {
             if (!$this->isGrantedForUser($userData, AbstractVoter::READ, $rendition)) {
                 continue;
             }
 
+            /** @var File $file loaded with OPT_WITH_FILE */
             $file = $rendition->getFile();
             $extension = FileUtil::getExtensionFromType($file->getType());
             $ext = $extension ? '.'.$extension : '';
@@ -344,11 +345,11 @@ class AssetExportProcessHandler
     /**
      * Clips the downloaded rendition file, then writes its metadata.
      *
-     * @param array{rendition: AssetRendition, path: string, pathPrefix: string, ext: string} $task
-     * @param array{assetId: string, basketAssetId: string|null, clip: array|null}            $item
-     * @param array<string, MetadataBag|null>                                                 $sourceMetadataCache
-     * @param array<string, MetadataBag|null>                                                 $attributeMetadataCache
-     * @param array<string, MetadataBag|null>                                                 $definitionMetadataCache
+     * @param array{rendition: AssetRendition, path: string, pathPrefix: string, ext: string}     $task
+     * @param array{assetId: string, basketAssetId: string|null, clip: array<string, mixed>|null} $item
+     * @param array<string, MetadataBag|null>                                                     $sourceMetadataCache
+     * @param array<string, MetadataBag|null>                                                     $attributeMetadataCache
+     * @param array<string, MetadataBag|null>                                                     $definitionMetadataCache
      *
      * @return bool whether the file is exported
      */
@@ -522,7 +523,7 @@ class AssetExportProcessHandler
     private function getAttachmentFile(Asset $attachedAsset, UserData $userData): ?File
     {
         /** @var AssetRendition[] $renditions ordered by priority */
-        $renditions = $this->em->getRepository(AssetRendition::class)->findAssetRenditions($attachedAsset->getId(), [
+        $renditions = $this->getAssetRenditionRepository()->findAssetRenditions($attachedAsset->getId(), [
             AssetRenditionRepository::OPT_WITH_FILE => true,
         ]);
         $renditions = array_filter(
@@ -576,5 +577,21 @@ class AssetExportProcessHandler
     private function refresh(AssetExport $export): AssetExport
     {
         return DoctrineUtil::findStrict($this->em, AssetExport::class, $export->getId());
+    }
+
+    private function getAssetRepository(): AssetRepository
+    {
+        /** @var AssetRepository $repository */
+        $repository = $this->em->getRepository(Asset::class);
+
+        return $repository;
+    }
+
+    private function getAssetRenditionRepository(): AssetRenditionRepository
+    {
+        /** @var AssetRenditionRepository $repository */
+        $repository = $this->em->getRepository(AssetRendition::class);
+
+        return $repository;
     }
 }

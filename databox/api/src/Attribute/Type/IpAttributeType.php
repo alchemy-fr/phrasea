@@ -21,6 +21,9 @@ final class IpAttributeType extends AbstractAttributeType
         return 'ip';
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function validate(mixed $value): ?array
     {
         if (null === $value) {

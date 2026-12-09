@@ -36,6 +36,9 @@ trait DataboxTestTrait
     protected ?Workspace $defaultWorkspace = null;
     protected ?AttributePolicy $defaultAttributePolicy = null;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createAsset(array $options = []): Asset
     {
         $em = self::getEntityManager();
@@ -102,6 +105,9 @@ trait DataboxTestTrait
         return $asset;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createCollection(array $options = []): Collection
     {
         $em = self::getEntityManager();
@@ -140,6 +146,9 @@ trait DataboxTestTrait
         $property->setValue($entity, Uuid::fromString($id));
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createCollectionAccess(Collection $collection, ?string $userId, int $privacy, array $options = []): CollectionAccess
     {
         $em = self::getEntityManager();
@@ -162,6 +171,9 @@ trait DataboxTestTrait
         return $collectionAccess;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createAttributeDefinition(array $options = []): AttributeDefinition
     {
         $em = self::getEntityManager();
@@ -193,6 +205,9 @@ trait DataboxTestTrait
         return $definition;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createAttributePolicy(array $options = []): AttributePolicy
     {
         $em = self::getEntityManager();
@@ -221,7 +236,7 @@ trait DataboxTestTrait
         self::getPermissionManager()->grantGroupOnObject($groupId, $object, $permission);
     }
 
-    protected function getDataFromResponse(ResponseInterface $response, ?int $expectedCode)
+    protected function getDataFromResponse(ResponseInterface $response, ?int $expectedCode): mixed
     {
         if ($response->getStatusCode() !== $expectedCode) {
             dump($response->getContent());
@@ -231,6 +246,9 @@ trait DataboxTestTrait
         return json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createBasket(array $options = []): Basket
     {
         $em = self::getEntityManager();
@@ -260,6 +278,9 @@ trait DataboxTestTrait
         return $basket;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createWorkspace(array $options = []): Workspace
     {
         $em = self::getEntityManager();
@@ -310,6 +331,9 @@ trait DataboxTestTrait
         return self::getContainer()->get(AttributeFilterManager::class);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function addAssetToCollection(string $collectionId, string $assetId, array $options = []): string
     {
         $em = self::getEntityManager();
@@ -404,6 +428,9 @@ trait DataboxTestTrait
         return $tag;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function getOrCreateDefaultWorkspace(array $options = []): Workspace
     {
         if (null !== $this->defaultWorkspace) {
@@ -413,6 +440,9 @@ trait DataboxTestTrait
         return $this->defaultWorkspace = $this->createWorkspace($options);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function getOrCreateDefaultAttributePolicy(array $options = []): AttributePolicy
     {
         if (null !== $this->defaultAttributePolicy) {

@@ -17,6 +17,9 @@ class ContentDispositionUtilTest extends TestCase
         $this->assertSame($expected, ContentDispositionUtil::make(HeaderUtils::DISPOSITION_ATTACHMENT, $filename));
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
     public static function getFilenames(): array
     {
         return [

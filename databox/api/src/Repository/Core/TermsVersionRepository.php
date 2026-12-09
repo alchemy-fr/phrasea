@@ -9,6 +9,9 @@ use App\Entity\Core\Workspace;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
+/**
+ * @extends ServiceEntityRepository<TermsVersion>
+ */
 class TermsVersionRepository extends ServiceEntityRepository
 {
     public function __construct(

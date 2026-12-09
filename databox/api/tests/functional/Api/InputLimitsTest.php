@@ -35,6 +35,9 @@ final class InputLimitsTest extends AbstractDataboxTestCase
         yield 'collections restore-multiple' => ['/collections/restore-multiple', []];
     }
 
+    /**
+     * @param array<string, mixed> $extra
+     */
     #[DataProvider('idListEndpointProvider')]
     public function testIdListsAreBounded(string $uri, array $extra): void
     {
@@ -97,6 +100,9 @@ final class InputLimitsTest extends AbstractDataboxTestCase
         yield 'unknown flags' => [['value' => 'a+', 'flags' => 'zz']];
     }
 
+    /**
+     * @param array<string, mixed> $replace
+     */
     #[DataProvider('invalidRegexReplaceProvider')]
     public function testRegexReplaceIsBounded(array $replace): void
     {

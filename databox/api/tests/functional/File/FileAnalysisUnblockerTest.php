@@ -10,6 +10,7 @@ use Alchemy\Workflow\Repository\WorkflowRepositoryInterface;
 use Alchemy\Workflow\State\JobState;
 use Alchemy\Workflow\State\Repository\StateRepositoryInterface;
 use Alchemy\Workflow\State\WorkflowState as ModelWorkflowState;
+use Alchemy\WorkflowBundle\Doctrine\DoctrineStateRepository;
 use App\Entity\Core\Asset;
 use App\Entity\Core\File;
 use App\Entity\Core\Workspace;
@@ -259,6 +260,8 @@ class FileAnalysisUnblockerTest extends AbstractDataboxTestCase
 
     /**
      * @return FileAnalysisUnblockResult[]
+     *
+     * @phpstan-impure
      */
     private function unblock(bool $dryRun = false, int $limit = FileAnalysisUnblocker::DEFAULT_LIMIT): array
     {
@@ -464,8 +467,11 @@ class FileAnalysisUnblockerTest extends AbstractDataboxTestCase
             ->getOneOrNullResult();
     }
 
-    private function getStateRepository(): StateRepositoryInterface
+    private function getStateRepository(): DoctrineStateRepository
     {
-        return self::getService(StateRepositoryInterface::class);
+        /** @var DoctrineStateRepository $stateRepository */
+        $stateRepository = self::getService(StateRepositoryInterface::class);
+
+        return $stateRepository;
     }
 }

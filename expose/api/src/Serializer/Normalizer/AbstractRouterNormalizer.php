@@ -15,6 +15,11 @@ use App\Security\PublicationDownloadPolicy;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Service\Attribute\Required;
 
+/**
+ * @template T of object
+ *
+ * @implements EntityNormalizerInterface<T>
+ */
 abstract class AbstractRouterNormalizer implements EntityNormalizerInterface
 {
     private AssetUrlGenerator $assetUrlGenerator;
@@ -83,6 +88,8 @@ abstract class AbstractRouterNormalizer implements EntityNormalizerInterface
      * the email request of a publication downloaded via email (for its editors too, the client
      * asks for the email then), the direct download otherwise, signed with the `dl` claim
      * only when the reader may download right away (no download terms left to accept).
+     *
+     * @param array<string, mixed> $parameters
      */
     private function generateDownloadUrl(Publication $publication, string $route, string $emailRequestRoute, array $parameters): ?string
     {

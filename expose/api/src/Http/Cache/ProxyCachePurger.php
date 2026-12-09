@@ -26,6 +26,9 @@ class ProxyCachePurger
         '*/*',
     ];
 
+    /**
+     * @var list<string>|null
+     */
     private ?array $purgeStack = null;
 
     public function __construct(
@@ -59,6 +62,9 @@ class ProxyCachePurger
         $this->purgeStack[] = explode('?', $uri, 2)[0];
     }
 
+    /**
+     * @param array<string, mixed> $parameter
+     */
     public function purgeRoute(string $routeName, array $parameter = []): void
     {
         $this->purgeUri($this->urlGenerator->generate($routeName, $parameter));

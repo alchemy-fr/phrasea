@@ -38,6 +38,11 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
         $this->addUserOnWorkspace(self::OTHER, $this->workspace->getId());
     }
 
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
     private function definitionPayload(array $data = []): array
     {
         return array_merge([
@@ -48,6 +53,12 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
         ], $data);
     }
 
+    /**
+     * @param array<string, mixed>  $query
+     * @param array<string, string> $headers
+     *
+     * @return list<string>
+     */
     private function listNames(?string $userId, array $query = [], array $headers = []): array
     {
         $response = $this->api('GET', '/attribute-definitions', $userId, options: [
@@ -573,6 +584,7 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: an unknown attribute type answers 500: AttributeDefinition::$type has no Choice constraint (src/Entity/Core/AttributeDefinition.php:202), so the definition is stored and AttributeTypeRegistry::getStrictType() throws when the output is built');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->setUpScene();
 
         $this->api('POST', '/attribute-definitions', self::USER, $this->definitionPayload([
@@ -753,6 +765,9 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
         );
     }
 
+    /**
+     * @return array<string, array{string, string, int}>
+     */
     public static function getTypeChangeCases(): array
     {
         return [
@@ -858,6 +873,9 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(404);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function duplicate(AttributeDefinition|string $definition, ?string $userId): array
     {
         $id = $definition instanceof AttributeDefinition ? $definition->getId() : $definition;

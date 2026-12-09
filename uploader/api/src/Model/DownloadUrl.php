@@ -23,7 +23,9 @@ class DownloadUrl
 {
     private ?string $url = null;
 
+    /** @var array<string, mixed>|null */
     private ?array $data = null;
+    /** @var array<string, mixed>|null */
     private ?array $formData = null;
 
     #[Assert\NotNull]
@@ -39,21 +41,33 @@ class DownloadUrl
         $this->url = $url;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getData(): ?array
     {
         return $this->data;
     }
 
+    /**
+     * @param array<string, mixed>|null $data
+     */
     public function setData(?array $data): void
     {
         $this->data = $data;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getFormData(): ?array
     {
         return $this->formData;
     }
 
+    /**
+     * @param array<string, mixed>|null $formData
+     */
     public function setFormData(?array $formData): void
     {
         $this->formData = $formData;

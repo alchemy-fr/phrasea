@@ -44,6 +44,7 @@ class AttributeValueSearch extends AbstractSearch
      * number of matching assets. An asset matches when it holds a matching value the user may
      * see; its attribute IDs are those of every matching value, hidden by an asset policy or not.
      *
+     * @param string[] $groupIds
      * @param string[] $definitionIds
      * @param string[] $values        exact values, any when empty
      *
@@ -139,6 +140,7 @@ class AttributeValueSearch extends AbstractSearch
      * included when the user has access to them), leaving out the values of a definition that an
      * asset policy hides from the user on their asset.
      *
+     * @param string[] $groupIds
      * @param string[] $definitionIds
      * @param string[] $values
      *

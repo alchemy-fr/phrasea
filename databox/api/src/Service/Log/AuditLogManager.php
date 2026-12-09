@@ -47,6 +47,9 @@ final class AuditLogManager
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function log(
         AuditLogActionEnum $action,
         ?object $object,
@@ -72,7 +75,8 @@ final class AuditLogManager
     /**
      * For an object already deleted or not loaded.
      *
-     * @param class-string|null $objectClass
+     * @param class-string|null    $objectClass
+     * @param array<string, mixed> $data
      */
     public function logRaw(
         AuditLogActionEnum $action,
@@ -163,6 +167,12 @@ final class AuditLogManager
         self::$mutedDeletions[$key] = (self::$mutedDeletions[$key] ?? 0) + 1;
     }
 
+    /**
+     * @param array<string, int> $a
+     * @param array<string, int> $b
+     *
+     * @return array<string, int>
+     */
     private static function mergeCounts(array $a, array $b): array
     {
         foreach ($b as $key => $count) {

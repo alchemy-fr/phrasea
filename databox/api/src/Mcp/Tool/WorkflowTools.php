@@ -23,6 +23,8 @@ final readonly class WorkflowTools
     }
 
     /**
+     * @param array<int, string>|null $assetIds
+     *
      * @return array{items: list<array>, totalItems: int|null, page: int, hasNextPage: bool}
      */
     #[McpTool(
@@ -45,6 +47,9 @@ final readonly class WorkflowTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_workflow',
         description: 'Get a workflow run with its jobs, their status, duration, inputs, outputs and errors: the job IDs are those to give to rerun_workflow_job.',
@@ -57,6 +62,9 @@ final readonly class WorkflowTools
         return $this->client->get('/workflows/'.rawurlencode($id));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'rerun_workflow_job',
         description: 'Run a job of a workflow run again (e.g. a failed one); the jobs needing it then run as usual. Returns the workflow run.',
@@ -71,6 +79,9 @@ final readonly class WorkflowTools
         return $this->client->post(sprintf('/workflows/%s/jobs/%s/rerun', rawurlencode($id), rawurlencode($jobId)));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'cancel_workflow',
         description: 'Cancel a running workflow run: its pending jobs are not run. Returns the workflow run.',
@@ -83,6 +94,9 @@ final readonly class WorkflowTools
         return $this->client->post('/workflows/'.rawurlencode($id).'/cancel');
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'reprocess_asset',
         description: 'Run the ingest workflow of an asset again, in the background: metadata reading, renditions, integrations… Refused while a workflow is still running on the asset (cancel it with cancel_workflow first). Follow the new run with list_workflows.',

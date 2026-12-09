@@ -112,6 +112,9 @@ class Message extends AbstractUuidEntity
     #[ORM\Column(type: Types::TEXT, nullable: false)]
     private ?string $content = null;
 
+    /**
+     * @var list<array<string, mixed>>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $attachments = null;
 
@@ -163,11 +166,17 @@ class Message extends AbstractUuidEntity
         $this->content = $content;
     }
 
+    /**
+     * @return list<array<string, mixed>>|null
+     */
     public function getAttachments(): ?array
     {
         return $this->attachments;
     }
 
+    /**
+     * @param list<array<string, mixed>>|null $attachments
+     */
     public function setAttachments(?array $attachments): void
     {
         $this->attachments = $attachments;

@@ -16,6 +16,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The form of a target, for whoever may read the target: null when the target has none.
+ *
+ * @implements ProviderInterface<JsonResponse>
  */
 final readonly class TargetFormProvider implements ProviderInterface
 {

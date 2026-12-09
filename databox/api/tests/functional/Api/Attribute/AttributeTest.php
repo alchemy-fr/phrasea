@@ -41,6 +41,9 @@ final class AttributeTest extends AbstractDataboxTestCase
         $this->title = $this->createAttributeDefinition(['name' => 'Title']);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createAttribute(AttributeDefinition $definition, string $value, array $options = []): Attribute
     {
         $attribute = new Attribute();
@@ -58,6 +61,11 @@ final class AttributeTest extends AbstractDataboxTestCase
         return $attribute;
     }
 
+    /**
+     * @param array<string, mixed> $extra
+     *
+     * @return array<string, mixed>
+     */
     private function postAttribute(?string $userId, AttributeDefinition $definition, mixed $value, array $extra = []): array
     {
         $response = $this->api('POST', '/attributes', $userId, array_merge([
@@ -69,6 +77,9 @@ final class AttributeTest extends AbstractDataboxTestCase
         return $response->toArray(false);
     }
 
+    /**
+     * @return list<string>
+     */
     private function listValues(string $userId): array
     {
         $response = $this->api('GET', '/attributes', $userId, options: [
@@ -284,6 +295,9 @@ final class AttributeTest extends AbstractDataboxTestCase
         $this->assertSame(42, $data['value']);
     }
 
+    /**
+     * @param array<string, string> $extra
+     */
     #[DataProvider('getInvalidMetaCases')]
     public function testCreateRejectsAnInvalidOriginOrStatus(array $extra): void
     {
@@ -293,6 +307,9 @@ final class AttributeTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(400);
     }
 
+    /**
+     * @return array<string, array{array<string, string>}>
+     */
     public static function getInvalidMetaCases(): array
     {
         return [
@@ -379,6 +396,7 @@ final class AttributeTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: POST /attributes with a locale on a non-translatable definition answers 201 (locale "_") but stores the locale, so AbstractBaseAttribute::isValidValue() hides the value from every read afterwards: AttributeAssigner sets the locale whatever the definition (src/Attribute/AttributeAssigner.php:74-75)');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->setUpScene();
 
         $data = $this->postAttribute(self::USER, $this->title, 'Hello', ['locale' => 'fr']);
@@ -509,6 +527,7 @@ final class AttributeTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: PUT /attributes/{id} with an empty value answers 200 with a "null" body but keeps the attribute: AttributeInputTransformer schedules the removal and returns null (src/Api/InputTransformer/AttributeInputTransformer.php:41-45), and nothing flushes it');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->setUpScene();
         $attribute = $this->createAttribute($this->title, 'The title');
 

@@ -17,6 +17,9 @@ use App\Integration\WorkflowIntegrationInterface;
 use App\Model\IntegrationType;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
+/**
+ * @implements ProviderInterface<IntegrationType>
+ */
 final readonly class IntegrationTypeProvider implements ProviderInterface
 {
     public function __construct(

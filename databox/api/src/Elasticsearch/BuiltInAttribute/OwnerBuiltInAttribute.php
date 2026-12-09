@@ -26,6 +26,11 @@ final class OwnerBuiltInAttribute extends AbstractBuiltInAttribute
     ) {
     }
 
+    /**
+     * @param array<array<string, mixed>> $buckets
+     *
+     * @return array<array<string, mixed>|null>
+     */
     #[\Override]
     public function normalizeBuckets(array $buckets): array
     {
@@ -49,10 +54,10 @@ final class OwnerBuiltInAttribute extends AbstractBuiltInAttribute
     }
 
     /**
-     * @param array $value
+     * @param array<string, mixed>|null $value
      */
     #[\Override]
-    public function resolveLabel($value): string
+    public function resolveLabel(mixed $value): string
     {
         if (null === $value) {
             return 'User not found';
@@ -67,7 +72,10 @@ final class OwnerBuiltInAttribute extends AbstractBuiltInAttribute
         return KeywordAttributeType::NAME;
     }
 
-    protected function resolveCollectionItem($item): ?array
+    /**
+     * @return array{id: string, username: string}|null
+     */
+    protected function resolveCollectionItem(mixed $item): ?array
     {
         if (empty($item)) {
             return null;
@@ -81,7 +89,7 @@ final class OwnerBuiltInAttribute extends AbstractBuiltInAttribute
     }
 
     #[\Override]
-    protected function resolveKey($value): string
+    protected function resolveKey(mixed $value): string
     {
         return (string) $value['id'];
     }

@@ -48,7 +48,7 @@ final class AssetAccessCoherenceTest extends AbstractSearchTestCase
      *
      * @var TokenInterface[]
      */
-    private array $tokens = [];
+    private array $tokens = []; // @phpstan-ignore property.onlyWritten (only kept referenced)
 
     public function testElasticsearchFindsWhatTheVoterReads(): void
     {

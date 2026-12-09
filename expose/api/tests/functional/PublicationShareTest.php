@@ -236,6 +236,9 @@ class PublicationShareTest extends AbstractExposeTestCase
         $this->assertSame(200, $response->getStatusCode(), $this->describe($response));
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function listShares(string $publicationId, string $token): array
     {
         $response = $this->request($token, 'GET', '/publications/'.$publicationId.'/shares');
@@ -244,6 +247,9 @@ class PublicationShareTest extends AbstractExposeTestCase
         return $this->decode($response);
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function decode(Response $response): array
     {
         return json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);

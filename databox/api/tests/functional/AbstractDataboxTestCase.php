@@ -17,6 +17,9 @@ abstract class AbstractDataboxTestCase extends ApiTestCase
 
     protected static ?bool $alwaysBootKernel = true;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[\Override]
     protected static function bootKernel(array $options = []): KernelInterface
     {

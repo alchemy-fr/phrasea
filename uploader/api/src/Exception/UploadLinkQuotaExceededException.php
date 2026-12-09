@@ -24,17 +24,17 @@ final class UploadLinkQuotaExceededException extends BadRequestHttpException imp
         return '/errors/'.self::CODE;
     }
 
-    public function getTitle(): ?string
+    public function getTitle(): string
     {
         return 'Upload link quota exceeded';
     }
 
-    public function getStatus(): ?int
+    public function getStatus(): int
     {
         return $this->getStatusCode();
     }
 
-    public function getDetail(): ?string
+    public function getDetail(): string
     {
         return $this->getMessage();
     }

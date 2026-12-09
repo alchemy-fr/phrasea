@@ -11,6 +11,7 @@ use ApiPlatform\State\Pagination\TraversablePaginator;
 use App\Elasticsearch\AttributeValueSearch;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
+use App\Repository\Core\AttributeRepository;
 use App\Security\Voter\AbstractVoter;
 use App\Security\Voter\AssetVoter;
 use App\Security\Voter\AttributeDefinitionVoter;
@@ -55,6 +56,7 @@ class AttributeCollectionProvider extends AbstractAssetFilteredCollectionProvide
         }
 
         $asset = $this->getAsset($operation);
+        /** @var AttributeRepository $repository */
         $repository = $this->em->getRepository(Attribute::class);
 
         if (Attribute::STATUS_VALID === $status) {

@@ -35,6 +35,7 @@ use App\Integration\Ai\Describer\DescriptionWriter;
 use App\Integration\Ai\Llm\LlmException;
 use App\Integration\Ai\Llm\LlmRefusalException;
 use App\Integration\IntegrationManager;
+use App\Integration\WorkflowIntegrationInterface;
 use App\Service\Workflow\Event\AssetIngestWorkflowEvent;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\Api\Attribute\AttributeApiTestTrait;
@@ -100,10 +101,13 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
         $other->getOn()->offsetSet('attributes_update', new OnEvent('attributes_update'));
 
         $config = self::getService(IntegrationManager::class)->getIntegrationConfiguration($this->createIntegration());
-        $this->assertSame([], iterator_to_array($config->getIntegration()->getWorkflowJobDefinitions($config, $ingest), false), 'processIncoming is off by default');
+        $integration = $config->getIntegration();
+        $this->assertInstanceOf(WorkflowIntegrationInterface::class, $integration);
+        $this->assertSame([], iterator_to_array($integration->getWorkflowJobDefinitions($config, $ingest), false), 'processIncoming is off by default');
 
         $config = self::getService(IntegrationManager::class)->getIntegrationConfiguration($this->createIntegration(['processIncoming' => true]));
         $integration = $config->getIntegration();
+        $this->assertInstanceOf(WorkflowIntegrationInterface::class, $integration);
         $jobs = iterator_to_array($integration->getWorkflowJobDefinitions($config, $ingest), false);
         $this->assertCount(1, $jobs);
         $this->assertSame(WorkerQueue::HEAVY_LOW, $jobs[0]->getQueue());
@@ -156,7 +160,6 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
         $this->assertSame(['cat', 'sofa'], self::values($this->getValues($asset, 'keywords')));
         $this->assertSame(['2'], self::values($this->getValues($asset, 'people')));
 
-        /** @var IntegrationData $data */
         $data = self::getEntityManager()->getRepository(IntegrationData::class)->findOneBy([
             'integration' => $integration->getId(),
             'name' => AssetDescriber::DATA_RESULT,
@@ -490,6 +493,9 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
         return self::getService(FakeLlmClientFactory::class);
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function createIntegration(array $config = []): WorkspaceIntegration
     {
         $em = self::getEntityManager();

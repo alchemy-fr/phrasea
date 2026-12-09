@@ -46,6 +46,8 @@ final class AutomationActionState
 
     /**
      * Free storage kept in memory for the whole run (e.g. to aggregate a report in finish()).
+     *
+     * @var array<string, mixed>
      */
     public array $data = [];
 
@@ -135,6 +137,9 @@ final class AutomationActionState
         return $this->skipped;
     }
 
+    /**
+     * @return list<array{assetId?: string, message: string}>
+     */
     public function getErrors(): array
     {
         return $this->errors;
@@ -149,6 +154,9 @@ final class AutomationActionState
         return $this->failed > 0 ? self::STATUS_PARTIAL : self::STATUS_SUCCESS;
     }
 
+    /**
+     * @return array{type: string, status: string, processed: int, failed: int, skipped: int, errors: list<array{assetId?: string, message: string}>}
+     */
     public function toArray(): array
     {
         return [

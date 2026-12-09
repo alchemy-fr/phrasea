@@ -20,6 +20,8 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * Stores the instructions file and creates the import, read asynchronously.
  *
  * The rights are checked here: an expression of the operation would see the input DTO.
+ *
+ * @implements ProcessorInterface<AssetImportInput, AssetImport>
  */
 final class CreateAssetImportProcessor implements ProcessorInterface
 {

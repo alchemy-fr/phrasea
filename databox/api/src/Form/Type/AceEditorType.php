@@ -15,6 +15,9 @@ class AceEditorType extends AbstractType
 {
     public static string $DEFAULT_UNIT = 'px';
 
+    /**
+     * @var list<string>
+     */
     public static array $UNITS = ['%', 'in', 'cm', 'mm', 'em', 'ex', 'pt', 'pc', 'px'];
 
     public function configureOptions(OptionsResolver $resolver): void

@@ -36,6 +36,9 @@ class PublicationDownloadPolicyTest extends TestCase
         $manager->validateUriToken(str_replace('/a/', '/b/', $signed), $query['jwt']);
     }
 
+    /**
+     * @param array{enabled?: bool, email?: bool, terms?: bool} $config
+     */
     #[DataProvider('provideModes')]
     public function testMode(array $config, bool $editor, bool $readDetails, DownloadMode $expected): void
     {
@@ -45,6 +48,9 @@ class PublicationDownloadPolicyTest extends TestCase
         $this->assertSame($expected, $this->createPolicy()->getMode($this->createPublication($config)));
     }
 
+    /**
+     * @return iterable<string, array{0: array{enabled?: bool, email?: bool, terms?: bool}, 1: bool, 2: bool, 3: DownloadMode}>
+     */
     public static function provideModes(): iterable
     {
         yield 'disabled by default' => [[], false, true, DownloadMode::None];
@@ -55,6 +61,9 @@ class PublicationDownloadPolicyTest extends TestCase
         yield 'email' => [['enabled' => true, 'email' => true, 'terms' => true], false, true, DownloadMode::Email];
     }
 
+    /**
+     * @param array{enabled?: bool, email?: bool, terms?: bool} $config
+     */
     #[DataProvider('provideDirectDownloads')]
     public function testDirectDownload(array $config, ?string $claim, bool $granted): void
     {
@@ -70,6 +79,9 @@ class PublicationDownloadPolicyTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    /**
+     * @return iterable<string, array{0: array{enabled?: bool, email?: bool, terms?: bool}, 1: string|null, 2: bool}>
+     */
     public static function provideDirectDownloads(): iterable
     {
         yield 'direct, unsigned for download' => [['enabled' => true], null, false];
@@ -154,6 +166,9 @@ class PublicationDownloadPolicyTest extends TestCase
         return new UriJwtManager('test-secret-of-at-least-256-bits-for-hs256!', 'https://expose.test', 3600);
     }
 
+    /**
+     * @param array{enabled?: bool, email?: bool, terms?: bool} $config
+     */
     private function createPublication(array $config): Publication
     {
         $publication = new Publication();
@@ -165,6 +180,9 @@ class PublicationDownloadPolicyTest extends TestCase
         return $publication;
     }
 
+    /**
+     * @param array<string, mixed> $body
+     */
     private function createPostRequest(array $body): Request
     {
         return Request::create(self::URI, 'POST', $body);

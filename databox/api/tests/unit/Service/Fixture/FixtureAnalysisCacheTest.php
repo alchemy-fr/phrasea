@@ -92,9 +92,7 @@ class FixtureAnalysisCacheTest extends TestCase
         $path = $this->createImage('a.jpg', 'image-a');
 
         try {
-            $cache->remember('faces', $path, function (): array {
-                throw new \RuntimeException('Service down');
-            });
+            $cache->remember('faces', $path, $this->failToCompute(...));
             $this->fail('The exception should be rethrown');
         } catch (\RuntimeException $e) {
             $this->assertSame('Service down', $e->getMessage());
@@ -115,6 +113,14 @@ class FixtureAnalysisCacheTest extends TestCase
         $this->assertSame(['faces' => []], $cache->remember('faces', $path, fn (): array => ['faces' => []]));
         $this->assertSame(['faces' => []], json_decode((string) file_get_contents($file), true));
         $this->assertSame(['faces' => []], $cache->remember('faces', $path, fn (): array => ['faces' => ['other']]));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function failToCompute(): array
+    {
+        throw new \RuntimeException('Service down');
     }
 
     private function createImage(string $name, string $content): string

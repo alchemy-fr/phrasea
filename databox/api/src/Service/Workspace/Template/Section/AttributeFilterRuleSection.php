@@ -25,6 +25,9 @@ final class AttributeFilterRuleSection extends AbstractTemplateSection
         return 'AttributeFilterRule';
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array
     {
         return array_map(fn (AttributeFilterRule $item): array => [
@@ -36,6 +39,9 @@ final class AttributeFilterRuleSection extends AbstractTemplateSection
         ], $this->findByWorkspace(AttributeFilterRule::class, $workspace));
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     public function import(array $data, TemplateImportContext $context): void
     {
         $ws = $context->workspace;

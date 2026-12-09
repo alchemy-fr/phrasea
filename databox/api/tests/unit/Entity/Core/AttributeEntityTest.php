@@ -31,8 +31,6 @@ class AttributeEntityTest extends TestCase
 
         $synonyms = $entity->getSynonyms();
         $this->assertSame(['fr' => ['a', 'b'], 'en' => ['c']], $synonyms);
-        $this->assertTrue(array_is_list($synonyms['fr']));
-        $this->assertTrue(array_is_list($synonyms['en']));
         $this->assertSame('{"fr":["a","b"],"en":["c"]}', json_encode($synonyms));
     }
 

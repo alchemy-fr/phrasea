@@ -12,6 +12,9 @@ namespace App\Elasticsearch\AQL;
  */
 final class ScriptParams
 {
+    /**
+     * @var array<string, mixed>
+     */
     private array $values = [];
 
     /**
@@ -30,6 +33,9 @@ final class ScriptParams
         return 'params.'.$name;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function all(): array
     {
         return $this->values;

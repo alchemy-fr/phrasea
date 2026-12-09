@@ -20,7 +20,7 @@ use Symfony\Contracts\Service\ResetInterface;
 final class EsRequestRecorder implements ResetInterface
 {
     /**
-     * @var list<array{roundTrip: float, took: ?int, profile: ?array}>|null null when not recording
+     * @var list<array{roundTrip: float, took: ?int, profile: array<string, mixed>|null}>|null null when not recording
      */
     private ?array $records = null;
 

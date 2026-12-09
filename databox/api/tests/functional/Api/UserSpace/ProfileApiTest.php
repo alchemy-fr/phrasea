@@ -291,6 +291,9 @@ final class ProfileApiTest extends AbstractDataboxTestCase
         $this->assertFalse($item['displayEmpty']);
     }
 
+    /**
+     * @param array<string, mixed> $item
+     */
     #[DataProvider('getInvalidItems')]
     public function testAddItemsValidation(array $item): void
     {
@@ -299,6 +302,9 @@ final class ProfileApiTest extends AbstractDataboxTestCase
         $this->assertStatus(422, 'POST', '/profiles/'.$profile->getId().'/items', self::USER, ['items' => [$item]]);
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
     public static function getInvalidItems(): array
     {
         return [
@@ -339,6 +345,7 @@ final class ProfileApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: an unknown definition id answers 500 (InvalidArgumentException from DoctrineUtil::findStrictByRepo()) instead of a 4xx, see src/Api/Processor/AddToProfileProcessor.php:84');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $profile = $this->createProfile('P', self::USER);
         $response = $this->api('POST', '/profiles/'.$profile->getId().'/items', self::USER, ['items' => [
             ['type' => ProfileItem::TYPE_ATTR_DEF, 'definition' => self::UNKNOWN_ID, 'section' => ProfileItem::SECTION_ATTRIBUTES],
@@ -360,6 +367,9 @@ final class ProfileApiTest extends AbstractDataboxTestCase
         ]]);
     }
 
+    /**
+     * @return array<string, array{int}>
+     */
     public static function getAttributeOnlySections(): array
     {
         return [
@@ -444,6 +454,7 @@ final class ProfileApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: GET /profiles/{id}/items always returns an empty collection: the resource-level "itemId" Link (meant for the PUT item operation) also applies to the GetCollection, see src/Entity/Profile/ProfileItem.php:33-36');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $profile = $this->createProfile('P', self::USER);
         $this->addItem($profile, ProfileItem::TYPE_BUILT_IN, ProfileItem::SECTION_ATTRIBUTES, key: 'second', position: 5);
         $this->addItem($profile, ProfileItem::TYPE_BUILT_IN, ProfileItem::SECTION_FACETS, key: 'first', position: 1);
@@ -586,6 +597,9 @@ final class ProfileApiTest extends AbstractDataboxTestCase
         return $profile;
     }
 
+    /**
+     * @param array{region: string, anchor: string, order?: int}|null $placement
+     */
     private function addItem(
         Profile $profile,
         int $type,

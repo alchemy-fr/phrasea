@@ -101,6 +101,9 @@ class ClientThemeNormalizerTest extends TestCase
         }
     }
 
+    /**
+     * @param array<mixed> $theme
+     */
     #[DataProvider('invalidThemeProvider')]
     public function testRejectsInvalidThemes(array $theme, string $propertyPath): void
     {
@@ -113,6 +116,9 @@ class ClientThemeNormalizerTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{array<mixed>, string}>
+     */
     public static function invalidThemeProvider(): iterable
     {
         yield 'not an object' => [['#000000'], ''];

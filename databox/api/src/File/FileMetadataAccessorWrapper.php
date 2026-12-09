@@ -19,9 +19,11 @@ final readonly class FileMetadataAccessorWrapper
     }
 
     /**
+     * @param array<mixed> $args
+     *
      * @throws SyntaxError
      */
-    public function __call($method, $args)
+    public function __call(string $method, array $args): mixed
     {
         if ('metadata' === $method) {
             return isset($args[0]) ? $this->getMetadata((string) $args[0]) : null;

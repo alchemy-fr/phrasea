@@ -23,6 +23,9 @@ class ImageColorspaceAnalyzerTest extends TestCase
         $this->expectNotToPerformAssertions();
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
     public static function validColorspacesProvider(): iterable
     {
         foreach (['rgb', 'srgb', 'cmyk', 'grayscale', 'ycbcr', 'ycck', 'indexed', 'cielab', 'unknown'] as $cs) {
@@ -41,6 +44,9 @@ class ImageColorspaceAnalyzerTest extends TestCase
         ]);
     }
 
+    /**
+     * @return iterable<string, array{int|string}>
+     */
     public static function invalidColorspacesProvider(): iterable
     {
         yield 'numeric index as int' => [0];

@@ -16,6 +16,8 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 /**
  * What the user of an upload link needs: its target and what is left of its limits. Neither its token nor
  * its creator, nor anything entered by the other holders of the link.
+ *
+ * @implements ProviderInterface<JsonResponse>
  */
 final readonly class CurrentUploadLinkProvider implements ProviderInterface
 {

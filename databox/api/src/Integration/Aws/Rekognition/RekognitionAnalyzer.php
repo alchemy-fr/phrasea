@@ -29,6 +29,9 @@ final readonly class RekognitionAnalyzer
     ) {
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function analyze(?Asset $asset, File $file, string $category, IntegrationConfig $config): array
     {
         $wsIntegration = $config->getWorkspaceIntegration();
@@ -85,6 +88,10 @@ final readonly class RekognitionAnalyzer
         return $result;
     }
 
+    /**
+     * @param array<int, array{value: string, confidence: float, annotations?: list<array<string, mixed>>}> $texts
+     * @param list<array{name: string, threshold?: float|null}>                                             $attributes
+     */
     private function saveTextsToAttributes(string $category, Asset $asset, array $texts, array $attributes): void
     {
         foreach ($attributes as $attrConfig) {
@@ -101,7 +108,7 @@ final readonly class RekognitionAnalyzer
             $i = new AttributeActionInput();
             $i->definitionId = $attrDef->getId();
             $i->action = BatchAttributeManager::ACTION_DELETE;
-            $i->origin = Attribute::ORIGIN_MACHINE;
+            $i->origin = Attribute::ORIGIN_LABELS[Attribute::ORIGIN_MACHINE];
             $i->originVendor = AwsRekognitionIntegration::getName();
             $i->originVendorContext = $category;
             $input->actions[] = $i;
@@ -112,7 +119,7 @@ final readonly class RekognitionAnalyzer
                     $i->action = BatchAttributeManager::ACTION_ADD;
                     $i->originVendor = AwsRekognitionIntegration::getName();
                     $i->originVendorContext = $category;
-                    $i->origin = Attribute::ORIGIN_MACHINE;
+                    $i->origin = Attribute::ORIGIN_LABELS[Attribute::ORIGIN_MACHINE];
                     $i->definitionId = $attrDef->getId();
                     $i->confidence = $text['confidence'];
                     $i->value = $text['value'];

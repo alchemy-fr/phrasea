@@ -145,9 +145,11 @@ class AssetSearch extends AbstractSearch
      * Returns the results, the facets, the ES query, the search timings and, for a `@similar`
      * search, the similarity score of each asset of the page by asset ID (null otherwise).
      *
-     * @param bool $profile whether Elasticsearch profiles the query, returned in the timings
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     * @param bool                 $profile  whether Elasticsearch profiles the query, returned in the timings
      *
-     * @return array{0: Pagerfanta, 1: array, 2: array, 3: SearchTimings, 4: array<string, float>|null}
+     * @return array{0: Pagerfanta<Asset>, 1: array<string, mixed>, 2: array<string, mixed>, 3: SearchTimings, 4: array<string, float>|null}
      */
     public function search(
         ?string $userId,
@@ -177,7 +179,7 @@ class AssetSearch extends AbstractSearch
             $query->setParam('profile', true);
         }
 
-        /** @var FantaPaginatorAdapter $adapter */
+        /** @var FantaPaginatorAdapter<Asset> $adapter */
         $adapter = $this->finder->findPaginated($query)->getAdapter();
         // Without a locale, the query applied the attribute filter rules of the user as AssetVoter::READ does
         $rulesApplied = null === ($options['locale'] ?? null);
@@ -222,6 +224,9 @@ class AssetSearch extends AbstractSearch
      *
      * Only the Elasticsearch ACL applies: the caller still has to check READ on each asset.
      * The sort options are ignored.
+     *
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
      *
      * @return \Generator<int, string[]> batches of asset IDs
      */
@@ -319,9 +324,11 @@ class AssetSearch extends AbstractSearch
     /**
      * Clusters the geolocated assets matching the search on a tile grid.
      *
+     * @param string[]                                                         $groupIds
      * @param string                                                           $field     the geo point attribute key (e.g. "location_geo-point_s")
      * @param int                                                              $precision the tile zoom level (0-29)
      * @param array{top: float, left: float, bottom: float, right: float}|null $bounds    the area to cluster, the whole world when null
+     * @param array<string, mixed>                                             $options
      */
     public function geoClusters(
         ?string $userId,
@@ -394,6 +401,8 @@ class AssetSearch extends AbstractSearch
     }
 
     /**
+     * @param array{top_left: array{lat: float, lon: float}, bottom_right: array{lat: float, lon: float}} $bounds
+     *
      * @return array{top: float, left: float, bottom: float, right: float}
      */
     private static function normalizeGeoBounds(array $bounds): array
@@ -409,7 +418,10 @@ class AssetSearch extends AbstractSearch
     /**
      * The filtered query shared by the asset searches: ACL, conditions and full-text query.
      *
-     * @return array{Query, int, array} the query, the maximum page size and the resolved options
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     *
+     * @return array{Query, int, array<string, mixed>} the query, the maximum page size and the resolved options
      */
     private function buildQuery(
         ?string $userId,
@@ -556,6 +568,9 @@ class AssetSearch extends AbstractSearch
      * When the caller does filter on them, the deleted and quarantined assets stay restricted
      * to the users the AssetVoter lets read them: the caller's conditions cannot widen that.
      *
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     *
      * @return Query\AbstractQuery[]
      *
      * @throws NoWorkspaceAllowedException
@@ -620,6 +635,10 @@ class AssetSearch extends AbstractSearch
         return $paths;
     }
 
+    /**
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     */
     private function buildAttributeFilterQuery(?string $userId, array $groupIds, array $options): ?Query\BoolQuery
     {
         return $this->buildRuleSetQuery($this->attributeFilterManager->getUserRules($userId, $groupIds), $options);
@@ -627,6 +646,7 @@ class AssetSearch extends AbstractSearch
 
     /**
      * @param array<string, string[]> $ruleSet AQL conditions indexed by workspace ID
+     * @param array<string, mixed>    $options
      */
     private function buildRuleSetQuery(array $ruleSet, array $options): ?Query\BoolQuery
     {
@@ -684,6 +704,10 @@ class AssetSearch extends AbstractSearch
     /**
      * Applies a saved search as the base of the search: the request refines it but cannot widen it.
      * Only the query, conditions and sort of its data are used.
+     *
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>
      */
     private function applySavedSearch(array $options): array
     {
@@ -733,6 +757,8 @@ class AssetSearch extends AbstractSearch
     /**
      * Grouping exposes the value of the first asset of each group: only a built-in attribute enabled
      * for the user or an attribute the user may read can group the results.
+     *
+     * @param array<string, mixed> $options
      */
     private function isGroupableField(string $field, array $options): bool
     {
@@ -750,6 +776,9 @@ class AssetSearch extends AbstractSearch
             || $this->attributeSearch->isReadableAttributeKey($options['userId'] ?? null, $options['groupIds'] ?? [], $field);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function applySort(Query $query, array $options): void
     {
         // A saved search must stay usable once a field it sorts on is gone: its invalid fields are skipped
@@ -867,6 +896,8 @@ class AssetSearch extends AbstractSearch
     /**
      * @param string[]|null                       $workspaceIds null for every workspace
      * @param list<array{w: string, p: string[]}> $hiddenScopes
+     *
+     * @return array<string, mixed>|null
      */
     private static function createRestrictedSort(string $fieldName, AttributeTypeInterface $type, string $way, ?array $workspaceIds, array $hiddenScopes): ?array
     {

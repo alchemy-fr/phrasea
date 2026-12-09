@@ -81,6 +81,9 @@ final readonly class DocUniqueIdAnalyzer extends AbstractAnalyzer
         // @formatter:on
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function analyzeFile(File $file, ?string $path, array $config): AnalysisOutput
     {
         $output = new AnalysisOutput();
@@ -150,11 +153,17 @@ final readonly class DocUniqueIdAnalyzer extends AbstractAnalyzer
         return str_replace('xmp.did:', '', $uuid);
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function requiresFileContent(File $file, array $config): bool
     {
         return false;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function validateConfiguration(array $config): void
     {
     }

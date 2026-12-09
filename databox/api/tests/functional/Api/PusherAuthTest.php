@@ -261,6 +261,9 @@ class PusherAuthTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(403);
     }
 
+    /**
+     * @return array<string, array{string, string|null}>
+     */
     public static function getRejectedChannels(): array
     {
         $uuid = '4a1c3b6e-2f0d-4c55-9d7c-3b8e8a0b9f10';

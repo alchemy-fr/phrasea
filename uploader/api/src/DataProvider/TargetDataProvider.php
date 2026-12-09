@@ -10,16 +10,26 @@ use App\Entity\Target;
 use App\Security\Voter\TargetVoter;
 use Symfony\Bundle\SecurityBundle\Security;
 
+/**
+ * @implements ProviderInterface<Target>
+ */
 final readonly class TargetDataProvider implements ProviderInterface
 {
+    /**
+     * @param ProviderInterface<Target> $itemsProvider
+     */
     public function __construct(
         private ProviderInterface $itemsProvider,
         private Security $security,
     ) {
     }
 
-    public function provide(Operation $operation, array $uriVariables = [], array $context = []): object|array|null
+    /**
+     * @return list<Target>
+     */
+    public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
+        /** @var iterable<Target> $items */
         $items = $this->itemsProvider->provide($operation, $uriVariables, $context);
         if (!is_array($items)) {
             $items = iterator_to_array($items);

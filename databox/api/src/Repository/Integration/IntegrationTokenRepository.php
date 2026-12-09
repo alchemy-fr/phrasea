@@ -9,6 +9,9 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
+/**
+ * @extends ServiceEntityRepository<IntegrationToken>
+ */
 class IntegrationTokenRepository extends ServiceEntityRepository
 {
     public function __construct(
@@ -17,6 +20,9 @@ class IntegrationTokenRepository extends ServiceEntityRepository
         parent::__construct($registry, IntegrationToken::class);
     }
 
+    /**
+     * @return IntegrationToken[]
+     */
     public function getValidUserTokens(string $integrationId, string $userId): array
     {
         return $this->createValidTokenQueryBuilder($integrationId, $userId)

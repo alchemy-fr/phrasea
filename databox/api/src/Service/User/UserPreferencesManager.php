@@ -13,7 +13,7 @@ readonly class UserPreferencesManager
     {
     }
 
-    public function updatePreferences(string $userId, string $name, $value, bool $reset = false): UserPreference
+    public function updatePreferences(string $userId, string $name, mixed $value, bool $reset = false): UserPreference
     {
         $userPref = $this->getPreferences($userId);
 

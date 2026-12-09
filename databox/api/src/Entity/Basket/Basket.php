@@ -177,10 +177,16 @@ class Basket extends AbstractUuidEntity implements AuditableInterface, WithOwner
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $description = null;
 
+    /**
+     * @var Collection<int, BasketAsset>|null
+     */
     #[ORM\OneToMany(mappedBy: 'basket', targetEntity: BasketAsset::class)]
     #[ORM\JoinColumn(nullable: false)]
     private ?Collection $assets = null;
 
+    /**
+     * @var array<array<mixed>>|null
+     */
     private ?array $highlights = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
@@ -213,13 +219,16 @@ class Basket extends AbstractUuidEntity implements AuditableInterface, WithOwner
     }
 
     /**
-     * @return BasketAsset[]|Collection
+     * @return Collection<int, BasketAsset>
      */
     public function getAssets(): Collection
     {
         return $this->assets;
     }
 
+    /**
+     * @param Collection<int, BasketAsset> $assets
+     */
     public function setAssets(Collection $assets): void
     {
         $this->assets = $assets;
@@ -235,11 +244,17 @@ class Basket extends AbstractUuidEntity implements AuditableInterface, WithOwner
         return true;
     }
 
+    /**
+     * @param array<array<mixed>> $highlights
+     */
     public function setElasticHighlights(array $highlights): void
     {
         $this->highlights = $highlights;
     }
 
+    /**
+     * @return array<array<mixed>>|null
+     */
     public function getElasticHighlights(): ?array
     {
         return $this->highlights;

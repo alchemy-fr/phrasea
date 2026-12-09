@@ -135,11 +135,14 @@ class RenditionDefinitionInput
     public $key;
 
     /**
-     * @var array|null
+     * @var array<string, mixed>|null
      */
     #[Groups([RenditionDefinition::GROUP_WRITE])]
     public $labels;
 
+    /**
+     * @var array<string, array<string, string|null>>|null
+     */
     #[Groups([RenditionDefinition::GROUP_WRITE])]
     public ?array $translations = null;
 

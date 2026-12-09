@@ -347,6 +347,10 @@ class WorkspaceTemplaterTest extends AbstractDataboxTestCase
 
     /**
      * Replaces the UUIDs by a placeholder: the ids of the copies differ, the rest must be identical.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
      */
     private function normalize(array $data): array
     {

@@ -139,6 +139,9 @@ class AssetConsumerNotifyHandlerTest extends AbstractUploaderTestCase
         $this->assertSame(0, $clientStub->getRequestsCount());
     }
 
+    /**
+     * @return array<string, array{0: string}>
+     */
     public static function getPrivateTargets(): array
     {
         return [

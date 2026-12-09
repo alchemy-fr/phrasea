@@ -28,6 +28,8 @@ class AttributeActionInput extends AbstractExtendedAttributeInput
 
     /**
      * Attribute IDs.
+     *
+     * @var string[]|null
      */
     #[Assert\Count(max: InputLimits::MAX_IDS)]
     public ?array $ids = null;

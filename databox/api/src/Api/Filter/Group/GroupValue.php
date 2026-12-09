@@ -8,6 +8,9 @@ use Symfony\Component\Serializer\Attribute\Groups;
 
 readonly class GroupValue
 {
+    /**
+     * @param list<mixed> $values
+     */
     public function __construct(
         #[Groups(['_'])]
         private string $name,
@@ -30,6 +33,9 @@ readonly class GroupValue
         return $this->key;
     }
 
+    /**
+     * @return list<mixed>
+     */
     public function getValues(): array
     {
         return $this->values;

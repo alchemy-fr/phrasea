@@ -68,11 +68,19 @@ final class DiscussionTest extends AbstractDataboxTestCase
         return 'asset:'.$asset->getId();
     }
 
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
     private function post(Client $client, ?string $userId, array $data): array
     {
         return $client->request('POST', '/messages', self::auth($userId, ['json' => $data]))->toArray(false);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function postOn(Client $client, string $userId, Asset $asset, string $content): array
     {
         $data = $this->post($client, $userId, [
@@ -151,11 +159,13 @@ final class DiscussionTest extends AbstractDataboxTestCase
             'content' => 'Knock knock',
         ]);
         $this->assertResponseStatusCodeSame(403);
-        $this->assertNull($this->findThread($this->secret), 'A denied post does not create the thread');
+        $deniedThread = $this->findThread($this->secret);
+        $this->assertNull($deniedThread, 'A denied post does not create the thread');
 
         // Same through the id of an existing thread
         $this->postOn($client, self::USER, $this->secret, 'Private note');
         $thread = $this->findThread($this->secret);
+        $this->assertNotNull($thread);
         $this->post($client, self::OTHER, [
             'threadId' => $thread->getId(),
             'content' => 'Knock knock',
@@ -220,7 +230,7 @@ final class DiscussionTest extends AbstractDataboxTestCase
     }
 
     /**
-     * @return iterable<string, array{array}>
+     * @return iterable<string, array{list<mixed>}>
      */
     public static function invalidAttachmentProvider(): iterable
     {
@@ -229,6 +239,9 @@ final class DiscussionTest extends AbstractDataboxTestCase
         yield 'file posted by id' => [[['type' => 'file', 'content' => '{"id": "'.self::UNKNOWN_ID.'"}']]];
     }
 
+    /**
+     * @param list<mixed> $attachments
+     */
     #[DataProvider('invalidAttachmentProvider')]
     public function testInvalidAttachmentsAreRejected(array $attachments): void
     {

@@ -35,6 +35,10 @@ final class OAuthClientTest extends AbstractDataboxTestCase
         parent::tearDown();
     }
 
+    /**
+     * @param array<string, mixed>  $query
+     * @param array<string, string> $headers
+     */
     private function list(string $jwt, array $query = [], array $headers = []): ResponseInterface
     {
         return static::createClient()->request('GET', '/oauth-clients', [
@@ -47,6 +51,10 @@ final class OAuthClientTest extends AbstractDataboxTestCase
         ]);
     }
 
+    /**
+     * @param array<string, mixed>  $json
+     * @param array<string, string> $headers
+     */
     private function create(string $jwt, array $json, array $headers = []): ResponseInterface
     {
         return static::createClient()->request('POST', '/oauth-clients', [

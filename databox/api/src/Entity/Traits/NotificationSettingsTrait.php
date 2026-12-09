@@ -11,9 +11,15 @@ trait NotificationSettingsTrait
 {
     private const string NS_AUTO_SUBSCRIBE_OWNER = 'aso';
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON)]
     protected array $notificationSettings = [];
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getNotificationSettings(): ?array
     {
         return $this->notificationSettings;

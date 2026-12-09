@@ -15,6 +15,9 @@ enum SavedSearchPrivacyEnum: int
     // Listed to every user
     case Public = 2;
 
+    /**
+     * @return array<string, self>
+     */
     public static function getChoices(): array
     {
         return [

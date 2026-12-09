@@ -21,6 +21,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Ramsey\Uuid\Doctrine\UuidType;
 use Ramsey\Uuid\Uuid;
+use Ramsey\Uuid\UuidInterface;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -192,14 +193,11 @@ class SubDefinition implements MediaInterface
     final public const string POSTER = 'poster';
     final public const string GROUP_READ = 'subdef:r';
 
-    /**
-     * @var Uuid
-     */
     #[ApiProperty(identifier: true)]
     #[Groups([Asset::GROUP_READ, Publication::GROUP_READ, self::GROUP_READ])]
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME, unique: true)]
-    protected $id;
+    protected UuidInterface $id;
 
     #[ORM\ManyToOne(targetEntity: Asset::class, inversedBy: 'subDefinitions')]
     #[ORM\JoinColumn(nullable: false)]
@@ -240,7 +238,7 @@ class SubDefinition implements MediaInterface
         $this->id = Uuid::uuid4();
     }
 
-    public function getId()
+    public function getId(): string
     {
         return $this->id->__toString();
     }

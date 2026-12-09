@@ -335,6 +335,9 @@ final class ExposeSynchronizerTest extends AbstractDataboxTestCase
         $this->assertSame(['The asset is not accepted (pending analysis or quarantined)'], array_column($publication['skipped'], 'reason'));
     }
 
+    /**
+     * @return array<string, array{0: AssetStatusEnum}>
+     */
     public static function getNotAcceptedStatuses(): array
     {
         return [
@@ -393,6 +396,9 @@ final class ExposeSynchronizerTest extends AbstractDataboxTestCase
             : null);
     }
 
+    /**
+     * @return array{id: string, ignoreRoi: bool, title: string|null, skipped: list<array<string, mixed>>, skippedTotal: int}
+     */
     private function readPublicationData(IntegrationData $data): array
     {
         $em = self::getEntityManager();

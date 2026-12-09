@@ -15,10 +15,19 @@ class WorkspaceInput extends AbstractOwnerIdInput
     public int|string|null $trashRetentionDelay = null;
 
     public ?bool $public = null;
+    /**
+     * @var string[]|null
+     */
     public ?array $enabledLocales = null;
+    /**
+     * @var string[]|null
+     */
     public ?array $localeFallbacks = null;
     public ?int $assetDefaultStatus = null;
     public ?bool $fileAnalysisRequired = null;
+    /**
+     * @var array<string, array<string, string|null>>|null
+     */
     public ?array $translations = null;
 
     /**
@@ -32,6 +41,8 @@ class WorkspaceInput extends AbstractOwnerIdInput
     /**
      * Terms & Conditions text translations, indexed by locale
      * (e.g. {"fr": "...", "de": "..."}). Null = untouched.
+     *
+     * @var array<string, string>|null
      */
     public ?array $termsTranslations = null;
 

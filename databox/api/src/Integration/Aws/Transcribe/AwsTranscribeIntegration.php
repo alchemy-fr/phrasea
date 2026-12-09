@@ -100,6 +100,9 @@ class AwsTranscribeIntegration extends AbstractAwsIntegration implements Workflo
         );
     }
 
+    /**
+     * @param array{message: array<string, mixed>} $args
+     */
     public function handlePostComplete(IntegrationConfig $config, array $args): void
     {
         $detail = $args['message']['detail'];
@@ -172,11 +175,11 @@ class AwsTranscribeIntegration extends AbstractAwsIntegration implements Workflo
         }
     }
 
-    private function createAttribute(string $name, $value, ?float $confidence, ?string $locale): AttributeActionInput
+    private function createAttribute(string $name, string $value, ?float $confidence, ?string $locale): AttributeActionInput
     {
         $i = new AttributeActionInput();
         $i->originVendor = self::getName();
-        $i->origin = Attribute::ORIGIN_MACHINE;
+        $i->origin = Attribute::ORIGIN_LABELS[Attribute::ORIGIN_MACHINE];
         $i->originVendorContext = 'v'.self::VERSION;
         $i->name = $name;
         $i->confidence = $confidence;

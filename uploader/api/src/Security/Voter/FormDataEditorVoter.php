@@ -13,6 +13,9 @@ use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
+/**
+ * @extends Voter<string, mixed>
+ */
 class FormDataEditorVoter extends Voter
 {
     final public const string EDIT_FORM_SCHEMA = 'EDIT_FORM_SCHEMA';
@@ -22,7 +25,7 @@ class FormDataEditorVoter extends Voter
     {
     }
 
-    protected function supports($attribute, $subject): bool
+    protected function supports(string $attribute, mixed $subject): bool
     {
         return in_array($attribute, [
             self::EDIT_FORM_SCHEMA,

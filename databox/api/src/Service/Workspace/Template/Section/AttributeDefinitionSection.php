@@ -22,6 +22,9 @@ final class AttributeDefinitionSection extends AbstractTemplateSection
         return 'AttributeDefinition';
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array
     {
         return array_map(fn (AttributeDefinition $item): array => [
@@ -65,6 +68,9 @@ final class AttributeDefinitionSection extends AbstractTemplateSection
         ], $this->findByWorkspace(AttributeDefinition::class, $workspace, ['position' => 'ASC', 'name' => 'ASC']));
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     public function import(array $data, TemplateImportContext $context): void
     {
         $ws = $context->workspace;
@@ -136,6 +142,8 @@ final class AttributeDefinitionSection extends AbstractTemplateSection
 
     /**
      * References are rendition definition ids, or names in templates exported before.
+     *
+     * @param array<string, mixed> $item
      *
      * @return RenditionDefinition[]
      */

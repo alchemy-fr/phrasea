@@ -8,6 +8,8 @@ use App\Api\Model\Output\Traits\CreatedAtDTOTrait;
 use App\Api\Model\Output\Traits\UpdatedAtDTOTrait;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetRendition;
+use App\Entity\Core\File;
+use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Share;
 use Symfony\Component\Serializer\Attribute\Groups;
 
@@ -16,12 +18,21 @@ class AssetRenditionOutput extends AbstractUuidOutput
     use CreatedAtDTOTrait;
     use UpdatedAtDTOTrait;
 
+    /**
+     * @phpstan-var Asset|null
+     */
     #[Groups([AssetRendition::GROUP_LIST, AssetRendition::GROUP_READ])]
     public $asset;
 
+    /**
+     * @phpstan-var RenditionDefinition|null
+     */
     #[Groups([AssetRendition::GROUP_LIST, AssetRendition::GROUP_READ])]
     public $definition;
 
+    /**
+     * @phpstan-var File|null
+     */
     #[Groups([AssetRendition::GROUP_LIST, AssetRendition::GROUP_READ, Asset::GROUP_LIST, Asset::GROUP_READ, Share::GROUP_READ, Share::GROUP_PUBLIC_READ, ResolveEntitiesOutput::GROUP_READ])]
     public $file;
 

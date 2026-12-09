@@ -13,6 +13,9 @@ use App\Entity\Basket\BasketAsset;
 use App\Security\Voter\AbstractVoter;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<mixed, object|null>
+ */
 final class UpdateBasketAssetProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;

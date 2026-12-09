@@ -78,6 +78,8 @@ readonly class AclListener
 
     /**
      * An ACE given on a type (without object ID) is logged without object ID.
+     *
+     * @param array<string, mixed>|null $newMetadata
      */
     private function logChange(AclEvent $event, ?int $newPermissions, ?array $newMetadata): void
     {
@@ -92,6 +94,7 @@ readonly class AclListener
             $action = AuditLogActionEnum::PermissionChanged;
         }
 
+        /** @var class-string<object> $objectClass */
         $objectClass = $this->objectMapping->getClassName($event->getObjectType());
         $objectId = $event->getObjectId();
         $object = null !== $objectId ? $this->em->find($objectClass, $objectId) : null;
@@ -132,11 +135,17 @@ readonly class AclListener
         return ($permissions & $permissionToCheck) === $permissionToCheck;
     }
 
+    /**
+     * @param int[] $permissionsToCheck
+     */
     private function hasOneOfPermissions(int $permissions, array $permissionsToCheck): bool
     {
         return array_any($permissionsToCheck, fn ($permission) => $this->hasPermission($permissions, $permission));
     }
 
+    /**
+     * @param array<string, mixed> $newMetadata
+     */
     private function handleChange(AclEvent $event, int $newPermissions, array $newMetadata): void
     {
         $previousPermissions = $event->getPreviousPermissions() ?? 0;
@@ -250,7 +259,8 @@ readonly class AclListener
      * Whether the deletion or quarantine rights indexed on the assets change: the incremental update
      * of the assets only adds readers.
      *
-     * @param int[] $deletePerms the permissions granting the deletion of the assets of the object
+     * @param int[]                $deletePerms the permissions granting the deletion of the assets of the object
+     * @param array<string, mixed> $newMetadata
      */
     private function shouldStillReindexAssets(bool $assetHandled, AclEvent $event, int $newPermissions, array $newMetadata, array $deletePerms): bool
     {

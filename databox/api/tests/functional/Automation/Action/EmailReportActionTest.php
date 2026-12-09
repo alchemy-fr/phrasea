@@ -42,6 +42,11 @@ final class EmailReportActionTest extends AbstractSearchTestCase
         return self::getService(EmailReportAction::class);
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     private function validate(array $config): array
     {
         $action = $this->getAction();
@@ -65,7 +70,8 @@ final class EmailReportActionTest extends AbstractSearchTestCase
     }
 
     /**
-     * @param list<Asset[]> $batches
+     * @param array<string, mixed> $config
+     * @param list<Asset[]>        $batches
      */
     private function processBatches(array $config, array $batches): AutomationActionState
     {
@@ -171,7 +177,7 @@ final class EmailReportActionTest extends AbstractSearchTestCase
         $config = $this->validate(['users' => [self::OWNER], 'emails' => ['a@example.com']]);
         $transport = self::interceptNotifications();
         $this->getAction()->finish(new AutomationActionState(EmailReportAction::TYPE), $config, $this->createContext());
-        $this->assertSame([], self::getMessages($transport));
+        $this->assertCount(0, self::getMessages($transport));
 
         $config = $this->validate(['users' => [self::OWNER], 'emails' => ['a@example.com'], 'sendWhenEmpty' => true]);
         $this->getAction()->finish(new AutomationActionState(EmailReportAction::TYPE), $config, $this->createContext());

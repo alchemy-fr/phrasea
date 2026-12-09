@@ -12,6 +12,9 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
+/**
+ * @extends ServiceEntityRepository<Profile>
+ */
 class ProfileRepository extends ServiceEntityRepository
 {
     public function __construct(
@@ -20,6 +23,9 @@ class ProfileRepository extends ServiceEntityRepository
         parent::__construct($registry, Profile::class);
     }
 
+    /**
+     * @param list<string> $itemIds
+     */
     public function removeFromProfile(string $profileId, array $itemIds): void
     {
         $this->getEntityManager()->createQueryBuilder()
@@ -63,6 +69,9 @@ class ProfileRepository extends ServiceEntityRepository
         return null !== $qb->getQuery()->getOneOrNullResult();
     }
 
+    /**
+     * @return iterable<ProfileItem>
+     */
     public function getItemsIterator(string $profileId): iterable
     {
         return $this->getEntityManager()->createQueryBuilder()
@@ -103,6 +112,9 @@ class ProfileRepository extends ServiceEntityRepository
             ->getOneOrNullResult();
     }
 
+    /**
+     * @param string[] $groupIds
+     */
     public function createQueryBuilderAcl(?string $userId, array $groupIds): QueryBuilder
     {
         $queryBuilder = $this

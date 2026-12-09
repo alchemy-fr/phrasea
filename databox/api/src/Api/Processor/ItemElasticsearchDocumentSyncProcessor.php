@@ -11,6 +11,9 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * @implements ProcessorInterface<mixed, Response>
+ */
 class ItemElasticsearchDocumentSyncProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;

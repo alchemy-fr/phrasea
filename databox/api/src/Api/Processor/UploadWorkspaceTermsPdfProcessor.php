@@ -13,6 +13,9 @@ use App\Service\Workspace\TermsManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
+/**
+ * @implements ProcessorInterface<Workspace, Workspace>
+ */
 final readonly class UploadWorkspaceTermsPdfProcessor implements ProcessorInterface
 {
     private const int MAX_SIZE = 20 * 1024 * 1024;

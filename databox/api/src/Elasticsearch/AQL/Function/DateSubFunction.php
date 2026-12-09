@@ -6,6 +6,9 @@ namespace App\Elasticsearch\AQL\Function;
 
 final readonly class DateSubFunction extends AbstractDateFunction
 {
+    /**
+     * @param list<mixed> $arguments
+     */
     public function resolve(array $arguments): mixed
     {
         return $this->normalizeDate($arguments[0])->sub($this->createInterval($arguments[1]));
@@ -16,6 +19,9 @@ final readonly class DateSubFunction extends AbstractDateFunction
         return 'date_sub';
     }
 
+    /**
+     * @return list<Argument>
+     */
     public static function getArguments(): array
     {
         return [

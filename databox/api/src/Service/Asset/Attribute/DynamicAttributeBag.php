@@ -11,11 +11,20 @@ use App\Service\Asset\Attribute\Index\AttributeIndex;
 
 final class DynamicAttributeBag
 {
+    /**
+     * @var callable(AttributeDefinition): list<Attribute>
+     */
     private $resolve;
+
+    /**
+     * @var string[]
+     */
     private readonly array $locales;
 
     /**
-     * @param array<string, AttributeDefinition> $definitions
+     * @param array<string, AttributeDefinition>             $definitions
+     * @param callable(AttributeDefinition): list<Attribute> $resolve
+     * @param string[]                                       $parentDefinitions
      */
     public function __construct(
         private readonly AttributeIndex $attributes,
@@ -28,7 +37,12 @@ final class DynamicAttributeBag
         $this->locales = array_unique([$locale, AttributeInterface::NO_LOCALE]);
     }
 
-    public function __call(string $name, $args): string|array|null
+    /**
+     * @param array<mixed> $args
+     *
+     * @return string|list<string|null>|null
+     */
+    public function __call(string $name, array $args): string|array|null
     {
         $def = $this->definitions[$name] ?? null;
         if (null === $def) {

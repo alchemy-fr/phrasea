@@ -10,7 +10,6 @@ use Alchemy\AdminBundle\Field\JsonField;
 use Alchemy\AdminBundle\Field\UserChoiceField;
 use Alchemy\AdminBundle\Filter\UserChoiceFilter;
 use App\Entity\Core\Workspace;
-use App\Entity\Template\WorkspaceTemplate;
 use App\Repository\Template\WorkspaceTemplateRepository;
 use App\Service\Workspace\WorkspaceCreator;
 use App\Service\Workspace\WorkspaceTemplater;
@@ -73,6 +72,9 @@ class WorkspaceCrudController extends AbstractAclAdminCrudController
         );
     }
 
+    /**
+     * @param AdminContext<Workspace> $context
+     */
     #[AdminRoute(path: 'save-as-template')]
     public function saveAsTemplate(AdminContext $context): Response
     {
@@ -136,7 +138,10 @@ class WorkspaceCrudController extends AbstractAclAdminCrudController
             ->onlyOnForms();
     }
 
-    private function getTemplateChoice()
+    /**
+     * @return array<string, string>
+     */
+    private function getTemplateChoice(): array
     {
         $templateChoices = [];
         foreach ($this->workspaceTemplateRepository->findAll() as $template) {
@@ -163,12 +168,11 @@ class WorkspaceCrudController extends AbstractAclAdminCrudController
         $this->applyWorkspaceTemplate($entityInstance);
     }
 
-    private function applyWorkspaceTemplate(Workspace $workspace)
+    private function applyWorkspaceTemplate(Workspace $workspace): void
     {
         $templateId = $this->getContext()->getRequest()->request->all('Workspace')['applyWorkspaceTemplate'];
         if ($templateId) {
             try {
-                /** @var WorkspaceTemplate $t */
                 $t = $this->workspaceTemplateRepository->findOneBy(['id' => $templateId]);
                 if ($t && $t->getData()) {
                     $this->workspaceTemplater->importToWorkspace($workspace, $t->getData());

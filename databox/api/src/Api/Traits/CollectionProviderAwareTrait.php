@@ -9,8 +9,14 @@ use Symfony\Contracts\Service\Attribute\Required;
 
 trait CollectionProviderAwareTrait
 {
+    /**
+     * @var ProviderInterface<object>
+     */
     protected ProviderInterface $collectionProvider;
 
+    /**
+     * @param ProviderInterface<object> $collectionProvider
+     */
     #[Required]
     public function setCollectionProvider(ProviderInterface $collectionProvider): void
     {

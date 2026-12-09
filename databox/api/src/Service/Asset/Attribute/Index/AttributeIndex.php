@@ -39,6 +39,9 @@ final class AttributeIndex
         return $this->definitions[$definitionId]->getAttribute($locale);
     }
 
+    /**
+     * @return Attribute[]|null
+     */
     public function getAttributes(string $definitionId, string $locale): ?array
     {
         if (!isset($this->definitions[$definitionId])) {

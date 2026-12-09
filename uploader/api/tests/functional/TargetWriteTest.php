@@ -177,6 +177,9 @@ class TargetWriteTest extends AbstractUploaderTestCase
         $this->assertSame('slug', $response->toArray(false)['violations'][0]['propertyPath']);
     }
 
+    /**
+     * @return array<string, array{0: string}>
+     */
     public static function getInvalidSlugs(): array
     {
         return [

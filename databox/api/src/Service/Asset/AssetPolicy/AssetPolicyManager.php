@@ -75,6 +75,8 @@ final class AssetPolicyManager
      * asset of the workspace). A policy whose condition names a collection that does not exist
      * applies to no asset and yields no scope.
      *
+     * @param string[] $groupIds
+     *
      * @return array<string, list<array{w: string, p: string[]}>> indexed by definition ID
      */
     public function getHiddenAttributeScopes(?string $userId, array $groupIds): array
@@ -125,6 +127,8 @@ final class AssetPolicyManager
      * The absolute paths that the reference collection of an asset must be, or be below, for the
      * conditions to match it (see matchesConditions()), null when no asset can match them.
      *
+     * @param list<array<string, mixed>> $conditions
+     *
      * @return string[]|null
      */
     private function resolveCollectionPaths(array $conditions): ?array
@@ -153,6 +157,8 @@ final class AssetPolicyManager
      * A condition matches the assets whose reference collection is the given collection or is
      * below it. A condition this manager cannot evaluate (unknown field or operator, no value)
      * matches every asset: it must not make a policy hide less than its author meant.
+     *
+     * @param list<array<string, mixed>> $conditions
      */
     private function matchesConditions(Asset $asset, array $conditions): bool
     {
@@ -188,6 +194,9 @@ final class AssetPolicyManager
         return $condition['value'];
     }
 
+    /**
+     * @param list<array<string, mixed>> $actions
+     */
     private function applyPolicyToOutput(array $actions, AssetPolicyResultFilter $filter): void
     {
         foreach ($actions as $action) {

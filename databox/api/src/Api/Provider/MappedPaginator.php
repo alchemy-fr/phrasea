@@ -9,15 +9,14 @@ use ApiPlatform\State\Pagination\PaginatorInterface;
 /**
  * Lazily maps the items of a paginator.
  *
- * @template T
- *
- * @implements PaginatorInterface<T>
- * @implements \IteratorAggregate<T>
+ * @implements PaginatorInterface<object>
+ * @implements \IteratorAggregate<mixed, object>
  */
 final readonly class MappedPaginator implements PaginatorInterface, \IteratorAggregate
 {
     /**
-     * @param \Closure(mixed): T $mapper
+     * @param PaginatorInterface<object> $paginator
+     * @param \Closure(mixed): mixed     $mapper
      */
     public function __construct(
         private PaginatorInterface $paginator,

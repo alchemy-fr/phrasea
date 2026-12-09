@@ -301,6 +301,9 @@ class AuditLogActionsTest extends AbstractDataboxTestCase
         $this->assertCount(1, $this->findLogs());
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private static function action(string $action, string $definitionId, mixed $value, array $options = []): AttributeActionInput
     {
         $input = new AttributeActionInput();

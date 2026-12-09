@@ -51,6 +51,9 @@ final readonly class SavedSearchTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_saved_search',
         description: 'Get a saved search with its criteria ("data": query, conditions, sortBy) and capabilities.',
@@ -63,6 +66,12 @@ final readonly class SavedSearchTools
         return $this->client->get('/saved-searches/'.rawurlencode($id));
     }
 
+    /**
+     * @param array<int, string>|null    $conditions
+     * @param array<string, string>|null $order
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_saved_search',
         description: 'Save the criteria of an asset search under a name, as search_assets takes them. Check them with search_assets first.',
@@ -86,6 +95,12 @@ final readonly class SavedSearchTools
         ]));
     }
 
+    /**
+     * @param array<int, string>|null    $conditions
+     * @param array<string, string>|null $order
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_saved_search',
         description: 'Rename a saved search, change its visibility or its criteria. Only the given fields are changed, except the criteria: giving any of query, conditions or order replaces the whole criteria, so give all of those to keep.',
@@ -143,6 +158,9 @@ final readonly class SavedSearchTools
         return $this->client->getCollection('/saved-search-automations', ['savedSearch' => $savedSearchId]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'run_saved_search_automation',
         description: 'Run an automation now (even a disabled one), as the owner of its saved search. The run may go on in the background: the result is the run, with its status ("pending", "running", "success", "partial", "failed"…) and its counts; follow it with list_automation_runs. Its actions (listed by list_saved_search_automations) may move, trash, publish or edit the assets: a dry run only counts the matching and new results, without running any action.',
@@ -181,6 +199,11 @@ final readonly class SavedSearchTools
 
     /**
      * The criteria in the format of the client: conditions as {id, query}, sort as [{a: field, w: 0 (asc) | 1 (desc)}].
+     *
+     * @param array<int, string>|null    $conditions
+     * @param array<string, string>|null $order
+     *
+     * @return array{query: string, conditions: list<array{id: string, query: string}>, sortBy: list<array{a: string, w: int, g: bool}>}
      */
     private static function data(?string $query, ?array $conditions, ?array $order): array
     {

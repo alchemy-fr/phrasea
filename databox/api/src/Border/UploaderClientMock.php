@@ -12,6 +12,7 @@ use Symfony\Component\DependencyInjection\Attribute\When;
 #[AsAlias(id: UploaderClient::class)]
 class UploaderClientMock extends UploaderClient
 {
+    /** @var list<string> */
     private array $acknowledgedAssets = [];
 
     /**
@@ -24,9 +25,14 @@ class UploaderClientMock extends UploaderClient
 
     /**
      * Merged into the uploaded asset, as returned by the Uploader.
+     *
+     * @var array<string, mixed>
      */
     public array $assetData = [];
 
+    /**
+     * @return array<string, mixed>
+     */
     #[\Override]
     public function getCommit(string $baseUrl, string $id, string $token): array
     {
@@ -39,6 +45,9 @@ class UploaderClientMock extends UploaderClient
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[\Override]
     public function getAsset(string $baseUrl, string $id, string $token): array
     {
@@ -61,6 +70,9 @@ class UploaderClientMock extends UploaderClient
         $this->acknowledgedAssets[] = $id;
     }
 
+    /**
+     * @return list<string>
+     */
     public function getAcknowledgedAssets(): array
     {
         return $this->acknowledgedAssets;

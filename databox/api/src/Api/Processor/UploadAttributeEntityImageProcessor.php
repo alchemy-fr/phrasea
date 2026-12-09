@@ -11,6 +11,9 @@ use App\Service\Image\ImageSetManager;
 use App\Service\Storage\MultipartUploadResolver;
 use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @implements ProcessorInterface<AttributeEntity, AttributeEntity>
+ */
 final readonly class UploadAttributeEntityImageProcessor implements ProcessorInterface
 {
     private const int MAX_SIZE = 20 * 1024 * 1024;

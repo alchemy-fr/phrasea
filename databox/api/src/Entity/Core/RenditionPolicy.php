@@ -107,12 +107,15 @@ class RenditionPolicy extends AbstractUuidEntity implements AuditableInterface, 
     #[Assert\NotNull]
     private ?bool $editable = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[Groups([RenditionPolicy::GROUP_LIST, RenditionPolicy::GROUP_READ, RenditionPolicy::GROUP_WRITE])]
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $labels = null;
 
     /**
-     * @var RenditionDefinition[]|DoctrineCollection
+     * @var DoctrineCollection<int, RenditionDefinition>|null
      */
     #[ORM\OneToMany(mappedBy: 'policy', targetEntity: RenditionDefinition::class, cascade: ['remove'])]
     protected ?DoctrineCollection $definitions = null;
@@ -148,11 +151,17 @@ class RenditionPolicy extends AbstractUuidEntity implements AuditableInterface, 
         $this->public = $public;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getLabels(): ?array
     {
         return $this->labels;
     }
 
+    /**
+     * @param array<string, mixed>|null $labels
+     */
     public function setLabels(?array $labels): void
     {
         $this->labels = $labels;

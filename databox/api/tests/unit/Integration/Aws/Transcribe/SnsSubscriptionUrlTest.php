@@ -19,6 +19,9 @@ class SnsSubscriptionUrlTest extends TestCase
         $this->assertSame($expected, AwsTranscribeEventHandler::isSnsUrl($url));
     }
 
+    /**
+     * @return list<array{string, bool}>
+     */
     public static function getSubscribeUrls(): array
     {
         return [

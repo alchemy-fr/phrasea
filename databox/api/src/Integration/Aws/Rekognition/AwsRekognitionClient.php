@@ -36,6 +36,9 @@ final readonly class AwsRekognitionClient
         ]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getImageLabels(string $path, IntegrationConfig $options): array
     {
         $client = $this->createClient($options);
@@ -49,6 +52,9 @@ final readonly class AwsRekognitionClient
         return $res->toArray();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getImageTexts(string $path, IntegrationConfig $options): array
     {
         $client = $this->createClient($options);
@@ -62,6 +68,9 @@ final readonly class AwsRekognitionClient
         return $res->toArray();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getImageFaces(string $path, IntegrationConfig $options): array
     {
         $client = $this->createClient($options);

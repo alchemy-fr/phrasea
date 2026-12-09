@@ -6,7 +6,6 @@ namespace App\Api\Processor;
 
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use Alchemy\CoreBundle\Util\DoctrineUtil;
-use ApiPlatform\Metadata\IriConverterInterface;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Api\Model\Input\AddToProfileInput;
@@ -16,8 +15,10 @@ use App\Repository\Core\AttributeDefinitionRepository;
 use App\Repository\Profile\ProfileRepository;
 use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<AddToProfileInput, Profile>
+ */
 class AddToProfileProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
@@ -26,8 +27,6 @@ class AddToProfileProcessor implements ProcessorInterface
         private readonly EntityManagerInterface $em,
         private readonly AttributeDefinitionRepository $attributeDefinitionRepository,
         private readonly ProfileRepository $profileRepository,
-        private readonly IriConverterInterface $iriConverter,
-        private readonly MessageBusInterface $bus,
     ) {
     }
 

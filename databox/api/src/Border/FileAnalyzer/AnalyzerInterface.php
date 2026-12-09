@@ -18,14 +18,21 @@ interface AnalyzerInterface
     public static function getName(): string;
 
     /**
-     * @param string|null $path The local path to the file content, if available
+     * @param string|null          $path   The local path to the file content, if available
+     * @param array<string, mixed> $config
      */
     public function analyzeFile(File $file, ?string $path, array $config): AnalysisOutput;
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function requiresFileContent(File $file, array $config): bool;
 
     public function buildConfiguration(NodeBuilder $builder): void;
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function validateConfiguration(array $config): void;
 
     public function getDocumentation(): Documentation;

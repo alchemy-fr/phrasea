@@ -59,7 +59,7 @@ final class FileFamilyBuiltInAttribute extends AbstractLabelledBuiltInAttribute
      * @param string|null $value
      */
     #[\Override]
-    public function resolveLabel($value): string
+    public function resolveLabel(mixed $value): string
     {
         if (null === $value || '' === $value) {
             return '';

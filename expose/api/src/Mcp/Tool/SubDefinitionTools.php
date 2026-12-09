@@ -38,6 +38,9 @@ final readonly class SubDefinitionTools
         ]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_sub_definition',
         description: 'Get a sub-definition (rendition) of an asset, with its file URLs.',

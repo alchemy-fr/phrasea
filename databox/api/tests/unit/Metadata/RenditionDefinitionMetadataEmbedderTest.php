@@ -61,7 +61,7 @@ class RenditionDefinitionMetadataEmbedderTest extends TestCase
     }
 
     /**
-     * @return array<string, array> map of tag-group id => values
+     * @return array<string, list<mixed>> map of tag-group id => values
      */
     private function indexBag(MetadataBag $bag): array
     {

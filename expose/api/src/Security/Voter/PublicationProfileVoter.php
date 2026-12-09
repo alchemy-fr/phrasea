@@ -17,7 +17,7 @@ class PublicationProfileVoter extends AbstractVoter
     final public const string CREATE_PROFILE = 'profile:create';
     final public const string INDEX_PROFILE = 'profile:index';
 
-    protected function supports($attribute, $subject): bool
+    protected function supports(string $attribute, mixed $subject): bool
     {
         return $subject instanceof PublicationProfile || self::CREATE_PROFILE === $attribute;
     }

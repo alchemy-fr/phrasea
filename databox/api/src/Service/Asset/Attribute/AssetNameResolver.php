@@ -24,6 +24,9 @@ final readonly class AssetNameResolver
     ) {
     }
 
+    /**
+     * @param string[]|null $preferredLocales
+     */
     public function resolveNameAsString(
         Asset $asset,
         ?AttributeIndex $attributesIndex = null,
@@ -39,6 +42,9 @@ final readonly class AssetNameResolver
         return $name;
     }
 
+    /**
+     * @param string[]|null $preferredLocales
+     */
     public function resolveName(
         Asset $asset,
         ?AttributeIndex $attributesIndex = null,

@@ -37,6 +37,9 @@ final class FakePhraseaApis implements HttpClientInterface
         self::$answers = [];
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function request(string $method, string $url, array $options = []): ResponseInterface
     {
         $response = new MockResponse('', ['error' => sprintf('Could not resolve host of "%s"', $url)]);
@@ -57,6 +60,9 @@ final class FakePhraseaApis implements HttpClientInterface
         return new MockHttpClient()->stream($responses, $timeout);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function withOptions(array $options): static
     {
         return clone $this;

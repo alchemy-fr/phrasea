@@ -38,7 +38,8 @@ final class AutomationActionsTest extends AbstractDataboxTestCase
     }
 
     /**
-     * @param Asset[] $assets
+     * @param array<string, mixed> $config
+     * @param Asset[]              $assets
      */
     private function process(string $actionClass, array $config, array $assets, string $userId = self::OWNER): AutomationActionState
     {
@@ -67,6 +68,11 @@ final class AutomationActionsTest extends AbstractDataboxTestCase
         return $state;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     private function validate(string $actionClass, array $config, string $userId = self::OWNER): array
     {
         /** @var AutomationActionInterface $action */
@@ -99,6 +105,9 @@ final class AutomationActionsTest extends AbstractDataboxTestCase
         return $workspace;
     }
 
+    /**
+     * @return list<string>
+     */
     private function getCollectionIds(string $assetId): array
     {
         $em = self::getEntityManager();

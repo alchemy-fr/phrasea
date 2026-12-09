@@ -12,6 +12,7 @@ use App\Entity\Core\Workspace;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\Voter\AbstractVoter;
 use App\Tests\Functional\AbstractDataboxTestCase;
+use Doctrine\Bundle\DoctrineBundle\DataCollector\DoctrineDataCollector;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
@@ -51,6 +52,9 @@ class AssetAttributeFilterPreloadTest extends AbstractDataboxTestCase
         $this->assertSame($expected, $this->getDecisions($assetIds, true));
     }
 
+    /**
+     * @return array<string, array{0: string}>
+     */
     public static function getConditionsDataSet(): array
     {
         return [
@@ -125,8 +129,8 @@ class AssetAttributeFilterPreloadTest extends AbstractDataboxTestCase
     }
 
     /**
-     * @param callable(Workspace, int): string[] $createAssets
-     * @param (callable(string[]): array)|null   $createBody   the body of the POST request voting on the assets
+     * @param callable(Workspace, int): string[]              $createAssets
+     * @param (callable(string[]): array<string, mixed>)|null $createBody   the body of the POST request voting on the assets
      */
     private function assertQueriesOfTheRulesDoNotGrow(callable $createAssets, string $uri = '/assets/prepare-delete', ?callable $createBody = null): void
     {
@@ -153,7 +157,10 @@ class AssetAttributeFilterPreloadTest extends AbstractDataboxTestCase
             ]);
             $this->assertResponseIsSuccessful();
 
-            return $client->getProfile()->getCollector('db')->getQueryCount();
+            /** @var DoctrineDataCollector $collector */
+            $collector = $client->getProfile()->getCollector('db');
+
+            return $collector->getQueryCount();
         };
 
         // The first request of the kernel runs queries of its own

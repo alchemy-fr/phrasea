@@ -11,6 +11,9 @@ class JsonAttributeType extends CodeAttributeType
 {
     public const string NAME = 'json';
 
+    /**
+     * @return list<string>|null
+     */
     #[\Override]
     public function validate(mixed $value): ?array
     {

@@ -22,6 +22,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * Moves one asset to a given rank inside a collection or a story, shifting the
  * assets it steps over. Positions are kept dense (0..n-1), so only the relations
  * between the old and the new rank are rewritten.
+ *
+ * @implements ProcessorInterface<AssetPositionInput, Response>
  */
 class SetAssetPositionProcessor implements ProcessorInterface
 {

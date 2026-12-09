@@ -18,6 +18,8 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  * Editing a link needs the right to edit it, except for its creator disabling it: nothing else changes then.
  *
  * When its creator saves it, what the link records of them (groups, roles) is refreshed.
+ *
+ * @implements ProcessorInterface<UploadLink, UploadLink>
  */
 final readonly class UpdateUploadLinkProcessor implements ProcessorInterface
 {

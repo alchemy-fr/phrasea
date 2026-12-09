@@ -315,6 +315,9 @@ class UploadLinkApiTest extends AbstractUploadLinkTestCase
         $this->assertNull(self::getEntityManager()->find(UploadLink::class, $mine->getId()));
     }
 
+    /**
+     * @return iterable<string, array{0: array<string, mixed>|null, 1: string}>
+     */
     public static function getUnusableLinks(): iterable
     {
         yield 'unknown' => [null, 'upload_link_invalid'];
@@ -322,6 +325,9 @@ class UploadLinkApiTest extends AbstractUploadLinkTestCase
         yield 'expired' => [['expiresAt' => new \DateTimeImmutable('-1 minute')], 'upload_link_expired'];
     }
 
+    /**
+     * @param array<string, mixed>|null $options
+     */
     #[DataProvider('getUnusableLinks')]
     public function testAnUnusableLinkDoesNotAuthenticate(?array $options, string $code): void
     {
@@ -359,6 +365,9 @@ class UploadLinkApiTest extends AbstractUploadLinkTestCase
         $this->assertSame(403, $response->getStatusCode());
     }
 
+    /**
+     * @return iterable<string, array{0: string, 1: string, 2: array<string, mixed>|null}>
+     */
     public static function getRoutesOutsideTheUploadFlow(): iterable
     {
         yield 'me' => ['GET', '/me', null];
@@ -375,6 +384,9 @@ class UploadLinkApiTest extends AbstractUploadLinkTestCase
         yield 'commits' => ['GET', '/commits', null];
     }
 
+    /**
+     * @param array<string, mixed>|null $data
+     */
     #[DataProvider('getRoutesOutsideTheUploadFlow')]
     public function testALinkOnlyOpensTheUploadFlow(string $method, string $url, ?array $data): void
     {

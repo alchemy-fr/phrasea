@@ -15,6 +15,9 @@ use App\Entity\Core\Asset;
 use App\Repository\Core\AssetRepository;
 use App\Security\Voter\AbstractVoter;
 
+/**
+ * @implements ProviderInterface<ApiMetaWrapperOutput>
+ */
 class SimilarAssetCollectionProvider implements ProviderInterface
 {
     use SecurityAwareTrait;

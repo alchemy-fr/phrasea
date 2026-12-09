@@ -7,6 +7,7 @@ namespace App\Storage;
 use Alchemy\CoreBundle\Util\DoctrineUtil;
 use App\Consumer\Handler\DeleteAssetFile;
 use App\Entity\Asset;
+use App\Entity\AssetRepository;
 use App\Entity\Target;
 use App\Entity\UploadLink;
 use App\Repository\UploadLinkRepository;
@@ -29,6 +30,9 @@ class AssetManager
     ) {
     }
 
+    /**
+     * @param array<string, mixed>|null $data
+     */
     public function createAsset(
         Target $target,
         string $path,
@@ -57,6 +61,8 @@ class AssetManager
     }
 
     /**
+     * @param array<string, mixed> $data
+     *
      * @return array<string, string>
      */
     public static function filterData(array $data): array
@@ -67,11 +73,12 @@ class AssetManager
         );
     }
 
+    /**
+     * @param string[] $assetIds
+     */
     public function getTotalSize(array $assetIds): int
     {
-        return $this->em
-            ->getRepository(Asset::class)
-            ->getAssetsTotalSize($assetIds);
+        return $this->getAssetRepository()->getAssetsTotalSize($assetIds);
     }
 
     public function findAsset(string $id): Asset
@@ -81,7 +88,7 @@ class AssetManager
 
     public function cleanAssets(?int $assetDaysRetention = null): void
     {
-        $assets = $this->em->getRepository(Asset::class)->findExpiredAssets($assetDaysRetention ?? $this->assetDaysRetention);
+        $assets = $this->getAssetRepository()->findExpiredAssets($assetDaysRetention ?? $this->assetDaysRetention);
 
         foreach ($assets as $asset) {
             if ($asset->isCommitted()) {
@@ -130,5 +137,13 @@ class AssetManager
         $this->bus->dispatch(new DeleteAssetFile($asset->getPath()));
 
         return true;
+    }
+
+    private function getAssetRepository(): AssetRepository
+    {
+        /** @var AssetRepository $repository */
+        $repository = $this->em->getRepository(Asset::class);
+
+        return $repository;
     }
 }

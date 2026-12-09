@@ -10,6 +10,9 @@ use Symfony\Component\Serializer\Attribute\Groups;
 
 class RecentSearchOutput extends AbstractUuidOutput
 {
+    /**
+     * @var array<string, mixed>
+     */
     #[ApiProperty(jsonSchemaContext: [
         'type' => 'object',
         'properties' => [

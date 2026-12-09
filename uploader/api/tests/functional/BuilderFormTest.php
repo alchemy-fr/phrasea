@@ -18,6 +18,9 @@ class BuilderFormTest extends AbstractUploaderTestCase
     private const string ENTITY_ID = 'a1b2c3d4-e5f6-4789-8abc-def012345678';
     private const string OTHER_ENTITY_ID = 'b1b2c3d4-e5f6-4789-8abc-def012345678';
 
+    /**
+     * @return array<string, mixed>
+     */
     public static function definition(): array
     {
         return [
@@ -64,6 +67,9 @@ class BuilderFormTest extends AbstractUploaderTestCase
         ]);
     }
 
+    /**
+     * @param array<string, mixed>|null $definition
+     */
     private function createForm(?array $definition = null, ?Target $target = null): Target
     {
         $em = self::getEntityManager();
@@ -197,6 +203,9 @@ class BuilderFormTest extends AbstractUploaderTestCase
         $this->assertCount(2, $this->databox->calls, 'Databox must not be called for a user who cannot edit forms');
     }
 
+    /**
+     * @param array{id: string, title: string, workspaceId: string}|null $expected
+     */
     #[DataProvider('destinations')]
     public function testTargetDestination(?string $destination, ?array $expected): void
     {
@@ -216,6 +225,9 @@ class BuilderFormTest extends AbstractUploaderTestCase
         $this->assertSame(['collection' => $expected], $response->toArray());
     }
 
+    /**
+     * @return array<string, array{0: string|null, 1: array{id: string, title: string, workspaceId: string}|null}>
+     */
     public static function destinations(): array
     {
         return [
@@ -239,6 +251,11 @@ class BuilderFormTest extends AbstractUploaderTestCase
         $this->assertEquals(502, $response->getStatusCode());
     }
 
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, string[]>
+     */
     private function validate(array $data): array
     {
         $response = $this->request(KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::USER_UID), 'POST', '/form/validate', [

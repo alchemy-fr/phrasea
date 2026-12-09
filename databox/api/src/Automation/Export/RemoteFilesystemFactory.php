@@ -34,6 +34,9 @@ class RemoteFilesystemFactory
 
     private const int TIMEOUT = 30;
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function create(array $config): FilesystemOperator
     {
         $protocol = $config['protocol'] ?? null;
@@ -41,6 +44,9 @@ class RemoteFilesystemFactory
         return new Filesystem($this->createAdapter($protocol, $config[$protocol] ?? []));
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createAdapter(?string $protocol, array $options): FilesystemAdapter
     {
         return match ($protocol) {
@@ -51,6 +57,9 @@ class RemoteFilesystemFactory
         };
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createS3Adapter(array $options): AwsS3V3Adapter
     {
         if (empty($options['secretAccessKey'])) {
@@ -76,6 +85,9 @@ class RemoteFilesystemFactory
         return new AwsS3V3Adapter(new S3Client($clientOptions), $options['bucket']);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createSftpAdapter(array $options): SftpAdapter
     {
         $privateKey = $options['privateKey'] ?? null;
@@ -99,6 +111,9 @@ class RemoteFilesystemFactory
         return new SftpAdapter($provider, $options['root'] ?? '', disconnectOnDestruct: true);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createFtpAdapter(array $options): FtpAdapter
     {
         return new FtpAdapter(FtpConnectionOptions::fromArray([

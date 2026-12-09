@@ -25,6 +25,11 @@ final class SetPrivacyAction extends AbstractAutomationAction
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function validateConfig(array $config): array
     {
         $privacy = $config['privacy'] ?? null;

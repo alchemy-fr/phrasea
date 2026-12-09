@@ -41,6 +41,11 @@ final class AttributeAction extends AbstractAutomationAction
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function validateConfig(array $config): array
     {
         $definitionId = self::normalizeId(self::getRequiredString($config, 'definitionId'));
@@ -187,6 +192,9 @@ final class AttributeAction extends AbstractAutomationAction
         }
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function createActionInput(array $config): AttributeActionInput
     {
         $action = new AttributeActionInput();
@@ -206,6 +214,9 @@ final class AttributeAction extends AbstractAutomationAction
         return $action;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function validateValue(AttributeDefinition $definition, array $config): void
     {
         $inputs = [];

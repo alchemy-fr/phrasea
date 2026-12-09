@@ -116,13 +116,13 @@ class IntegrationData extends AbstractUuidEntity
     #[ORM\Column(type: Types::TEXT, nullable: false)]
     #[Groups([self::GROUP_LIST, WorkspaceIntegration::GROUP_LIST])]
     #[Assert\NotNull]
-    private $value;
+    private mixed $value = null;
 
     #[ORM\Column(type: Types::STRING, length: 36, nullable: true)]
     #[ObjectReference(keyLength: 15)]
     private \Closure|AbstractUuidEntity|null $object = null;
-    private ?string $objectType = null;
-    private ?string $objectId = null;
+    private ?string $objectType = null; // @phpstan-ignore property.unusedType (written by the ObjectReference listener through reflection)
+    private ?string $objectId = null; // @phpstan-ignore property.unusedType (written by the ObjectReference listener through reflection)
 
     public function getIntegration(): ?WorkspaceIntegration
     {
@@ -144,12 +144,12 @@ class IntegrationData extends AbstractUuidEntity
         $this->name = $name;
     }
 
-    public function getValue()
+    public function getValue(): mixed
     {
         return $this->value;
     }
 
-    public function setValue($value): void
+    public function setValue(mixed $value): void
     {
         $this->value = $value;
     }

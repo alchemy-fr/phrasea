@@ -19,6 +19,9 @@ final class ReferenceDataTest extends AbstractDataboxTestCase
 
     private const string USER = KeycloakClientTestMock::USER_UID;
 
+    /**
+     * @return list<array{string, string}>
+     */
     public static function referenceCollectionsProvider(): array
     {
         return [

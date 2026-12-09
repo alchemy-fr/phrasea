@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace App\Api\Processor;
 
 use Alchemy\CoreBundle\Util\DoctrineUtil;
+use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Basket\Basket;
 use App\Repository\Basket\BasketRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @implements ProcessorInterface<mixed, Basket>
+ */
 final readonly class UnarchiveBasketProcessor implements ProcessorInterface
 {
     public function __construct(
@@ -18,7 +22,7 @@ final readonly class UnarchiveBasketProcessor implements ProcessorInterface
     ) {
     }
 
-    public function process($data, $operation, array $uriVariables = [], array $context = []): Basket
+    public function process($data, Operation $operation, array $uriVariables = [], array $context = []): Basket
     {
         $basketId = (string) $uriVariables['id'];
         /** @var Basket $basket */

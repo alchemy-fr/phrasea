@@ -99,6 +99,8 @@ class AssetPositionSortTest extends AbstractSearchTestCase
     }
 
     /**
+     * @param array<string, mixed> $query
+     *
      * @return string[] the matching asset IDs, in the order served
      */
     private function search(object $client, array $query): array

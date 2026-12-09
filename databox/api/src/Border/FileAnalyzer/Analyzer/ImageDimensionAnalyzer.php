@@ -51,6 +51,9 @@ final readonly class ImageDimensionAnalyzer extends AbstractAnalyzer
         // @formatter:on
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function validateConfiguration(array $config): void
     {
         if (isset($config['min_width'], $config['max_width']) && $config['min_width'] > $config['max_width']) {
@@ -62,6 +65,9 @@ final readonly class ImageDimensionAnalyzer extends AbstractAnalyzer
         }
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function analyzeFile(File $file, ?string $path, array $config): AnalysisOutput
     {
         $output = new AnalysisOutput();
@@ -128,6 +134,9 @@ final readonly class ImageDimensionAnalyzer extends AbstractAnalyzer
         return $output;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function requiresFileContent(File $file, array $config): bool
     {
         return str_starts_with((string) $file->getType(), 'image/');

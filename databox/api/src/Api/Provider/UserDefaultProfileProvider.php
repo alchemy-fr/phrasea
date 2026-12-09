@@ -14,6 +14,8 @@ use Symfony\Bundle\SecurityBundle\Security;
 /**
  * The default display profile of the current user (see
  * ProfileRepository::findUserDefault()): none answers 404.
+ *
+ * @implements ProviderInterface<Profile>
  */
 final readonly class UserDefaultProfileProvider implements ProviderInterface
 {

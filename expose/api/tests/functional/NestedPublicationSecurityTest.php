@@ -11,6 +11,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 class NestedPublicationSecurityTest extends AbstractExposeTestCase
 {
+    /**
+     * @param array<string, mixed> $hiddenOptions
+     */
     #[DataProvider('getHiddenOptions')]
     public function testTheDescendantsOfAHiddenPublicationAreHidden(array $hiddenOptions): void
     {
@@ -34,6 +37,9 @@ class NestedPublicationSecurityTest extends AbstractExposeTestCase
         $this->assertNotListed([$child->getId()], '/publications?parentId='.$parent->getId());
     }
 
+    /**
+     * @return array<string, array{0: array<string, mixed>}>
+     */
     public static function getHiddenOptions(): array
     {
         return [

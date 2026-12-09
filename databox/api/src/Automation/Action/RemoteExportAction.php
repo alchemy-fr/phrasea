@@ -55,6 +55,11 @@ final class RemoteExportAction extends AbstractAutomationAction
         return RemoteDestinationConfig::SECRET_FIELDS;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function validateConfig(array $config): array
     {
         $destination = RemoteDestinationConfig::validate($config);
@@ -142,6 +147,9 @@ final class RemoteExportAction extends AbstractAutomationAction
         }
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function finish(AutomationActionState $state, array $config, AutomationRunContext $context): void
     {
         // Closes the connection (FTP and SFTP adapters disconnect when destroyed)
@@ -289,6 +297,8 @@ final class RemoteExportAction extends AbstractAutomationAction
     }
 
     /**
+     * @param array<string, mixed> $config
+     *
      * @return string[]
      */
     private function validateRenditions(array $config): array
@@ -319,6 +329,9 @@ final class RemoteExportAction extends AbstractAutomationAction
         return $names;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private static function getBool(array $config, string $key, bool $default): bool
     {
         $value = $config[$key] ?? null;

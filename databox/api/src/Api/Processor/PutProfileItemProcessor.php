@@ -12,6 +12,9 @@ use App\Entity\Profile\ProfileItem;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+/**
+ * @implements ProcessorInterface<ProfileItemInput, ProfileItem>
+ */
 class PutProfileItemProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;

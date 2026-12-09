@@ -36,6 +36,9 @@ final readonly class MediaClip
     ) {
     }
 
+    /**
+     * @param array<string, mixed>|null $data
+     */
     public static function fromArray(?array $data): ?self
     {
         if (empty($data)) {
@@ -73,6 +76,8 @@ final readonly class MediaClip
     }
 
     /**
+     * @param array<mixed> $ranges
+     *
      * @return list<array{s: float, e: float}>
      */
     private static function normalizeTimeRanges(array $ranges): array
@@ -104,13 +109,16 @@ final readonly class MediaClip
         return array_slice($merged, 0, self::MAX_TIME_RANGES);
     }
 
+    /**
+     * @return array{timeRanges?: list<array{s: float, e: float}>, crop?: array{x: float, y: float, w: float, h: float}}
+     */
     public function toArray(): array
     {
         $data = [];
         if ($this->hasTimeRange()) {
             $data['timeRanges'] = $this->timeRanges;
         }
-        if ($this->hasCrop()) {
+        if (null !== $this->x && null !== $this->y && null !== $this->width && null !== $this->height) {
             $data['crop'] = [
                 'x' => $this->x,
                 'y' => $this->y,

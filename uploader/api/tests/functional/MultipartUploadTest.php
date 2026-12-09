@@ -22,6 +22,9 @@ class MultipartUploadTest extends AbstractUploaderTestCase
 {
     private const SIZE = 45 * 1024 * 1024;
 
+    /**
+     * @return array<string, string>
+     */
     private function authHeaders(string $userId = KeycloakClientTestMock::ADMIN_UID): array
     {
         return [
@@ -29,6 +32,9 @@ class MultipartUploadTest extends AbstractUploaderTestCase
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function createUpload(int $size, string $userId = KeycloakClientTestMock::ADMIN_UID): array
     {
         $response = self::createClient()->request('POST', '/uploads', [
@@ -47,6 +53,8 @@ class MultipartUploadTest extends AbstractUploaderTestCase
     /**
      * Sends the first part straight to the storage, as the clients do.
      *
+     * @param array<string, mixed> $upload
+     *
      * @return array{uploadId: string, parts: list<array{ETag: string, PartNumber: int}>}
      */
     private static function sendSinglePart(array $upload, string $content): array
@@ -63,6 +71,9 @@ class MultipartUploadTest extends AbstractUploaderTestCase
         ];
     }
 
+    /**
+     * @param array{uploadId: string, parts: list<array{ETag: string, PartNumber: int}>} $multipart
+     */
     private function completeAsAsset(array $multipart): ResponseInterface
     {
         return self::createClient()->request('POST', '/assets', [
@@ -153,6 +164,9 @@ class MultipartUploadTest extends AbstractUploaderTestCase
         $this->assertSame(401, $response->getStatusCode());
     }
 
+    /**
+     * @return iterable<string, array{0: string, 1: string, 2: array<string, mixed>|null}>
+     */
     public static function getOwnerOperations(): iterable
     {
         yield 'get' => ['GET', '', null];
@@ -160,6 +174,9 @@ class MultipartUploadTest extends AbstractUploaderTestCase
         yield 'cancel' => ['DELETE', '', null];
     }
 
+    /**
+     * @param array<string, mixed>|null $payload
+     */
     #[DataProvider('getOwnerOperations')]
     public function testAnotherUserCannotUseTheUpload(string $method, string $route, ?array $payload): void
     {

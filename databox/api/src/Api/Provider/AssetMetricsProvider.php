@@ -13,6 +13,9 @@ use App\Security\Voter\AbstractVoter;
 use App\Service\Matomo\MatomoManager;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
+/**
+ * @implements ProviderInterface<JsonResponse>
+ */
 class AssetMetricsProvider implements ProviderInterface
 {
     use SecurityAwareTrait;

@@ -9,6 +9,9 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Repository\SavedSearch\RecentSearchRepository;
 
+/**
+ * @implements ProcessorInterface<mixed, null>
+ */
 final class ClearRecentSearchesProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;

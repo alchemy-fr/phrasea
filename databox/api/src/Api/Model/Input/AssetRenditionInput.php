@@ -28,6 +28,9 @@ class AssetRenditionInput
 
     public ?bool $substituted = null;
 
+    /**
+     * @var bool|null
+     */
     public $force;
 
     /**

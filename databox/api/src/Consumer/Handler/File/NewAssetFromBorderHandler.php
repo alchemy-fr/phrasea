@@ -9,6 +9,7 @@ use Alchemy\StorageBundle\Util\FileUtil;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Entity\Core\File;
+use App\Repository\Core\CollectionRepository;
 use App\Service\Asset\AssetManager;
 use App\Service\Asset\Attribute\AssetNameFiller;
 use Doctrine\ORM\EntityManagerInterface;
@@ -34,7 +35,9 @@ final readonly class NewAssetFromBorderHandler
 
         $file = DoctrineUtil::findStrict($this->em, File::class, $message->getFileId());
 
-        $collections = $this->em->getRepository(Collection::class)->findByIds($collectionIds);
+        /** @var CollectionRepository $collectionRepository */
+        $collectionRepository = $this->em->getRepository(Collection::class);
+        $collections = $collectionRepository->findByIds($collectionIds);
 
         $asset = new Asset();
 

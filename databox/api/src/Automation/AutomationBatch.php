@@ -12,9 +12,10 @@ use App\Entity\Core\Asset;
 final readonly class AutomationBatch
 {
     /**
-     * @param Asset[]       $assets          the assets to process
-     * @param string[]      $matchedAssetIds the IDs of all the assets of the batch, including those failed by a previous action
-     * @param \Closure|null $keepAlive       extends the lock of the run
+     * @param Asset[]              $assets          the assets to process
+     * @param array<string, mixed> $config
+     * @param string[]             $matchedAssetIds the IDs of all the assets of the batch, including those failed by a previous action
+     * @param \Closure|null        $keepAlive       extends the lock of the run
      */
     public function __construct(
         public array $assets,

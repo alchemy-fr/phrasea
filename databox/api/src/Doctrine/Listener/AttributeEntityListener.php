@@ -40,16 +40,16 @@ final class AttributeEntityListener
                 if ($changeSet['value'] ?? false) {
                     $locales[AttributeInterface::NO_LOCALE] = true;
                 }
-                if ($changeSet['translations'] ?? false) {
-                    [$old, $new] = $changeSet['translations'];
+                if (\is_array($change = $changeSet['translations'] ?? null)) {
+                    [$old, $new] = $change;
                     $locales += $this->getChangedLocales($old, $new, strict: true);
                 }
-                if ($changeSet['synonyms'] ?? false) {
-                    [$old, $new] = $changeSet['synonyms'];
+                if (\is_array($change = $changeSet['synonyms'] ?? null)) {
+                    [$old, $new] = $change;
                     $locales += $this->getChangedLocales($old, $new, strict: false);
                 }
-                if ($changeSet['status'] ?? false) {
-                    [$old, $new] = $changeSet['status'];
+                if (\is_array($change = $changeSet['status'] ?? null)) {
+                    [$old, $new] = $change;
                     // Pending and rejected values are both left out of the asset documents
                     if ((AttributeEntity::STATUS_APPROVED === $old) !== (AttributeEntity::STATUS_APPROVED === $new)) {
                         $this->postFlushStack->addBusMessage(new AttributeEntityStatusChanged(
@@ -81,6 +81,9 @@ final class AttributeEntityListener
 
     /**
      * Locales whose entry differs between the two maps, added and removed ones included.
+     *
+     * @param array<string, mixed>|null $old
+     * @param array<string, mixed>|null $new
      *
      * @return array<string, true>
      */

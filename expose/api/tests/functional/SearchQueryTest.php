@@ -41,6 +41,9 @@ class SearchQueryTest extends AbstractExposeTestCase
         $this->assertSame(['Download layout', 'Gallery layout'], array_column($json, 'name'));
     }
 
+    /**
+     * @return list<string>
+     */
     private function listTitles(string $url): array
     {
         $response = $this->request(KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::USER_UID), 'GET', $url);

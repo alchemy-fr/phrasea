@@ -132,7 +132,7 @@ class AssetDataTemplate extends AbstractUuidEntity implements AuditableInterface
     private ?string $assetName = null;
 
     /**
-     * @var DoctrineCollection<TemplateAttribute>|null
+     * @var DoctrineCollection<int, TemplateAttribute>|null
      */
     #[ORM\OneToMany(mappedBy: 'template', targetEntity: TemplateAttribute::class, cascade: ['persist', 'remove'])]
     #[Groups([AssetDataTemplate::GROUP_READ])]
@@ -148,6 +148,9 @@ class AssetDataTemplate extends AbstractUuidEntity implements AuditableInterface
     #[ORM\Column(type: Types::SMALLINT, nullable: true)]
     private ?int $privacy = null;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON)]
     private array $data = [];
 
@@ -177,11 +180,17 @@ class AssetDataTemplate extends AbstractUuidEntity implements AuditableInterface
         $this->assetName = $assetName;
     }
 
+    /**
+     * @return DoctrineCollection<int, TemplateAttribute>|null
+     */
     public function getAttributes(): ?DoctrineCollection
     {
         return $this->attributes;
     }
 
+    /**
+     * @param DoctrineCollection<int, TemplateAttribute>|null $attributes
+     */
     public function setAttributes(?DoctrineCollection $attributes): void
     {
         $this->attributes = $attributes;
@@ -197,11 +206,17 @@ class AssetDataTemplate extends AbstractUuidEntity implements AuditableInterface
         $this->collection = $collection;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getData(): array
     {
         return $this->data;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function setData(array $data): void
     {
         $this->data = $data;

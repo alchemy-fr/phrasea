@@ -8,6 +8,7 @@ use App\Api\Model\Input\CollectionInput;
 use App\Api\Processor\WithOwnerIdProcessorTrait;
 use App\Entity\Core\Collection;
 use App\Entity\Core\Workspace;
+use App\Repository\Core\CollectionRepository;
 use App\Security\Voter\AbstractVoter;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -24,6 +25,7 @@ class CollectionInputMapper extends AbstractInputMapper implements InputMapperIn
     public function map(object $data, ?object $target, array $context = []): ?object
     {
         $isNew = null === $target;
+        /** @var Collection $object */
         $object = $target ?? new Collection();
         if (self::hasKey('name', $data->name, $context)) {
             $object->setName($data->name);
@@ -42,8 +44,9 @@ class CollectionInputMapper extends AbstractInputMapper implements InputMapperIn
             }
 
             if ($data->key) {
-                $collection = $this->em->getRepository(Collection::class)
-                    ->findByKey($data->key, $workspace->getId());
+                /** @var CollectionRepository $repository */
+                $repository = $this->em->getRepository(Collection::class);
+                $collection = $repository->findByKey($data->key, $workspace->getId());
 
                 if ($collection) {
                     // The POST operation only checks CREATE on the container:
@@ -59,9 +62,7 @@ class CollectionInputMapper extends AbstractInputMapper implements InputMapperIn
         }
 
         if ($isNew) {
-            if ($workspace) {
-                $object->setWorkspace($workspace);
-            }
+            $object->setWorkspace($workspace);
 
             if (null !== $ownerId = $this->getInputOwnerId($data)) {
                 $object->setOwnerId($ownerId);

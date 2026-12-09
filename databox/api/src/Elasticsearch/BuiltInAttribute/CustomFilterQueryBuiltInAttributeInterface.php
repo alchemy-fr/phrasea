@@ -9,6 +9,9 @@ use Elastica\Query;
 
 interface CustomFilterQueryBuiltInAttributeInterface extends BuiltInAttributeInterface
 {
+    /**
+     * @param array<string, mixed> $options
+     */
     public function createFilterQuery(mixed $value, ConditionOperatorEnum $operator, array $options): Query\AbstractQuery;
 
     /**

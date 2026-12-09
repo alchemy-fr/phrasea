@@ -14,6 +14,9 @@ use App\Entity\Core\Collection;
 use App\Repository\Core\CollectionRepository;
 use App\Security\Voter\AbstractVoter;
 
+/**
+ * @implements ProviderInterface<CollectionPrivacyInfoOutput>
+ */
 final class CollectionPrivacyInfoProvider implements ProviderInterface
 {
     use SecurityAwareTrait;

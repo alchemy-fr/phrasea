@@ -21,6 +21,8 @@ final readonly class FormDefinition
     }
 
     /**
+     * @param array<string, mixed> $data
+     *
      * @throws InvalidFormDefinitionException
      */
     public static function fromArray(array $data): self

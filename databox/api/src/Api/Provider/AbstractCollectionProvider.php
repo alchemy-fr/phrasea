@@ -13,6 +13,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Contracts\Service\Attribute\Required;
 
+/**
+ * @implements ProviderInterface<object>
+ */
 abstract class AbstractCollectionProvider implements ProviderInterface
 {
     use ItemProviderAwareTrait;
@@ -40,6 +43,12 @@ abstract class AbstractCollectionProvider implements ProviderInterface
         }
     }
 
+    /**
+     * @param array<string, mixed> $uriVariables
+     * @param array<string, mixed> $context
+     *
+     * @return iterable<object>|object
+     */
     abstract protected function provideCollection(Operation $operation, array $uriVariables = [], array $context = []): array|object;
 
     #[Required]

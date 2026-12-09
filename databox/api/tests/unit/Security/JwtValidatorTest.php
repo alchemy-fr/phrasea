@@ -128,6 +128,9 @@ class JwtValidatorTest extends TestCase
         $this->assertSame($expected, $this->createValidator()->isTokenValid($token));
     }
 
+    /**
+     * @return array<string, array{bool, string, string, string}>
+     */
     public static function getDates(): array
     {
         return [

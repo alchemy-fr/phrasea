@@ -33,6 +33,7 @@ final class HealthCheckTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: DoctrineConnectionChecker calls Connection::ping(), removed in DBAL 3 (the app uses doctrine/dbal 3.10): the "doctrine_dbal" check always fails with "Call to undefined method", so the probe always answers 503 (lib/php/core-bundle/Health/Checker/DoctrineConnectionChecker.php:27).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $checks = static::createClient()->request('GET', '/_health/check')->toArray(false);
 
         $this->assertSame(['ok' => true], $checks['doctrine_dbal']);

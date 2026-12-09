@@ -91,7 +91,7 @@ class AssetGetTest extends AbstractAssetTestCase
         $this->assertEquals(403, $response->getStatusCode());
     }
 
-    private function requestGet(?string $accessToken, $authType = 'AssetToken'): ResponseInterface
+    private function requestGet(?string $accessToken, string $authType = 'AssetToken'): ResponseInterface
     {
         $client = static::createClient();
 

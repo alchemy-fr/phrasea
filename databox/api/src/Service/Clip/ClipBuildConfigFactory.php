@@ -63,6 +63,9 @@ final readonly class ClipBuildConfigFactory
         };
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function createVideoOptions(string $mimeType, MediaClip $clip, ?VideoProbe $probe): array
     {
         $filters = [];
@@ -104,12 +107,15 @@ final readonly class ClipBuildConfigFactory
             // A 0 bitrate switches x264 to a constant quality, in a single pass
             $options['video_kilobitrate'] = 0;
         } else {
-            $options['video_kilobitrate'] = max(self::MIN_VIDEO_KILOBITRATE, $probe?->kbps ?? self::DEFAULT_VIDEO_KILOBITRATE);
+            $options['video_kilobitrate'] = max(self::MIN_VIDEO_KILOBITRATE, $probe->kbps ?? self::DEFAULT_VIDEO_KILOBITRATE);
         }
 
         return $options;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function createAudioOptions(string $mimeType, MediaClip $clip): array
     {
         [$start, $duration] = self::getTimeRange($clip, null);
@@ -128,6 +134,9 @@ final readonly class ClipBuildConfigFactory
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function createImageOptions(string $mimeType, MediaClip $clip): array
     {
         $format = ImageFormatGuesser::getFormat($mimeType);
@@ -221,6 +230,9 @@ final readonly class ClipBuildConfigFactory
         return [$offset, $length];
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private static function wrap(FamilyEnum $family, string $module, array $options): BuildConfig
     {
         return new BuildConfig([

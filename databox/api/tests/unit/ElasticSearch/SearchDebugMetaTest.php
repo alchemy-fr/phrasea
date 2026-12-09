@@ -38,6 +38,9 @@ class SearchDebugMetaTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{bool, bool, bool}>
+     */
     public static function provideCases(): iterable
     {
         yield 'standard user' => [false, false, false];

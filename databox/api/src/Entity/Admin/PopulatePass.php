@@ -28,6 +28,9 @@ class PopulatePass extends AbstractUuidEntity
     #[ORM\Column(type: Types::STRING, length: 255, nullable: false)]
     private string $indexName;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private array $mapping;
 
@@ -82,11 +85,17 @@ class PopulatePass extends AbstractUuidEntity
         $this->documentCount = $documentCount;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getMapping(): array
     {
         return $this->mapping;
     }
 
+    /**
+     * @param array<string, mixed> $mapping
+     */
     public function setMapping(array $mapping): void
     {
         $this->mapping = $mapping;

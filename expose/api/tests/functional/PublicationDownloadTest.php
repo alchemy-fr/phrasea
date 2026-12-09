@@ -259,6 +259,8 @@ class PublicationDownloadTest extends AbstractExposeTestCase
     }
 
     /**
+     * @param array<string, mixed> $options
+     *
      * @return array{string, string, string} the IDs of the publication, its asset and the rendition of the asset
      */
     private function createDownloadablePublication(array $options): array
@@ -307,6 +309,9 @@ class PublicationDownloadTest extends AbstractExposeTestCase
         $this->assertContains($response->getStatusCode(), $expected, $uri);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function getJson(string $uri, ?string $accessToken = null): array
     {
         $response = $this->request($accessToken, 'GET', $uri);

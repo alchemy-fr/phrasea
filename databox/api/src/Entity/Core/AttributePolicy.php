@@ -97,7 +97,7 @@ class AttributePolicy extends AbstractUuidEntity implements AuditableInterface, 
     private ?bool $public = null;
 
     /**
-     * @var AttributeDefinition[]|DoctrineCollection
+     * @var DoctrineCollection<int, AttributeDefinition>|null
      */
     #[ORM\OneToMany(mappedBy: 'policy', targetEntity: AttributeDefinition::class, cascade: ['remove'])]
     protected ?DoctrineCollection $definitions = null;
@@ -108,6 +108,9 @@ class AttributePolicy extends AbstractUuidEntity implements AuditableInterface, 
     #[ORM\Column(type: Types::STRING, length: 150, nullable: true)]
     private ?string $key = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[Groups([AttributePolicy::GROUP_READ])]
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $labels = null;
@@ -168,11 +171,17 @@ class AttributePolicy extends AbstractUuidEntity implements AuditableInterface, 
         $this->key = $key;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getLabels(): ?array
     {
         return $this->labels;
     }
 
+    /**
+     * @param array<string, mixed>|null $labels
+     */
     public function setLabels(?array $labels): void
     {
         $this->labels = $labels;

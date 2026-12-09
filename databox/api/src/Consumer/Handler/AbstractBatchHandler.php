@@ -38,8 +38,14 @@ abstract readonly class AbstractBatchHandler
         }
     }
 
+    /**
+     * @return iterable<array{id: mixed}>
+     */
     abstract protected function getIterator(object $message): iterable;
 
+    /**
+     * @param list<string> $stack
+     */
     abstract protected function flushIndexStack(array $stack): void;
 
     protected function getBatchSize(): int

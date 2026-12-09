@@ -30,6 +30,9 @@ final class WorkspaceSecretApiTest extends AbstractDataboxTestCase
         'PWI_FT_SYS_EMPTY' => '',
     ];
 
+    /**
+     * @param array<string, mixed>|null $json
+     */
     private function request(string $method, string $uri, ?string $userId, ?array $json = null): ResponseInterface
     {
         $options = ['headers' => $this->headers($userId)];
@@ -43,6 +46,9 @@ final class WorkspaceSecretApiTest extends AbstractDataboxTestCase
         return static::createClient()->request($method, $uri, $options);
     }
 
+    /**
+     * @param array<string, mixed>|null $json
+     */
     private function assertRequestStatus(int $expected, string $method, string $uri, ?string $userId, ?array $json = null): ResponseInterface
     {
         $response = $this->request($method, $uri, $userId, $json);
@@ -136,6 +142,9 @@ final class WorkspaceSecretApiTest extends AbstractDataboxTestCase
         $this->assertSame(['ALPHA', 'ZETA'], array_column($list['hydra:member'] ?? $list['member'], 'name'));
     }
 
+    /**
+     * @return iterable<string, array{bool}>
+     */
     public static function getForbiddenUsers(): iterable
     {
         yield 'workspace reader' => [true];
@@ -214,6 +223,9 @@ final class WorkspaceSecretApiTest extends AbstractDataboxTestCase
         ]);
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
     public static function getInvalidNames(): iterable
     {
         yield 'dash' => ['foo-bar'];

@@ -8,6 +8,7 @@ use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\Api\Traits\ParameterValuesTrait;
+use App\Entity\Automation\SavedSearchAutomation;
 use App\Entity\SavedSearch\SavedSearch;
 use App\Repository\Automation\SavedSearchAutomationRepository;
 use App\Security\Voter\SavedSearchAutomationVoter;
@@ -17,6 +18,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The automations of a saved search, listed to its owner only.
+ *
+ * @implements ProviderInterface<SavedSearchAutomation>
  */
 final class SavedSearchAutomationCollectionProvider implements ProviderInterface
 {
@@ -29,6 +32,9 @@ final class SavedSearchAutomationCollectionProvider implements ProviderInterface
     ) {
     }
 
+    /**
+     * @return SavedSearchAutomation[]
+     */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
         $savedSearchId = self::getParameterValue($operation, 'savedSearch');

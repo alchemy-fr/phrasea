@@ -42,6 +42,9 @@ class ClientLogTest extends AbstractExposeTestCase
         $this->assertLogStatus(200, '/logs/publication-view/'.$id, ['REMOTE_ADDR' => '10.0.0.1']);
     }
 
+    /**
+     * @param array<string, string> $server
+     */
     private function assertLogStatus(int $expectedStatus, string $uri, array $server = []): void
     {
         $response = $this->request(null, 'POST', $uri, [], [], $server);

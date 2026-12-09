@@ -21,6 +21,9 @@ use Doctrine\DBAL\Types\ConversionException;
 use Doctrine\ORM\EntityManagerInterface;
 use Ramsey\Uuid\Uuid;
 
+/**
+ * @implements ProcessorInterface<ResolveEntitiesInput, ResolveEntitiesOutput>
+ */
 class ResolveEntitiesProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;

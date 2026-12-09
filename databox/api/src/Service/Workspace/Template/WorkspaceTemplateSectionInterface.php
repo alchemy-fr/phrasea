@@ -23,7 +23,13 @@ interface WorkspaceTemplateSectionInterface
      */
     public static function getKey(): string;
 
+    /**
+     * @return array<mixed> the data of the section: a list of items, or the properties of a single object
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array;
 
+    /**
+     * @param array<mixed> $data the data of the section, as exported
+     */
     public function import(array $data, TemplateImportContext $context): void;
 }

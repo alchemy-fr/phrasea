@@ -18,6 +18,8 @@ final class CollectionReadTest extends AbstractDataboxTestCase
 
     /**
      * USER is a member of the (private) workspace, OTHER is not.
+     *
+     * @return iterable<string, array{int, string, int}>
      */
     public static function getReadMatrix(): iterable
     {
@@ -60,6 +62,9 @@ final class CollectionReadTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame($expectedCode);
     }
 
+    /**
+     * @return iterable<string, array{int, string, int}>
+     */
     public static function getPublicWorkspaceReadMatrix(): iterable
     {
         yield 'secret / non-member' => [Privacy::SECRET, self::OTHER, 403];
@@ -287,6 +292,9 @@ final class CollectionReadTest extends AbstractDataboxTestCase
         $this->assertNull($data['parentId'] ?? null);
     }
 
+    /**
+     * @return iterable<string, array{int, array<string, bool>}>
+     */
     public static function getCapabilitiesMatrix(): iterable
     {
         yield 'reader only' => [PermissionInterface::VIEW, [
@@ -327,6 +335,9 @@ final class CollectionReadTest extends AbstractDataboxTestCase
         ]];
     }
 
+    /**
+     * @param array<string, bool> $expectedCapabilities
+     */
     #[DataProvider('getCapabilitiesMatrix')]
     public function testCapabilitiesFollowAcl(int $mask, array $expectedCapabilities): void
     {
@@ -434,6 +445,7 @@ final class CollectionReadTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: CollectionPrivacyInfoProvider (src/Api/Provider/CollectionPrivacyInfoProvider.php:30) calls DoctrineUtil::findStrictByRepo() without throw404, an unknown ID gives a 500 (InvalidArgumentException) instead of a 404');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->request('GET', '/collections/00000000-0000-4000-8000-000000000000/privacy', self::ADMIN);
         $this->assertResponseStatusCodeSame(404);
     }

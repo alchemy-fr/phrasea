@@ -30,6 +30,9 @@ class JobQueueResolverTest extends TestCase
         $this->assertSame($expected, $queue);
     }
 
+    /**
+     * @return iterable<string, array{string|null, bool, string|null}>
+     */
     public static function getCases(): iterable
     {
         yield 'interactive, default queue' => [null, false, null];

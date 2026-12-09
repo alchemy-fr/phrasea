@@ -46,6 +46,9 @@ final class EntityListAclTest extends AbstractSearchTestCase
         return '/entity-lists/'.($list ?? $this->list)->getId();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function postValue(string $userId, string $value, ?EntityList $list = null): array
     {
         return $this->api('POST', '/attribute-entities', $userId, [
@@ -70,6 +73,9 @@ final class EntityListAclTest extends AbstractSearchTestCase
         return $em->find(AttributeEntity::class, $id);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function putListAce(string $as, string $userId, int $mask): array
     {
         return $this->api('PUT', '/permissions/ace', $as, [

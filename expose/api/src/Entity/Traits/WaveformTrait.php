@@ -52,6 +52,9 @@ trait WaveformTrait
         return $this->waveform;
     }
 
+    /**
+     * @param array{duration: int|float, peaks: list<int|float>}|null $waveform
+     */
     public function setWaveform(?array $waveform): void
     {
         $this->waveform = $waveform;

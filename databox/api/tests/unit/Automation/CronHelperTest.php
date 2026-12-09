@@ -16,6 +16,9 @@ final class CronHelperTest extends TestCase
         $this->assertNull(new CronHelper()->validate($expression, $timezone));
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
     public static function getValidExpressions(): array
     {
         return [
@@ -37,6 +40,9 @@ final class CronHelperTest extends TestCase
         $this->assertStringContainsString($expectedError, $error);
     }
 
+    /**
+     * @return array<string, array{string, string, string}>
+     */
     public static function getInvalidExpressions(): array
     {
         return [

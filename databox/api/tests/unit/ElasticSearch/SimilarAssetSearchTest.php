@@ -70,6 +70,9 @@ class SimilarAssetSearchTest extends TestCase
         $this->assertNull($search->createKnnQuery('u1', [], new Asset()));
     }
 
+    /**
+     * @param list<float>|null $vector
+     */
     private function createEmbeddingManager(?array $vector): AssetEmbeddingManager
     {
         $embedding = null;

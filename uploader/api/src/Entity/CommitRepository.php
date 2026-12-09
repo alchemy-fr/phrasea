@@ -7,6 +7,9 @@ namespace App\Entity;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityRepository;
 
+/**
+ * @extends EntityRepository<Commit>
+ */
 class CommitRepository extends EntityRepository
 {
     /**

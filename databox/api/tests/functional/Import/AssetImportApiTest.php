@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Import;
 
 use Alchemy\AclBundle\Security\PermissionInterface;
+use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\StorageBundle\Storage\FileStorageManager;
 use App\Consumer\Handler\File\DeleteFileFromStorage;
 use App\Consumer\Handler\File\DeleteFileFromStorageHandler;
@@ -24,6 +25,8 @@ final class AssetImportApiTest extends AbstractDataboxTestCase
 {
     use AssetImportTestTrait;
     use MultipartUploadTestTrait;
+
+    private const string OTHER = KeycloakClientTestMock::OTHER_USER_UID;
 
     protected function setUp(): void
     {

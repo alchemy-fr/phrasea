@@ -10,6 +10,9 @@ use PHPUnit\Framework\TestCase;
 
 class QueryStringParserTest extends TestCase
 {
+    /**
+     * @param list<string> $expectedMust
+     */
     #[DataProvider('getCases')]
     public function testParser(string $query, array $expectedMust, string $expectedShould): void
     {
@@ -21,6 +24,9 @@ class QueryStringParserTest extends TestCase
         $this->assertEquals($expectedShould, $parsed['should']);
     }
 
+    /**
+     * @return list<array{string, list<string>, string}>
+     */
     public static function getCases(): array
     {
         return [

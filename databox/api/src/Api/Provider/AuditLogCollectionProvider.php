@@ -22,6 +22,8 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * The audit log, the last entry first (admins only, see the resource security).
  *
  * Queried in SQL: the audit log is not an asset listing, it holds no asset right to apply.
+ *
+ * @implements ProviderInterface<AuditLog>
  */
 final readonly class AuditLogCollectionProvider implements ProviderInterface
 {
@@ -110,7 +112,8 @@ final readonly class AuditLogCollectionProvider implements ProviderInterface
     }
 
     /**
-     * @param string|null $condition null when the filter value matches nothing
+     * @param string|null          $condition  null when the filter value matches nothing
+     * @param array<string, mixed> $parameters
      */
     private function restrict(QueryBuilder $queryBuilder, ?string $condition, array $parameters): void
     {

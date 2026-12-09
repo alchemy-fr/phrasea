@@ -20,6 +20,9 @@ class AttributeBatchUpdateInput extends AssetAttributeBatchUpdateInput
     #[Assert\NotNull]
     public ?string $workspaceId = null;
 
+    /**
+     * @return string[]|null
+     */
     protected function getBatchAssetIds(): ?array
     {
         return $this->assets;

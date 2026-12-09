@@ -14,6 +14,8 @@ final class TargetDataInput
 
     /**
      * The values merged into the form data of every commit, null (or an empty object) to remove them.
+     *
+     * @var array<mixed>|null
      */
     #[Groups([self::GROUP])]
     public ?array $data = null;

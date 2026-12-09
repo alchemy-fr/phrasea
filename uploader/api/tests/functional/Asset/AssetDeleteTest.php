@@ -7,6 +7,7 @@ namespace App\Tests\Functional\Asset;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\StorageBundle\Storage\FileStorageManager;
 use App\Entity\Asset;
+use App\Entity\AssetRepository;
 use App\Entity\Commit;
 use App\Storage\AssetManager;
 use App\Tests\Functional\AbstractUploaderTestCase;
@@ -63,7 +64,9 @@ class AssetDeleteTest extends AbstractUploaderTestCase
         $em = self::getEntityManager();
         $em->persist($commit);
         $em->flush();
-        $em->getRepository(Asset::class)->attachCommit([$this->asset->getId()], $commit->getId());
+        /** @var AssetRepository $repository */
+        $repository = $em->getRepository(Asset::class);
+        $repository->attachCommit([$this->asset->getId()], $commit->getId());
         $em->refresh($this->asset);
 
         $response = $this->requestDelete(KeycloakClientTestMock::USER_UID);

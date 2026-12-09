@@ -17,6 +17,9 @@ final readonly class IndexMappingTemplatesMaker
     ) {
     }
 
+    /**
+     * @return list<array<string, array<string, mixed>>>
+     */
     public function getAssetDynamicTemplates(): array
     {
         $templates = [];
@@ -62,6 +65,9 @@ final readonly class IndexMappingTemplatesMaker
         return $templates;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     private function getTypeMapping(AttributeTypeInterface $type, string $locale): ?array
     {
         $typeMapping = $type->getElasticSearchMapping($locale);

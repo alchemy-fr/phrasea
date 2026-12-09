@@ -53,6 +53,10 @@ class AttributeBatchUpdateTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(400);
     }
 
+    /**
+     * @param list<array<string, mixed>>                        $actions
+     * @param array<string, array<string, string|list<string>>> $expectedAssets
+     */
     #[DataProvider('getCases')]
     public function testAttributesBatchUpdateOK(array $actions, array $expectedAssets): void
     {
@@ -96,6 +100,9 @@ class AttributeBatchUpdateTest extends AbstractDataboxTestCase
         $this->assertResponseIsSuccessful();
     }
 
+    /**
+     * @param list<array<string, mixed>> $actions
+     */
     private function batchAction(array $actions): ResponseInterface
     {
         self::enableFixtures();
@@ -127,6 +134,9 @@ class AttributeBatchUpdateTest extends AbstractDataboxTestCase
         ]);
     }
 
+    /**
+     * @return list<array{list<array<string, mixed>>, array<string, array<string, string|list<string>>>}>
+     */
     public static function getCases(): array
     {
         return [

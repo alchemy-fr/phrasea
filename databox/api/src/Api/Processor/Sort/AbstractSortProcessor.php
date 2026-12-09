@@ -21,6 +21,8 @@ use Symfony\Contracts\Service\Attribute\Required;
 
 /**
  * Persists the order of the items given as a JSON list of IDs (request body).
+ *
+ * @implements ProcessorInterface<mixed, null>
  */
 abstract class AbstractSortProcessor implements ProcessorInterface
 {

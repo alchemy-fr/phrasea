@@ -52,6 +52,7 @@ final class CollectionEsDocumentTest extends AbstractSearchTestCase
     {
         $this->markTestIncomplete('BUG: the es-document-sync operation (src/Entity/Core/Collection.php:150) keeps the default CollectionInput: the request body goes through CollectionInputTransformer, which sets the name of the collection to null (not flushed) before ItemElasticsearchDocumentSyncProcessor indexes it, so the ES document gets "name": null; an unknown ID also yields 400 "Missing workspace" instead of 404 (input: false / deserialize: false missing)');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $collection = $this->createIndexedCollectionThenRenameItInDatabase();
 
         $response = $this->request('POST', '/collections/'.$collection->getId().'/es-document-sync', self::ADMIN, [

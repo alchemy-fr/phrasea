@@ -8,6 +8,9 @@ use App\Entity\Asset;
 use App\Entity\SubDefinition;
 use Doctrine\ORM\EntityRepository;
 
+/**
+ * @extends EntityRepository<SubDefinition>
+ */
 class SubDefinitionRepository extends EntityRepository
 {
     public function findSubDefinitionByType(Asset $asset, string $type): ?SubDefinition

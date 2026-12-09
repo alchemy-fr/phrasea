@@ -6,6 +6,7 @@ namespace App\Consumer\Handler;
 
 use Alchemy\CoreBundle\Util\DoctrineUtil;
 use App\Entity\Asset;
+use App\Entity\AssetRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -29,8 +30,9 @@ final readonly class AssetAcknowledgeHandler
         }
 
         $commit = $asset->getCommit();
-        $unAckedCount = $this->em->getRepository(Asset::class)
-            ->getUnacknowledgedAssetsCount($commit->getId());
+        /** @var AssetRepository $repository */
+        $repository = $this->em->getRepository(Asset::class);
+        $unAckedCount = $repository->getUnacknowledgedAssetsCount($commit->getId());
 
         if (1 === $unAckedCount) {
             $this->bus->dispatch(new CommitAcknowledge($commit->getId()));

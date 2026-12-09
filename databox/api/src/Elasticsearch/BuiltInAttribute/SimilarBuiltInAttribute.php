@@ -71,6 +71,9 @@ final class SimilarBuiltInAttribute extends AbstractBuiltInAttribute implements 
         return true;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function createFilterQuery(mixed $value, ConditionOperatorEnum $operator, array $options): Query\AbstractQuery
     {
         if (ConditionOperatorEnum::EQUALS !== $operator) {

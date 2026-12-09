@@ -22,6 +22,9 @@ class ClipTimeRangeInput
     #[Assert\GreaterThan(propertyPath: 's')]
     public ?float $e = null;
 
+    /**
+     * @return array{s: float|null, e: float|null}
+     */
     public function toArray(): array
     {
         return [

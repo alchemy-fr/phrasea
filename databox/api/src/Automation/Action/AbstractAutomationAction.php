@@ -20,6 +20,9 @@ abstract class AbstractAutomationAction implements AutomationActionInterface
         return [];
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function finish(AutomationActionState $state, array $config, AutomationRunContext $context): void
     {
     }
@@ -39,6 +42,9 @@ abstract class AbstractAutomationAction implements AutomationActionInterface
         throw new ValidationException($list);
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     protected static function getRequiredString(array $config, string $key): string
     {
         $value = $config[$key] ?? null;
@@ -60,6 +66,8 @@ abstract class AbstractAutomationAction implements AutomationActionInterface
     }
 
     /**
+     * @param array<string, mixed> $config
+     *
      * @return string[]
      */
     protected static function getIdList(array $config, string $key): array

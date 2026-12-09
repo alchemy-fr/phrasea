@@ -82,7 +82,7 @@ abstract class AbstractAttributeType implements AttributeTypeInterface
         return false;
     }
 
-    public function getGroupValueLabel($value): ?string
+    public function getGroupValueLabel(mixed $value): ?string
     {
         if (null === $value) {
             return null;
@@ -91,11 +91,17 @@ abstract class AbstractAttributeType implements AttributeTypeInterface
         return (string) $value;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getElasticSearchMapping(string $locale): ?array
     {
         return [];
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function validate(mixed $value): ?array
     {
         return null;
@@ -111,6 +117,11 @@ abstract class AbstractAttributeType implements AttributeTypeInterface
         return null;
     }
 
+    /**
+     * @param list<array<string, mixed>> $buckets
+     *
+     * @return list<array<string, mixed>|null>
+     */
     public function normalizeBuckets(array $buckets): array
     {
         return $buckets;

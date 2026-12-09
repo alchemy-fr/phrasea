@@ -39,6 +39,9 @@ trait AssetApiTestTrait
      * The entity manager is cleared first: the first request of a test runs in
      * the test kernel, whose identity map would otherwise serve stale
      * entities (e.g. an asset whose collections were added afterwards).
+     *
+     * @param array<string, mixed>|null $json
+     * @param array<string, mixed>      $options
      */
     protected function request(string $method, string $uri, ?string $userId, ?array $json = null, array $options = []): \Symfony\Contracts\HttpClient\ResponseInterface
     {
@@ -63,6 +66,8 @@ trait AssetApiTestTrait
 
     /**
      * Default workspace owned by the given user (USER_UID by default).
+     *
+     * @param array<string, mixed> $options
      */
     protected function createOwnedWorkspace(string $ownerId = self::OWNER, array $options = []): Workspace
     {
@@ -91,6 +96,9 @@ trait AssetApiTestTrait
         return $workspace;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     protected function createFile(Workspace $workspace, array $options = []): File
     {
         $em = self::getEntityManager();

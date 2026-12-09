@@ -28,6 +28,12 @@ trait CollectionListTestTrait
      */
     private const array SORTED_NAMES = ['9 vies', '10 ans', '_misc', 'Äpfel', 'apple', 'B', '  Beta  ', 'ete 2023', 'Été 2024', 'Lot 1', 'lot 2', 'Lot 10', 'Zèbre'];
 
+    /**
+     * @param array<string, mixed>  $query
+     * @param array<string, string> $headers
+     *
+     * @return list<array<string, mixed>>
+     */
     private function list(string $userId, array $query, array $headers = []): array
     {
         $response = $this->request('GET', '/collections', $userId, [
@@ -40,7 +46,9 @@ trait CollectionListTestTrait
     }
 
     /**
-     * @return string[] sorted names
+     * @param array<string, mixed> $query
+     *
+     * @return list<string> sorted names
      */
     private function listNames(string $userId, array $query): array
     {
@@ -56,7 +64,9 @@ trait CollectionListTestTrait
     }
 
     /**
-     * @return Collection[] the collections of NAMES, in this order
+     * @param array<string, mixed> $options
+     *
+     * @return list<Collection> the collections of NAMES, in this order
      */
     private function createNamedCollections(Workspace $workspace, array $options = []): array
     {
@@ -78,7 +88,10 @@ trait CollectionListTestTrait
     }
 
     /**
-     * @return string[] names, in the order of the response
+     * @param array<string, mixed> $query
+     * @param array<string, mixed> $options
+     *
+     * @return list<string> names, in the order of the response
      */
     private function listOrderedNames(string $userId, array $query, array $options = []): array
     {
@@ -94,6 +107,10 @@ trait CollectionListTestTrait
     /**
      * The members in the order of CollectionSorter, CollectionSearch and the client:
      * natural order of the displayed name, then creation date, then ID.
+     *
+     * @param list<array<string, mixed>> $members
+     *
+     * @return list<array<string, mixed>>
      */
     private function sortLikeTheClient(array $members): array
     {
@@ -111,6 +128,9 @@ trait CollectionListTestTrait
         return array_column($rows, 0);
     }
 
+    /**
+     * @param list<array<string, mixed>> $members
+     */
     private function assertOrderedByDisplayName(array $members, string $message = ''): void
     {
         $this->assertNotEmpty($members);

@@ -242,6 +242,8 @@ final class AssetReadTest extends AbstractDataboxTestCase
 
     /**
      * ACEs on the asset itself open a secret asset and drive the capabilities.
+     *
+     * @param array<string, bool> $expectedCapabilities
      */
     #[DataProvider('aclProvider')]
     public function testAclOnTheAssetDrivesReadAndCapabilities(int $mask, array $expectedCapabilities): void
@@ -489,6 +491,9 @@ final class AssetReadTest extends AbstractDataboxTestCase
         }
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createPrivacyAsset(int $privacy, array $options = []): Asset
     {
         $asset = $this->createAsset(array_merge(['ownerId' => self::OWNER, 'no_flush' => true], $options));

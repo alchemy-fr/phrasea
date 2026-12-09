@@ -30,21 +30,33 @@ class AttributeFilterRuleOutput extends AbstractUuidOutput
     #[Groups([AttributeFilterRule::GROUP_READ])]
     private ?string $condition = null;
 
+    /**
+     * @return array<array{id: string, name: string}>
+     */
     public function getUsers(): array
     {
         return $this->users;
     }
 
+    /**
+     * @param array<array{id: string, name: string}> $users
+     */
     public function setUsers(array $users): void
     {
         $this->users = $users;
     }
 
+    /**
+     * @return array<array{id: string, name: string}>
+     */
     public function getGroups(): array
     {
         return $this->groups;
     }
 
+    /**
+     * @param array<array{id: string, name: string}> $groups
+     */
     public function setGroups(array $groups): void
     {
         $this->groups = $groups;

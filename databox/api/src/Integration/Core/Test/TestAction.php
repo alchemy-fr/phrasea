@@ -29,7 +29,7 @@ class TestAction extends AbstractIntegrationAction implements IfActionInterface
 
         $i = new AttributeActionInput();
         $i->originVendor = TestAssetOperationIntegration::getName();
-        $i->origin = Attribute::ORIGIN_MACHINE;
+        $i->origin = Attribute::ORIGIN_LABELS[Attribute::ORIGIN_MACHINE];
         $i->originVendorContext = 'v'.TestAssetOperationIntegration::VERSION;
         $i->name = $config['attribute'];
         $i->confidence = 0.42;

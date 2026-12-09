@@ -9,19 +9,18 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Consumer\Handler\Asset\AssetsDelete;
 use App\Entity\Core\Asset;
-use App\Repository\Core\AssetRepository;
-use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<Asset, Response>
+ */
 class DeleteAssetProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
 
     public function __construct(
-        private readonly EntityManagerInterface $em,
-        private readonly AssetRepository $assetRepository,
         private readonly MessageBusInterface $bus,
     ) {
     }
