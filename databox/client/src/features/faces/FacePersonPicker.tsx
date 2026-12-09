@@ -12,13 +12,57 @@ import {
 import {AsyncCombobox, type ComboOption} from '@alchemy/ui/form/AsyncCombobox';
 import {EntityChip} from '@/components/chips';
 import {entityLabel} from '@/features/attributes/types/registry';
+import {useSeen} from '@/hooks/useSeen';
 import type {FaceCardFace, FaceEntity} from './FaceCard';
+import {ReferenceFaces} from './ReferenceFaces';
 
-function personOption(e: AttributeEntity): ComboOption<AttributeEntity> {
+/** Reference faces shown in an option of the list */
+const OPTION_REFERENCES = 3;
+const OPTION_REFERENCE_SIZE = 28;
+
+/**
+ * A person of the list, with a few of its reference faces to compare the face
+ * with before picking it: loaded once the option is about to be seen, not
+ * for every option as soon as the list opens.
+ */
+function PersonOption({
+    entity,
+    definitionId,
+}: {
+    entity: AttributeEntity;
+    definitionId: string;
+}) {
+    const [ref, seen] = useSeen<HTMLDivElement>();
+
+    return (
+        <div ref={ref} className="flex w-full min-w-0 items-center gap-2">
+            <span className="min-w-0 flex-1 truncate">
+                <EntityChip entity={entity} size="sm" />
+            </span>
+            <ReferenceFaces
+                definitionId={definitionId}
+                entityId={entity.id}
+                limit={OPTION_REFERENCES}
+                size={OPTION_REFERENCE_SIZE}
+                enabled={seen}
+                linked={false}
+                className="shrink-0"
+            />
+        </div>
+    );
+}
+
+function personOption(
+    e: AttributeEntity,
+    definitionId?: string
+): ComboOption<AttributeEntity> {
     return {
         value: e.id,
         label: entityLabel(e),
         render: <EntityChip entity={e} size="sm" />,
+        renderOption: definitionId ? (
+            <PersonOption entity={e} definitionId={definitionId} />
+        ) : undefined,
         item: e,
     };
 }
@@ -58,6 +102,7 @@ export function useRun(): [boolean, RunAction] {
 export function FacePersonPicker<F extends FaceCardFace>({
     face,
     listId,
+    definitionId,
     disabled,
     saving,
     run,
@@ -68,6 +113,11 @@ export function FacePersonPicker<F extends FaceCardFace>({
     face: F;
     /** Entity list of the persons */
     listId: string | undefined;
+    /**
+     * The face attribute definition: each person of the list then shows a
+     * few of its reference faces
+     */
+    definitionId?: string;
     disabled?: boolean;
     saving: boolean;
     run: RunAction;
@@ -94,9 +144,9 @@ export function FacePersonPicker<F extends FaceCardFace>({
                 status: AttributeEntityStatus.Approved,
             });
 
-            return page.items.map(personOption);
+            return page.items.map(e => personOption(e, definitionId));
         },
-        [listId]
+        [listId, definitionId]
     );
     const resolvePerson = useCallback(
         async (id: string) => personOption(await loadAttributeEntity(id)),
@@ -105,7 +155,7 @@ export function FacePersonPicker<F extends FaceCardFace>({
 
     return (
         <AsyncCombobox<AttributeEntity>
-            queryKey={['attribute-entities', listId, 'approved']}
+            queryKey={['attribute-entities', listId, 'approved', definitionId]}
             loadOptions={loadPersons}
             resolveValue={resolvePerson}
             value={person}

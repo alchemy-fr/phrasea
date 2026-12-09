@@ -68,10 +68,15 @@ export function canNameFaces(
     );
 }
 
-/** The faces of the asset: the values of its face attribute */
+/**
+ * The faces of the asset: the values of its face attribute. `definitionId`,
+ * the ID of that attribute definition when the integration knows it, else the
+ * one of each value.
+ */
 export function facesOfAsset(
     asset: Asset,
-    attributeSlug: string
+    attributeSlug: string,
+    definitionId?: string
 ): FaceCardFace[] {
     return (asset.attributes ?? [])
         .filter(a => a.definition?.slug === attributeSlug)
@@ -87,6 +92,7 @@ export function facesOfAsset(
                           origin: a.origin,
                           confidence: a.confidence,
                           entity: a.value ?? null,
+                          definitionId: definitionId ?? a.definition?.id,
                       },
                   ]
                 : [];

@@ -16,6 +16,14 @@ import {routes} from '@/lib/routes';
 import {cn} from '@alchemy/ui/utils/cn';
 import {FaceCrop} from './FaceCrop';
 import {FacePersonPicker, isUnknownPerson, useRun} from './FacePersonPicker';
+import {ReferenceFaces} from './ReferenceFaces';
+
+/**
+ * Reference faces shown to compare a recognized face with: three of them fit
+ * a card of the panel at its default width (half of it)
+ */
+const REFERENCES = 3;
+const REFERENCE_SIZE = 40;
 
 /** The person of a face, as the attribute value carries it */
 export type FaceEntity = {
@@ -38,6 +46,8 @@ export type FaceCardFace = {
     origin: AttributeOrigin;
     confidence?: number;
     entity?: FaceEntity | null;
+    /** ID of the face attribute definition */
+    definitionId?: string;
 };
 
 /**
@@ -130,11 +140,29 @@ export function FaceCard<F extends FaceCardFace>({
                 ) : null}
             </div>
 
+            {recognized ? (
+                <div className="space-y-1">
+                    <div className="text-xs text-muted-foreground">
+                        {t('faces.compare_with', 'Compare with')}
+                    </div>
+                    <ReferenceFaces
+                        definitionId={face.definitionId}
+                        entityId={face.entity?.id}
+                        limit={REFERENCES}
+                        size={REFERENCE_SIZE}
+                        exclude={face.id}
+                        showEmpty
+                        className="flex-wrap"
+                    />
+                </div>
+            ) : null}
+
             <div className="flex items-center gap-1" data-testid="face-person">
                 <div className="min-w-0 flex-1">
                     <FacePersonPicker
                         face={face}
                         listId={listId}
+                        definitionId={face.definitionId}
                         disabled={!canEdit}
                         saving={saving}
                         run={run}

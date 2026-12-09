@@ -100,6 +100,33 @@ describe('AsyncCombobox', () => {
             expect(onChange).toHaveBeenCalledWith('faces', created)
         );
     });
+
+    it('shows renderOption in the open list and render as the selected value', async () => {
+        const option: ComboOption = {
+            value: 'sizes',
+            label: 'Sizes',
+            render: <span data-testid="selected-render">Sizes</span>,
+            renderOption: <span data-testid="list-render">Sizes in list</span>,
+        };
+        renderCombobox({
+            value: 'sizes',
+            loadOptions: async () => [option],
+            resolveValue: async () => option,
+        });
+
+        expect(await screen.findByTestId('selected-render')).toBeTruthy();
+        expect(screen.queryByTestId('list-render')).toBeNull();
+
+        const trigger = screen.getByRole('combobox');
+        fireEvent.click(trigger);
+
+        const listed = await screen.findByTestId('list-render');
+        expect(listed.closest('[cmdk-item]')).toBeTruthy();
+        expect(trigger.querySelector('[data-testid=list-render]')).toBeNull();
+        expect(
+            trigger.querySelector('[data-testid=selected-render]')
+        ).toBeTruthy();
+    });
 });
 
 describe('AsyncCombobox with pages', () => {

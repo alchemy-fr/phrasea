@@ -9,6 +9,7 @@ import {AttributeEntityStatus} from '@/types/api';
 import {deleteAssetAttribute, patchAssetAttribute} from '@/lib/api/assets';
 import {putAttributeEntity} from '@/lib/api/metadata';
 import type {FaceCardFace} from './FaceCard';
+import {faceReferencesKey} from './useReferenceFaces';
 
 /**
  * What a user does to the faces of an asset (see `FaceCard`), the asset view
@@ -24,6 +25,11 @@ export function useFaceActions(assetId: string) {
     );
 
     return useMemo(() => {
+        // Naming or confirming a face makes it a reference, forgetting it
+        // removes one
+        const refreshReferences = () =>
+            queryClient.invalidateQueries({queryKey: faceReferencesKey});
+
         const failed = (e: any) => {
             toast.error(
                 e?.message ??
@@ -41,6 +47,7 @@ export function useFaceActions(assetId: string) {
                     value: entityId,
                 });
                 await refresh();
+                void refreshReferences();
                 toast.success(
                     t('faces.named_toast', {
                         defaultValue: 'Face named {{name}}',
@@ -63,6 +70,7 @@ export function useFaceActions(assetId: string) {
                     status: AttributeEntityStatus.Approved,
                 });
                 await refresh();
+                void refreshReferences();
                 toast.success(
                     t('faces.named_toast', {
                         defaultValue: 'Face named {{name}}',
@@ -81,6 +89,7 @@ export function useFaceActions(assetId: string) {
             try {
                 await deleteAssetAttribute(face.id);
                 await refresh();
+                void refreshReferences();
                 toast.success(t('faces.forgotten', 'Face forgotten'));
             } catch (e: any) {
                 toast.error(e?.message);
@@ -89,5 +98,5 @@ export function useFaceActions(assetId: string) {
         };
 
         return {refresh, assign, name, remove};
-    }, [t, refresh]);
+    }, [t, refresh, queryClient]);
 }
