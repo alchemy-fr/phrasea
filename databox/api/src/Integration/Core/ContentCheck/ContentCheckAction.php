@@ -14,6 +14,7 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\AssetStatusEnum;
 use App\Entity\Core\File;
 use App\Entity\Core\FileAnalysisStateEnum;
+use App\File\FileTypeChanger;
 use App\Integration\AbstractIntegrationAction;
 use App\Service\Asset\FileFetcher;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -28,7 +29,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  *
  * With "fixMimeType", a declared type of another family does not refuse the file:
  * the content is checked as if no type was declared, and the type of the file is
- * replaced with the one resolved from its content.
+ * replaced with the one resolved from its content, with the extension of this type.
  */
 class ContentCheckAction extends AbstractIntegrationAction
 {
@@ -70,7 +71,7 @@ class ContentCheckAction extends AbstractIntegrationAction
         if (null !== $validated) {
             $context->setOutput('detectedType', $file->getDetectedType());
             if ($fixMimeType && $validated->type !== $file->getType()) {
-                $file->setType($validated->type);
+                FileTypeChanger::changeType($file, $validated->type);
                 $context->setOutput('correctedType', $validated->type);
             }
             $this->accept($file, $asset);
