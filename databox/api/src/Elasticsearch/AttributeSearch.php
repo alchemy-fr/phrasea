@@ -621,7 +621,7 @@ class AttributeSearch
                         10000,
                     ];
                     $ranges = [];
-                    for ($i = 0; $i < count($distances) - 1; ++$i) {
+                    for ($i = 0; $i < count($distances); ++$i) {
                         $r = ['key' => (string) $i];
                         if ($i > 0) {
                             $r['from'] = $distances[$i - 1] * 1000;
