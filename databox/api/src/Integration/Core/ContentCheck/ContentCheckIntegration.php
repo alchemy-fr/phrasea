@@ -30,7 +30,7 @@ class ContentCheckIntegration extends AbstractIntegration implements WorkflowInt
         $builder
             ->booleanNode('fixMimeType')
                 ->defaultFalse()
-                ->info('Replace the MIME type of the source file with the type detected from its content, instead of refusing a file declared with a type of another family.')
+                ->info('Replace the MIME type of the source file with the type detected from its content, and its extension with the one of this type, instead of refusing a file declared with a type of another family.')
             ->end();
         // @formatter:on
     }

@@ -317,6 +317,21 @@ final class FileContentCheckTest extends AbstractDataboxTestCase
         $this->assertFalse($file->isContentRejected());
     }
 
+    public function testFixMimeTypeGivesTheFileTheExtensionOfItsType(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $this->enableFixMimeType($defaults->integrations['contentCheck']);
+        $asset = $this->createAssetWithSource($ws, self::readJpeg(), 'application/octet-stream', 'photo.bin');
+
+        $this->checkContent($asset);
+
+        $this->assertSame('image/jpeg', $this->getOutput('correctedType'));
+        $file = $this->reloadSource($asset);
+        $this->assertSame('image/jpeg', $file->getType());
+        $this->assertSame('jpg', $file->getExtension());
+        $this->assertSame('photo.jpg', $file->getOriginalName());
+    }
+
     public function testFixMimeTypeAcceptsAnAllowedContentOfAnotherFamily(): void
     {
         [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);

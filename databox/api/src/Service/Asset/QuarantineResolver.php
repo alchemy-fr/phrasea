@@ -10,6 +10,7 @@ use App\Doctrine\Delete\AssetDelete;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetStatusEnum;
 use App\Entity\Core\File;
+use App\File\FileTypeChanger;
 use App\Model\AuditLogActionEnum;
 use App\Model\QuarantineBatchActionEnum;
 use App\Security\Voter\AbstractVoter;
@@ -17,7 +18,6 @@ use App\Security\Voter\AssetVoter;
 use App\Service\Log\AuditLogManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\Mime\MimeTypes;
 
 /**
  * The ways out of quarantine, and the rules telling whether a quarantined
@@ -88,14 +88,7 @@ class QuarantineResolver
         $to = InlineContentTypePolicy::normalize($source->getDetectedType()) ?? throw new \InvalidArgumentException('The source file has no detected type.');
         $fileName = $source->getFileName();
 
-        $source->setType($to);
-        $extension = new MimeTypes()->getExtensions($to)[0] ?? null;
-        if (null !== $extension) {
-            $source->setExtension($extension);
-            if (null !== $source->getOriginalName()) {
-                $source->setOriginalName(self::replaceExtension($source->getOriginalName(), $extension));
-            }
-        }
+        FileTypeChanger::changeType($source, $to);
         $this->em->persist($source);
 
         $this->auditLogManager->log(AuditLogActionEnum::AssetDetectedTypeAccepted, $asset, [
@@ -274,14 +267,6 @@ class QuarantineResolver
         $detectedType = InlineContentTypePolicy::normalize($file->getDetectedType());
 
         return null !== $detectedType && $detectedType !== InlineContentTypePolicy::normalize($file->getType());
-    }
-
-    private static function replaceExtension(string $name, string $extension): string
-    {
-        $current = pathinfo($name, PATHINFO_EXTENSION);
-        $base = '' !== $current ? substr($name, 0, -strlen($current) - 1) : $name;
-
-        return $base.'.'.$extension;
     }
 
     /**

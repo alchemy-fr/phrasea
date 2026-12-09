@@ -116,7 +116,7 @@ Main behavior:
 - Reads the first bytes of the source file and stores the type detected from them (`file.detected_type`). The content is accepted when this type belongs to the family of the declared type, is allowed (`ALLOWED_FILE_TYPES`, extension included) and is not a forbidden format (HLS playlist, ffconcat script). The job outputs `detectedType` (accepted), or `refusal` (refused, or accepted despite it after a quarantine bypass), plus `correctedType` with `fixMimeType`; a file it does not check outputs `skipped` with the reason.
 - A refused file is marked as such (`file.content_rejected`, its analysis fails with the reason), is no longer served, and its asset is quarantined; the job ends in `failure`, so that the integrations needing it never process the file. A file accepted again (the allowed types changed) leaves the quarantine.
 - Bypassing the quarantine (`POST /assets/{id}/quarantine-bypass`) accepts the file despite the refusal: the next checks keep that decision.
-- From the quarantine, the check can be [run again](../quarantine.md#resolutions) (`POST /assets/{id}/quarantine-rerun-analysis`), and a file refused because its content is not of its declared type can **accept the detected type** (`POST /assets/{id}/quarantine-accept-detected-type`): the file gets the detected type and its extension, then is checked again. This is the manual, case by case, counterpart of `fixMimeType`; unlike it, the extension of the file name changes too.
+- From the quarantine, the check can be [run again](../quarantine.md#resolutions) (`POST /assets/{id}/quarantine-rerun-analysis`), and a file refused because its content is not of its declared type can **accept the detected type** (`POST /assets/{id}/quarantine-accept-detected-type`): the file gets the detected type and its extension, then is checked again. This is the manual, case by case, counterpart of `fixMimeType`.
 - An asset without source file, or whose source cannot be fetched (private remote file), is not checked.
 
 **Only the integrations that need it wait for the check.** A workspace created from the administration gets this integration, needed by its default integrations (Read Metadata, Rendition, and with **Requires file analysis**, File Analyzer and Base Renditions); an integration added afterwards must declare **Content Check** in its `needs` not to process a refused file. Like any need, disabling the integration disables the integrations needing it (**Dependency is disabled**): to stop checking the files, delete it, or remove it from their needs.
@@ -125,14 +125,14 @@ Configuration:
 
 | Key | Default | Description |
 | --- | --- | --- |
-| fixMimeType | false | Replace the MIME type of the source file (`file.type`) with the type detected from its content, instead of refusing a file declared with a type of another family |
+| fixMimeType | false | Replace the MIME type of the source file (`file.type`) with the type detected from its content, and its extension with the one of this type, instead of refusing a file declared with a type of another family |
 
 With `fixMimeType`:
 
-- an accepted file gets the type resolved from its content when it differs from the declared one (an `application/octet-stream` JPEG becomes `image/jpeg`; a container is resolved by the extension of the file), output as `correctedType`;
+- an accepted file gets the type resolved from its content when it differs from the declared one (an `application/octet-stream` JPEG becomes `image/jpeg`; a container is resolved by the extension of the file), output as `correctedType`, and the extension of this type replaces the one of the file (`file.extension` and the original name: `document.jpg` becomes `document.pdf`);
 - a file declared with a type of another family than its content (a PDF declared `image/jpeg`) is no longer refused for this reason alone: its content is checked as if no type was declared, so the allowed types (with the extension of the file) and the forbidden formats apply to the detected type. Accepted, its type is corrected; refused, it is quarantined as usual.
 
-Without it, the type of the file is never changed, but by [accepting the detected type](../quarantine.md#resolutions) from the quarantine, which also replaces the extension of the file name (`fixMimeType` keeps it). The original type is not kept.
+Without it, the type of the file is never changed, but by [accepting the detected type](../quarantine.md#resolutions) from the quarantine, which also replaces the extension of the file name. The original type is not kept.
 
 ## Read Metadata integration (core.read_metadata)
 
