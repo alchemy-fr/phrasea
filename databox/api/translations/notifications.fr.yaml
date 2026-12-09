@@ -137,3 +137,21 @@ user:
             attribute_definition: 'Attribut'
             rendition_definition: 'Rendu'
             basket: 'Panier'
+asset_import:
+    failed:
+        email:
+            action: 'Ouvrir les imports'
+            subject_failed: 'Échec de l''import : %name%'
+            subject_completed: 'Import %name% : %failed% entrées en échec'
+            body_failed: '<p>Bonjour %recipient%,</p><p>L''import <strong>%name%</strong> (intégration : %integrationName%) a échoué dans <em>%workspaceName%</em> : %error%</p><p><a href="%url%">Ouvrez les imports</a> pour voir ce qui a été importé.</p>'
+            body_completed: '<p>Bonjour %recipient%,</p><p>L''import <strong>%name%</strong> (intégration : %integrationName%) s''est terminé dans <em>%workspaceName%</em> avec %failed% entrées en échec sur %total% (%created% créées, %skipped% déjà importées).</p><p><a href="%url%">Ouvrez les imports</a> pour voir l''erreur de chaque entrée.</p>'
+        email_digest:
+            subject: '{1}1 import en erreur|]1,Inf[%count% imports en erreur'
+            group: '<p><a href="%url%">%count% import en erreur</a> dans <em>%workspaceName%</em> :</p>|<p><a href="%url%">%count% imports en erreur</a> dans <em>%workspaceName%</em> :</p>'
+            item_failed: '<strong>%name%</strong> : échec (%error%)'
+            item_completed: '<strong>%name%</strong> : %failed% entrées en échec sur %total%'
+        in_app:
+            subject_failed: 'Échec d''un import'
+            subject_completed: 'Import en erreur'
+            body_failed: 'L''import <strong>%name%</strong> a échoué dans %workspaceName%.'
+            body_completed: 'L''import <strong>%name%</strong> a %failed% entrées en échec sur %total% dans %workspaceName%.'

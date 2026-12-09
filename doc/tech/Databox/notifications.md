@@ -35,6 +35,7 @@ The author of a change is never notified of it.
 | `entity_list:pending_value` | a value awaits approval in an [entity list](./entity-lists.md); sent to the list owner | no |
 | `user:exception`            | a background task of the user failed (an integration, a synchronization…); the email lists the instance (client URL), the workspace and the failing integration (with its type) or attribute, and links to its edit form; an Expose basket synchronization stopped for lack of authentication links to the integrations tab of the basket, where the user authorizes Expose again | no |
 | `automation:report`         | an automation sends its report (see [automations](./automations.md)) | no |
+| `asset_import:failed`       | an [asset import](./import.md) failed or has failed entries; sent once to its initiator (the owner of its integration), and by email to the `notify.emails` of the import profile | per workspace |
 
 `asset:delete` and `asset:new_comment` are declared too, but comments are sent under
 `discussion:new_comment`.

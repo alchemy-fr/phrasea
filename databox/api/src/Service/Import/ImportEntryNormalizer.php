@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace App\Service\Import;
 
 use App\Service\Import\Exception\InvalidImportEntryException;
+use App\Util\Checksum;
 
 /**
  * Checks the structure of an entry and keeps its known fields only (unknown ones are ignored,
  * for compatibility with future formats). The references (collection, attribute and
  * rendition definitions) are resolved when the entry is imported.
  * A "tags" field is refused rather than ignored: tags are the values of an entity list attribute.
+ *
+ * "remotePath" (a file of the remote inbox, see RemoteInboxIntegration) is only read from the
+ * imports of a remote inbox: the API and the webhook never accept it.
  *
  * @phpstan-type ImportEntry array{
  *     key?: string,
@@ -26,6 +30,8 @@ use App\Service\Import\Exception\InvalidImportEntryException;
  *     privacy?: int|string,
  *     attributes?: array<string, scalar|list<scalar>>,
  *     renditions?: array<string, string>,
+ *     checksum?: string,
+ *     remotePath?: string,
  * }
  */
 final class ImportEntryNormalizer
@@ -48,13 +54,20 @@ final class ImportEntryNormalizer
 
     /**
      * @param array<string, mixed> $entry
+     * @param string               $checksumAlgorithm the algorithm of a bare hexadecimal checksum
+     * @param bool                 $checksumRequired  an entry without checksum is refused
+     * @param bool                 $allowRemotePath   whether "remotePath" is read (imports of a remote inbox only)
      *
      * @return ImportEntry
      *
      * @throws InvalidImportEntryException
      */
-    public function normalize(array $entry): array
-    {
+    public function normalize(
+        array $entry,
+        string $checksumAlgorithm = Checksum::SHA256,
+        bool $checksumRequired = false,
+        bool $allowRemotePath = false,
+    ): array {
         $normalized = [];
 
         foreach (self::STRING_FIELDS as $field) {
@@ -67,6 +80,28 @@ final class ImportEntryNormalizer
             if (null !== $value = self::getString($entry, $field)) {
                 $normalized[$field] = self::checkUrl($value, $field);
             }
+        }
+
+        if ($allowRemotePath && null !== $remotePath = self::getString($entry, 'remotePath')) {
+            if (isset($normalized['sourceUrl'])) {
+                throw new InvalidImportEntryException('"remotePath" and "sourceUrl" cannot be used together');
+            }
+            $normalized['remotePath'] = $remotePath;
+        }
+
+        if (null !== $checksum = self::getString($entry, 'checksum')) {
+            try {
+                $normalized['checksum'] = Checksum::normalize($checksum, $checksumAlgorithm);
+            } catch (\InvalidArgumentException $e) {
+                throw new InvalidImportEntryException(sprintf('"checksum": %s', $e->getMessage()), 0, $e);
+            }
+        }
+        if (isset($normalized['sourceUrl']) || isset($normalized['remotePath'])) {
+            if ($checksumRequired && !isset($normalized['checksum'])) {
+                throw new InvalidImportEntryException('"checksum" is required: the file cannot be checked');
+            }
+        } else {
+            unset($normalized['checksum']);
         }
 
         if (isset($normalized['collection'], $normalized['path'])) {
@@ -111,6 +146,7 @@ final class ImportEntryNormalizer
         }
 
         if (!isset($normalized['sourceUrl'])
+            && !isset($normalized['remotePath'])
             && !isset($normalized['previewUrl'])
             && !isset($normalized['thumbnailUrl'])
             && empty($normalized['renditions'])

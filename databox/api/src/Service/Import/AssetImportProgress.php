@@ -4,15 +4,23 @@ declare(strict_types=1);
 
 namespace App\Service\Import;
 
+use App\Consumer\Handler\Import\NotifyAssetImportFailed;
+use App\Consumer\Handler\RemoteInbox\FinalizeRemoteInboxImport;
 use App\Entity\Core\AssetImport;
+use App\Integration\Core\RemoteInbox\RemoteInboxIntegration;
 use App\Model\AssetImportStatusEnum;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
  * Race-safe accounting of an import whose entries are processed by concurrent workers:
  * every mutation is an atomic SQL UPDATE, so that no count is lost and the import
  * completes exactly once.
+ *
+ * The end of an import (completed or failed) is handled by the process whose update ended it:
+ * a failure is notified (NotifyAssetImportFailed), the files of a remote inbox settled
+ * (FinalizeRemoteInboxImport).
  */
 final readonly class AssetImportProgress
 {
@@ -22,6 +30,7 @@ final readonly class AssetImportProgress
 
     public function __construct(
         private EntityManagerInterface $em,
+        private MessageBusInterface $bus,
     ) {
     }
 
@@ -84,7 +93,7 @@ final readonly class AssetImportProgress
     {
         $now = new \DateTimeImmutable();
 
-        $this->em->createQuery(sprintf(
+        $completed = $this->em->createQuery(sprintf(
             'UPDATE %s t SET t.status = :completed, t.endedAt = :now, t.updatedAt = :now
              WHERE t.id = :id
                AND t.status = :processing
@@ -96,21 +105,66 @@ final readonly class AssetImportProgress
             ->setParameter('processing', AssetImportStatusEnum::Processing->value)
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
             ->setParameter('id', $importId)
-            ->execute();
+            ->execute() > 0;
+
+        if ($completed) {
+            $this->onEnded($importId);
+        }
     }
 
+    /**
+     * Fails an import which has not ended yet.
+     */
     public function fail(string $importId, string $error): void
     {
         $now = new \DateTimeImmutable();
 
-        $this->em->createQuery(sprintf(
-            'UPDATE %s t SET t.status = :failed, t.error = :error, t.endedAt = :now, t.updatedAt = :now WHERE t.id = :id',
+        $failed = $this->em->createQuery(sprintf(
+            'UPDATE %s t SET t.status = :failed, t.error = :error, t.endedAt = :now, t.updatedAt = :now
+             WHERE t.id = :id AND t.status IN (:running)',
             AssetImport::class
         ))
             ->setParameter('failed', AssetImportStatusEnum::Failed->value)
             ->setParameter('error', $error)
             ->setParameter('now', $now, Types::DATETIME_IMMUTABLE)
             ->setParameter('id', $importId)
-            ->execute();
+            ->setParameter('running', [
+                AssetImportStatusEnum::Pending->value,
+                AssetImportStatusEnum::Dispatching->value,
+                AssetImportStatusEnum::Processing->value,
+            ])
+            ->execute() > 0;
+
+        if ($failed) {
+            $this->onEnded($importId);
+        }
+    }
+
+    /**
+     * Run once, by the process whose update ended the import: the people concerned are told
+     * of a failure, and a remote inbox settles the files the import was made of.
+     */
+    private function onEnded(string $importId): void
+    {
+        $row = $this->em->createQueryBuilder()
+            ->select('t.status, t.failed, i.integration AS integrationType')
+            ->from(AssetImport::class, 't')
+            ->leftJoin('t.integration', 'i')
+            ->andWhere('t.id = :id')
+            ->setParameter('id', $importId)
+            ->getQuery()
+            ->getOneOrNullResult();
+        if (null === $row) {
+            return;
+        }
+
+        $status = $row['status'] instanceof AssetImportStatusEnum ? $row['status'] : AssetImportStatusEnum::tryFrom((int) $row['status']);
+        if (AssetImportStatusEnum::Failed === $status || (int) $row['failed'] > 0) {
+            $this->bus->dispatch(new NotifyAssetImportFailed($importId));
+        }
+
+        if (RemoteInboxIntegration::NAME === $row['integrationType']) {
+            $this->bus->dispatch(new FinalizeRemoteInboxImport($importId));
+        }
     }
 }

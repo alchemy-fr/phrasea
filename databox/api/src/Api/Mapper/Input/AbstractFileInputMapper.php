@@ -15,6 +15,7 @@ use App\Entity\Core\Workspace;
 use App\Http\FileUploadManager;
 use App\Security\Voter\AbstractVoter;
 use App\Service\Storage\RenditionManager;
+use App\Util\Checksum;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -91,6 +92,15 @@ abstract class AbstractFileInputMapper extends AbstractInputMapper
         $type = $source->type ?? FileUtil::getTypeFromExtension($extension);
         $this->fileValidator->validateFile($name, $type);
 
+        $expectedChecksum = null;
+        if (null !== $source->checksum && '' !== trim($source->checksum)) {
+            try {
+                $expectedChecksum = Checksum::normalize($source->checksum);
+            } catch (\InvalidArgumentException $e) {
+                throw new BadRequestHttpException(sprintf('"checksum": %s', $e->getMessage()), $e);
+            }
+        }
+
         $file = new File();
         $file->setPath($source->url);
         $file->setOriginalName($source->originalName);
@@ -99,6 +109,7 @@ abstract class AbstractFileInputMapper extends AbstractInputMapper
         $file->setPathPublic(!$source->isPrivate);
         $file->setStorage(File::STORAGE_URL);
         $file->setImportPending($source->importFile);
+        $file->setExpectedChecksum($expectedChecksum);
         $file->setWorkspace($workspace);
 
         if (null !== $source->alternateUrls) {

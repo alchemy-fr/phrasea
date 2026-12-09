@@ -75,4 +75,63 @@ final class ImportEntryNormalizerTest extends TestCase
 
         (new ImportEntryNormalizer())->normalize($entry);
     }
+
+    public function testChecksum(): void
+    {
+        $normalizer = new ImportEntryNormalizer();
+        $md5 = '5d41402abc4b2a76b9719d911017c592';
+
+        $this->assertSame('md5:'.$md5, $normalizer->normalize([
+            'sourceUrl' => 'https://cdn.example.com/a.jpg',
+            'checksum' => strtoupper($md5),
+        ], 'md5')['checksum']);
+        $this->assertSame('md5:'.$md5, $normalizer->normalize([
+            'sourceUrl' => 'https://cdn.example.com/a.jpg',
+            'checksum' => 'MD5:'.$md5,
+        ])['checksum']);
+        // Nothing to check without a file
+        $this->assertArrayNotHasKey('checksum', $normalizer->normalize(['name' => 'a', 'checksum' => 'md5:'.$md5]));
+        $this->assertSame(['name' => 'a'], $normalizer->normalize(['name' => 'a'], checksumRequired: true));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function provideInvalidChecksums(): iterable
+    {
+        yield 'invalid' => [['sourceUrl' => 'https://cdn.example.com/a.jpg', 'checksum' => 'abc'], '"checksum": Invalid sha256 checksum'];
+        yield 'unknown algorithm' => [['sourceUrl' => 'https://cdn.example.com/a.jpg', 'checksum' => 'crc32:abc'], '"checksum": Unsupported checksum algorithm "crc32"'];
+        yield 'required' => [['sourceUrl' => 'https://cdn.example.com/a.jpg'], '"checksum" is required'];
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     */
+    #[DataProvider('provideInvalidChecksums')]
+    public function testInvalidChecksum(array $entry, string $expectedMessage): void
+    {
+        $this->expectException(InvalidImportEntryException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        (new ImportEntryNormalizer())->normalize($entry, checksumRequired: true);
+    }
+
+    public function testRemotePathIsOnlyReadFromARemoteInbox(): void
+    {
+        $normalizer = new ImportEntryNormalizer();
+
+        $this->assertSame(['remotePath' => 'in/a.jpg'], $normalizer->normalize(['remotePath' => ' in/a.jpg '], allowRemotePath: true));
+
+        $this->expectException(InvalidImportEntryException::class);
+        $this->expectExceptionMessage('must have a "sourceUrl"');
+        $normalizer->normalize(['remotePath' => 'in/a.jpg']);
+    }
+
+    public function testRemotePathAndSourceUrl(): void
+    {
+        $this->expectException(InvalidImportEntryException::class);
+        $this->expectExceptionMessage('"remotePath" and "sourceUrl" cannot be used together');
+
+        (new ImportEntryNormalizer())->normalize(['remotePath' => 'a.jpg', 'sourceUrl' => 'https://cdn.example.com/a.jpg'], allowRemotePath: true);
+    }
 }

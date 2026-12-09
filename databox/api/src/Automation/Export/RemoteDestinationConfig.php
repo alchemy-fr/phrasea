@@ -14,7 +14,8 @@ use League\Flysystem\PhpseclibV3\UnableToEstablishAuthenticityOfHost;
 use League\Flysystem\PhpseclibV3\UnableToLoadPrivateKey;
 
 /**
- * The remote destination (S3 bucket, SFTP or FTP server) in the configuration of an action:
+ * The remote server (S3 bucket, SFTP or FTP server) in the configuration of an export action or
+ * of a remote inbox (core.remote_inbox):
  * a "protocol" and the options of this protocol under its key, as read by RemoteFilesystemFactory.
  */
 final class RemoteDestinationConfig
@@ -83,13 +84,13 @@ final class RemoteDestinationConfig
                 || $cause instanceof UnableToEstablishAuthenticityOfHost
                 || $cause instanceof UnableToLoadPrivateKey
             ) {
-                return sprintf('Destination unavailable: %s', $cause->getMessage());
+                return sprintf('Remote server unavailable: %s', $cause->getMessage());
             }
 
             if ($cause instanceof AwsException
                 && ($cause->isConnectionError() || in_array($cause->getAwsErrorCode(), self::S3_DESTINATION_ERRORS, true))
             ) {
-                return sprintf('Destination unavailable: %s', $cause->getAwsErrorMessage() ?? $cause->getAwsErrorCode() ?? $cause->getMessage());
+                return sprintf('Remote server unavailable: %s', $cause->getAwsErrorMessage() ?? $cause->getAwsErrorCode() ?? $cause->getMessage());
             }
         }
 

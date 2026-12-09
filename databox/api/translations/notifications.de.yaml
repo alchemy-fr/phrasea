@@ -121,3 +121,21 @@ user:
             attribute_definition: 'Attribut'
             rendition_definition: 'Rendition'
             basket: 'Korb'
+asset_import:
+    failed:
+        email:
+            action: 'Importe öffnen'
+            subject_failed: 'Import fehlgeschlagen: %name%'
+            subject_completed: 'Import %name%: %failed% Einträge fehlgeschlagen'
+            body_failed: '<p>Hallo %recipient%,</p><p>Der Import <strong>%name%</strong> (Integration: %integrationName%) ist in <em>%workspaceName%</em> fehlgeschlagen: %error%</p><p><a href="%url%">Öffnen Sie die Importe</a>, um zu sehen, was importiert wurde.</p>'
+            body_completed: '<p>Hallo %recipient%,</p><p>Der Import <strong>%name%</strong> (Integration: %integrationName%) wurde in <em>%workspaceName%</em> mit %failed% fehlgeschlagenen von %total% Einträgen beendet (%created% erstellt, %skipped% bereits importiert).</p><p><a href="%url%">Öffnen Sie die Importe</a>, um den Fehler jedes Eintrags zu sehen.</p>'
+        email_digest:
+            subject: '{1}1 Import mit Fehlern|]1,Inf[%count% Importe mit Fehlern'
+            group: '<p><a href="%url%">%count% Import mit Fehlern</a> in <em>%workspaceName%</em>:</p>|<p><a href="%url%">%count% Importe mit Fehlern</a> in <em>%workspaceName%</em>:</p>'
+            item_failed: '<strong>%name%</strong>: fehlgeschlagen (%error%)'
+            item_completed: '<strong>%name%</strong>: %failed% von %total% Einträgen fehlgeschlagen'
+        in_app:
+            subject_failed: 'Import fehlgeschlagen'
+            subject_completed: 'Import mit Fehlern'
+            body_failed: 'Der Import <strong>%name%</strong> ist in %workspaceName% fehlgeschlagen.'
+            body_completed: 'Der Import <strong>%name%</strong> hat %failed% fehlgeschlagene von %total% Einträgen in %workspaceName%.'

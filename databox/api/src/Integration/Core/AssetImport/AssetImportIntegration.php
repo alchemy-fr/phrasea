@@ -4,21 +4,19 @@ declare(strict_types=1);
 
 namespace App\Integration\Core\AssetImport;
 
-use App\Entity\Core\Collection;
-use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Integration\AbstractIntegration;
 use App\Integration\Config\ConfigWidget;
 use App\Integration\IntegrationCategory;
 use App\Integration\IntegrationConfig;
+use App\Service\Import\Profile\ImportProfileConfiguration;
 use Doctrine\ORM\EntityManagerInterface;
-use Ramsey\Uuid\Uuid;
 use Symfony\Component\Config\Definition\Builder\NodeBuilder;
-use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
  * Exposes a webhook receiving import instructions (JSON or NDJSON), authenticated by an API key.
+ * The entries go through the import profile of the integration (see ImportProfileConfiguration).
  */
 #[AsTaggedItem(index: self::NAME)]
 class AssetImportIntegration extends AbstractIntegration
@@ -40,17 +38,9 @@ class AssetImportIntegration extends AbstractIntegration
                 ->attribute(ConfigWidget::ATTR_SECRET, true)
                 ->attribute(ConfigWidget::ATTR_READ_BY_API, true)
             ->end()
-            ->scalarNode('collectionId')
-                ->info('The collection receiving the imported assets (the workspace root otherwise)')
-                ->attribute(ConfigWidget::ATTR_WIDGET, ConfigWidget::Collection->value)
-            ->end()
-            ->integerNode('privacy')
-                ->min(WorkspaceItemPrivacyInterface::SECRET)
-                ->max(WorkspaceItemPrivacyInterface::PUBLIC)
-                ->info('The privacy of the imported assets which do not set one (0: secret … 5: public)')
-                ->example((string) WorkspaceItemPrivacyInterface::PRIVATE_IN_WORKSPACE)
-            ->end()
         ;
+
+        ImportProfileConfiguration::build($builder);
     }
 
     #[\Override]
@@ -75,18 +65,7 @@ class AssetImportIntegration extends AbstractIntegration
     #[\Override]
     public function validateConfiguration(IntegrationConfig $config): void
     {
-        $collectionId = $config['collectionId'] ?? null;
-        if (null === $collectionId || '' === $collectionId) {
-            return;
-        }
-
-        $collection = Uuid::isValid((string) $collectionId) ? $this->em->find(Collection::class, $collectionId) : null;
-        if (!$collection instanceof Collection || $collection->getWorkspaceId() !== $config->getWorkspaceId()) {
-            $e = new InvalidConfigurationException(sprintf('Collection "%s" not found in the workspace', $collectionId));
-            $e->setPath('root.collectionId');
-
-            throw $e;
-        }
+        ImportProfileConfiguration::validate($config, $this->em);
     }
 
     #[\Override]

@@ -97,6 +97,8 @@ task ends with its last workflow.
 The asset import follows the same split: `DispatchAssetImport` reads the instructions file on
 `task` and dispatches one `ImportAssetEntry` per entry, on `bulk`, so that the assets are
 created in parallel and an import never waits behind a long `task` orchestration (`ESPopulate`).
+A remote inbox (`core.remote_inbox`) is polled on `p2` (`PollRemoteInbox`, a listing and a few
+reads), and each of its files is transferred by the `ImportAssetEntry` of its entry, on `bulk`.
 
 ### Bulk origin
 
