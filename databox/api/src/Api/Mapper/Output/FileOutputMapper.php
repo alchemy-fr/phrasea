@@ -86,6 +86,8 @@ class FileOutputMapper implements OutputMapperInterface
             || !$data->isAccepted()
         ) {
             $output->analysis = $data->getAnalysis()?->toArray();
+            $output->detectedType = $data->getDetectedType();
+            $output->contentRejected = $data->isContentRejected();
         }
 
         // Only resolved when the file is the root resource (GET /files/{id}),

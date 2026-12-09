@@ -207,16 +207,18 @@ Starting an import (an instructions file) stays in the client and the API.
 
 ### Workflows and quarantine
 
-| Tool                         | Description                                                            |
-|------------------------------|------------------------------------------------------------------------|
-| `list_workflows`             | List the workflow runs (of given assets, all of them for an admin)     |
-| `get_workflow`               | Get a workflow run with its jobs                                       |
-| `rerun_workflow_job`         | Run a job of a workflow run again                                      |
-| `cancel_workflow`            | Cancel a running workflow run                                          |
-| `reprocess_asset`            | Run the ingest workflow of an asset again (`409` while one is running) |
-| `check_quarantined_assets`   | Tell which resolution each quarantined asset is eligible to            |
-| `resolve_quarantined_assets` | Bypass, merge, trash or delete quarantined assets, asset by asset      |
-| `bypass_quarantine`          | Accept a quarantined asset despite its failed analysis                 |
+| Tool                              | Description                                                                         |
+|-----------------------------------|-------------------------------------------------------------------------------------|
+| `list_workflows`                  | List the workflow runs (of given assets, all of them for an admin)                  |
+| `get_workflow`                    | Get a workflow run with its jobs                                                    |
+| `rerun_workflow_job`              | Run a job of a workflow run again                                                   |
+| `cancel_workflow`                 | Cancel a running workflow run                                                       |
+| `reprocess_asset`                 | Run the ingest workflow of an asset again (`409` while one is running)              |
+| `check_quarantined_assets`        | Tell which resolution each quarantined asset is eligible to                         |
+| `resolve_quarantined_assets`      | Bypass, merge, trash, delete or rerun the analysis of quarantined assets, one by one |
+| `bypass_quarantine`               | Accept a quarantined asset despite its failed analysis                              |
+| `rerun_quarantine_analysis`       | Check and analyze the file of a quarantined asset again                             |
+| `accept_quarantine_detected_type` | Give a file refused by the content check its detected type, then check it again     |
 
 ### References
 

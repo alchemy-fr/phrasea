@@ -43,8 +43,15 @@ class ContentCheckAction extends AbstractIntegrationAction
     {
         $asset = $this->getAsset($context);
         $file = $asset->getSource();
-        if (null === $file || !$this->fileFetcher->isFetchable($file)) {
+        if (null === $file) {
+            $context->setOutput('skipped', 'The asset has no source file.');
+
+            return;
+        }
+        if (!$this->fileFetcher->isFetchable($file)) {
             // Nothing the platform could read, nothing it could serve or process either
+            $context->setOutput('skipped', 'The source file is neither stored nor public: its content cannot be read.');
+
             return;
         }
 

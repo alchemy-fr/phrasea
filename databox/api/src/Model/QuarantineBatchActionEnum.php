@@ -10,4 +10,5 @@ enum QuarantineBatchActionEnum: string
     case Merge = 'merge';
     case Trash = 'trash';
     case Delete = 'delete';
+    case RerunAnalysis = 'rerun_analysis';
 }

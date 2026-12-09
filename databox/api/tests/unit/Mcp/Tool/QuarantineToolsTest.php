@@ -48,4 +48,22 @@ class QuarantineToolsTest extends AbstractToolTestCase
 
         $this->assertLastRequest('POST', '/assets/a1/quarantine-bypass', body: []);
     }
+
+    public function testRerunAnalysis(): void
+    {
+        $this->kernel->willRespond(['id' => 'a1', 'status' => 2]);
+
+        $this->tools->rerunAnalysis('a1');
+
+        $this->assertLastRequest('POST', '/assets/a1/quarantine-rerun-analysis', body: []);
+    }
+
+    public function testAcceptDetectedType(): void
+    {
+        $this->kernel->willRespond(['id' => 'a1', 'status' => 2]);
+
+        $this->tools->acceptDetectedType('a1');
+
+        $this->assertLastRequest('POST', '/assets/a1/quarantine-accept-detected-type', body: []);
+    }
 }

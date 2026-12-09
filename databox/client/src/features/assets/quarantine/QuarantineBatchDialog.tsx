@@ -79,6 +79,13 @@ export function quarantineReasonLabel(t: TFunction, reason?: string): string {
                 'quarantine.batch.reason.invalid_target',
                 'Invalid target'
             );
+        case 'no_source':
+            return t('quarantine.batch.reason.no_source', 'No source file');
+        case 'analysis_in_progress':
+            return t(
+                'quarantine.batch.reason.analysis_in_progress',
+                'Analysis already in progress'
+            );
         default:
             return t('quarantine.batch.reason.error', 'Error');
     }
@@ -93,7 +100,8 @@ function assetLabel(asset: Asset | undefined, id: string): string {
  * assets. The assets the action does not apply to are ignored. Merging keeps
  * the values of the existing asset: only the fate of the incoming file is
  * asked, plus the target of each asset having several duplicates that can
- * receive it.
+ * receive it. Rerunning the analysis resolves nothing: the assets stay in
+ * the queue until the analysis accepts them.
  */
 export function QuarantineBatchDialog({
     open,
@@ -117,12 +125,15 @@ export function QuarantineBatchDialog({
         entries: ReportEntry[];
     }>();
 
+    const rerun = action === 'rerun_analysis';
     const key: QuarantineBatchEligibility =
         action === 'merge'
             ? addAsVersion
                 ? 'mergeAsVersion'
                 : 'mergeDiscard'
-            : action;
+            : rerun
+              ? 'rerunAnalysis'
+              : action;
 
     const rows = useMemo<Row[]>(
         () =>
@@ -163,6 +174,7 @@ export function QuarantineBatchDialog({
         merge: t('quarantine.merge', 'Merge duplicates'),
         trash: t('quarantine.trash', 'Move to trash'),
         delete: t('asset.actions.delete_permanently', 'Delete permanently'),
+        rerun_analysis: t('quarantine.rerun_analysis', 'Rerun the analysis'),
     }[action];
 
     const submit = async () => {
@@ -179,9 +191,11 @@ export function QuarantineBatchDialog({
             .filter(r => r.status === 'processed')
             .map(r => r.id);
         if (processed.length > 0) {
-            markResolved(processed);
+            if (!rerun) {
+                markResolved(processed);
+            }
             void queryClient.invalidateQueries({queryKey: quarantineQueueKey});
-            if (action === 'bypass') {
+            if (action === 'bypass' || rerun) {
                 processed.forEach(id => void reloadAsset(id));
             } else {
                 removeFromStore(processed);
@@ -203,7 +217,8 @@ export function QuarantineBatchDialog({
                 })),
             ],
         });
-        onComplete?.(processed);
+        // A rerun resolves nothing: the assets stay in the queue, and selected
+        onComplete?.(rerun ? [] : processed);
 
         // Stay open on the result
         return false;
@@ -228,11 +243,19 @@ export function QuarantineBatchDialog({
                     data-testid="quarantine-batch-report"
                 >
                     <Badge variant="success">
-                        {t('quarantine.batch.report.processed', {
-                            count: report.result.processed,
-                            defaultValue_one: '{{count}} processed',
-                            defaultValue_other: '{{count}} processed',
-                        })}
+                        {rerun
+                            ? t('quarantine.batch.report.rerun', {
+                                  count: report.result.processed,
+                                  defaultValue_one:
+                                      'Analysis rerun for {{count}} asset',
+                                  defaultValue_other:
+                                      'Analysis rerun for {{count}} assets',
+                              })
+                            : t('quarantine.batch.report.processed', {
+                                  count: report.result.processed,
+                                  defaultValue_one: '{{count}} processed',
+                                  defaultValue_other: '{{count}} processed',
+                              })}
                     </Badge>
                     <Badge variant="muted">
                         {t('quarantine.batch.report.skipped', {

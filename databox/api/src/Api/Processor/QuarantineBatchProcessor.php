@@ -83,6 +83,13 @@ final readonly class QuarantineBatchProcessor implements ProcessorInterface
 
                 if (QuarantineBatchActionEnum::Bypass === $action) {
                     $this->quarantineResolver->bypass($asset);
+                } elseif (QuarantineBatchActionEnum::RerunAnalysis === $action) {
+                    $reason = $this->quarantineResolver->rerunAnalysis($asset);
+                    if (null !== $reason) {
+                        $results[$id] = ['id' => $id, 'status' => QuarantineBatchOutput::STATUS_SKIPPED, 'reason' => $reason];
+
+                        continue;
+                    }
                 } elseif ($target instanceof Asset) {
                     $this->quarantineResolver->addAsVersion($asset, $target);
                 } else {

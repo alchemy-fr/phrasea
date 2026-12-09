@@ -85,6 +85,36 @@ class FileOutput extends AbstractUuidOutput
     ])]
     public ?array $analysis = null;
 
+    /**
+     * The MIME type detected from the content by the content check, null until
+     * checked. Set with `analysis`.
+     */
+    #[Groups([
+        File::GROUP_LIST,
+        File::GROUP_READ,
+        Asset::GROUP_LIST,
+        Asset::GROUP_READ,
+        AssetRendition::GROUP_LIST,
+        AssetRendition::GROUP_READ,
+        AssetAttachment::GROUP_LIST,
+    ])]
+    public ?string $detectedType = null;
+
+    /**
+     * Refused by the content check: only accepting its detected type (then
+     * checking it again) or an admin bypass can let it in. Set with `analysis`.
+     */
+    #[Groups([
+        File::GROUP_LIST,
+        File::GROUP_READ,
+        Asset::GROUP_LIST,
+        Asset::GROUP_READ,
+        AssetRendition::GROUP_LIST,
+        AssetRendition::GROUP_READ,
+        AssetAttachment::GROUP_LIST,
+    ])]
+    public ?bool $contentRejected = null;
+
     #[Groups([
         File::GROUP_LIST,
         File::GROUP_READ,

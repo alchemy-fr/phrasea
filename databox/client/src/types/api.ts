@@ -219,6 +219,10 @@ export interface ApiFile extends Entity, Partial<HydraObject> {
     accepted?: boolean;
     analysis?: Record<string, unknown> | null;
     analysisPending: boolean;
+    /** Type detected from the content by the content check, with `analysis` */
+    detectedType?: string | null;
+    /** Refused by the content check, with `analysis` */
+    contentRejected?: boolean;
     usages?: FileUsage[];
 }
 
@@ -618,11 +622,17 @@ export type DuplicateAsset = {
     analyzers: string[];
 };
 
-export type QuarantineBatchAction = 'bypass' | 'merge' | 'trash' | 'delete';
+export type QuarantineBatchAction =
+    'bypass' | 'merge' | 'trash' | 'delete' | 'rerun_analysis';
 
 /** Eligibility keys of a prepared item: merge splits on its mode */
 export type QuarantineBatchEligibility =
-    'bypass' | 'trash' | 'delete' | 'mergeAsVersion' | 'mergeDiscard';
+    | 'bypass'
+    | 'trash'
+    | 'delete'
+    | 'mergeAsVersion'
+    | 'mergeDiscard'
+    | 'rerunAnalysis';
 
 export type QuarantineBatchPrepareItem = {
     id: string;

@@ -47,6 +47,7 @@ use App\Api\Model\Output\QuarantineBatchOutput;
 use App\Api\Model\Output\QuarantineBatchPrepareOutput;
 use App\Api\Model\Output\ResolveEntitiesOutput;
 use App\Api\Model\Output\StoryThumbnailsOutput;
+use App\Api\Processor\AcceptDetectedTypeProcessor;
 use App\Api\Processor\AddAsAssetVersionProcessor;
 use App\Api\Processor\AddAssetsToCollectionProcessor;
 use App\Api\Processor\AssetAttributeBatchUpdateProcessor;
@@ -66,6 +67,7 @@ use App\Api\Processor\PrepareDeleteAssetProcessor;
 use App\Api\Processor\QuarantineBatchPrepareProcessor;
 use App\Api\Processor\QuarantineBatchProcessor;
 use App\Api\Processor\RemoveAssetFromCollectionProcessor;
+use App\Api\Processor\RerunQuarantineAnalysisProcessor;
 use App\Api\Processor\ResolveEntitiesProcessor;
 use App\Api\Processor\SetAssetPositionProcessor;
 use App\Api\Processor\SetStoryCoverProcessor;
@@ -296,6 +298,22 @@ use Symfony\Component\Validator\Constraints as Assert;
             input: false,
             name: 'quarantine_bypass',
             processor: BypassQuarantineProcessor::class,
+        ),
+        new Post(
+            uriTemplate: '/assets/{id}/quarantine-rerun-analysis',
+            description: 'Check and analyze again the source file of a quarantined asset, which stays quarantined until the analysis accepts it',
+            input: false,
+            name: 'quarantine_rerun_analysis',
+            processor: RerunQuarantineAnalysisProcessor::class,
+            throwOnNotFound: true,
+        ),
+        new Post(
+            uriTemplate: '/assets/{id}/quarantine-accept-detected-type',
+            description: 'Give the source file refused by the content check the MIME type detected from its content (and the extension of this type to its name), then check it again',
+            input: false,
+            name: 'quarantine_accept_detected_type',
+            processor: AcceptDetectedTypeProcessor::class,
+            throwOnNotFound: true,
         ),
         new Post(
             uriTemplate: '/assets/{id}/add-as-version',

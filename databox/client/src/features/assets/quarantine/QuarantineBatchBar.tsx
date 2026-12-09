@@ -4,6 +4,7 @@ import type {ReactNode} from 'react';
 import {useTranslation} from 'react-i18next';
 import {
     CopyCheckIcon,
+    RefreshCwIcon,
     RotateCwIcon,
     ShieldCheckIcon,
     Trash2Icon,
@@ -58,6 +59,12 @@ export function QuarantineBatchBar({
             eligible: counts.mergeAsVersion,
             icon: <CopyCheckIcon />,
             label: t('quarantine.merge', 'Merge duplicates'),
+        },
+        {
+            action: 'rerun_analysis',
+            eligible: counts.rerunAnalysis,
+            icon: <RefreshCwIcon />,
+            label: t('quarantine.rerun_analysis', 'Rerun the analysis'),
         },
         {
             action: 'trash',

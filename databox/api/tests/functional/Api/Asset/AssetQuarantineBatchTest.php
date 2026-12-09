@@ -59,12 +59,12 @@ final class AssetQuarantineBatchTest extends AbstractDataboxTestCase
         $this->assertCount(6, $items);
 
         $item = $items[$alone->getId()];
-        $this->assertEligibility(['bypass', 'trash', 'delete'], $item);
+        $this->assertEligibility(['bypass', 'trash', 'delete', 'rerunAnalysis'], $item);
         $this->assertSame(['mergeAsVersion' => 'no_duplicate', 'mergeDiscard' => 'no_duplicate'], $item['reasons']);
         $this->assertSame([], $item['duplicates']);
 
         $item = $items[$withDuplicate->getId()];
-        $this->assertEligibility(['bypass', 'trash', 'delete', 'mergeAsVersion', 'mergeDiscard'], $item);
+        $this->assertEligibility(['bypass', 'trash', 'delete', 'mergeAsVersion', 'mergeDiscard', 'rerunAnalysis'], $item);
         $this->assertCount(1, $item['duplicates']);
         $this->assertSame($duplicate->getId(), $item['duplicates'][0]['asset']['id']);
         $this->assertSame(['checksum'], $item['duplicates'][0]['analyzers']);
@@ -72,12 +72,12 @@ final class AssetQuarantineBatchTest extends AbstractDataboxTestCase
 
         // A duplicate in another workspace cannot receive the file as a new version
         $item = $items[$foreignDuplicate->getId()];
-        $this->assertEligibility(['bypass', 'trash', 'delete', 'mergeDiscard'], $item);
+        $this->assertEligibility(['bypass', 'trash', 'delete', 'mergeDiscard', 'rerunAnalysis'], $item);
         $this->assertSame(['mergeAsVersion' => 'no_valid_target'], $item['reasons']);
         $this->assertFalse($item['duplicates'][0]['validTarget']);
 
         $item = $items[$twoDuplicates->getId()];
-        $this->assertEligibility(['bypass', 'trash', 'delete', 'mergeAsVersion', 'mergeDiscard'], $item);
+        $this->assertEligibility(['bypass', 'trash', 'delete', 'mergeAsVersion', 'mergeDiscard', 'rerunAnalysis'], $item);
         $this->assertEqualsCanonicalizing(
             [$first->getId(), $second->getId()],
             array_map(fn (array $d): string => $d['asset']['id'], $item['duplicates']),
@@ -105,7 +105,7 @@ final class AssetQuarantineBatchTest extends AbstractDataboxTestCase
         $items = $this->prepare(self::OWNER, [$quarantined->getId(), $unreadable->getId()]);
 
         $item = $items[$quarantined->getId()];
-        $this->assertEligibility(['trash', 'delete', 'mergeDiscard'], $item);
+        $this->assertEligibility(['trash', 'delete', 'mergeDiscard', 'rerunAnalysis'], $item);
         $this->assertSame(['bypass' => 'forbidden', 'mergeAsVersion' => 'forbidden'], $item['reasons']);
         $this->assertCount(1, $item['duplicates']);
 
@@ -213,7 +213,7 @@ final class AssetQuarantineBatchTest extends AbstractDataboxTestCase
 
         foreach ([[$first, $second], [$second, $first]] as [$asset, $duplicate]) {
             $item = $items[$asset->getId()];
-            $this->assertEligibility(['bypass', 'trash', 'delete'], $item);
+            $this->assertEligibility(['bypass', 'trash', 'delete', 'rerunAnalysis'], $item);
             $this->assertSame(['mergeAsVersion' => 'no_valid_target', 'mergeDiscard' => 'no_valid_target'], $item['reasons']);
             $this->assertSame($duplicate->getId(), $item['duplicates'][0]['asset']['id']);
             $this->assertFalse($item['duplicates'][0]['validTarget']);
@@ -315,6 +315,29 @@ final class AssetQuarantineBatchTest extends AbstractDataboxTestCase
         $this->assertNotNull($this->reloadAsset($toTrash->getId()));
     }
 
+    public function testBatchRerunAnalysis(): void
+    {
+        $workspace = $this->createQuarantineWorkspace();
+        [$quarantined] = $this->createQuarantinedAsset($workspace);
+        [$notMine] = $this->createQuarantinedAsset($workspace, ['ownerId' => self::OTHER]);
+        $accepted = $this->createAssetWithSource($workspace, ['ownerId' => self::OWNER]);
+
+        $data = $this->batch(self::OWNER, 'rerun_analysis', [
+            ['id' => $quarantined->getId()],
+            ['id' => $notMine->getId()],
+            ['id' => $accepted->getId()],
+        ]);
+
+        $this->assertSame([
+            ['id' => $quarantined->getId(), 'status' => 'processed'],
+            ['id' => $notMine->getId(), 'status' => 'skipped', 'reason' => 'forbidden'],
+            ['id' => $accepted->getId(), 'status' => 'skipped', 'reason' => 'not_quarantined'],
+        ], $data['results']);
+        $this->assertNotEmpty($this->findWorkflowStates($quarantined->getId()), 'without a previous ingest, a new one is started');
+        $this->assertSame([], $this->findWorkflowStates($notMine->getId()));
+        $this->assertSame(AssetStatusEnum::Quarantined, $this->reloadAsset($notMine->getId())->getStatus());
+    }
+
     public function testBatchEndpointsRequireAnAuthenticatedUser(): void
     {
         $workspace = $this->createQuarantineWorkspace();
@@ -396,7 +419,7 @@ final class AssetQuarantineBatchTest extends AbstractDataboxTestCase
      */
     private function assertEligibility(array $eligible, array $item): void
     {
-        foreach (['bypass', 'trash', 'delete', 'mergeAsVersion', 'mergeDiscard'] as $action) {
+        foreach (['bypass', 'trash', 'delete', 'mergeAsVersion', 'mergeDiscard', 'rerunAnalysis'] as $action) {
             $this->assertSame(in_array($action, $eligible, true), $item[$action], sprintf('Eligibility of "%s"', $action));
             $this->assertSame(!in_array($action, $eligible, true), isset($item['reasons'][$action]), sprintf('Reason of "%s"', $action));
         }

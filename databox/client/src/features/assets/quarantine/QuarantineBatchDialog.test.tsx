@@ -61,6 +61,7 @@ function item(
         delete: false,
         mergeAsVersion: false,
         mergeDiscard: false,
+        rerunAnalysis: false,
         reasons: {},
         duplicates: targets.map(t => ({
             asset: asset(t, AssetStatus.Accepted),
@@ -198,6 +199,53 @@ describe('QuarantineBatchDialog', () => {
         // Only the processed asset leaves the queue
         expect(useQuarantineQueueStore.getState().resolved).toEqual(['q-1']);
         expect(onComplete).toHaveBeenCalledWith(['q-1']);
+    });
+
+    it('reruns the analysis without resolving the assets', async () => {
+        const onComplete = vi.fn();
+        api.runQuarantineBatch.mockResolvedValue({
+            results: [
+                {id: 'q-1', status: 'processed'},
+                {id: 'q-2', status: 'skipped', reason: 'analysis_in_progress'},
+            ],
+            processed: 1,
+            skipped: 1,
+            failed: 0,
+        });
+        renderDialog({
+            action: 'rerun_analysis',
+            assets: [asset('q-1'), asset('q-2'), asset('q-3')],
+            eligibility: new Map([
+                ['q-1', item('q-1', {rerunAnalysis: true})],
+                ['q-2', item('q-2', {rerunAnalysis: true})],
+                ['q-3', item('q-3', {reasons: {rerunAnalysis: 'no_source'}})],
+            ]),
+            onComplete,
+        });
+
+        expect(summary()).toBe('2 assets will be processed, 1 ignored');
+        expect(
+            screen.getByTestId('quarantine-batch-ignored').textContent
+        ).toContain('No source file');
+        fireEvent.click(
+            screen.getByRole('button', {name: 'Rerun the analysis'})
+        );
+
+        const report = await screen.findByTestId('quarantine-batch-report');
+        expect(api.runQuarantineBatch).toHaveBeenCalledWith({
+            action: 'rerun_analysis',
+            items: [{id: 'q-1'}, {id: 'q-2'}],
+        });
+        expect(report.textContent).toContain('Analysis rerun for 1 asset');
+        expect(
+            screen
+                .getAllByTestId('quarantine-batch-report-item')
+                .map(li => li.textContent)
+        ).toContain('Asset q-2Analysis already in progress');
+
+        // The assets stay in the queue until the analysis accepts them
+        expect(useQuarantineQueueStore.getState().resolved).toEqual([]);
+        expect(onComplete).toHaveBeenCalledWith([]);
     });
 
     it('asks to type the confirmation word before a permanent deletion', async () => {

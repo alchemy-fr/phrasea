@@ -3,16 +3,28 @@
 import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useQueryClient} from '@tanstack/react-query';
-import {CopyCheckIcon, ShieldCheckIcon, Trash2Icon} from 'lucide-react';
+import {
+    CopyCheckIcon,
+    FileCheckIcon,
+    RefreshCwIcon,
+    ShieldCheckIcon,
+    Trash2Icon,
+} from 'lucide-react';
 import {toast} from 'sonner';
 import type {Asset, DuplicateAsset} from '@/types/api';
+import {AssetStatus} from '@/types/api';
 import {Button} from '@alchemy/ui/ui/button';
-import {bypassQuarantine} from '@/lib/api/assets';
+import {
+    acceptDetectedType,
+    bypassQuarantine,
+    rerunQuarantineAnalysis,
+} from '@/lib/api/assets';
 import {useAssetStore} from '@/features/assets/assetStore';
 import {useModals} from '@alchemy/ui/modals/ModalProvider';
 import {DeleteAssetsDialog} from '@/features/assets/actions/DeleteAssetsDialog';
 import {MergeDuplicatesDialog} from './MergeDuplicatesDialog';
 import {quarantineQueueKey, useQuarantineQueueStore} from './quarantineQueue';
+import {otherDetectedType} from './analysis';
 
 /**
  * The four ways out of quarantine: accept the file, merge it into an existing
@@ -20,6 +32,11 @@ import {quarantineQueueKey, useQuarantineQueueStore} from './quarantineQueue';
  *
  * Whatever the way out, the asset is dropped from the quarantine queue and
  * `onResolved` is called, so that the queue can move on to the next one.
+ *
+ * Rerunning the analysis, or accepting the type detected from the content of
+ * a refused file (then checked again), resolves nothing by itself: the asset
+ * stays in the queue until the analysis accepts it, unless it already left
+ * the quarantine when the request returns.
  */
 export function QuarantineActions({
     asset,
@@ -36,6 +53,9 @@ export function QuarantineActions({
     const update = useAssetStore(s => s.update);
     const markResolved = useQuarantineQueueStore(s => s.markResolved);
     const [bypassing, setBypassing] = useState(false);
+    const [rerunning, setRerunning] = useState(false);
+    const [acceptingType, setAcceptingType] = useState(false);
+    const detectedType = otherDetectedType(asset.source);
 
     const resolved = () => {
         markResolved(asset.id);
@@ -54,6 +74,31 @@ export function QuarantineActions({
             toast.error(e?.message);
         } finally {
             setBypassing(false);
+        }
+    };
+
+    const reanalyze = async (
+        run: (id: string) => Promise<Asset>,
+        setLoading: (loading: boolean) => void,
+        message: string
+    ) => {
+        setLoading(true);
+        try {
+            const updated = await run(asset.id);
+            update(updated);
+            toast.success(message);
+            if (updated.status === AssetStatus.Quarantined) {
+                void queryClient.invalidateQueries({
+                    queryKey: quarantineQueueKey,
+                });
+            } else {
+                // Accepted right away (nothing left to check it)
+                resolved();
+            }
+        } catch (e: any) {
+            toast.error(e?.message);
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -83,6 +128,46 @@ export function QuarantineActions({
                 >
                     <CopyCheckIcon />{' '}
                     {t('quarantine.merge', 'Merge duplicates')}
+                </Button>
+            ) : null}
+            <Button
+                size="sm"
+                variant="outline"
+                data-testid="quarantine-rerun-analysis"
+                loading={rerunning}
+                onClick={() =>
+                    reanalyze(
+                        rerunQuarantineAnalysis,
+                        setRerunning,
+                        t('quarantine.analysis_rerun', 'Analysis rerun')
+                    )
+                }
+            >
+                <RefreshCwIcon />{' '}
+                {t('quarantine.rerun_analysis', 'Rerun the analysis')}
+            </Button>
+            {detectedType ? (
+                <Button
+                    size="sm"
+                    variant="outline"
+                    data-testid="quarantine-accept-detected-type"
+                    loading={acceptingType}
+                    onClick={() =>
+                        reanalyze(
+                            acceptDetectedType,
+                            setAcceptingType,
+                            t(
+                                'quarantine.detected_type_accepted',
+                                'Type accepted, check rerun'
+                            )
+                        )
+                    }
+                >
+                    <FileCheckIcon />{' '}
+                    {t('quarantine.accept_detected_type', {
+                        defaultValue: 'Accept the detected type ({{type}})',
+                        type: detectedType,
+                    })}
                 </Button>
             ) : null}
             <Button

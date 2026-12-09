@@ -39,7 +39,12 @@ import {QuarantineBatchBar} from './QuarantineBatchBar';
 import {QuarantineBatchDialog} from './QuarantineBatchDialog';
 import {useQuarantineSelection} from './useQuarantineSelection';
 import {useQuarantineEligibility} from './useQuarantineEligibility';
-import {fileAnalysis, hasAnalysisReport, quarantineCondition} from './analysis';
+import {
+    fileAnalysis,
+    hasAnalysisReport,
+    mismatchingDetectedType,
+    quarantineCondition,
+} from './analysis';
 import {quarantineQueueKey, useQuarantineQueueStore} from './quarantineQueue';
 import {
     useRenditionUpdate,
@@ -456,6 +461,7 @@ function QuarantineDetails({
 }) {
     const {t, i18n} = useTranslation();
     const source = asset.source;
+    const detectedType = mismatchingDetectedType(source);
     const previewFile = asset.preview?.file?.url
         ? asset.preview.file
         : asset.thumbnail?.file?.url
@@ -533,11 +539,24 @@ function QuarantineDetails({
                 )}
             </div>
 
-            {hasAnalysisReport(asset) ? (
+            {hasAnalysisReport(asset) || detectedType ? (
                 <section>
                     <p className="mb-1 text-xs font-semibold text-muted-foreground uppercase">
                         {t('quarantine.analysis', 'Analysis report')}
                     </p>
+                    {detectedType ? (
+                        <p
+                            className="mb-1 text-xs"
+                            data-testid="quarantine-type-mismatch"
+                        >
+                            {t('quarantine.type_mismatch', {
+                                defaultValue:
+                                    'Declared type {{declared}}, detected {{detected}}',
+                                declared: source?.type,
+                                detected: detectedType,
+                            })}
+                        </p>
+                    ) : null}
                     <AnalysisReport
                         analysis={fileAnalysis(source)}
                         className="rounded-lg border p-2"

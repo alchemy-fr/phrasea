@@ -664,6 +664,22 @@ export function bypassQuarantine(id: string): Promise<Asset> {
     return api.post<Asset>(`/${EntityName.Asset}/${id}/quarantine-bypass`, {});
 }
 
+/** Checks and analyzes the source file again: the asset stays quarantined until accepted */
+export function rerunQuarantineAnalysis(id: string): Promise<Asset> {
+    return api.post<Asset>(
+        `/${EntityName.Asset}/${id}/quarantine-rerun-analysis`,
+        {}
+    );
+}
+
+/** Gives the refused source file its detected type (and extension), then checks it again */
+export function acceptDetectedType(id: string): Promise<Asset> {
+    return api.post<Asset>(
+        `/${EntityName.Asset}/${id}/quarantine-accept-detected-type`,
+        {}
+    );
+}
+
 export async function getAssetDuplicates(
     id: string
 ): Promise<DuplicateAsset[]> {

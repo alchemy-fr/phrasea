@@ -11,11 +11,13 @@ use Alchemy\StorageBundle\Upload\ContentTypeDetector;
 use Alchemy\StorageBundle\Upload\FileValidator;
 use Alchemy\Workflow\Executor\EnvContainer;
 use Alchemy\Workflow\Executor\RunContext;
+use Alchemy\Workflow\Message\JobConsumer;
 use Alchemy\Workflow\Repository\WorkflowRepositoryInterface;
 use Alchemy\Workflow\State\Inputs;
 use Alchemy\Workflow\State\JobState;
 use Alchemy\Workflow\State\Outputs;
 use Alchemy\Workflow\State\Repository\StateRepositoryInterface;
+use Alchemy\WorkflowBundle\Doctrine\DoctrineStateRepository;
 use App\Api\Mapper\Output\FileOutputMapper;
 use App\Api\Model\Output\FileOutput;
 use App\Entity\Core\Asset;
@@ -31,14 +33,20 @@ use App\Integration\Core\FileAnalyzer\FileAnalyzerAction;
 use App\Integration\Core\FileAnalyzer\FileAnalyzerIntegration;
 use App\Integration\Core\ReadMetadata\ReadMetadataIntegration;
 use App\Integration\IntegrationManager;
+use App\Integration\WorkflowHelper;
 use App\Notification\ExceptionNotifier;
 use App\Service\Asset\FileFetcher;
+use App\Service\Asset\QuarantineResolver;
 use App\Service\Asset\WorkspaceAssetIngester;
 use App\Service\Workflow\Event\AssetIngestWorkflowEvent;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\Api\Rendition\RenditionTestTrait;
+use App\Tests\Functional\InterceptedTransports;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
 
 /**
  * The Content Check integration of the asset ingest: the content of the source file
@@ -188,6 +196,85 @@ final class FileContentCheckTest extends AbstractDataboxTestCase
         // The source is stored: the run has no import job
         $this->assertSame([$contentCheckJobId], $this->getJobsRan($workflow, $ws), 'no rendition nor analysis ran');
         $this->assertTrue($this->reloadSource($asset)->isContentRejected());
+        $outputs = $stateRepository->getLastJobState($workflow->getId(), $contentCheckJobId)->getOutputs()->getArrayCopy();
+        $this->assertSame('Declared type "image/jpeg", content is "text/html"', $outputs['refusal'] ?? null);
+    }
+
+    public function testTheJobOutputsTheDetectedType(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $contentCheck = $defaults->integrations['contentCheck'];
+        $this->disableIntegrationsBut($defaults->integrations, $contentCheck);
+        $asset = $this->createAssetWithSource($ws, self::PNG, 'image/png', 'pixel.png');
+
+        $this->ingest($asset);
+
+        $jobState = $this->getLastJobState($asset, self::getContentCheckJobId($contentCheck));
+        $this->assertSame(JobState::STATUS_SUCCESS, $jobState->getStatus());
+        $outputs = $jobState->getOutputs()->getArrayCopy();
+        $this->assertSame('image/png', $outputs['detectedType'] ?? null);
+        $this->assertNull($outputs['refusal'] ?? null);
+    }
+
+    public function testAnAssetWithoutSourceIsNotChecked(): void
+    {
+        [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $asset = $this->createAsset(['workspace' => $ws, 'ownerId' => self::EDITOR]);
+
+        $context = $this->checkContent($asset);
+
+        $this->assertNull($context->getEndStatus());
+        $this->assertSame('The asset has no source file.', $this->getOutput('skipped'));
+    }
+
+    public function testAcceptingTheDetectedTypeResumesTheWorkflow(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $contentCheck = $defaults->integrations['contentCheck'];
+        $this->disableIntegrationsBut($defaults->integrations, $contentCheck);
+        $analyzerJobId = WorkflowHelper::getJobIdPrefix(self::getService(IntegrationManager::class)->getIntegrationConfiguration(
+            $this->createAnalyzerIntegration($ws, $contentCheck)
+        ));
+        $contentCheckJobId = self::getContentCheckJobId($contentCheck);
+        $asset = $this->createAssetWithSource($ws, self::PDF, 'image/jpeg', 'document.jpg');
+        $this->ingest($asset);
+        $this->assertTrue($this->reloadSource($asset)->isContentRejected());
+        $this->assertNull($this->getLastJobState($asset, $analyzerJobId));
+        // Job states are dated to the second: the rerun must come after the first run
+        self::getEntityManager()->getConnection()->executeStatement('UPDATE job_state SET triggered_at = :date', [
+            'date' => new \DateTimeImmutable('-1 hour')->format('Y-m-d H:i:s'),
+        ]);
+        /** @var DoctrineStateRepository $stateRepository */
+        $stateRepository = self::getService(StateRepositoryInterface::class);
+        $stateRepository->flush();
+
+        $jobQueues = InterceptedTransports::intercept(self::getContainer(), 'p2', 'heavy', 'heavy_low');
+
+        $this->assertNull(self::getService(QuarantineResolver::class)->acceptDetectedType($this->reloadAsset($asset)));
+
+        // Run the queued check as a worker does, without the states the request cached
+        $jobs = array_filter($jobQueues->getSent(), static fn (Envelope $envelope): bool => $envelope->getMessage() instanceof JobConsumer);
+        $this->assertCount(1, $jobs, 'the content check is queued again');
+        InterceptedTransports::stop(self::getContainer(), 'p2', 'heavy', 'heavy_low');
+        $stateRepository->flush();
+        foreach ($jobs as $envelope) {
+            self::getService(MessageBusInterface::class)->dispatch($envelope->getMessage(), $envelope->all(TransportNamesStamp::class));
+        }
+        $stateRepository->flush();
+
+        $file = $this->reloadSource($asset);
+        $this->assertSame('application/pdf', $file->getType());
+        $this->assertSame('document.pdf', $file->getOriginalName());
+        $this->assertSame('pdf', $file->getExtension());
+        $this->assertStringEndsWith('.jpg', $file->getPath(), 'the stored object is not renamed');
+        $this->assertFalse($file->isContentRejected());
+        $this->assertSame(AssetStatusEnum::Accepted, $this->reloadAsset($asset)->getStatus());
+
+        $this->assertCount(1, self::getEntityManager()->getRepository(WorkflowState::class)->findBy(['asset' => $asset->getId()]), 'the workflow is resumed, not run again');
+        $jobState = $this->getLastJobState($asset, $contentCheckJobId);
+        $this->assertSame(JobState::STATUS_SUCCESS, $jobState->getStatus(), 'the content check was run again');
+        $this->assertSame('application/pdf', $jobState->getOutputs()->getArrayCopy()['detectedType'] ?? null);
+        $this->assertNotNull($this->getLastJobState($asset, $analyzerJobId), 'the analysis waiting for the check ran');
     }
 
     public function testNoCheckInAWorkspaceWithoutTheIntegration(): void
@@ -390,6 +477,27 @@ final class FileContentCheckTest extends AbstractDataboxTestCase
         $action->handle($context);
 
         return $context;
+    }
+
+    /**
+     * @param array<string, WorkspaceIntegration> $integrations
+     */
+    private function disableIntegrationsBut(array $integrations, WorkspaceIntegration $kept): void
+    {
+        foreach ($integrations as $integration) {
+            if ($integration !== $kept) {
+                $integration->setEnabled(false);
+            }
+        }
+        self::getEntityManager()->flush();
+    }
+
+    private function getLastJobState(Asset $asset, string $jobId): ?JobState
+    {
+        $workflow = self::getEntityManager()->getRepository(WorkflowState::class)->findOneBy(['asset' => $asset->getId()]);
+        $this->assertNotNull($workflow);
+
+        return self::getService(StateRepositoryInterface::class)->getLastJobState($workflow->getId(), $jobId);
     }
 
     private function enableFixMimeType(WorkspaceIntegration $integration): void
