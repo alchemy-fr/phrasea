@@ -6,6 +6,7 @@
         "createdAt": "WorkspaceOutput/createdAt",
         "displayName": "WorkspaceOutput/displayName",
         "enabledLocales": "WorkspaceOutput/enabledLocales",
+        "exportFileNameTemplate": "WorkspaceOutput/exportFileNameTemplate",
         "fileAnalysisRequired": "WorkspaceOutput/fileAnalysisRequired",
         "hydra": "http://www.w3.org/ns/hydra/core#",
         "localeFallbacks": "WorkspaceOutput/localeFallbacks",

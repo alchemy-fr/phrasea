@@ -27,6 +27,15 @@ class ExportImportToolsTest extends AbstractToolTestCase
             'renditions' => ['d1'],
             'ignoreRoi' => false,
         ]);
+
+        $this->kernel->willRespond(['id' => 'e2', 'status' => 0], 201);
+        $this->tools->createExport(['a1'], ['d1'], fileNameTemplate: '{rendition}/{title}.{ext}');
+        $this->assertLastRequest('POST', '/asset-exports', body: [
+            'assets' => ['a1'],
+            'renditions' => ['d1'],
+            'ignoreRoi' => false,
+            'fileNameTemplate' => '{rendition}/{title}.{ext}',
+        ]);
     }
 
     public function testGetExport(): void

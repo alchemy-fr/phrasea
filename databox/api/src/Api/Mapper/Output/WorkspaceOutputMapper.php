@@ -73,6 +73,7 @@ class WorkspaceOutputMapper implements OutputMapperInterface
             $output->trashRetentionDelay = $data->getTrashRetentionDelay();
             $output->assetDefaultStatus = $data->getAssetDefaultStatus();
             $output->fileAnalysisRequired = $data->isFileAnalysisRequired();
+            $output->exportFileNameTemplate = $data->getExportFileNameTemplate();
             $output->translations = $data->getTranslations();
             $output->owner = $this->transformUser($data->getOwnerId());
 

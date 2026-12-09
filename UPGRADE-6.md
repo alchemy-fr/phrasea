@@ -27,6 +27,11 @@
 - **Workspace ingestion (`ingest_workspace_assets` operation task)**: the messages of the former
   implementation (`IngestWorkspaceAsset`) are no longer handled. Let the ingestion tasks in
   progress finish, or cancel them, before upgrading.
+- **File names of the asset exports**: the rendition files of an export archive are now named
+  `{title}-{rendition}.{ext}`, without the asset id, and suffixed `-2`, `-3`… when two of them
+  have the same name. The naming can be set per workspace (`exportFileNameTemplate`, "Export file
+  naming" in the workspace settings) and per export (`fileNameTemplate` of `POST /asset-exports`).
+  To keep the former naming, set `{rendition}-{title}-{assetId}.{ext}` on the workspaces.
 - **Uploader and Expose integrations**: saving an Uploader (`phrasea.uploader`) or Expose
   (`phrasea.expose`) integration now requires its base URL to answer as that application on
   `GET /_health/version` (`"app": "uploader"` or `"app": "expose"`). An Uploader or Expose 5.x does

@@ -60,6 +60,9 @@ class WorkspaceInputMapper extends AbstractInputMapper implements InputMapperInt
         if (null !== $data->attachTermsToExports) {
             $object->setAttachTermsToExports($data->attachTermsToExports);
         }
+        if (null !== $data->exportFileNameTemplate) {
+            $object->setExportFileNameTemplate($data->exportFileNameTemplate);
+        }
         if (null !== $data->terms || null !== $data->termsTranslations) {
             $this->termsManager->updateTerms($object, $data->terms, $data->termsTranslations);
         }
