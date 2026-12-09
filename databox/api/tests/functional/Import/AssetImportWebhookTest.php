@@ -48,7 +48,7 @@ final class AssetImportWebhookTest extends AbstractDataboxTestCase
         ]));
         $this->assertResponseStatusCodeSame(202);
         $importId = $response->toArray()['id'];
-        $this->assertCount(1, $this->getQueuedMessages($this->taskQueue, DispatchAssetImport::class));
+        $this->assertCount(1, $this->getQueuedMessagesOfClass($this->taskQueue, DispatchAssetImport::class));
 
         $import = $this->findImport($importId);
         $this->assertSame(self::OWNER, $import->getOwnerId());
@@ -122,7 +122,7 @@ final class AssetImportWebhookTest extends AbstractDataboxTestCase
         $this->callWebhook($disabled->getId(), $body);
         $this->assertResponseStatusCodeSame(404);
 
-        $this->assertSame([], $this->getQueuedMessages($this->taskQueue, DispatchAssetImport::class));
+        $this->assertSame([], $this->getQueuedMessagesOfClass($this->taskQueue, DispatchAssetImport::class));
     }
 
     /**

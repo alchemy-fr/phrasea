@@ -155,7 +155,7 @@ final class AssetImportApiTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(204);
 
         $this->assertNull(self::getEntityManager()->find(AssetImport::class, $importId));
-        $deletions = $this->getQueuedMessages($this->p2Queue, DeleteFileFromStorage::class);
+        $deletions = $this->getQueuedMessagesOfClass($this->p2Queue, DeleteFileFromStorage::class);
         $this->assertSame([[$sourcePath]], array_map(static fn (DeleteFileFromStorage $message): array => $message->getPaths(), $deletions));
         $this->assertCount(1, self::getEntityManager()->getRepository(Asset::class)->findBy(['workspace' => $workspace->getId()]));
     }
@@ -196,7 +196,7 @@ final class AssetImportApiTest extends AbstractDataboxTestCase
         $this->apiRequest('DELETE', '/asset-imports/'.$importId, self::OWNER);
         $this->assertResponseStatusCodeSame(204);
 
-        $deletions = $this->getQueuedMessages($this->p2Queue, DeleteFileFromStorage::class);
+        $deletions = $this->getQueuedMessagesOfClass($this->p2Queue, DeleteFileFromStorage::class);
         $this->assertCount(1, $deletions);
         $handler = self::getService(DeleteFileFromStorageHandler::class);
         $handler($deletions[0]);
