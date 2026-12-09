@@ -24,6 +24,13 @@
   run whose `check_content` job is queued but not done during the upgrade cannot go on: let the
   ingestions finish before upgrading, or trigger the ingest workflow of the affected assets again
   afterwards.
+- **Workspace ingestion (`ingest_workspace_assets` operation task)**: the messages of the former
+  implementation (`IngestWorkspaceAsset`) are no longer handled. Let the ingestion tasks in
+  progress finish, or cancel them, before upgrading.
+- **Uploader and Expose integrations**: saving an Uploader (`phrasea.uploader`) or Expose
+  (`phrasea.expose`) integration now requires its base URL to answer as that application on
+  `GET /_health/version` (`"app": "uploader"` or `"app": "expose"`). An Uploader or Expose 5.x does
+  not answer it: upgrade it before modifying an integration that targets it.
 
 ## Keycloak
 
