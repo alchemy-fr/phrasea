@@ -418,9 +418,13 @@ class BatchAttributeManager
                 ->setParameter('values', $options['values']);
         }
         if ($options['origin'] ?? null) {
+            $origin = array_search($options['origin'], Attribute::ORIGIN_LABELS, true);
+            if (false === $origin) {
+                throw new BadRequestHttpException(sprintf('Invalid origin value "%s", allowed ones are: %s', $options['origin'], implode(', ', Attribute::ORIGIN_LABELS)));
+            }
             $qb
                 ->andWhere('a.origin = :origin')
-                ->setParameter('origin', $options['origin']);
+                ->setParameter('origin', $origin);
         }
         if ($options['originVendor'] ?? null) {
             $qb
