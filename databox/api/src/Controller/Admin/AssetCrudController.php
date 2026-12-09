@@ -66,7 +66,7 @@ class AssetCrudController extends AbstractAclAdminCrudController
     /**
      * @param AdminContext<Asset> $context
      */
-    #[AdminRoute(path: '/asset/{id}/trigger-ingest', name: 'triggerIngest')]
+    #[AdminRoute(path: '/{id}/trigger-ingest', name: 'triggerIngest')]
     public function triggerIngest(AdminContext $context): Response
     {
         /** @var Asset $asset */
