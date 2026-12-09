@@ -136,7 +136,7 @@ trait AssetImportTestTrait
      *
      * @return T[]
      */
-    private function getQueuedMessages(InMemoryTransport $queue, string $class): array
+    private function getQueuedMessagesOfClass(InMemoryTransport $queue, string $class): array
     {
         return array_values(array_filter(
             array_map(static fn ($envelope): object => $envelope->getMessage(), $queue->getSent()),
