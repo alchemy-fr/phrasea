@@ -18,6 +18,9 @@ function openLastRun(assetId) {
         cy.contains('button', 'View', {timeout: 60000}).first().click();
     });
     cy.url().should('include', '/workflows/');
+    // Closing leads back to the asset's workflow tab only once the run, and
+    // so its asset, is loaded
+    routeDialog().find('[data-testid=workflow-asset]', {timeout: 30000}).should('be.visible');
 
     return routeDialog();
 }
