@@ -107,7 +107,7 @@ page whose inline script cannot bear the nonce.
 
 ## Behaviour
 
-- **Cards**, in order: *Identity Manager* (roles `group-admin`,
+- **Cards**, in order: *Identity* (roles `group-admin`,
   `user-admin`, or `admin` — the latter reaches the `master` console), then
   every application whose API URL is set, then, in the services menu only,
   the *Dashboard* itself. The *Admin* action follows the rule of the APIs

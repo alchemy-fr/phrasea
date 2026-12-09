@@ -24,3 +24,10 @@
   run whose `check_content` job is queued but not done during the upgrade cannot go on: let the
   ingestions finish before upgrading, or trigger the ingest workflow of the affected assets again
   afterwards.
+
+## Keycloak
+
+- **Realm name**: the Phrasea realm is now displayed as "Phrasea Identity" instead of "Phrasea
+  Auth" on the sign-in pages, from the next `bin/setup.sh` or `bin/migrate.sh`. A deployment that
+  sets `KC_REALM_HTML_DISPLAY_NAME` itself (the Helm chart sets `htmlDisplayName` to "Phrasea
+  Auth") must change its value to "Phrasea Identity" to keep both names consistent.

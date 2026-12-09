@@ -47,9 +47,9 @@ describe('GET /api/keycloak-theme', () => {
         expect(response.headers.get('Vary')).toBe('Cookie');
         const css = await response.text();
         expect(css).toContain('--primary:#ff6600;');
-        expect(css).toContain('background:url("/favicon.svg")');
+        expect(css).toContain('background:url("/images/identity.svg")');
         expect(css).toContain(
-            '.pf-v5-c-masthead__brand img{content:url("/favicon.svg");'
+            '.pf-v5-c-masthead__brand img{content:url("/images/identity.svg");'
         );
     });
 
@@ -61,7 +61,7 @@ describe('GET /api/keycloak-theme', () => {
         const css = await (await GET(request())).text();
 
         expect(css).toContain('url("https://cdn.example.com/logo.svg")');
-        expect(css).not.toContain('favicon.svg');
+        expect(css).not.toContain('identity.svg');
     });
 
     it('follows the theme and the appearance chosen in the clients', async () => {

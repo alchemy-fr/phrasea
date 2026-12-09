@@ -29,6 +29,7 @@ const DASHBOARD_TILES = [
     'consent',
     'lend',
     'order',
+    'identity',
 ];
 
 // Emails only show bitmaps, and their header sizes the logo as a square
