@@ -9,6 +9,7 @@ import type {ModalProps} from '@alchemy/ui/modals/ModalProvider';
 import {FormDialog} from '@alchemy/ui/modals/FormDialog';
 import {Checkbox, LabeledControl} from '@alchemy/ui/ui/controls';
 import {InlineLoader} from '@alchemy/ui/ui/loader';
+import {Separator} from '@alchemy/ui/ui/misc';
 import {FormRow, Input} from '@alchemy/ui/ui/input';
 import {exportAssets, getRenditionDefinitions} from '@/lib/api/misc';
 import {fetchAllPages} from '@/lib/api/hydra';
@@ -80,6 +81,7 @@ export function ExportDialog({
     const {t} = useTranslation();
     const [selected, setSelected] = useState<string[]>([]);
     const [ignoreRoi, setIgnoreRoi] = useState(false);
+    const [customizeFileName, setCustomizeFileName] = useState(false);
     const [fileNameTemplate, setFileNameTemplate] = useState('');
     const [fileNameTemplateError, setFileNameTemplateError] =
         useState<string>();
@@ -167,7 +169,7 @@ export function ExportDialog({
                 .catch(() => undefined);
         }
 
-        const template = fileNameTemplate.trim();
+        const template = customizeFileName ? fileNameTemplate.trim() : '';
         let exp;
         try {
             exp = await exportAssets({
@@ -273,32 +275,50 @@ export function ExportDialog({
                     </div>
                 </div>
             ))}
-            <FormRow
-                label={t('export.dialog.file_name', 'File naming')}
-                error={fileNameTemplateError}
-                help={t(
-                    'export.dialog.file_name_help',
-                    'Variables: {{variables}}. "/" creates folders. Leave empty to use the naming of each workspace.',
-                    {
-                        variables: formatExportPathVariables(),
-                        interpolation: {escapeValue: false},
-                    }
+            <Separator />
+            <LabeledControl
+                label={t(
+                    'export.dialog.customize_file_name',
+                    'Customize filenames'
                 )}
             >
-                <Input
-                    value={fileNameTemplate}
-                    placeholder={
-                        workspaceFileNameTemplate ??
-                        defaultArchiveFileNameTemplate
-                    }
-                    className="font-mono"
-                    data-testid="export-file-name"
-                    onChange={e => {
-                        setFileNameTemplate(e.target.value);
+                <Checkbox
+                    checked={customizeFileName}
+                    onCheckedChange={v => {
+                        setCustomizeFileName(v === true);
                         setFileNameTemplateError(undefined);
                     }}
+                    data-testid="export-customize-file-name"
                 />
-            </FormRow>
+            </LabeledControl>
+            {customizeFileName ? (
+                <FormRow
+                    label={t('export.dialog.file_name', 'File naming')}
+                    error={fileNameTemplateError}
+                    help={t(
+                        'export.dialog.file_name_help',
+                        'Variables: {{variables}}. "/" creates folders. Leave empty to use the naming of each workspace.',
+                        {
+                            variables: formatExportPathVariables(),
+                            interpolation: {escapeValue: false},
+                        }
+                    )}
+                >
+                    <Input
+                        value={fileNameTemplate}
+                        placeholder={
+                            workspaceFileNameTemplate ??
+                            defaultArchiveFileNameTemplate
+                        }
+                        className="font-mono"
+                        data-testid="export-file-name"
+                        onChange={e => {
+                            setFileNameTemplate(e.target.value);
+                            setFileNameTemplateError(undefined);
+                        }}
+                    />
+                </FormRow>
+            ) : null}
             {unsignedTerms.map(({workspace: w, terms}) => (
                 <section
                     key={w.id}
