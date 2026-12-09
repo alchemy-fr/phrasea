@@ -85,6 +85,15 @@ final class FileWaveformTest extends AbstractDataboxTestCase
         $rejected = $this->createFile('audio/mpeg');
         $rejected->rejectContent('Refused');
         $this->assertFalse($manager->isComputable($rejected));
+
+        $failed = $this->createFile('audio/mpeg');
+        $failed->setAnalysisResult(File::ANALYSIS_FAILED);
+        $this->assertFalse($manager->isComputable($failed));
+
+        $bypassed = $this->createFile('audio/mpeg');
+        $bypassed->setAnalysisResult(File::ANALYSIS_FAILED);
+        $bypassed->bypassAnalysis();
+        $this->assertTrue($manager->isComputable($bypassed));
     }
 
     public function testTheWaveformIsComputedOnceThenReplacedInPlace(): void
