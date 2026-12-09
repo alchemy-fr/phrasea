@@ -10,6 +10,7 @@ use App\Entity\Core\File;
 use App\Service\Asset\Exception\FileImportRefusedException;
 use App\Service\Asset\Exception\RemoteFileNotFoundException;
 use App\Service\Storage\FileManager;
+use App\Util\Checksum;
 use Doctrine\ORM\EntityManagerInterface;
 use GuzzleHttp\Psr7\Header;
 use Psr\Log\LoggerInterface;
@@ -71,6 +72,16 @@ readonly class FileImporter
         }
 
         try {
+            if (null !== $expectedChecksum = $file->getExpectedChecksum()) {
+                if (null !== $mismatch = Checksum::checkFile($src, $expectedChecksum)) {
+                    $file->rejectContent($mismatch);
+                    $this->em->persist($file);
+                    $this->em->flush();
+
+                    throw new FileImportRefusedException($file, new \RuntimeException($mismatch));
+                }
+            }
+
             $mimeType = null;
             // Header names are lower-cased by the HTTP client
             if (isset($headers['content-type'][0])) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Schedule;
 
 use App\Automation\Schedule\DispatchDueAutomations;
+use App\Consumer\Handler\RemoteInbox\DispatchDueRemoteInboxes;
 use App\Schedule\MainSchedule;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -39,6 +40,7 @@ final class MainScheduleTest extends KernelTestCase
 
         $expected = [
             DispatchDueAutomations::class,
+            DispatchDueRemoteInboxes::class,
             'alchemy:notifier:digest:flush',
             'app:integration:renew-tokens',
             'app:file:unblock-analyses',

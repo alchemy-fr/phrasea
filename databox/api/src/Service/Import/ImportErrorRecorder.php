@@ -42,12 +42,17 @@ final readonly class ImportErrorRecorder
 
     /**
      * Records the exception that stopped the import of an entry.
+     *
+     * @return string the recorded message
      */
-    public function recordFailure(string $importId, int $line, ?string $key, \Throwable $exception): void
+    public function recordFailure(string $importId, int $line, ?string $key, \Throwable $exception): string
     {
         $this->recoverEntityManager();
 
-        $this->record($importId, $line, $key, $this->describe($importId, $line, $exception));
+        $message = $this->describe($importId, $line, $exception);
+        $this->record($importId, $line, $key, $message);
+
+        return $message;
     }
 
     /**

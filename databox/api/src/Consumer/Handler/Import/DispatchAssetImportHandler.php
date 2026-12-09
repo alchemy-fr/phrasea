@@ -6,12 +6,16 @@ namespace App\Consumer\Handler\Import;
 
 use Alchemy\StorageBundle\Storage\FileStorageManager;
 use App\Entity\Core\AssetImport;
+use App\Integration\Core\RemoteInbox\RemoteInboxEntryOutcome;
 use App\Service\Import\AssetImportProgress;
 use App\Service\Import\CollectionPathResolver;
 use App\Service\Import\Exception\ImportFileException;
 use App\Service\Import\ImportEntryNormalizer;
 use App\Service\Import\ImportEntryReader;
 use App\Service\Import\ImportErrorRecorder;
+use App\Service\Import\Profile\ImportEntryMapper;
+use App\Service\Import\Profile\ImportProfileProvider;
+use App\Util\Checksum;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -19,7 +23,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
  * Reads the instructions file and fans the import out: one message per valid entry, sent
- * as soon as the entry is read (the entries are never held in memory).
+ * as soon as the entry is read (the entries are never held in memory). The entries of an
+ * import created by an integration go through its import profile first.
  */
 #[AsMessageHandler]
 final readonly class DispatchAssetImportHandler
@@ -30,6 +35,9 @@ final readonly class DispatchAssetImportHandler
         private ImportEntryReader $entryReader,
         private ImportEntryNormalizer $entryNormalizer,
         private CollectionPathResolver $collectionPathResolver,
+        private ImportProfileProvider $profileProvider,
+        private ImportEntryMapper $entryMapper,
+        private RemoteInboxEntryOutcome $remoteInboxOutcome,
         private AssetImportProgress $progress,
         private ImportErrorRecorder $errorRecorder,
         private MessageBusInterface $bus,
@@ -53,6 +61,8 @@ final readonly class DispatchAssetImportHandler
         $stream = null;
         $total = 0;
         try {
+            $profile = $this->profileProvider->getProfile($import);
+            $isRemoteInbox = ImportProfileProvider::isRemoteInboxImport($import);
             $stream = $this->storageManager->getStream($import->getSourcePath());
             $pathCache = [];
 
@@ -64,9 +74,20 @@ final readonly class DispatchAssetImportHandler
                     continue;
                 }
 
+                $remotePath = $isRemoteInbox && is_string($entry['remotePath'] ?? null) ? $entry['remotePath'] : null;
                 $key = is_scalar($entry['key'] ?? null) ? (string) $entry['key'] : null;
                 try {
-                    $entry = $this->entryNormalizer->normalize($entry);
+                    if (null !== $profile) {
+                        $entry = $this->entryMapper->map($entry, $profile);
+                        $key = is_scalar($entry['key'] ?? null) ? (string) $entry['key'] : null;
+                    }
+
+                    $entry = $this->entryNormalizer->normalize(
+                        $entry,
+                        $profile->checksumAlgorithm ?? Checksum::SHA256,
+                        $profile->checksumRequired ?? false,
+                        $isRemoteInbox,
+                    );
 
                     $collectionId = null;
                     if (isset($entry['path'])) {
@@ -74,7 +95,10 @@ final readonly class DispatchAssetImportHandler
                         unset($entry['path']);
                     }
                 } catch (\Throwable $e) {
-                    $this->errorRecorder->recordFailure($importId, $line, $key, $e);
+                    $error = $this->errorRecorder->recordFailure($importId, $line, $key, $e);
+                    if (null !== $remotePath) {
+                        $this->remoteInboxOutcome->fail($importId, $remotePath, $error);
+                    }
 
                     continue;
                 }

@@ -1,0 +1,10 @@
+{% block subject %}{{ ('asset_import.failed.in_app.subject_' ~ status)|trans({}, 'notifications')|raw }}{% endblock %}
+
+{% block body %}{{ ('asset_import.failed.in_app.body_' ~ status)|trans({
+    '%name%': name|e,
+    '%workspaceName%': workspaceName|e,
+    '%failed%': failed,
+    '%total%': total|default('?'),
+}, 'notifications')|raw }}{% endblock %}
+
+{% block uri %}{{ url|default('') }}{% endblock %}

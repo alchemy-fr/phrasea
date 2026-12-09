@@ -11,7 +11,10 @@ Databox creates assets from an **instructions file**: one entry per asset, whose
   imports are followed in the **Imports** tab of the workspace management;
 - with the API: `POST /asset-imports`;
 - to the webhook of an **Asset import** integration (`core.asset_import`), e.g. from
-  an external system.
+  an external system;
+- by a **Remote inbox** integration (`core.remote_inbox`), which polls the SFTP, FTP or S3
+  folder where a supplier delivers its files (see
+  [Supplier deliveries](./supplier-ingestion.md)).
 
 ## Formats
 
@@ -43,7 +46,8 @@ position from 1 in the JSON list.
   "sourceType": "image/jpeg",
   "previewUrl": "https://cdn.example.com/a-preview.jpg",
   "thumbnailUrl": "https://cdn.example.com/a-thumb.jpg",
-  "renditions": {"<definition key, name or ID>": "https://cdn.example.com/a-print.jpg"}
+  "renditions": {"<definition key, name or ID>": "https://cdn.example.com/a-print.jpg"},
+  "checksum": "sha256:2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
 }
 ```
 
@@ -66,6 +70,11 @@ Every field is optional, but an entry needs at least one of `sourceUrl`, `previe
   of entities of its list (e.g. `"tags": ["<entity ID>"]`). A `tags` field is
   refused: the tags are the values of an entity list attribute.
 - `sourceUrl`, `sourceName`, `sourceType`: the source file, its original name and MIME type.
+- `checksum`: the digest of the source file, `<algorithm>:<hex>` (`sha256`, `sha1`, `md5`)
+  or a bare hexadecimal digest (SHA-256, or the algorithm of the import profile). The file is
+  compared once downloaded: a mismatch refuses it, as a file whose content is refused (the
+  asset goes to [quarantine](./quarantine.md), the reason in its analysis). An invalid
+  checksum fails the entry. Ignored without a source file.
 - `previewUrl`, `thumbnailUrl`: the file of the first rendition definition used as preview
   (resp. thumbnail) of the workspace; `renditions`: files by rendition definition (its
   `key`, e.g. `preview`, then its name, e.g. `Preview`, then its ID).
@@ -89,6 +98,36 @@ does not build them again.
    message (`failed`); it never fails the import.
 4. When every entry is counted (`created` + `skipped` + `failed` = `total`), the import is
    `completed`.
+5. An import which fails, or completes with failed entries, is notified once
+   (`asset_import:failed`, email and in-app, grouped per workspace in a digest) to its
+   initiator, and to the `notify.emails` of the import profile of its integration.
+
+The entries of an import created by an integration (webhook, remote inbox) go through its
+**import profile** before step 2 checks them.
+
+## Import profile
+
+The `core.asset_import` and `core.remote_inbox` integrations share these settings, edited in
+the integration form, one integration per supplier:
+
+- `collectionId`, `privacy`: the default destination and privacy;
+- `keyTemplate`: the key of each entry, from its fields (`{sku}-{view}`; a dotted path reads
+  a nested field, a list is joined with commas); left empty, or rendering nothing, the `key`
+  of the entry is kept (the remote inbox defaults to `{path}`, the path of the file);
+- `mapping`: rules `{field, target, split, locale}` writing a field of the supplier (a dotted
+  path for nested JSON) to a field of the entry (`key`, `name`, `externalId`, `path`,
+  `collection`, `privacy`, `sourceUrl`, `sourceName`, `sourceType`, `checksum`) or to an
+  attribute (`attributes.<slug>`, with `locale`); `split` turns a text into a list (keywords);
+  two rules on the same attribute make a list. The fields that no rule reads are kept: an entry
+  of the native format needs no mapping;
+- `defaults.attributes`: `{attribute, value, locale}`, set when the entry gives no value to
+  this attribute (and locale);
+- `checksum.algorithm`: the algorithm of a bare digest; `checksum.required`: an entry with a
+  source file but without checksum fails;
+- `notify.emails`: the addresses also told of the failed imports.
+
+The mapping applies first, then the key template, the collection path (remote inbox) and the
+default values.
 
 ## API
 
@@ -126,7 +165,9 @@ configuration:
   checked by the API itself, it cannot refer to a secret (see
   [Keys read by the API](integration/01_integrations.md#keys-read-by-the-api));
 - `collectionId`: the default destination (the workspace root otherwise);
-- `privacy`: the default privacy of the entries.
+- `privacy`: the default privacy of the entries;
+- the rest of the [import profile](#import-profile): mapping, key template, default values,
+  checksum, notified addresses.
 
 Its "Webhook URL" and "Security Key" are shown in the integration information. The format
 is given by the `Content-Type`: `application/x-ndjson` (or `application/jsonl`,

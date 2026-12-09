@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Schedule;
 
 use App\Automation\Schedule\DispatchDueAutomations;
+use App\Consumer\Handler\RemoteInbox\DispatchDueRemoteInboxes;
 use Symfony\Component\Console\Messenger\RunCommandMessage;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Lock\LockFactory;
@@ -38,6 +39,7 @@ final readonly class MainSchedule implements ScheduleProviderInterface
         return new Schedule()
             ->add(
                 RecurringMessage::every('1 minute', new DispatchDueAutomations()),
+                RecurringMessage::every('1 minute', new DispatchDueRemoteInboxes()),
                 RecurringMessage::cron('#hourly', new RunCommandMessage('alchemy:notifier:digest:flush')),
                 RecurringMessage::cron('#hourly', new RunCommandMessage('app:integration:renew-tokens')),
                 RecurringMessage::cron('#hourly', new RunCommandMessage('app:file:unblock-analyses')),

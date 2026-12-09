@@ -126,6 +126,38 @@ class IntegrationConfig implements \ArrayAccess
     }
 
     /**
+     * Resolves the references of a value nested under a first-level key (e.g. a password under
+     * a protocol node), which offsetGet() leaves as written: the instance variables never
+     * resolve there, the value may be sent to a host chosen by the editor.
+     *
+     * @throws SecretKeyUnavailableException when the value refers to a secret the process cannot decrypt (the API)
+     */
+    public function resolveNestedReferences(string $value): string
+    {
+        if (!str_contains($value, '$')) {
+            return $value;
+        }
+
+        return (string) preg_replace_callback(
+            self::REFERENCE_PATTERN,
+            fn (array $match): string => $this->envResolver->getEnv(
+                $this->getWorkspaceId(),
+                self::getReferenceName($match),
+                false,
+            ),
+            $value
+        );
+    }
+
+    /**
+     * Whether the value refers to a secret or a variable (`${NAME}` or `$NAME`).
+     */
+    public static function hasReference(string $value): bool
+    {
+        return 1 === preg_match(self::REFERENCE_PATTERN, $value);
+    }
+
+    /**
      * Whether a key the API reads (ConfigWidget::ATTR_READ_BY_API) equals a value received by
      * a request, in constant time: never when the key is empty, or refers to a secret the
      * process cannot decrypt.

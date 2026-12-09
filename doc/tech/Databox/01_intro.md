@@ -92,6 +92,7 @@ through this API envelope, which applies the permissions and the business rules.
 - [Regions of interest](./roi.md)
 - [Annotations](./annotations.md)
 - [Asset import](./import.md)
+- [Supplier deliveries](./supplier-ingestion.md)
 
 ### Automation
 

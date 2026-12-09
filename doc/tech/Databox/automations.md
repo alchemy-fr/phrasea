@@ -409,7 +409,7 @@ seconds and are opened at the first upload of the run.
 At run: an asset the owner may not read, or without any file to export (a rendition missing, not
 built, not fetchable or not readable is left out), is skipped. An unreachable destination
 (connection, authentication, host key, unknown bucket…) fails every remaining asset of the run
-(`Destination unavailable: …`); any other upload error fails the asset.
+(`Remote server unavailable: …`); any other upload error fails the asset.
 
 ### Share and export the links (`share_export`)
 

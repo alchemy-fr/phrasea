@@ -195,6 +195,7 @@ Main behavior:
 - `POST /integrations/asset-import/{integrationId}/imports`, authenticated by the `Authorization: ApiKey <securityKey>` header; the format is given by the `Content-Type` (`application/x-ndjson`, `application/json`).
 - Answers 202 with the ID of the created import, followed in the Imports tab of the workspace (`GET /asset-imports/{id}`).
 - The entries are imported as the owner of the integration, in the configured `collectionId` (the workspace root otherwise) with the configured default `privacy`.
+- The entries go through the [import profile](../import.md#import-profile) of the integration: field mapping, key template, default attribute values, required checksum; the failed imports are notified to its owner and to `notify.emails`.
 - Generates the security key at creation, and a new one when the integration is duplicated.
 
 Operational notes:
@@ -202,6 +203,36 @@ Operational notes:
 - Requires a workspace; the `collectionId` must belong to it.
 - 401 without the ApiKey header, 403 on a wrong key, 404 for an unknown or disabled integration, 415 on an unsupported Content-Type.
 - The API checks the `securityKey` itself: it is written in full (or refers to a variable), never to a secret (see [Keys read by the API](#keys-read-by-the-api)).
+
+## Remote inbox integration (core.remote_inbox)
+
+Display name: Remote inbox (SFTP, FTP, S3)
+
+This integration polls the folder where a supplier delivers its files, on its SFTP, FTP or S3 server, and imports them through an asset import, one integration per supplier. See [Supplier deliveries](../supplier-ingestion.md) for a complete example.
+
+Main behavior:
+
+- `DispatchDueRemoteInboxes`, sent every minute by the `main` schedule, queues a `PollRemoteInbox` (p2) for each enabled inbox whose `pollInterval` (minutes) is over. A poll takes the lock `remote-inbox-<integration ID>`: two polls of an inbox never run together.
+- The poll walks `incomingDir` (the root of the server by default), without entering `processedDir` and `failedDir`, and skips the hidden files and the `.part`, `.tmp`, `.filepart` ones. A file is taken once stable: unmodified for `stableDelay` seconds, and its size unchanged since the previous poll. `include` and `exclude` (regular expressions on the path relative to `incomingDir`) select the files.
+- The files taken by a poll are imported together (an `AssetImport` of the integration, `inbox-<date>.ndjson`, followed in the Imports tab), as the owner of the integration. A **manifest** (`manifest.pattern`: `manifest*.csv`, `.ndjson`, `.jsonl`, `.json`) lists the files of a delivery, relative to its folder (`manifest.fileField`, `file` by default): they are imported together once all of them are there, in an import named after the manifest; after `manifest.timeout` hours, the missing ones fail.
+- The fields of an entry come from, by increasing priority: the path (`path`, `dir`, `filename`, `basename`, `extension`, and the named groups of the first matching `pathPatterns`), the manifest row, the **sidecar** files (`<file>.sha256`, `<file>.md5`: the checksum; `<file>.json`, `<file>.xml`: fields). They then go through the [import profile](../import.md#import-profile); the key defaults to `{path}`, and `collectionPath` (`{dir}` by default: the tree of the supplier) gives the collection under `collectionId`, unless a mapping rule targets `path` or `collection`.
+- Each file is transferred from the server to the storage while its checksum is computed, then checked by the content validation: a mismatch or a refused content fails its entry.
+- An imported file (or one whose key already exists) is moved with its sidecars to `processedDir` (`onSuccess: move`, under a `<Y-m-d>/` folder when `datedSubfolders`), deleted (`delete`) or kept in place (`keep`: taken again only once modified). A refused file is moved to `failedDir` with a `<file>.error.txt` (`onFailure: move`) or kept in place (`keep`); a manifest with failed entries is moved there too, with a `<manifest>.errors.csv` listing them.
+- User actions: `poll` polls at once, `retry-failed` puts the files moved to `failedDir` back in place (their error reports deleted) and takes the refused files again. Both answer `{"taken", "retried"}`, or `{"queued": true}` when the configuration refers to a secret, which only the workers decrypt.
+
+Configuration:
+
+- `source`: `protocol` (`sftp`, `ftp`, `s3`) and the options of this protocol, as for the [remote export](../automations.md#export-to-s3-sftp-or-ftp-remote_export) (`host`, `port`, `username`, `password`, `privateKey`, `passphrase`, `hostFingerprint`, `root`; `ssl`, `passive`; `bucket`, `region`, `endpoint`, `pathStyle`, `accessKeyId`, `secretAccessKey`). The passwords and keys should refer to [secrets](#secrets--variables) (`${SUPPLIER_SFTP_KEY}`).
+- `incomingDir`, `processedDir` (`processed`), `failedDir` (`failed`), `onSuccess`, `onFailure`, `datedSubfolders`, `pollInterval` (5), `stableDelay` (60), `include`, `exclude`, `pathPatterns`, `collectionPath`, `manifest.*`, `sidecar.enabled`;
+- the [import profile](../import.md#import-profile).
+
+Operational notes:
+
+- Each file is tracked (`RemoteInboxFile`: path, size and modification time seen, status, import, attempts): a file whose import failed or never ended (24 hours) is taken again, 3 times at most, then refused.
+- A transfer cut by the server (connection, timeout, S3 5xx) fails the `ImportAssetEntry` message, retried by Messenger (3 times); after that, the entry fails.
+- A server which cannot be reached (connection, authentication, host key, bucket) is notified to the owner of the integration (`user:exception`), and the integration is disabled after 3 errors. The integration information shows the last poll, the last error and the link to the Imports tab.
+- `processedDir` and `failedDir` cannot be (nor contain) `incomingDir`; inside it, they are left out of the walk.
+- A moved or deleted file leaves no trace in the incoming folder: delivering a file again at the same path imports it again (and skips it when its key exists).
 
 ## Toast UI Photo Editor integration (tui.photo-editor)
 
@@ -905,6 +936,7 @@ The table below is the exhaustive integration list currently available in the Da
 | core.read_metadata | Read Metadata | Asset source metadata extraction and normalization | No |
 | phrasea.uploader | Uploader | Ingestion of the commits sent by a Phrasea Uploader | No |
 | core.asset_import | Asset import | Webhook receiving JSON/NDJSON asset import instructions | No |
+| core.remote_inbox | Remote inbox (SFTP, FTP, S3) | Polling of the folder where a supplier delivers its files, imported with its mapping and defaults | No (reaches the server of the supplier) |
 | tui.photo-editor | Toast UI Photo Editor | Asset view image editing | No |
 | core.file_analyzer | File Analyzer | Analysis of the incoming files, quarantine of the rejected ones | No |
 | core.moderation | Moderation | Workflow step holding the incoming assets | No |
@@ -935,7 +967,7 @@ In practice:
 - core.content_check checks the content of the source file during ingest and quarantines the refused assets, before the integrations needing it.
 - core.read_metadata extracts the metadata of the source file during ingest.
 - core.file_analyzer checks the incoming files and quarantines, trashes or deletes the rejected assets; core.moderation holds the incoming assets in their workflow.
-- phrasea.uploader ingests the commits of an Uploader, and core.asset_import the JSON/NDJSON import instructions.
+- phrasea.uploader ingests the commits of an Uploader, core.asset_import the JSON/NDJSON import instructions, and core.remote_inbox the files delivered by a supplier on its SFTP, FTP or S3 server.
 - phrasea.expose publishes baskets and saved search results to Expose.
 - tui.photo-editor saves and deletes the files edited in the asset view, and remove.bg removes the background of images.
 - core.watermark stamps an attribute value on renditions, and blurhash stores a BlurHash placeholder.

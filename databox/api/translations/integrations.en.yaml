@@ -23,6 +23,8 @@
     description: 'Holds incoming assets for a human review and notifies the moderators by email.'
 'core.read_metadata':
     description: 'Extracts the embedded file metadata (EXIF, IPTC, XMP…) and initializes the attributes from it.'
+'core.remote_inbox':
+    description: 'Polls the incoming directory of a supplier (SFTP, FTP or S3): the delivered files are imported once complete, with the metadata of their manifest, sidecar files and path, then moved aside.'
 'core.rendition':
     description: 'Generates the renditions (thumbnails, previews…) defined in the workspace.'
 'core.similarity':

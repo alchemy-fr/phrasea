@@ -23,6 +23,8 @@
     description: 'Hält eingehende Assets für eine manuelle Prüfung zurück und benachrichtigt die Moderatoren per E-Mail.'
 'core.read_metadata':
     description: 'Liest die eingebetteten Metadaten (EXIF, IPTC, XMP…) aus und initialisiert damit die Attribute.'
+'core.remote_inbox':
+    description: 'Fragt das Eingangsverzeichnis eines Lieferanten ab (SFTP, FTP oder S3): Die gelieferten Dateien werden nach Abschluss der Übertragung mit den Metadaten aus Manifest, Begleitdateien und Pfad importiert und anschließend verschoben.'
 'core.rendition':
     description: 'Erzeugt die im Workspace definierten Renditions (Miniaturen, Vorschauen…).'
 'core.similarity':

@@ -382,7 +382,7 @@ final class RemoteExportActionTest extends AbstractDataboxTestCase
         $this->assertSame(0, $state->getProcessed());
         $this->assertSame(3, $state->getFailed());
         foreach ($state->getErrors() as $error) {
-            $this->assertStringStartsWith('Destination unavailable: ', $error['message']);
+            $this->assertStringStartsWith('Remote server unavailable: ', $error['message']);
         }
     }
 

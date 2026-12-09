@@ -23,6 +23,8 @@
     description: 'Retient les assets entrants pour une validation humaine et prévient les modérateurs par email.'
 'core.read_metadata':
     description: 'Extrait les métadonnées embarquées des fichiers (EXIF, IPTC, XMP…) et initialise les attributs à partir de celles-ci.'
+'core.remote_inbox':
+    description: 'Relève le répertoire de dépôt d''un fournisseur (SFTP, FTP ou S3) : les fichiers livrés sont importés une fois complets, avec les métadonnées de leur manifeste, de leurs fichiers compagnons et de leur chemin, puis déplacés.'
 'core.rendition':
     description: 'Génère les rendus (vignettes, aperçus…) définis dans le workspace.'
 'core.similarity':

@@ -44,3 +44,9 @@ services:
         decorates: alchemy_storage.s3_client
         factory: ['App\Tests\Functional\Storage\LocalS3Handler', 'install']
         arguments: ['@.inner', '@test.storage.local_filesystem', '%env(S3_PATH_PREFIX)%']
+    # The servers of the remote inboxes of the tests are local directories (see LocalRemoteFilesystemFactory)
+    App\Tests\Functional\Integration\RemoteInbox\LocalRemoteFilesystemFactory: ~
+    App\Integration\Core\RemoteInbox\RemoteInboxConnector:
+        autowire: true
+        arguments:
+            $filesystemFactory: '@App\Tests\Functional\Integration\RemoteInbox\LocalRemoteFilesystemFactory'

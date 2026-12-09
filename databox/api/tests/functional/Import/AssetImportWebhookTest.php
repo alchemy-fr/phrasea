@@ -71,6 +71,41 @@ final class AssetImportWebhookTest extends AbstractDataboxTestCase
         $this->assertSame($integration->getId(), $data['integrationId']);
     }
 
+    public function testTheEntriesGoThroughTheImportProfile(): void
+    {
+        [$workspace] = $this->createWorkspaceWithDefaults('ws-import', self::OWNER);
+        $integration = $this->createImportIntegration($workspace, [
+            'keyTemplate' => 'acme-{Ref}',
+            'mapping' => [
+                ['field' => 'Ref', 'target' => 'externalId'],
+                ['field' => 'Label', 'target' => 'name'],
+                ['field' => 'Image', 'target' => 'sourceUrl'],
+            ],
+            'checksum' => ['required' => true],
+        ]);
+
+        $importId = $this->callWebhook($integration->getId(), self::ndjson([
+            ['Ref' => 1, 'Label' => 'One'],
+            // A file without checksum
+            ['Ref' => 2, 'Label' => 'Two', 'Image' => 'https://cdn.example.com/2.jpg'],
+        ]))->toArray()['id'];
+        $this->assertResponseStatusCodeSame(202);
+
+        $this->consumeImportMessages();
+        $import = $this->findImport($importId);
+        $this->assertSame(AssetImportStatusEnum::Completed, $import->getStatus());
+        $this->assertSame(1, $import->getCreated());
+        $this->assertSame(1, $import->getFailed());
+
+        $asset = self::getEntityManager()->getRepository(Asset::class)->findOneBy(['workspace' => $workspace->getId(), 'key' => 'acme-1']);
+        $this->assertSame('1', $asset->getExternalId());
+
+        $errors = $this->apiRequest('GET', '/asset-imports/'.$importId.'/errors', self::OWNER)->toArray();
+        $this->assertSame(1, $errors['totalItems']);
+        $this->assertSame('acme-2', $errors['member'][0]['key']);
+        $this->assertStringContainsString('"checksum" is required', $errors['member'][0]['message']);
+    }
+
     public function testTheFormatIsGivenByTheContentType(): void
     {
         [$workspace] = $this->createWorkspaceWithDefaults('ws-import', self::OWNER);

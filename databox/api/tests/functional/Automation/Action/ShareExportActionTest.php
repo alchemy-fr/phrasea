@@ -563,7 +563,7 @@ final class ShareExportActionTest extends AbstractDataboxTestCase
             ]), [[$asset]], action: $this->createAction(new RemoteFilesystemFactory()));
             $this->fail('Expected the upload to fail');
         } catch (\RuntimeException $e) {
-            $this->assertStringStartsWith('Destination unavailable: ', $e->getMessage());
+            $this->assertStringStartsWith('Remote server unavailable: ', $e->getMessage());
         }
 
         // The asset was added to the share anyway
