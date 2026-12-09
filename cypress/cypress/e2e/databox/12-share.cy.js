@@ -23,6 +23,16 @@ import {
 const menuItems = () =>
     cy.get('[role=menuitem]', {withinSubject: null, timeout: 10000});
 
+/**
+ * Opens the menu of the link to copy. Until a menu that just closed is gone,
+ * it holds the pointer events of the dialog under it: a click on the trigger
+ * would be lost.
+ */
+const openLinkChoice = () => {
+    cy.get('[role=menu]', {withinSubject: null}).should('not.exist');
+    cy.getBySel('share-link-choice').click();
+};
+
 describe('Share', () => {
     let ctx;
     let image;
@@ -82,9 +92,8 @@ describe('Share', () => {
             cy.contains('button', 'Copy link').should('be.visible');
 
             // The link to copy: the asset page, or one of the shared renditions
-            cy.getBySel('share-link-choice')
-                .should('contain', 'Asset page')
-                .click();
+            cy.getBySel('share-link-choice').should('contain', 'Asset page');
+            openLinkChoice();
         });
         menuItems().should('contain', 'Preview').and('contain', 'Thumbnail');
         menuItems().contains('Thumbnail').click();
@@ -94,7 +103,7 @@ describe('Share', () => {
                 .find('a')
                 .invoke('attr', 'href')
                 .should('match', /\/s\/[^/]+\/a\/[^/]+\/r\/[^/?]+\?.*token=/);
-            cy.getBySel('share-link-choice').click();
+            openLinkChoice();
         });
         menuItems().contains('Asset page').click();
         cy.dialog().within(() => {
