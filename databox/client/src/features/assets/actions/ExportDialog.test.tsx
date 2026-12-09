@@ -273,6 +273,7 @@ describe('ExportDialog', () => {
         expect(
             screen
                 .getAllByRole('checkbox')
+                .filter(c => !c.dataset.testid)
                 .map(c => c.closest('label')?.textContent)
         ).toEqual(['Main', 'Original', 'Thumbnail']);
     });
@@ -317,6 +318,41 @@ describe('ExportDialog', () => {
             renditions: ['rd1'],
         });
     });
+    it('hides the file naming until asked', async () => {
+        collections.getWorkspace.mockResolvedValue(workspace('a', null));
+        renderDialog([asset('1', 'a')]);
+
+        await screen.findByRole('checkbox', {name: 'Preview'});
+        expect(screen.queryByTestId('export-file-name')).toBeNull();
+        const customize = screen.getByTestId('export-customize-file-name');
+        fireEvent.click(customize);
+        expect(screen.getByTestId('export-file-name')).toBeTruthy();
+        fireEvent.click(customize);
+        expect(screen.queryByTestId('export-file-name')).toBeNull();
+    });
+
+    it('does not send the file naming once unticked', async () => {
+        collections.getWorkspace.mockResolvedValue(workspace('a', null));
+        const {resolve} = renderDialog([asset('1', 'a')]);
+
+        fireEvent.click(await screen.findByRole('checkbox', {name: 'Preview'}));
+        const customize = screen.getByTestId('export-customize-file-name');
+        fireEvent.click(customize);
+        fireEvent.change(screen.getByTestId('export-file-name'), {
+            target: {value: '{assetId}.{ext}'},
+        });
+        fireEvent.click(customize);
+        const submit = screen.getByRole('button', {name: 'Export'});
+        await waitFor(() => expect(submit).toHaveProperty('disabled', false));
+        fireEvent.click(submit);
+
+        await waitFor(() => expect(resolve).toHaveBeenCalled());
+        expect(misc.exportAssets).toHaveBeenCalledWith({
+            assets: ['1'],
+            renditions: ['rd1'],
+        });
+    });
+
     it('sends the file naming typed', async () => {
         collections.getWorkspace.mockResolvedValue({
             ...workspace('a', null),
@@ -325,6 +361,7 @@ describe('ExportDialog', () => {
         const {resolve} = renderDialog([asset('1', 'a')]);
 
         fireEvent.click(await screen.findByRole('checkbox', {name: 'Preview'}));
+        fireEvent.click(screen.getByTestId('export-customize-file-name'));
         const input = screen.getByTestId('export-file-name');
         // The naming of the workspace, applied when left empty
         await waitFor(() =>
@@ -350,6 +387,7 @@ describe('ExportDialog', () => {
         const {resolve} = renderDialog([asset('1', 'a')]);
 
         fireEvent.click(await screen.findByRole('checkbox', {name: 'Preview'}));
+        fireEvent.click(screen.getByTestId('export-customize-file-name'));
         const input = screen.getByTestId('export-file-name');
         expect(input.getAttribute('placeholder')).toBe(
             '{title}-{rendition}.{ext}'
@@ -381,6 +419,7 @@ describe('ExportDialog', () => {
         const {resolve} = renderDialog([asset('1', 'a')]);
 
         fireEvent.click(await screen.findByRole('checkbox', {name: 'Preview'}));
+        fireEvent.click(screen.getByTestId('export-customize-file-name'));
         fireEvent.change(screen.getByTestId('export-file-name'), {
             target: {value: '../x'},
         });

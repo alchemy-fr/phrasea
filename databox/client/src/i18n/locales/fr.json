@@ -984,6 +984,7 @@
     "export.dialog.help": "Sélectionnez les rendus à inclure dans l'export.",
     "export.dialog.ignore_roi": "Exporter les fichiers entiers (ignorer les régions d'intérêt et les extraits)",
     "export.dialog.roi_applied": "Par défaut, les régions d'intérêt des assets, et à leur place les extraits des éléments du panier, sont appliqués : les fichiers exportés sont découpés et recadrés.",
+    "export.dialog.customize_file_name": "Personnaliser les noms de fichiers",
     "export.dialog.file_name": "Nommage des fichiers",
     "export.dialog.file_name_help": "Variables : {{variables}}. « / » crée des dossiers. Laisser vide pour appliquer le nommage de chaque workspace.",
     "export.dialog.submit": "Exporter",

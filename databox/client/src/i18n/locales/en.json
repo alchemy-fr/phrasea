@@ -984,6 +984,7 @@
     "export.dialog.help": "Select the renditions to include in the export.",
     "export.dialog.ignore_roi": "Export the whole files (ignore the regions of interest and the extracts)",
     "export.dialog.roi_applied": "By default, the regions of interest of the assets, and the extracts of the basket items in their place, are applied: the exported files are cut and cropped.",
+    "export.dialog.customize_file_name": "Customize filenames",
     "export.dialog.file_name": "File naming",
     "export.dialog.file_name_help": "Variables: {{variables}}. \"/\" creates folders. Leave empty to use the naming of each workspace.",
     "export.dialog.submit": "Export",
