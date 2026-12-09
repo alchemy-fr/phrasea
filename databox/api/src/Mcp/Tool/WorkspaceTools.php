@@ -97,6 +97,8 @@ final readonly class WorkspaceTools
         ?array $termsTranslations = null,
         #[Schema(description: 'Whether the terms are attached to the exports')]
         ?bool $attachTermsToExports = null,
+        #[Schema(description: 'Path of the rendition files in the export archives, "/" creating directories, e.g. "{rendition}/{title}.{ext}". Variables: {assetId}, {title}, {rendition}, {ext}, {originalName}, {workspace}, {collection}, {date}. Default (or ""): "{title}-{rendition}.{ext}"')]
+        ?string $exportFileNameTemplate = null,
     ): array {
         return $this->client->post('/workspaces', ApiClient::withoutNulls([
             'name' => $name,
@@ -111,6 +113,7 @@ final readonly class WorkspaceTools
             'terms' => $terms,
             'termsTranslations' => $termsTranslations,
             'attachTermsToExports' => $attachTermsToExports,
+            'exportFileNameTemplate' => $exportFileNameTemplate,
         ]));
     }
 
@@ -153,6 +156,8 @@ final readonly class WorkspaceTools
         ?array $termsTranslations = null,
         #[Schema(description: 'Whether the terms are attached to the exports')]
         ?bool $attachTermsToExports = null,
+        #[Schema(description: 'Path of the rendition files in the export archives, "/" creating directories, e.g. "{rendition}/{title}.{ext}". Variables: {assetId}, {title}, {rendition}, {ext}, {originalName}, {workspace}, {collection}, {date}. Default (or ""): "{title}-{rendition}.{ext}"')]
+        ?string $exportFileNameTemplate = null,
     ): array {
         return $this->client->patch('/workspaces/'.rawurlencode($id), ApiClient::withoutNulls([
             'name' => $name,
@@ -167,6 +172,7 @@ final readonly class WorkspaceTools
             'terms' => $terms,
             'termsTranslations' => $termsTranslations,
             'attachTermsToExports' => $attachTermsToExports,
+            'exportFileNameTemplate' => $exportFileNameTemplate,
         ]));
     }
 }

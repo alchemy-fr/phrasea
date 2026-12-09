@@ -28,7 +28,7 @@ final class ZipUtil
 
     /**
      * Archives the whole content of $sourceDir into $archivePath (overwritten if it exists).
-     * Entries are stored relative to $sourceDir, under $rootDir when given.
+     * Entries are stored relative to $sourceDir, under $rootDir when given. Symbolic links are skipped.
      */
     public static function zipDirectory(string $sourceDir, string $archivePath, ?string $rootDir = null): void
     {
@@ -54,6 +54,11 @@ final class ZipUtil
         $entries = 0;
         /** @var \SplFileInfo $file */
         foreach ($iterator as $file) {
+            // A link would pack what it targets, possibly out of $sourceDir
+            if ($file->isLink()) {
+                continue;
+            }
+
             $entryName = $prefix.str_replace(DIRECTORY_SEPARATOR, '/', substr($file->getPathname(), $sourceDirLength));
             if ($file->isDir()) {
                 $zip->addEmptyDir($entryName);

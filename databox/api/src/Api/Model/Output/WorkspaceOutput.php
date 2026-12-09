@@ -82,6 +82,9 @@ class WorkspaceOutput extends AbstractUuidOutput
     #[Groups([Workspace::GROUP_READ])]
     public ?bool $fileAnalysisRequired = null;
 
+    #[Groups([Workspace::GROUP_READ])]
+    public ?string $exportFileNameTemplate = null;
+
     /**
      * @var array<string, array<string, mixed>>|null
      */

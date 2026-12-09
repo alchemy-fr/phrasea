@@ -51,6 +51,11 @@ import {
 } from '@alchemy/ui/ui/sortable';
 import {useDirtyState} from '@alchemy/ui/navigation/unsavedChanges';
 import {LOGO_LIMITS, TERMS_PDF_LIMITS} from '@/lib/uploadLimits';
+import {isApiError} from '@/lib/api/http';
+import {
+    defaultArchiveFileNameTemplate,
+    formatExportPathVariables,
+} from '@/lib/exportPathTemplate';
 
 export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
     const {t} = useTranslation();
@@ -75,6 +80,10 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
     const [analysisRequired, setAnalysisRequired] = useState(
         !!workspace.fileAnalysisRequired
     );
+    const [exportTemplate, setExportTemplate] = useState(
+        workspace.exportFileNameTemplate ?? ''
+    );
+    const [exportTemplateError, setExportTemplateError] = useState<string>();
     const initialTerms = workspace.terms?.rawText ?? '';
     const initialTermsTranslations = workspace.terms?.translations ?? {};
     const [termsText, setTermsText] = useState(initialTerms);
@@ -97,6 +106,7 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
         retention,
         defaultStatus,
         analysisRequired,
+        exportTemplate,
         termsText,
         termsTranslations,
         attachTerms,
@@ -111,6 +121,7 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
 
     const save = async () => {
         setSaving(true);
+        setExportTemplateError(undefined);
         try {
             // Changing the terms makes a new version, to sign again: only
             // sent when edited
@@ -131,6 +142,8 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
                 trashRetentionDelay: retention ? Number(retention) : undefined,
                 assetDefaultStatus: Number(defaultStatus) as AssetStatus,
                 fileAnalysisRequired: analysisRequired,
+                // An empty string restores the default naming
+                exportFileNameTemplate: exportTemplate.trim(),
             } as any);
             if (termsPdf) {
                 updated = await uploadWorkspaceTermsPdf(workspace.id, termsPdf);
@@ -152,7 +165,16 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
             refresh();
             toast.success(t('workspace.saved', 'Workspace saved'));
         } catch (e: any) {
-            toast.error(e?.message);
+            const templateErrors = isApiError(e, 422)
+                ? e.violations
+                      .filter(v => v.propertyPath === 'exportFileNameTemplate')
+                      .map(v => v.message)
+                : [];
+            if (templateErrors.length > 0) {
+                setExportTemplateError(templateErrors.join('\n'));
+            } else {
+                toast.error(e?.message);
+            }
         } finally {
             setSaving(false);
         }
@@ -247,6 +269,29 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
                     onCheckedChange={setAnalysisRequired}
                 />
             </LabeledControl>
+            <FormRow
+                label={t('workspace.export_file_name', 'Export file naming')}
+                error={exportTemplateError}
+                help={t(
+                    'workspace.export_file_name_help',
+                    'Path of each rendition file in the exported archives, "/" creating folders. Variables: {{variables}}.',
+                    {
+                        variables: formatExportPathVariables(),
+                        interpolation: {escapeValue: false},
+                    }
+                )}
+            >
+                <Input
+                    value={exportTemplate}
+                    placeholder={defaultArchiveFileNameTemplate}
+                    className="font-mono"
+                    data-testid="workspace-export-file-name"
+                    onChange={e => {
+                        setExportTemplate(e.target.value);
+                        setExportTemplateError(undefined);
+                    }}
+                />
+            </FormRow>
             <FormRow
                 label={t('workspace.logo.label', 'Logo')}
                 help={t(

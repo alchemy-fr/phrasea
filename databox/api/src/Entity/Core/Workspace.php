@@ -173,6 +173,7 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
     private const string CONFIG_ASSET_DEFAULT_STATUS = 'assetDefaultStatus';
     private const string CONFIG_FILE_ANALYSIS_REQUIRED = 'fileAnalysisRequired';
     private const string CONFIG_ATTACH_TERMS_TO_EXPORTS = 'attachTermsToExports';
+    private const string CONFIG_EXPORT_FILE_NAME_TEMPLATE = 'exportFileNameTemplate';
 
     final public const string TR_FIELD_NAME = 'name';
 
@@ -366,6 +367,25 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
         }
 
         $this->config[self::CONFIG_ATTACH_TERMS_TO_EXPORTS] = true;
+    }
+
+    /**
+     * The path of the rendition files in the export archives (see ExportPathTemplate), null for the default one.
+     */
+    public function getExportFileNameTemplate(): ?string
+    {
+        return $this->config[self::CONFIG_EXPORT_FILE_NAME_TEMPLATE] ?? null;
+    }
+
+    public function setExportFileNameTemplate(?string $template): void
+    {
+        if (null === $template || '' === trim($template)) {
+            unset($this->config[self::CONFIG_EXPORT_FILE_NAME_TEMPLATE]);
+
+            return;
+        }
+
+        $this->config[self::CONFIG_EXPORT_FILE_NAME_TEMPLATE] = trim($template);
     }
 
     public function getLogo(): ?ImageSet

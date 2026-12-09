@@ -568,6 +568,8 @@ export function exportAssets(data: {
     basketAssets?: string[];
     renditions: string[];
     ignoreRoi?: boolean;
+    /** Path of the files in the archive, in place of the one of each workspace */
+    fileNameTemplate?: string;
 }): Promise<AssetExport> {
     return api.post<AssetExport>('/asset-exports', data);
 }

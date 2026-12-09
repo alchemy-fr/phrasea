@@ -9,6 +9,7 @@ import type {ModalProps} from '@alchemy/ui/modals/ModalProvider';
 import {FormDialog} from '@alchemy/ui/modals/FormDialog';
 import {Checkbox, LabeledControl} from '@alchemy/ui/ui/controls';
 import {InlineLoader} from '@alchemy/ui/ui/loader';
+import {FormRow, Input} from '@alchemy/ui/ui/input';
 import {exportAssets, getRenditionDefinitions} from '@/lib/api/misc';
 import {fetchAllPages} from '@/lib/api/hydra';
 import {getWorkspace, signWorkspaceTerms} from '@/lib/api/collections';
@@ -18,6 +19,11 @@ import {useExportStore} from '@/features/assets/exportStore';
 import {downloadUrl} from '@alchemy/ui/utils/misc';
 import {AssetEvent, EventCategory, track} from '@/lib/analytics/events';
 import {effectiveClip, hasClip} from '@/features/clip/clip';
+import {isApiError} from '@/lib/api/http';
+import {
+    defaultArchiveFileNameTemplate,
+    formatExportPathVariables,
+} from '@/lib/exportPathTemplate';
 
 /** The API accepts at most 100 assets per request */
 const ASSET_CHUNK_SIZE = 50;
@@ -74,6 +80,9 @@ export function ExportDialog({
     const {t} = useTranslation();
     const [selected, setSelected] = useState<string[]>([]);
     const [ignoreRoi, setIgnoreRoi] = useState(false);
+    const [fileNameTemplate, setFileNameTemplate] = useState('');
+    const [fileNameTemplateError, setFileNameTemplateError] =
+        useState<string>();
     const [acceptedTerms, setAcceptedTerms] = useState<Record<string, boolean>>(
         {}
     );
@@ -120,6 +129,12 @@ export function ExportDialog({
     const allTermsAccepted = unsignedTerms.every(
         ({workspace}) => acceptedTerms[workspace.id]
     );
+    // The naming applied when the field is left empty, known when the assets
+    // all belong to the same workspace
+    const workspaceFileNameTemplate =
+        workspaces.length === 1
+            ? workspaces[0].data?.exportFileNameTemplate
+            : undefined;
 
     const byWorkspace = useMemo(() => {
         const index: Record<
@@ -152,13 +167,30 @@ export function ExportDialog({
                 .catch(() => undefined);
         }
 
-        const exp = await exportAssets({
-            ...(basketItemIds
-                ? {basketAssets: basketItemIds}
-                : {assets: assets.map(a => a.id)}),
-            renditions: selected,
-            ...(hasClips && ignoreRoi ? {ignoreRoi: true} : {}),
-        });
+        const template = fileNameTemplate.trim();
+        let exp;
+        try {
+            exp = await exportAssets({
+                ...(basketItemIds
+                    ? {basketAssets: basketItemIds}
+                    : {assets: assets.map(a => a.id)}),
+                renditions: selected,
+                ...(hasClips && ignoreRoi ? {ignoreRoi: true} : {}),
+                ...(template ? {fileNameTemplate: template} : {}),
+            });
+        } catch (e) {
+            if (isApiError(e, 422)) {
+                const messages = e.violations
+                    .filter(v => v.propertyPath === 'fileNameTemplate')
+                    .map(v => v.message);
+                if (messages.length > 0) {
+                    setFileNameTemplateError(messages.join('\n'));
+
+                    return false;
+                }
+            }
+            throw e;
+        }
         addExport(exp);
         track(
             EventCategory.Asset,
@@ -241,6 +273,32 @@ export function ExportDialog({
                     </div>
                 </div>
             ))}
+            <FormRow
+                label={t('export.dialog.file_name', 'File naming')}
+                error={fileNameTemplateError}
+                help={t(
+                    'export.dialog.file_name_help',
+                    'Variables: {{variables}}. "/" creates folders. Leave empty to use the naming of each workspace.',
+                    {
+                        variables: formatExportPathVariables(),
+                        interpolation: {escapeValue: false},
+                    }
+                )}
+            >
+                <Input
+                    value={fileNameTemplate}
+                    placeholder={
+                        workspaceFileNameTemplate ??
+                        defaultArchiveFileNameTemplate
+                    }
+                    className="font-mono"
+                    data-testid="export-file-name"
+                    onChange={e => {
+                        setFileNameTemplate(e.target.value);
+                        setFileNameTemplateError(undefined);
+                    }}
+                />
+            </FormRow>
             {unsignedTerms.map(({workspace: w, terms}) => (
                 <section
                     key={w.id}

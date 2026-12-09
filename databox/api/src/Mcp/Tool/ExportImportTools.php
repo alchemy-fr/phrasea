@@ -40,12 +40,15 @@ final readonly class ExportImportTools
         array $renditionDefinitionIds,
         #[Schema(description: 'Export the whole files, ignoring the regions of interest of the assets')]
         bool $ignoreRoi = false,
+        #[Schema(description: 'Path of the files in the archive, "/" creating directories, e.g. "{rendition}/{title}.{ext}", in place of the one of the workspace of each asset (default "{title}-{rendition}.{ext}"). Variables: {assetId}, {title}, {rendition}, {ext}, {originalName}, {workspace}, {collection}, {date}')]
+        ?string $fileNameTemplate = null,
     ): array {
-        return $this->client->post('/asset-exports', [
+        return $this->client->post('/asset-exports', ApiClient::withoutNulls([
             'assets' => array_values($assetIds),
             'renditions' => array_values($renditionDefinitionIds),
             'ignoreRoi' => $ignoreRoi,
-        ]);
+            'fileNameTemplate' => $fileNameTemplate,
+        ]));
     }
 
     /**

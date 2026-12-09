@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Automation;
 
 use ApiPlatform\Validator\Exception\ValidationException;
 use App\Automation\Action\RemoteExportAction;
+use App\Automation\Export\ExportPathVariables;
 use App\Automation\Export\RemoteFilesystemFactory;
 use App\Service\Asset\Attribute\AssetNameResolver;
 use App\Service\Asset\FileFetcher;
@@ -31,7 +32,7 @@ final class RemoteExportActionTest extends TestCase
             $this->createStub(EntityManagerInterface::class),
             new RemoteFilesystemFactory(),
             $this->createStub(FileFetcher::class),
-            new \ReflectionClass(AssetNameResolver::class)->newInstanceWithoutConstructor(),
+            new ExportPathVariables(new \ReflectionClass(AssetNameResolver::class)->newInstanceWithoutConstructor()),
             new TemporaryFiles(sys_get_temp_dir()),
         );
 

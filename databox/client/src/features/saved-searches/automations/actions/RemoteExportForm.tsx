@@ -15,19 +15,9 @@ import {
     RemoteDestinationFields,
 } from './RemoteDestinationFields';
 import type {ActionDefinition, ActionFormProps} from './types';
+import {formatExportPathVariables} from '@/lib/exportPathTemplate';
 
 export const defaultPathTemplate = '{collection}/{assetId}-{rendition}.{ext}';
-
-const pathVariables = [
-    'assetId',
-    'title',
-    'rendition',
-    'ext',
-    'originalName',
-    'workspace',
-    'collection',
-    'date',
-];
 
 /**
  * Names of the rendition definitions the user can read, in all workspaces:
@@ -120,7 +110,7 @@ export function RemoteExportForm({value, onChange, errors}: ActionFormProps) {
                     'automation.action.remote_export.path_template_help',
                     'Variables: {{variables}}. The rendition of the source file is "source".',
                     {
-                        variables: pathVariables.map(v => `{${v}}`).join(', '),
+                        variables: formatExportPathVariables(),
                         interpolation: {escapeValue: false},
                     }
                 )}

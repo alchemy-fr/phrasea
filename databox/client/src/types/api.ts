@@ -289,6 +289,8 @@ export interface Workspace
     trashRetentionDelay?: number;
     assetDefaultStatus?: AssetStatus;
     fileAnalysisRequired?: boolean;
+    /** Path of the rendition files in the export archives, the default one when null */
+    exportFileNameTemplate?: string | null;
     enabledLocales?: string[];
     localeFallbacks?: string[];
     owner?: User;

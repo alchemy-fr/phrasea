@@ -13,6 +13,7 @@ use App\Automation\Action\RemoteExportAction;
 use App\Automation\AutomationActionState;
 use App\Automation\AutomationBatch;
 use App\Automation\AutomationRunContext;
+use App\Automation\Export\ExportPathVariables;
 use App\Automation\Export\RemoteFilesystemFactory;
 use App\Automation\UserContextSwitcher;
 use App\Entity\Automation\SavedSearchAutomation;
@@ -115,7 +116,7 @@ final class RemoteExportActionTest extends AbstractDataboxTestCase
             self::getEntityManager(),
             $factory ?? $this->createLocalFactory(),
             self::createFileFetcher(),
-            self::getService(AssetNameResolver::class),
+            new ExportPathVariables(self::getService(AssetNameResolver::class)),
             new TemporaryFiles(sys_get_temp_dir()),
         );
         $action->setSecurity(self::getService(Security::class));
