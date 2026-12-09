@@ -197,6 +197,13 @@ describe('stackCspSources', () => {
                 'https://cdn.test',
                 'https://logo.test',
             ],
+            fontSrc: [
+                'https://s3.test:8443',
+                'https://*.s3.test:8443',
+                'https://cdn.test',
+                'https://logo.test',
+            ],
+            styleSrc: ['https://logo.test'],
             frameSrc: ['https://keycloak.test'],
             formAction: ['https://keycloak.test'],
         });
