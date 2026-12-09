@@ -55,6 +55,17 @@ final class FileWaveformApiTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(404);
     }
 
+    public function testNotServedForAFailedAnalysis(): void
+    {
+        $file = $this->createAudioSource();
+        $this->addWaveform($file, new Waveform(1.0, [0.5]));
+        $file->setAnalysisResult(File::ANALYSIS_FAILED);
+        self::getEntityManager()->flush();
+
+        $this->request('GET', '/files/'.$file->getId().'/waveform', self::OWNER);
+        $this->assertResponseStatusCodeSame(404);
+    }
+
     private function createAudioSource(): File
     {
         $workspace = $this->createOwnedWorkspace();

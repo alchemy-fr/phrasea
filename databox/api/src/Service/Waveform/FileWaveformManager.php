@@ -24,8 +24,9 @@ final readonly class FileWaveformManager
     }
 
     /**
-     * Whether a waveform is computed for the file: an audio file, imported, not refused, that
-     * the platform can read.
+     * Whether a waveform is computed for the file: an audio file, imported, whose content and
+     * analysis are not refused (see FileProcessingGuard), that the platform can read. A pending
+     * analysis does not prevent it, as for the base renditions built before the analysis.
      */
     public function isComputable(File $file): bool
     {
@@ -59,7 +60,7 @@ final readonly class FileWaveformManager
     }
 
     /**
-     * The waveform of the file, never served for a refused content.
+     * The waveform of the file, never served for a refused content or a failed analysis.
      */
     public function getWaveform(File $file): ?FileWaveform
     {
@@ -74,6 +75,6 @@ final readonly class FileWaveformManager
     {
         return FileUtil::isAudioType($file->getType())
             && !$file->isImportPending()
-            && !$file->isContentRejected();
+            && $file->isAccepted();
     }
 }
