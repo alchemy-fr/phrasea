@@ -12,13 +12,12 @@ import {
     useCloseRouteDialog,
     useRouteDialogOrigin,
 } from '@/components/modals/RouteDialog';
-import {pathOf} from '@/components/modals/routeOrigins';
 import {DialogTitle} from '@alchemy/ui/ui/dialog';
 import {LoadPlaceholder} from '@/components/modals/LoadPlaceholder';
 import {useChannelEvent} from '@/lib/realtime/RealtimeProvider';
 import {workflowChannel} from '@/lib/realtime/channels';
 import {pushPath, splitRoutePath} from '@/lib/navigation/routePath';
-import {routes, UNKNOWN_RENDITION} from '@/lib/routes';
+import {routes} from '@/lib/routes';
 import {useResizablePanel} from '@/hooks/useResizablePanel';
 import {cn} from '@alchemy/ui/utils/cn';
 import {WorkflowHeader} from './WorkflowHeader';
@@ -27,6 +26,7 @@ import {JobDetailPanel} from './JobDetailPanel';
 import {WorkflowRunsPanel} from './WorkflowRunsPanel';
 import {assetWorkflowsQueryKey} from './useAssetWorkflowRuns';
 import {findJob} from './workflowGraph';
+import {assetViewUrl, workflowCloseUrl} from './workflowCloseUrl';
 import {EventCategory, track, WorkflowEvent} from '@/lib/analytics/events';
 
 /** Every URL of the screen: `/workflows/:id[/jobs/:jobId]` */
@@ -37,20 +37,6 @@ function parseUrl(pathname: string): {id?: string; jobId?: string} {
     const [id, segment, jobId] = splitRoutePath(pathname, routeKey) ?? [];
 
     return {id, jobId: segment === 'jobs' ? jobId : undefined};
-}
-
-const workflowPanelHash = '#panel=workflow';
-
-/**
- * The asset of the run, on the workflow tab of its panel: the viewer the run
- * was opened from, when it was, so that it closes to where it was opened from.
- */
-function assetViewUrl(origin: string, assetId: string): string {
-    const viewer = routes.assetView(assetId, '');
-
-    return pathOf(origin).startsWith(viewer)
-        ? `${origin.split('#')[0]}${workflowPanelHash}`
-        : routes.assetView(assetId, UNKNOWN_RENDITION, workflowPanelHash);
 }
 
 /**
@@ -78,10 +64,7 @@ export function WorkflowViewRoute({
     const [assetId, setAssetId] = useState<string>();
 
     const closeTo = useCallback(
-        (origin: string) =>
-            assetId && pathOf(origin) !== routes.workflows()
-                ? assetViewUrl(origin, assetId)
-                : origin,
+        (origin: string) => workflowCloseUrl(origin, assetId),
         [assetId]
     );
 
