@@ -1,8 +1,8 @@
 {
   "id": "master",
   "realm": "master",
-  "displayName": "Phrasea Auth",
-  "displayNameHtml": "<div class=\"kc-logo-text\"><span>Phrasea Auth</span></div>",
+  "displayName": "Phrasea Identity",
+  "displayNameHtml": "<div class=\"kc-logo-text\"><span>Phrasea Identity</span></div>",
   "notBefore": 0,
   "defaultSignatureAlgorithm": "RS256",
   "revokeRefreshToken": false,

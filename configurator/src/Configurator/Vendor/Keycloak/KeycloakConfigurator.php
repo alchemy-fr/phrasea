@@ -459,8 +459,8 @@ final readonly class KeycloakConfigurator implements ConfiguratorInterface
         $this->keycloakManager->createRealm();
 
         $this->keycloakManager->putRealm([
-            'displayName' => 'Phrasea Auth',
-            'displayNameHtml' => EnvHelper::getEnv('KC_REALM_HTML_DISPLAY_NAME', '<div class="kc-logo-text"><span>Phrasea Auth</span></div>'),
+            'displayName' => 'Phrasea Identity',
+            'displayNameHtml' => EnvHelper::getEnv('KC_REALM_HTML_DISPLAY_NAME', '<div class="kc-logo-text"><span>Phrasea Identity</span></div>'),
             'registrationAllowed' => EnvHelper::getBooleanEnv('KC_REALM_LOGIN_REGISTRATION_ALLOWED'),
             'resetPasswordAllowed' => EnvHelper::getBooleanEnv('KC_REALM_LOGIN_RESET_PASSWORD_ALLOWED', true),
             'rememberMe' => EnvHelper::getBooleanEnv('KC_REALM_LOGIN_REMEMBER_ME_ALLOWED', true),

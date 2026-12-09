@@ -22,6 +22,7 @@ generated files with the SVG: the Docker images copy them from each app.
 | `uploader.svg`                                       | Uploader                                               |
 | `dashboard.svg`                                      | Dashboard                                              |
 | `parade.svg`, `consent.svg`, `lend.svg`, `order.svg` | Apps outside this repository, shown as dashboard tiles |
+| `identity.svg`                                       | Phrasea Identity (Keycloak)                            |
 | `phrasea.svg`                                        | Phrasea itself: admin and emails                       |
 
 ## Generated files
@@ -42,7 +43,10 @@ For each API (`databox`, `expose`, `uploader`), in `<app>/api/public/`:
 `favicon.ico`, `logo192.png` and `logo512.png` (manifest and admin).
 
 In `dashboard/client/public/images/`: a copy of every SVG, for the service
-tiles.
+tiles (`identity.svg` for the Phrasea Identity tile). `identity.svg` is also
+the logo of the Keycloak login pages and Account console when the stack
+configuration defines no organisation logo (`/api/keycloak-theme` of the
+Dashboard client).
 
 From `phrasea.svg`, the Phrasea logo of the admin and of the emails, 180 px,
 transparent: `lib/php/admin-bundle/Resources/public/phrasea-logo.png` and

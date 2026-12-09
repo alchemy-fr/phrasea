@@ -46,7 +46,7 @@ export async function GET(request: Request): Promise<Response> {
 
     return keycloakThemeResponse(stackConfig, {
         // Relative: resolved against the stylesheet, so against this client
-        logoFallback: '/favicon.svg',
+        logoFallback: '/images/identity.svg',
         shared: readThemeCookies(request.headers.get('cookie') ?? ''),
         themesCss: presets,
     });
