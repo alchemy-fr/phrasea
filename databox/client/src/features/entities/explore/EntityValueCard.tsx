@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useRef, useState} from 'react';
+import {useState} from 'react';
 import Link from 'next/link';
 import {useTranslation} from 'react-i18next';
 import {toast} from 'sonner';
@@ -39,40 +39,10 @@ import {EntityAssetsPreviewDialog} from '@/features/workspaces/manage/entities/E
 import {useEntityAssets} from '@/features/workspaces/manage/entities/useEntityAssets';
 import {routes} from '@/lib/routes';
 import {iri} from '@/lib/utils/iri';
+import {useSeen} from '@/hooks/useSeen';
 
 /** Assets previewed on a card */
 const PREVIEW_SIZE = 6;
-
-/** True once the element has come near the viewport (stays true) */
-function useSeen<T extends Element>() {
-    const ref = useRef<T>(null);
-    const [seen, setSeen] = useState(false);
-
-    useEffect(() => {
-        const node = ref.current;
-        if (seen || !node) {
-            return;
-        }
-        if (typeof IntersectionObserver === 'undefined') {
-            setSeen(true);
-
-            return;
-        }
-        const observer = new IntersectionObserver(
-            entries => {
-                if (entries.some(e => e.isIntersecting)) {
-                    setSeen(true);
-                }
-            },
-            {rootMargin: '200px 0px'}
-        );
-        observer.observe(node);
-
-        return () => observer.disconnect();
-    }, [seen]);
-
-    return [ref, seen] as const;
-}
 
 /**
  * A value of an entity list: how many attributes reference it, a few of the

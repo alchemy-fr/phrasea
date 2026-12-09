@@ -26,6 +26,7 @@ function FaceAnnotationControl({
             <FacePersonPicker
                 face={face}
                 listId={listId}
+                definitionId={face.definitionId}
                 saving={saving}
                 run={run}
                 onAssign={assign}
@@ -57,13 +58,14 @@ export function useFaceAnnotationControl(
     );
 
     const attribute = setup?.attribute;
+    const definitionId = setup?.attributeDefinition;
     const listId = setup?.entityList;
     const faces = useMemo(
         () =>
             asset && attribute && editable
-                ? facesOfAsset(asset, attribute)
+                ? facesOfAsset(asset, attribute, definitionId)
                 : [],
-        [asset, attribute, editable]
+        [asset, attribute, definitionId, editable]
     );
 
     const render = useCallback(

@@ -59,7 +59,14 @@ export function FaceRecognitionPanel({
     );
 
     const faces = useMemo(
-        () => (setup ? facesOfAsset(asset, setup.attribute) : []),
+        () =>
+            setup
+                ? facesOfAsset(
+                      asset,
+                      setup.attribute,
+                      setup.attributeDefinition
+                  )
+                : [],
         [asset, setup]
     );
     const canInteract = canNameFaces(integration, asset);
