@@ -44,6 +44,12 @@ class ContentCheckIntegration extends AbstractIntegration implements WorkflowInt
         $job = WorkflowHelper::createIntegrationJob($config, ContentCheckAction::class);
         // A check that does not run (no source, condition not met) refuses nothing
         $job->setContinueOnSkip(true);
+        $job->setOutputs([
+            'detectedType' => '${{ steps._.outputs.detectedType }}',
+            'refusal' => '${{ steps._.outputs.refusal }}',
+            'correctedType' => '${{ steps._.outputs.correctedType }}',
+            'skipped' => '${{ steps._.outputs.skipped }}',
+        ]);
 
         yield $job;
     }

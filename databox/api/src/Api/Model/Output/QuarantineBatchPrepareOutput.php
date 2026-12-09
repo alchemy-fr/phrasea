@@ -16,7 +16,7 @@ final readonly class QuarantineBatchPrepareOutput
         /**
          * One entry per requested ID. `reasons` holds, for each action the
          * asset is not eligible to, why (`not_found`, `not_quarantined`,
-         * `forbidden`, `no_duplicate`, `no_valid_target`). `duplicates` are
+         * `forbidden`, `no_duplicate`, `no_valid_target`, `no_source`). `duplicates` are
          * serialized like GET /assets/{id}/duplicates; a valid target is one
          * the incoming file can be added to as a new version.
          *
@@ -27,6 +27,7 @@ final readonly class QuarantineBatchPrepareOutput
          *     delete: bool,
          *     mergeAsVersion: bool,
          *     mergeDiscard: bool,
+         *     rerunAnalysis: bool,
          *     reasons: array<string, string>,
          *     duplicates: list<array{asset: \App\Entity\Core\Asset, analyzers: string[], validTarget: bool}>,
          * }>

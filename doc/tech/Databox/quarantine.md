@@ -114,6 +114,26 @@ In the permission editors of the workspaces and collections, the metadata are la
 | New version       | `POST /assets/{id}/add-as-version` `{targetAssetId}`    | `QUARANTINE_BYPASS`, `EDIT` on the target | The file becomes the source of the target asset (same workspace), its previous source a [version](./asset-lifecycle.md#file-versions); the quarantined asset is deleted. |
 | Move to trash     | `POST /assets/delete-multiple`                          | `DELETE`                       | See [asset lifecycle](./asset-lifecycle.md#trash). |
 | Delete for good   | `POST /assets/delete-multiple` with `hardDelete`        | `DELETE`                       | No trash. |
+| Rerun the analysis | `POST /assets/{id}/quarantine-rerun-analysis`          | `QUARANTINE`                   | Checks and analyzes the file again (see below); the asset stays quarantined until a job accepts the file. Logged as "Quarantine analysis rerun". |
+| Accept the detected type | `POST /assets/{id}/quarantine-accept-detected-type` | `QUARANTINE`              | Only for a file refused by the content check whose detected type (`detectedType` of the file) differs from its declared `type`: the file gets the detected type, and its name and `extension` the first extension of this type (`photo.jpg` → `photo.png`; the storage path is kept), then the content check runs again. Logged as "Detected type accepted". |
+
+Neither of the last two bypasses anything: the content check and the analyses decide again,
+and take the asset out of quarantine when they accept its file
+(`App\Service\Asset\QuarantineAnalysisRerunner`). The rerun picks the smallest trigger in
+the latest ingest workflow of the asset:
+
+1. the jobs of the enabled [Content Check](./integration/01_integrations.md#content-check-integration-corecontent_check)
+   integrations, when the file was refused or the check did not succeed: once they succeed,
+   the integrations waiting for them (analyses, renditions…) run;
+2. otherwise the jobs of the File Analyzer integrations, forced to analyze the file again;
+3. a new ingest when there is no workflow, or none of these jobs ran in it.
+
+A refusal no enabled content check can review any more (integration removed or disabled since)
+is lifted, and the analysis decides (with no analyzer either, the asset gets the default status
+of its workspace). Nothing is rerun while one of these jobs is still running
+(`analysis_in_progress`, answered as a `400`).
+
+The file exposes `detectedType` and `contentRejected` along with its `analysis`.
 
 `GET /assets/{id}/duplicates` lists the duplicates of an asset (`AssetDuplicatesProvider`).
 
@@ -123,18 +143,19 @@ Up to 100 assets per request, `App\Service\Asset\QuarantineResolver` checking ea
 
 - `POST /assets/quarantine/prepare-batch` `{ids}` (`QuarantineBatchPrepareProcessor`) answers,
   per asset, which actions are possible (`bypass`, `trash`, `delete`, `mergeAsVersion`,
-  `mergeDiscard`), why the others are not (`reasons`), and its duplicates;
+  `mergeDiscard`, `rerunAnalysis`), why the others are not (`reasons`), and its duplicates;
 - `POST /assets/quarantine/batch` (`QuarantineBatchProcessor`) applies one action.
 
 ```json
 {"action": "merge", "items": [{"id": "…", "targetId": "…"}], "addAsVersion": true}
 ```
 
-`action` is `bypass`, `merge`, `trash` or `delete`. A merge with `addAsVersion` adds the file
+`action` is `bypass`, `merge`, `trash`, `delete` or `rerun_analysis`. A merge with `addAsVersion` adds the file
 as a version of `targetId` (optional when exactly one duplicate can receive it); without, it
 deletes the incoming asset. The answer counts the `processed`, `skipped` and `failed` assets,
 with a reason for each one left: `not_found`, `not_quarantined`, `forbidden`,
-`no_duplicate`, `no_valid_target`, `target_required`, `invalid_target`, `error`. One asset
+`no_duplicate`, `no_valid_target`, `no_source`, `target_required`, `invalid_target`,
+`analysis_in_progress`, `error`. One asset
 failing does not stop the others.
 
 ## Client
@@ -149,10 +170,14 @@ search"). The banner "This asset is quarantined" of a quarantined asset links to
 - The "Analysis report" shows the analysis message and, per analyzer, the level and the
   message of each result.
 - "Possible duplicates" lists the duplicates.
-- "Resolve" offers "Bypass", "Merge duplicates", "Move to trash" and "Delete permanently".
+- "Resolve" offers "Bypass", "Merge duplicates", "Move to trash", "Delete permanently" and
+  "Rerun the analysis", plus "Accept the detected type (…)" for a file refused by the content
+  check whose detected type differs. The analysis report shows "Declared type …, detected …"
+  whenever the detected type differs from the declared one. After a rerun, the asset stays in
+  the queue until the analysis accepts it (unless it left the quarantine at once).
 - "Merge duplicates" picks the existing asset, then, attribute by attribute, the "Incoming
   file" or "Existing asset" value; then "Keep the incoming file as a new version of the
   existing asset" or "Discard the incoming file".
 - Batch: "Select" / "Select all" (Shift+click selects a range), then the same actions on the
-  selection; a batch merge keeps the values of the existing assets ("The values of the
+  selection (but accepting the detected type); a batch merge keeps the values of the existing assets ("The values of the
   existing assets are kept."). Deleting for good asks to type "Delete".

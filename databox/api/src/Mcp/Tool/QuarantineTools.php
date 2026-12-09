@@ -41,7 +41,7 @@ final readonly class QuarantineTools
      */
     #[McpTool(
         name: 'check_quarantined_assets',
-        description: 'Tell, for each quarantined asset, which action of resolve_quarantined_assets it is eligible to ("bypass", "trash", "delete", "mergeAsVersion", "mergeDiscard"), why not otherwise ("reasons"), and the existing assets it duplicates ("duplicates", with "validTarget" for a merge as a new version). Changes nothing. Find the quarantined assets with search_assets and the condition `@assetStatus IS 2`.',
+        description: 'Tell, for each quarantined asset, which action of resolve_quarantined_assets it is eligible to ("bypass", "trash", "delete", "mergeAsVersion", "mergeDiscard", "rerunAnalysis"), why not otherwise ("reasons"), and the existing assets it duplicates ("duplicates", with "validTarget" for a merge as a new version). Changes nothing. Find the quarantined assets with search_assets and the condition `@assetStatus IS 2`.',
         annotations: new ToolAnnotations(readOnlyHint: true),
     )]
     public function check(
@@ -60,11 +60,11 @@ final readonly class QuarantineTools
      */
     #[McpTool(
         name: 'resolve_quarantined_assets',
-        description: 'Resolve quarantined assets with the same action, asset by asset: "bypass" accepts them despite their failed analysis, "merge" adds their file as a new version of the asset they duplicate (or discards it, with addAsVersion false) then removes them, "trash" moves them to the trash, "delete" deletes them for good. A no longer eligible asset is skipped with the reason; the result tells the outcome of each one. Check them first with check_quarantined_assets.',
+        description: 'Resolve quarantined assets with the same action, asset by asset: "bypass" accepts them despite their failed analysis, "merge" adds their file as a new version of the asset they duplicate (or discards it, with addAsVersion false) then removes them, "trash" moves them to the trash, "delete" deletes them for good, "rerun_analysis" checks and analyzes their file again (they stay quarantined until the analysis accepts it). A no longer eligible asset is skipped with the reason; the result tells the outcome of each one. Check them first with check_quarantined_assets.',
         annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: false),
     )]
     public function resolve(
-        #[Schema(enum: ['bypass', 'merge', 'trash', 'delete'])]
+        #[Schema(enum: ['bypass', 'merge', 'trash', 'delete', 'rerun_analysis'])]
         string $action,
         #[Schema(definition: self::ITEMS)]
         array $items,
@@ -94,5 +94,35 @@ final readonly class QuarantineTools
         string $id,
     ): array {
         return $this->client->post('/assets/'.rawurlencode($id).'/quarantine-bypass');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    #[McpTool(
+        name: 'rerun_quarantine_analysis',
+        description: 'Check and analyze again the file of a quarantined asset (after the allowed file types or the analyzers changed, or a lost analysis). Nothing is bypassed: the asset stays quarantined until the analysis accepts its file, then leaves it on its own.',
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, idempotentHint: false),
+    )]
+    public function rerunAnalysis(
+        #[Schema(description: 'Asset ID (UUID)')]
+        string $id,
+    ): array {
+        return $this->client->post('/assets/'.rawurlencode($id).'/quarantine-rerun-analysis');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    #[McpTool(
+        name: 'accept_quarantine_detected_type',
+        description: 'For a quarantined asset whose file was refused by the content check, and whose type detected from the content ("detectedType" of its source) differs from the declared one ("type"): give the file the detected type and the extension of this type (photo.jpg becomes photo.png), then check it again. The check decides whether the asset leaves the quarantine.',
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, idempotentHint: false),
+    )]
+    public function acceptDetectedType(
+        #[Schema(description: 'Asset ID (UUID)')]
+        string $id,
+    ): array {
+        return $this->client->post('/assets/'.rawurlencode($id).'/quarantine-accept-detected-type');
     }
 }

@@ -125,6 +125,8 @@ class McpTest extends AbstractDataboxTestCase
             'check_quarantined_assets',
             'resolve_quarantined_assets',
             'bypass_quarantine',
+            'rerun_quarantine_analysis',
+            'accept_quarantine_detected_type',
             'list_thread_messages',
             'post_message',
             'list_saved_searches',

@@ -53,6 +53,31 @@ export function resultLevel(result: AnalyzerResult): number {
     );
 }
 
+function normalizeType(type: string | null | undefined): string | undefined {
+    return type?.split(';')[0].trim().toLowerCase() || undefined;
+}
+
+/** The type detected from the content, when it differs from the declared one */
+export function mismatchingDetectedType(
+    file: ApiFile | undefined
+): string | undefined {
+    const detected = normalizeType(file?.detectedType);
+
+    return detected && detected !== normalizeType(file?.type)
+        ? detected
+        : undefined;
+}
+
+/**
+ * The type detected from the content of a file the content check refused,
+ * when it differs from the declared one: the file may take it.
+ */
+export function otherDetectedType(
+    file: ApiFile | undefined
+): string | undefined {
+    return file?.contentRejected ? mismatchingDetectedType(file) : undefined;
+}
+
 export function hasAnalysisReport(asset: Asset): boolean {
     const analysis = fileAnalysis(asset.source);
 

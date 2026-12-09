@@ -4,16 +4,24 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Api\Asset;
 
+use App\Entity\Core\Asset;
 use App\Entity\Core\AssetFileVersion;
 use App\Entity\Core\AssetStatusEnum;
 use App\Entity\Core\File;
+use App\Entity\Core\Workspace;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
+use App\Entity\Integration\WorkspaceIntegration;
+use App\Entity\Log\AuditLog;
+use App\Integration\Core\ContentCheck\ContentCheckIntegration;
+use App\Model\AuditLogActionEnum;
 use App\Security\Voter\DataboxExtraPermissionInterface;
 use App\Tests\Functional\AbstractDataboxTestCase;
 
 /**
  * Quarantine resolution: POST /assets/{id}/quarantine-bypass,
- * GET /assets/{id}/duplicates and POST /assets/{id}/add-as-version.
+ * GET /assets/{id}/duplicates, POST /assets/{id}/add-as-version,
+ * POST /assets/{id}/quarantine-rerun-analysis and
+ * POST /assets/{id}/quarantine-accept-detected-type.
  *
  * The workspace is owned by OTHER_USER_UID (who may bypass the quarantine);
  * USER_UID is a member owning the quarantined asset.
@@ -231,5 +239,158 @@ final class AssetQuarantineTest extends AbstractDataboxTestCase
         ]);
         $this->assertResponseStatusCodeSame(404);
         $this->assertNotNull($this->reloadAsset($quarantined->getId()));
+    }
+
+    public function testRerunTheAnalysisOfAQuarantinedAsset(): void
+    {
+        $workspace = $this->createQuarantineWorkspace();
+        [$quarantined] = $this->createQuarantinedAsset($workspace);
+
+        // The owner of the asset reviews its quarantine
+        $data = $this->request('POST', '/assets/'.$quarantined->getId().'/quarantine-rerun-analysis', self::OWNER)->toArray();
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSame($quarantined->getId(), $data['id']);
+        $this->assertSame(AssetStatusEnum::Quarantined, $this->reloadAsset($quarantined->getId())->getStatus(), 'nothing is bypassed');
+        $log = $this->findLog(AuditLogActionEnum::AssetQuarantineAnalysisRerun, $quarantined->getId());
+        $this->assertTrue($log->getData()['ingestDispatched'] ?? null, 'no ingest ran yet: a new one is started');
+    }
+
+    public function testRerunTheAnalysisRequiresTheQuarantine(): void
+    {
+        $workspace = $this->createQuarantineWorkspace();
+        [$notMine] = $this->createQuarantinedAsset($workspace, ['ownerId' => self::OTHER]);
+        $accepted = $this->createAssetWithSource($workspace, ['ownerId' => self::OWNER]);
+        $withoutSource = $this->createAsset(['ownerId' => self::OWNER, 'no_flush' => true]);
+        $withoutSource->setStatus(AssetStatusEnum::Quarantined);
+        self::getEntityManager()->flush();
+
+        $this->request('POST', '/assets/'.$notMine->getId().'/quarantine-rerun-analysis', self::OWNER);
+        $this->assertResponseStatusCodeSame(403);
+
+        $this->request('POST', '/assets/'.$notMine->getId().'/quarantine-rerun-analysis', null);
+        $this->assertResponseStatusCodeSame(401);
+
+        $response = $this->request('POST', '/assets/'.$accepted->getId().'/quarantine-rerun-analysis', self::OWNER);
+        $this->assertResponseStatusCodeSame(400);
+        $this->assertStringContainsString('not_quarantined', $this->errorMessage($response));
+
+        $response = $this->request('POST', '/assets/'.$withoutSource->getId().'/quarantine-rerun-analysis', self::OWNER);
+        $this->assertResponseStatusCodeSame(400);
+        $this->assertStringContainsString('no_source', $this->errorMessage($response));
+
+        $this->request('POST', '/assets/7b2d1d6e-0f9a-4b1c-9c41-1f0d6d0c2f11/quarantine-rerun-analysis', self::OWNER);
+        $this->assertResponseStatusCodeSame(404);
+    }
+
+    public function testAcceptTheDetectedType(): void
+    {
+        $workspace = $this->createQuarantineWorkspace();
+        $this->removeContentCheck($workspace);
+        $quarantined = $this->createRejectedAsset($workspace, 'image/jpeg', 'image/png');
+
+        $data = $this->request('POST', '/assets/'.$quarantined->getId().'/quarantine-accept-detected-type', self::OWNER)->toArray();
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSame($quarantined->getId(), $data['id']);
+        $file = $this->reloadAsset($quarantined->getId())->getSource();
+        $this->assertSame('image/png', $file->getType());
+        $this->assertSame('photo.png', $file->getOriginalName());
+        $this->assertSame('png', $file->getExtension());
+
+        // The workspace checks no content any more: the refusal is lifted, and nothing else refuses the file
+        $this->assertFalse($file->isContentRejected());
+        $this->assertSame(AssetStatusEnum::Accepted, $this->reloadAsset($quarantined->getId())->getStatus());
+
+        $this->assertSame(
+            ['from' => 'image/jpeg', 'to' => 'image/png', 'fileName' => 'photo.jpg'],
+            $this->findLog(AuditLogActionEnum::AssetDetectedTypeAccepted, $quarantined->getId())->getData(),
+        );
+    }
+
+    public function testAcceptTheDetectedTypeOfARefusedContentOnly(): void
+    {
+        $workspace = $this->createQuarantineWorkspace();
+        $notMine = $this->createRejectedAsset($workspace, 'image/jpeg', 'image/png', self::OTHER);
+        $sameType = $this->createRejectedAsset($workspace, 'image/png', 'Image/PNG');
+        $noDetectedType = $this->createRejectedAsset($workspace, 'image/jpeg', null);
+        [$analysisFailed, $file] = $this->createQuarantinedAsset($workspace);
+        $file = self::getEntityManager()->find(File::class, $file->getId());
+        $file->setDetectedType('image/png');
+        self::getEntityManager()->flush();
+        $accepted = $this->createAssetWithSource($workspace, ['ownerId' => self::OWNER]);
+
+        $this->request('POST', '/assets/'.$notMine->getId().'/quarantine-accept-detected-type', self::OWNER);
+        $this->assertResponseStatusCodeSame(403);
+
+        foreach ([
+            [$sameType, 'no_detected_type'],
+            [$noDetectedType, 'no_detected_type'],
+            [$analysisFailed, 'no_detected_type'],
+            [$accepted, 'not_quarantined'],
+        ] as [$asset, $reason]) {
+            $response = $this->request('POST', '/assets/'.$asset->getId().'/quarantine-accept-detected-type', self::OWNER);
+            $this->assertResponseStatusCodeSame(400);
+            $this->assertStringContainsString($reason, $this->errorMessage($response));
+        }
+
+        $this->assertSame('image/png', $this->reloadAsset($sameType->getId())->getSource()->getType());
+        $this->assertSame('image/jpeg', $this->reloadAsset($analysisFailed->getId())->getSource()->getType());
+    }
+
+    public function testTheFileTellsItsDetectedTypeAndRefusal(): void
+    {
+        $workspace = $this->createQuarantineWorkspace();
+        $quarantined = $this->createRejectedAsset($workspace, 'image/jpeg', 'image/png');
+
+        $data = $this->request('GET', '/assets/'.$quarantined->getId(), self::OWNER)->toArray();
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSame('image/png', $data['source']['detectedType']);
+        $this->assertTrue($data['source']['contentRejected']);
+    }
+
+    /**
+     * A quarantined asset whose source file was refused by the content check.
+     */
+    private function createRejectedAsset(Workspace $workspace, string $type, ?string $detectedType, string $ownerId = self::OWNER): Asset
+    {
+        $file = $this->createFile($workspace, ['type' => $type]);
+        $file->setDetectedType($detectedType);
+        $file->rejectContent(sprintf('Declared type "%s", content is "%s"', $type, $detectedType));
+
+        $asset = $this->createAsset(['ownerId' => $ownerId, 'no_flush' => true]);
+        $asset->setSource($file);
+        $asset->setStatus(AssetStatusEnum::Quarantined);
+        $asset->setPrivacy(WorkspaceItemPrivacyInterface::SECRET);
+        self::getEntityManager()->flush();
+
+        return $asset;
+    }
+
+    private function removeContentCheck(Workspace $workspace): void
+    {
+        $em = self::getEntityManager();
+        $integrations = $em->getRepository(WorkspaceIntegration::class)->findBy(['workspace' => $workspace->getId()]);
+        foreach ($integrations as $integration) {
+            if (ContentCheckIntegration::NAME === $integration->getIntegration()) {
+                foreach ($integrations as $other) {
+                    $other->getNeeds()->removeElement($integration);
+                }
+                $em->remove($integration);
+            }
+        }
+        $em->flush();
+    }
+
+    private function findLog(AuditLogActionEnum $action, string $assetId): AuditLog
+    {
+        $log = self::getEntityManager()->getRepository(AuditLog::class)->findOneBy([
+            'action' => $action,
+            'objectId' => $assetId,
+        ]);
+        $this->assertNotNull($log, sprintf('"%s" is logged', $action->getKey()));
+
+        return $log;
     }
 }

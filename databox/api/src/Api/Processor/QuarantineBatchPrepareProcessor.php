@@ -58,6 +58,7 @@ final readonly class QuarantineBatchPrepareProcessor implements ProcessorInterfa
      *     delete: bool,
      *     mergeAsVersion: bool,
      *     mergeDiscard: bool,
+     *     rerunAnalysis: bool,
      *     reasons: array<string, string>,
      *     duplicates: list<array{asset: Asset, analyzers: string[], validTarget: bool}>,
      * }
@@ -75,6 +76,7 @@ final readonly class QuarantineBatchPrepareProcessor implements ProcessorInterfa
             'delete' => $this->quarantineResolver->checkEligibility($asset, QuarantineBatchActionEnum::Delete),
             'mergeAsVersion' => $this->quarantineResolver->checkEligibility($asset, QuarantineBatchActionEnum::Merge, true, $mergeTargets),
             'mergeDiscard' => $this->quarantineResolver->checkEligibility($asset, QuarantineBatchActionEnum::Merge, false, $mergeTargets),
+            'rerunAnalysis' => $this->quarantineResolver->checkEligibility($asset, QuarantineBatchActionEnum::RerunAnalysis),
         ];
 
         return [

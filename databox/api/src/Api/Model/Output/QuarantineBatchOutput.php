@@ -30,7 +30,8 @@ final readonly class QuarantineBatchOutput
         /**
          * A skipped asset was no longer eligible when the action ran (its
          * `reason` is one of the eligibility reasons, or `target_required` /
-         * `invalid_target` for a merge); a failed one raised an error.
+         * `invalid_target` for a merge, `analysis_in_progress` for a rerun of
+         * the analysis); a failed one raised an error.
          *
          * @var list<array{id: string, status: string, reason?: string}>
          */
