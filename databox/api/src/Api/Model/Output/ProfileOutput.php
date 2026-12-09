@@ -39,7 +39,7 @@ class ProfileOutput extends AbstractUuidOutput
     public ?array $items = null;
 
     /**
-     * @var array<string, mixed>|null
+     * @phpstan-var array<string, mixed>|null
      */
     #[Groups([Profile::GROUP_READ])]
     public ?array $data = null;
