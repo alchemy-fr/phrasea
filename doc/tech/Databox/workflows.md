@@ -29,7 +29,7 @@ Messenger (`Alchemy\Workflow\Message\JobConsumer`) and pushes their updates (Pus
 
 | File                          | Name (`name:`)           | Event                    | Root jobs                                                                                                                                    |
 | ----------------------------- | ------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `asset-ingest.yaml`           | `asset-ingest`           | `asset_ingest`           | `check_content` (content check of the source file), preceded by `import_source` (download of a source referenced by URL, `queue: heavy`) added in PHP when `importSource` is true, see below |
+| `asset-ingest.yaml`           | `asset-ingest`           | `asset_ingest`           | none in the file: the jobs of the integrations (the content check is the [Content Check integration](./integration/01_integrations.md#content-check-integration-corecontent_check)), preceded by `import_source` (download of a source referenced by URL, `queue: heavy`) added in PHP when `importSource` is true, see below |
 | `attributes-update.yaml`      | `attributes-update`      | `attributes_update`      | none: only the jobs of the integrations                                                                                                      |
 | `incoming-uploader-file.yaml` | `incoming-uploader-file` | `incoming_uploader_file` | `border` (fetches the file from the Uploader, `queue: heavy`), then `uploader_ack` and `assign_file_to_asset`                                |
 
@@ -50,11 +50,11 @@ fail (`Alchemy\Workflow\Validator\EventValidator`).
 was to be imported (`File::isImportPending()`) when they were triggered.
 `AssetIngestWorkflowEvent::createEvent()` freezes it in the `importSource` input, and
 `IntegrationWorkflowRepository` prepends the job to the definition of the run when the input
-is `true`, every root job of the file (`check_content`) then needing it. Otherwise, including
-for an event without the input (triggered before it existed), the run has no import job and
-`check_content` is the root. The definition is built from the event of the run, never from the
-current source, since it is reloaded at each step (after the import, the source is no longer
-pending). A run that has the job still skips it when there is nothing left to import by the
+is `true`, every integration job without needs (the Content Check job, in a workspace whose
+integrations need it) then needing it. Otherwise, including for an event without the input
+(triggered before it existed), the run has no import job. The definition is built from the
+event of the run, never from the current source, since it is reloaded at each step (after the
+import, the source is no longer pending). A run that has the job still skips it when there is nothing left to import by the
 time it runs (e.g. a rerun): the integrations still run.
 
 ### Jobs of the integrations
@@ -79,8 +79,10 @@ time it runs (e.g. a rerun): the integrations still run.
   turned into job needs; an integration implementing
   `App\Integration\FilterNeedIntegrationInterface` may keep only some jobs of the needed one;
 - a job without needs gets every job of the definition (the file, plus `import_source` when
-  the run has it) as needs: in `asset-ingest`, no integration runs before `check_content`, nor
-  before `import_source` when the run has it;
+  the run has it) as needs: in `asset-ingest`, no integration runs before `import_source` when
+  the run has it. The `asset-ingest` file has no job of its own: an integration runs after the
+  content check only when it needs the Content Check integration of the workspace (see
+  [Refused source files](#refused-source-files));
 - the jobs of a disabled integration are marked disabled (**Integration is disabled**),
   and so are the jobs needing a disabled job (**Dependency is disabled**,
   `Alchemy\Workflow\Normalizer\DisabledNeedNormalizer`). A disabled job is never triggered
@@ -94,24 +96,33 @@ See [Integrations](./integration/01_integrations.md) for the integrations themse
 ## Definition format
 
 ```yaml
-name: asset-ingest          # unique: runs reload their definition by this name
+name: incoming-uploader-file    # unique: runs reload their definition by this name
 
 on:
-    asset_ingest:
+    incoming_uploader_file:
         inputs:
+            baseUrl:
+                required: true
             assetId:
                 required: true
             workspaceId:
-                required: true
-            importSource:
                 required: false
-                type: bool
 
 jobs:
-    check_content:
-        name: Check source file content
+    border:
+        queue: heavy
         steps:
-            -   uses: App\Service\Workflow\Action\CheckFileContentAction
+            -   id: accept_file
+                uses: App\Service\Workflow\Action\AcceptFileAction
+        outputs:
+            assetId: ${{ steps.accept_file.outputs.assetId }}
+
+    assign_file_to_asset:
+        needs: [ border ]
+        steps:
+            -   uses: App\Service\Workflow\Action\AssignSourceFileToAssetAction
+        with:
+            assetId: ${{ jobs.border.outputs.assetId }}
 ```
 
 | Key                      | Effect                                                                                                                                                                                                                                       |
@@ -232,10 +243,14 @@ the errors of the job and is logged as an error.
 ### Refused source files
 
 `import_source` (when the run has it) fails when the downloaded file is refused (the asset goes
-to quarantine) or no longer exists; `check_content` fails when the content of the source does
-not match an allowed type (unless an admin bypassed the analysis). Every integration job needs
-`check_content`, and `import_source` when the run has it: a refused file is never processed.
-See [Quarantine](./quarantine.md).
+to quarantine) or no longer exists; the job of the
+[Content Check integration](./integration/01_integrations.md#content-check-integration-corecontent_check)
+fails when the content of the source does not match an allowed type (unless an admin bypassed
+the analysis). Every integration job needs `import_source` when the run has it, directly or
+through its needs; only the integrations that need the Content Check integration wait for the
+check: those never process a refused file. A workspace created from the administration gets the
+Content Check integration, needed by its default integrations; an integration added afterwards
+must declare it in its needs. See [Quarantine](./quarantine.md).
 
 ## Run numbering
 

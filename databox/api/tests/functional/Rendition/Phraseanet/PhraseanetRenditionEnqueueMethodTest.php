@@ -110,11 +110,9 @@ class PhraseanetRenditionEnqueueMethodTest extends ApiTestCase
         $json = json_decode($response->getContent(), true);
         $assetId = $json['id'];
 
-        // The ingest starts with the check of the source content: an uploaded source has nothing to import.
+        // The workspace has no Content Check integration: the ingest starts with the Phraseanet job,
+        // an uploaded source having nothing to import.
         self::assertCount(0, $heavyTransport->get());
-        $checkEnvelope = $inMemoryTransport->get()[0];
-        self::assertEquals('check_content', $checkEnvelope->getMessage()->getJobId());
-        $this->consumeEvent($checkEnvelope, $queueName);
 
         $sent = $inMemoryTransport->getSent();
         $envelope = end($sent);

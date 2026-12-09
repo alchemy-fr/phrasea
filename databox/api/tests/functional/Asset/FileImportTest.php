@@ -22,6 +22,7 @@ use App\Entity\Core\File;
 use App\Entity\Core\Workspace;
 use App\Entity\Integration\WorkspaceIntegration;
 use App\Entity\Workflow\WorkflowState;
+use App\Integration\Core\ContentCheck\ContentCheckIntegration;
 use App\Integration\Core\FileAnalyzer\FileAnalyzerIntegration;
 use App\Integration\Core\ReadMetadata\ReadMetadataIntegration;
 use App\Service\Asset\Exception\RemoteFileNotFoundException;
@@ -29,6 +30,7 @@ use App\Service\Asset\FileImporter;
 use App\Service\Asset\WorkspaceAssetIngester;
 use App\Service\Workflow\Action\ImportSourceFileAction;
 use App\Service\Workflow\Event\AssetIngestWorkflowEvent;
+use App\Service\Workspace\WorkspaceDefaults;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\Api\Rendition\RenditionTestTrait;
 use App\Tests\Functional\InterceptedTransports;
@@ -43,7 +45,6 @@ final class FileImportTest extends AbstractDataboxTestCase
 
     private const string EDITOR = KeycloakClientTestMock::USER_UID;
     private const string IMPORT_JOB_ID = ImportSourceFileAction::JOB_ID;
-    private const string CHECK_CONTENT_JOB_ID = 'check_content';
 
     private InterceptedTransports $queue;
 
@@ -58,7 +59,7 @@ final class FileImportTest extends AbstractDataboxTestCase
 
     public function testAssetSourceIsFlaggedAndLeftToTheIngestWorkflow(): void
     {
-        [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
 
         $response = $this->jsonRequest('POST', '/assets', self::EDITOR, [
             'workspace' => '/workspaces/'.$ws->getId(),
@@ -77,7 +78,7 @@ final class FileImportTest extends AbstractDataboxTestCase
             ->getLastJobState($workflow->getId(), self::IMPORT_JOB_ID)
             ->getStatus());
         $this->assertContains(self::IMPORT_JOB_ID, $this->getTriggeredJobIds());
-        $this->assertNotContains(self::CHECK_CONTENT_JOB_ID, $this->getTriggeredJobIds());
+        $this->assertNotContains(self::getContentCheckJobId($defaults), $this->getTriggeredJobIds());
     }
 
     public function testRenditionFileIsFlaggedAndImportedByMessage(): void
@@ -113,8 +114,9 @@ final class FileImportTest extends AbstractDataboxTestCase
 
     public function testIntegrationsWaitForTheSourceImport(): void
     {
-        [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
-        $integration = $this->createAnalyzerIntegration($ws);
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $integration = $this->createAnalyzerIntegration($ws, $defaults->integrations['contentCheck']);
+        $contentCheckJobId = self::getContentCheckJobId($defaults);
 
         $jobs = $this->loadIngestJobs($ws, true);
 
@@ -128,40 +130,42 @@ final class FileImportTest extends AbstractDataboxTestCase
                 $this->assertNotEmpty($job->getNeeds()->getArrayCopy(), $jobId);
             }
         }
-        $this->assertSame([self::IMPORT_JOB_ID], $jobs->offsetGet(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
-        $this->assertSame([self::IMPORT_JOB_ID, self::CHECK_CONTENT_JOB_ID], $jobs->offsetGet($this->getAnalyzerJobId($integration))->getNeeds()->getArrayCopy());
+        $this->assertSame([self::IMPORT_JOB_ID], $jobs->offsetGet($contentCheckJobId)->getNeeds()->getArrayCopy());
+        // Through its need on the content check
+        $this->assertSame([$contentCheckJobId], $jobs->offsetGet($this->getAnalyzerJobId($integration))->getNeeds()->getArrayCopy());
 
         // The download and the analysis run on their own worker queue, the content check on the default one
         $this->assertSame(WorkerQueue::HEAVY, $importJob->getQueue());
         $this->assertSame(WorkerQueue::HEAVY, $jobs->offsetGet($this->getAnalyzerJobId($integration))->getQueue());
-        $this->assertNull($jobs->offsetGet(self::CHECK_CONTENT_JOB_ID)->getQueue());
+        $this->assertNull($jobs->offsetGet($contentCheckJobId)->getQueue());
     }
 
     public function testNoImportJobWhenTheSourceIsNotToBeImported(): void
     {
-        [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
-        $integration = $this->createAnalyzerIntegration($ws);
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $integration = $this->createAnalyzerIntegration($ws, $defaults->integrations['contentCheck']);
+        $contentCheckJobId = self::getContentCheckJobId($defaults);
 
         $jobs = $this->loadIngestJobs($ws, false);
 
         $this->assertFalse($jobs->offsetExists(self::IMPORT_JOB_ID));
-        $this->assertSame([], $jobs->offsetGet(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+        $this->assertSame([], $jobs->offsetGet($contentCheckJobId)->getNeeds()->getArrayCopy());
         // The content check is the only root
         foreach ($jobs as $jobId => $job) {
-            if (self::CHECK_CONTENT_JOB_ID !== $jobId) {
+            if ($contentCheckJobId !== $jobId) {
                 $this->assertNotEmpty($job->getNeeds()->getArrayCopy(), $jobId);
             }
         }
-        $this->assertSame([self::CHECK_CONTENT_JOB_ID], $jobs->offsetGet($this->getAnalyzerJobId($integration))->getNeeds()->getArrayCopy());
+        $this->assertSame([$contentCheckJobId], $jobs->offsetGet($this->getAnalyzerJobId($integration))->getNeeds()->getArrayCopy());
 
         // A run with the import does not change the job shared with the other definitions
-        $this->assertSame([self::IMPORT_JOB_ID], $this->loadIngestJobs($ws, true)->offsetGet(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
-        $this->assertSame([], $this->loadIngestJobs($ws, false)->offsetGet(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+        $this->assertSame([self::IMPORT_JOB_ID], $this->loadIngestJobs($ws, true)->offsetGet($contentCheckJobId)->getNeeds()->getArrayCopy());
+        $this->assertSame([], $this->loadIngestJobs($ws, false)->offsetGet($contentCheckJobId)->getNeeds()->getArrayCopy());
     }
 
     public function testRunsTriggeredWithoutTheImportInputHaveNoImportJob(): void
     {
-        [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
 
         $withoutEvent = self::getService(WorkflowRepositoryInterface::class)
             ->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName($ws->getId()))
@@ -169,7 +173,7 @@ final class FileImportTest extends AbstractDataboxTestCase
 
         foreach ([$this->loadIngestJobs($ws, null), $withoutEvent] as $jobs) {
             $this->assertFalse($jobs->offsetExists(self::IMPORT_JOB_ID));
-            $this->assertSame([], $jobs->offsetGet(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+            $this->assertSame([], $jobs->offsetGet(self::getContentCheckJobId($defaults))->getNeeds()->getArrayCopy());
         }
     }
 
@@ -266,9 +270,12 @@ final class FileImportTest extends AbstractDataboxTestCase
         new ImportSourceFileAction($importer, $em)->handle($runContext);
     }
 
-    private function createAnalyzerIntegration(Workspace $workspace): WorkspaceIntegration
+    private function createAnalyzerIntegration(Workspace $workspace, ?WorkspaceIntegration $need = null): WorkspaceIntegration
     {
         $integration = new WorkspaceIntegration();
+        if (null !== $need) {
+            $integration->getNeeds()->add($need);
+        }
         $integration->setWorkspace($workspace);
         $integration->setOwnerId($workspace->getOwnerId());
         $integration->setPublic(false);
@@ -299,6 +306,11 @@ final class FileImportTest extends AbstractDataboxTestCase
                 new WorkflowEvent(AssetIngestWorkflowEvent::EVENT, $inputs),
             )
             ->getJobs();
+    }
+
+    private static function getContentCheckJobId(WorkspaceDefaults $defaults): string
+    {
+        return ContentCheckIntegration::getName().':'.$defaults->integrations['contentCheck']->getId();
     }
 
     private function getAnalyzerJobId(WorkspaceIntegration $integration): string

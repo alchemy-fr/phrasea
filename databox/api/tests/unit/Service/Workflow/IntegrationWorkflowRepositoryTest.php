@@ -8,6 +8,12 @@ use Alchemy\Workflow\Event\WorkflowEvent;
 use Alchemy\Workflow\Loader\YamlLoader;
 use Alchemy\Workflow\Repository\FileWorkflowRepository;
 use App\Consumer\WorkerQueue;
+use App\Entity\Integration\WorkspaceIntegration;
+use App\Integration\Core\ContentCheck\ContentCheckAction;
+use App\Integration\Core\ContentCheck\ContentCheckIntegration;
+use App\Integration\Core\ReadMetadata\ReadMetadataIntegration;
+use App\Integration\Env\EnvResolver;
+use App\Integration\IntegrationConfig;
 use App\Integration\IntegrationManager;
 use App\Notification\ExceptionNotifier;
 use App\Service\Workflow\Action\ImportSourceFileAction;
@@ -20,41 +26,24 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
 /**
- * The import job of the ingest runs, in a workspace without integration.
+ * The jobs of the ingest runs: the import job, and the integration jobs ordered by their needs.
  */
 final class IntegrationWorkflowRepositoryTest extends TestCase
 {
     private const string WORKSPACE_ID = 'ws-id';
-    private const string CHECK_CONTENT_JOB_ID = 'check_content';
 
     private FileWorkflowRepository $files;
-    private IntegrationWorkflowRepository $repository;
 
     protected function setUp(): void
     {
         $this->files = new FileWorkflowRepository([dirname(__DIR__, 4).'/config/workflows'], new YamlLoader());
-
-        $workspaceIntegrations = $this->createStub(EntityRepository::class);
-        $workspaceIntegrations->method('findBy')->willReturn([]);
-        $em = $this->createStub(EntityManagerInterface::class);
-        $em->method('getRepository')->willReturn($workspaceIntegrations);
-
-        $this->repository = new IntegrationWorkflowRepository(
-            $em,
-            $this->createStub(IntegrationManager::class),
-            $this->files,
-            // Only called on an integration error
-            new \ReflectionClass(ExceptionNotifier::class)->newInstanceWithoutConstructor(),
-            new NullLogger(),
-        );
     }
 
     public function testImportJobIsPrependedWhenTheSourceIsToBeImported(): void
     {
-        $workflow = $this->repository->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), self::createEvent(true));
+        $workflow = $this->createRepository()->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), self::createEvent(true));
 
-        $this->assertSame([ImportSourceFileAction::JOB_ID, self::CHECK_CONTENT_JOB_ID], $workflow->getJobIds());
-        $this->assertSame([ImportSourceFileAction::JOB_ID], $workflow->getJob(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+        $this->assertSame([ImportSourceFileAction::JOB_ID], $workflow->getJobIds());
 
         $importJob = $workflow->getJob(ImportSourceFileAction::JOB_ID);
         $this->assertSame('Import source file', $importJob->getName());
@@ -70,10 +59,9 @@ final class IntegrationWorkflowRepositoryTest extends TestCase
     #[DataProvider('provideRunsWithoutTheImportJob')]
     public function testNoImportJob(?WorkflowEvent $event): void
     {
-        $workflow = $this->repository->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), $event);
+        $workflow = $this->createRepository()->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), $event);
 
-        $this->assertSame([self::CHECK_CONTENT_JOB_ID], $workflow->getJobIds());
-        $this->assertSame([], $workflow->getJob(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+        $this->assertSame([], $workflow->getJobIds());
     }
 
     /**
@@ -86,26 +74,113 @@ final class IntegrationWorkflowRepositoryTest extends TestCase
         yield 'no event' => [null];
     }
 
-    public function testDefinitionFromTheFileIsLeftUntouched(): void
+    public function testDefinitionFromTheFileHasNoJob(): void
     {
-        $this->repository->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), self::createEvent(true));
+        $this->createRepository()->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), self::createEvent(true));
 
         $root = $this->files->loadWorkflowByName(AssetIngestWorkflowEvent::WORKFLOW_NAME);
-        $this->assertSame([self::CHECK_CONTENT_JOB_ID], $root->getJobIds());
-        $this->assertSame([], $root->getJob(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
-
-        $workflow = $this->repository->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), self::createEvent(false));
-        $this->assertSame([], $workflow->getJob(self::CHECK_CONTENT_JOB_ID)->getNeeds()->getArrayCopy());
+        $this->assertSame([], $root->getJobIds());
     }
 
     public function testDispatchedWorkflowFollowsTheEvent(): void
     {
-        [$workflow] = $this->repository->getWorkflowsByEvent(self::createEvent(false));
-        $this->assertSame(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), $workflow->getName());
-        $this->assertSame([self::CHECK_CONTENT_JOB_ID], $workflow->getJobIds());
+        $repository = $this->createRepository();
 
-        [$workflow] = $this->repository->getWorkflowsByEvent(self::createEvent(true));
-        $this->assertSame([ImportSourceFileAction::JOB_ID, self::CHECK_CONTENT_JOB_ID], $workflow->getJobIds());
+        [$workflow] = $repository->getWorkflowsByEvent(self::createEvent(false));
+        $this->assertSame(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), $workflow->getName());
+        $this->assertSame([], $workflow->getJobIds());
+
+        [$workflow] = $repository->getWorkflowsByEvent(self::createEvent(true));
+        $this->assertSame([ImportSourceFileAction::JOB_ID], $workflow->getJobIds());
+    }
+
+    public function testIntegrationsRunAfterTheContentCheckTheyNeed(): void
+    {
+        $contentCheck = self::createWorkspaceIntegration(ContentCheckIntegration::NAME);
+        $readMetadata = self::createWorkspaceIntegration(ReadMetadataIntegration::NAME);
+        $readMetadata->getNeeds()->add($contentCheck);
+        $repository = $this->createRepository($contentCheck, $readMetadata);
+
+        $contentCheckJobId = ContentCheckIntegration::NAME.':'.$contentCheck->getId();
+        $extractJobId = ReadMetadataIntegration::NAME.':'.$readMetadata->getId().':extract';
+        $initializeJobId = ReadMetadataIntegration::NAME.':'.$readMetadata->getId().':initialize_attributes';
+
+        $workflow = $repository->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), self::createEvent(true));
+        $this->assertSame([ImportSourceFileAction::JOB_ID, $contentCheckJobId, $extractJobId, $initializeJobId], $workflow->getJobIds());
+        $contentCheckJob = $workflow->getJob($contentCheckJobId);
+        $this->assertSame([ImportSourceFileAction::JOB_ID], $contentCheckJob->getNeeds()->getArrayCopy());
+        $this->assertSame([$contentCheckJobId], $workflow->getJob($extractJobId)->getNeeds()->getArrayCopy());
+        $this->assertSame([$extractJobId], $workflow->getJob($initializeJobId)->getNeeds()->getArrayCopy());
+
+        $this->assertSame(ContentCheckAction::class.'::evaluateIf', $contentCheckJob->getIf());
+        $this->assertTrue($contentCheckJob->isContinueOnSkip(), 'a check that does not run does not block the integrations needing it');
+        $this->assertTrue($contentCheckJob->isContinueOnError(), 'a refusal does not stop the other jobs');
+        $this->assertNull($contentCheckJob->getQueue());
+        $this->assertSame(ContentCheckAction::class, $contentCheckJob->getSteps()->getArrayCopy()[0]->getUses());
+
+        $workflow = $repository->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), self::createEvent(false));
+        $this->assertSame([], $workflow->getJob($contentCheckJobId)->getNeeds()->getArrayCopy());
+        $this->assertSame([$contentCheckJobId], $workflow->getJob($extractJobId)->getNeeds()->getArrayCopy());
+    }
+
+    public function testIntegrationsWithoutTheContentCheckDoNotWaitForIt(): void
+    {
+        $contentCheck = self::createWorkspaceIntegration(ContentCheckIntegration::NAME);
+        $readMetadata = self::createWorkspaceIntegration(ReadMetadataIntegration::NAME);
+
+        $workflow = $this->createRepository($contentCheck, $readMetadata)
+            ->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), self::createEvent(false));
+
+        $this->assertSame([], $workflow->getJob(ReadMetadataIntegration::NAME.':'.$readMetadata->getId().':extract')->getNeeds()->getArrayCopy());
+    }
+
+    public function testNoContentCheckJobOutsideTheIngest(): void
+    {
+        $contentCheck = self::createWorkspaceIntegration(ContentCheckIntegration::NAME);
+
+        $workflow = $this->createRepository($contentCheck)->loadWorkflowByName('attributes-update:'.self::WORKSPACE_ID);
+
+        $this->assertSame([], $workflow->getJobIds());
+    }
+
+    private function createRepository(WorkspaceIntegration ...$workspaceIntegrations): IntegrationWorkflowRepository
+    {
+        $repository = $this->createStub(EntityRepository::class);
+        $repository->method('findBy')->willReturn($workspaceIntegrations);
+        $em = $this->createStub(EntityManagerInterface::class);
+        $em->method('getRepository')->willReturn($repository);
+
+        $integrations = [
+            ContentCheckIntegration::NAME => new ContentCheckIntegration(),
+            ReadMetadataIntegration::NAME => new ReadMetadataIntegration(),
+        ];
+        $envResolver = new \ReflectionClass(EnvResolver::class)->newInstanceWithoutConstructor();
+        $integrationManager = $this->createStub(IntegrationManager::class);
+        $integrationManager->method('getIntegrationConfiguration')->willReturnCallback(
+            static fn (WorkspaceIntegration $workspaceIntegration): IntegrationConfig => new IntegrationConfig(
+                $workspaceIntegration->getConfig(),
+                $workspaceIntegration,
+                $integrations[$workspaceIntegration->getIntegration()] ?? throw new \LogicException('Unexpected integration'),
+                $envResolver,
+            ),
+        );
+
+        return new IntegrationWorkflowRepository(
+            $em,
+            $integrationManager,
+            $this->files,
+            // Only called on an integration error
+            new \ReflectionClass(ExceptionNotifier::class)->newInstanceWithoutConstructor(),
+            new NullLogger(),
+        );
+    }
+
+    private static function createWorkspaceIntegration(string $integration): WorkspaceIntegration
+    {
+        $workspaceIntegration = new WorkspaceIntegration();
+        $workspaceIntegration->setIntegration($integration);
+
+        return $workspaceIntegration;
     }
 
     private static function createEvent(?bool $importSource): WorkflowEvent
