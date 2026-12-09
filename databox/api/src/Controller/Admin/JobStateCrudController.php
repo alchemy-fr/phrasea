@@ -68,7 +68,7 @@ class JobStateCrudController extends AbstractAdminCrudController
     /**
      * @param AdminContext<JobState> $context
      */
-    #[AdminRoute(path: 'job-state/retry')]
+    #[AdminRoute(path: '/retry')]
     public function retryJob(AdminContext $context): RedirectResponse
     {
         /** @var JobState $jobState */
@@ -81,7 +81,7 @@ class JobStateCrudController extends AbstractAdminCrudController
     /**
      * @param AdminContext<JobState> $context
      */
-    #[AdminRoute(path: 'job-state/cancel')]
+    #[AdminRoute(path: '/cancel')]
     public function cancelJob(AdminContext $context): RedirectResponse
     {
         /** @var JobState $jobState */
@@ -94,7 +94,7 @@ class JobStateCrudController extends AbstractAdminCrudController
     /**
      * @param AdminContext<JobState> $context
      */
-    #[AdminRoute(path: 'job-state/rerun')]
+    #[AdminRoute(path: '/rerun')]
     public function rerunJob(AdminContext $context): RedirectResponse
     {
         /** @var JobState $jobState */
