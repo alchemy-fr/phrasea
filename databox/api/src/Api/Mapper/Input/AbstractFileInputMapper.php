@@ -94,6 +94,9 @@ abstract class AbstractFileInputMapper extends AbstractInputMapper
 
         $expectedChecksum = null;
         if (null !== $source->checksum && '' !== trim($source->checksum)) {
+            if (!$source->importFile) {
+                throw new BadRequestHttpException('"checksum" is only checked when the file is imported ("importFile": true)');
+            }
             try {
                 $expectedChecksum = Checksum::normalize($source->checksum);
             } catch (\InvalidArgumentException $e) {

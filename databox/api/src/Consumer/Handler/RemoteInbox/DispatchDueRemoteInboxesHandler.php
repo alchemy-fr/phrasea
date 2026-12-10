@@ -14,7 +14,8 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
- * Queues the poll of every enabled remote inbox whose poll interval is over.
+ * Queues the poll of every enabled remote inbox whose poll interval is over, unless one is
+ * already waiting in the queue (the last poll date only changes once it is handled).
  */
 #[AsMessageHandler]
 final readonly class DispatchDueRemoteInboxesHandler
@@ -54,6 +55,11 @@ final readonly class DispatchDueRemoteInboxesHandler
                 continue;
             }
 
+            if ($this->poller->isPollQueued($integration, $now)) {
+                continue;
+            }
+
+            $this->poller->markPollQueued($integration, $now);
             $this->bus->dispatch(new PollRemoteInbox($integration->getId()));
         }
     }

@@ -25,6 +25,7 @@ use App\Service\Import\ImportErrorRecorder;
 use App\Service\Storage\FileManager;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
+use League\Flysystem\FilesystemOperator;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
@@ -84,17 +85,20 @@ final readonly class ImportAssetEntryHandler
         $key = $entry['key'] ?? null;
         $remotePath = $entry['remotePath'] ?? null;
         $sourceFile = null;
+        // The connection of the transfer also settles the file
+        $filesystem = null;
 
         try {
             if (null !== $key && $this->keyExists($workspaceId, $key)) {
                 $this->progress->increment($importId, AssetImportProgress::SKIPPED);
-                $this->settleRemote($importId, $remotePath, null);
+                $this->settleRemote($importId, $remotePath, null, null);
 
                 return;
             }
 
             if (null !== $remotePath) {
-                $sourceFile = $this->transferRemoteFile($import, $entry, $remotePath);
+                $filesystem = $this->createRemoteFilesystem($import);
+                $sourceFile = $this->transferRemoteFile($filesystem, $import, $entry, $remotePath);
             }
 
             $this->userContextSwitcher->runAs($ownerId, function () use ($import, $entry, $message, $ownerId, $sourceFile): void {
@@ -110,12 +114,12 @@ final readonly class ImportAssetEntryHandler
             if (null !== $key && $this->keyExists($workspaceId, $key)) {
                 // Created by a concurrent entry since the check
                 $this->progress->increment($importId, AssetImportProgress::SKIPPED);
-                $this->settleRemote($importId, $remotePath, null);
+                $this->settleRemote($importId, $remotePath, null, $filesystem);
 
                 return;
             }
 
-            $this->settleRemote($importId, $remotePath, $this->errorRecorder->recordFailure($importId, $message->line, $key, $e));
+            $this->settleRemote($importId, $remotePath, $this->errorRecorder->recordFailure($importId, $message->line, $key, $e), $filesystem);
 
             return;
         } catch (\Throwable $e) {
@@ -127,26 +131,30 @@ final readonly class ImportAssetEntryHandler
                 $e = new InvalidImportEntryException($serverError, 0, $e);
             }
 
-            $this->settleRemote($importId, $remotePath, $this->errorRecorder->recordFailure($importId, $message->line, $key, $e));
+            $this->settleRemote($importId, $remotePath, $this->errorRecorder->recordFailure($importId, $message->line, $key, $e), $filesystem);
 
             return;
         }
 
         $this->progress->increment($importId, AssetImportProgress::CREATED);
-        $this->settleRemote($importId, $remotePath, null);
+        $this->settleRemote($importId, $remotePath, null, $filesystem);
     }
 
-    /**
-     * @param ImportEntry $entry
-     */
-    private function transferRemoteFile(AssetImport $import, array $entry, string $remotePath): File
+    private function createRemoteFilesystem(AssetImport $import): FilesystemOperator
     {
         $integration = $import->getIntegration();
         if (null === $integration || RemoteInboxIntegration::NAME !== $integration->getIntegration()) {
             throw new InvalidImportEntryException('"remotePath" is only read from a remote inbox');
         }
 
-        $filesystem = $this->remoteInboxConnector->createFilesystem($this->integrationManager->getIntegrationConfiguration($integration));
+        return $this->remoteInboxConnector->createFilesystem($this->integrationManager->getIntegrationConfiguration($integration));
+    }
+
+    /**
+     * @param ImportEntry $entry
+     */
+    private function transferRemoteFile(FilesystemOperator $filesystem, AssetImport $import, array $entry, string $remotePath): File
+    {
         if (!$filesystem->fileExists($remotePath)) {
             throw new InvalidImportEntryException(sprintf('File "%s" not found on the server', $remotePath));
         }
@@ -161,16 +169,16 @@ final readonly class ImportAssetEntryHandler
         );
     }
 
-    private function settleRemote(string $importId, ?string $remotePath, ?string $error): void
+    private function settleRemote(string $importId, ?string $remotePath, ?string $error, ?FilesystemOperator $filesystem): void
     {
         if (null === $remotePath) {
             return;
         }
 
         if (null === $error) {
-            $this->remoteInboxOutcome->succeed($importId, $remotePath);
+            $this->remoteInboxOutcome->succeed($importId, $remotePath, $filesystem);
         } else {
-            $this->remoteInboxOutcome->fail($importId, $remotePath, $error);
+            $this->remoteInboxOutcome->fail($importId, $remotePath, $error, $filesystem);
         }
     }
 

@@ -57,7 +57,10 @@ incoming/
 ```
 
 `manifest.csv` lists the files of the delivery: they are imported together once all of them are
-there (the missing ones fail after `manifest.timeout` hours):
+there (the missing ones fail after `manifest.timeout` hours). The manifest goes first, or at the
+latest within `stableDelay` seconds of the last file: the files below its folder wait for it while
+it is being written, but a file which is stable before its manifest comes is imported alone,
+without the fields of the manifest.
 
 ```csv
 file;sku;Description;Keywords;checksum
