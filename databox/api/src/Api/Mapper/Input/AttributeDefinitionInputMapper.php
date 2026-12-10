@@ -128,7 +128,6 @@ class AttributeDefinitionInputMapper extends AbstractInputMapper implements Inpu
             $object->setEntityList(null);
             $object->setEntityHierarchyDepthMin(null);
             $object->setEntityHierarchyDepthMax(null);
-            $object->setAutoFillParents(false);
         }
 
         if (null !== $data->fillFromName) {
@@ -209,9 +208,6 @@ class AttributeDefinitionInputMapper extends AbstractInputMapper implements Inpu
         if ($data->isProvided('entityHierarchyDepthMax')) {
             $object->setEntityHierarchyDepthMax($data->entityHierarchyDepthMax);
         }
-        if (null !== $data->autoFillParents) {
-            $object->setAutoFillParents($data->autoFillParents);
-        }
 
         $min = $object->getEntityHierarchyDepthMin();
         $max = $object->getEntityHierarchyDepthMax();
@@ -223,9 +219,6 @@ class AttributeDefinitionInputMapper extends AbstractInputMapper implements Inpu
         }
         if (null !== $min && null !== $max && $min > $max) {
             throw new BadRequestHttpException('The minimum hierarchy depth must not exceed the maximum one');
-        }
-        if (null === $min && null === $max) {
-            $object->setAutoFillParents(false);
         }
     }
 

@@ -35,7 +35,9 @@ final class EntityListHierarchyListener
             if (!$entity instanceof EntityList || $entity->isHierarchy()) {
                 continue;
             }
-            [$old] = $uow->getEntityChangeSet($entity)['options'] ?? [null];
+            /** @var array{0: ?array<string, mixed>, 1: ?array<string, mixed>}|null $change */
+            $change = $uow->getEntityChangeSet($entity)['options'] ?? null;
+            $old = $change[0] ?? null;
             if (EntityList::isHierarchyOption($old)) {
                 $this->lists[$entity->getId()] = true;
             }

@@ -28,6 +28,9 @@ final readonly class ImportEntitiesTask implements OperationTaskInterface
 {
     public const string NAME = 'import_entities';
 
+    /**
+     * @param ServiceProviderInterface<AttributeEntityImporterInterface> $importers
+     */
     public function __construct(
         private EntityManagerInterface $em,
         #[AutowireLocator(AttributeEntityImporterInterface::TAG)]

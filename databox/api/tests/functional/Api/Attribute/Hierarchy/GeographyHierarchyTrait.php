@@ -74,7 +74,6 @@ trait GeographyHierarchyTrait
             ]);
             $definition->setEntityHierarchyDepthMin($depth);
             $definition->setEntityHierarchyDepthMax($depth);
-            $definition->setAutoFillParents(true);
             $this->defs[$key] = $definition;
         }
         self::getEntityManager()->flush();

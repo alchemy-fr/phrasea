@@ -35,12 +35,4 @@ final class EntityHierarchyImpactOutput
      */
     #[Groups([self::GROUP_READ])]
     public int $humanAttributeCount = 0;
-
-    /**
-     * Definitions bound to the list hierarchy: {id, name, depth, autoFillParents}.
-     *
-     * @var list<array{id: string, name: ?string, depthMin: ?int, depthMax: ?int, autoFillParents: bool}>
-     */
-    #[Groups([self::GROUP_READ])]
-    public array $definitions = [];
 }

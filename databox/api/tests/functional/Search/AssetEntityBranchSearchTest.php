@@ -115,6 +115,8 @@ final class AssetEntityBranchSearchTest extends AbstractSearchTestCase
 
     /**
      * @param array<string, mixed> $query
+     *
+     * @return array<string, mixed>
      */
     private function search(array $query): array
     {

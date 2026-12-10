@@ -441,13 +441,6 @@ export type EntityHierarchyImpact = {
     entityCount: number;
     attributeCount: number;
     humanAttributeCount: number;
-    definitions: {
-        id: string;
-        name: string;
-        depthMin: number | null;
-        depthMax: number | null;
-        autoFillParents: boolean;
-    }[];
 };
 
 export function getEntityHierarchyImpact(

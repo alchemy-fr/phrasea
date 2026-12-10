@@ -160,6 +160,8 @@ final class EntityListSection extends AbstractTemplateSection
 
     /**
      * Once all the entities of the list are known: the parents and the depths.
+     *
+     * @param array<string, mixed> $item
      */
     private function importHierarchy(array $item, TemplateImportContext $context): void
     {

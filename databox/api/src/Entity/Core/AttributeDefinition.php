@@ -308,12 +308,6 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
     private ?int $entityHierarchyDepthMax = null;
 
-    /**
-     * A value of this attribute fills the attributes bound to the ancestor depths of the same list.
-     */
-    #[ORM\Column(type: Types::BOOLEAN, nullable: false, options: ['default' => false])]
-    private bool $autoFillParents = false;
-
     #[ORM\Column(type: Types::BOOLEAN, nullable: false)]
     private bool $searchable = true;
 
@@ -854,16 +848,6 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
     {
         return (null === $this->entityHierarchyDepthMin || $depth >= $this->entityHierarchyDepthMin)
             && (null === $this->entityHierarchyDepthMax || $depth <= $this->entityHierarchyDepthMax);
-    }
-
-    public function isAutoFillParents(): bool
-    {
-        return $this->autoFillParents;
-    }
-
-    public function setAutoFillParents(bool $autoFillParents): void
-    {
-        $this->autoFillParents = $autoFillParents;
     }
 
     /**

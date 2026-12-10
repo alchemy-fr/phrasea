@@ -15,6 +15,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
 /**
  * Deletes a list whatever its size: its entities and their attribute values are deleted in bulk, rather than one by
  * one through the cascades of the ORM, and the indexes are cleaned by the worker.
+ *
+ * @implements ProcessorInterface<EntityList, null>
  */
 final readonly class DeleteEntityListProcessor implements ProcessorInterface
 {

@@ -366,8 +366,6 @@ export interface BaseAttributeDefinition extends Entity {
     /** Depths of the entity list hierarchy whose entities are accepted, bounds included (0: the top level; null: open bound) */
     entityHierarchyDepthMin?: number | null;
     entityHierarchyDepthMax?: number | null;
-    /** A value fills the attributes bound to the ancestor depths */
-    autoFillParents?: boolean;
     multiple: boolean;
     facetEnabled: boolean;
     slug: string;
@@ -421,13 +419,7 @@ export interface AttributePolicy extends HydraObject, Entity {
     workspace: Workspace | string;
 }
 
-export type AttributeOrigin =
-    | 'human'
-    | 'machine'
-    | 'fallback'
-    | 'initial'
-    /** Filled from the hierarchy of a deeper value */
-    | 'hierarchy';
+export type AttributeOrigin = 'human' | 'machine' | 'fallback' | 'initial';
 
 /**
  * `valid`: a value of the asset; `review_pending`: a suggestion (of an

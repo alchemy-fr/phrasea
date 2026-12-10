@@ -7,18 +7,18 @@ namespace App\Consumer\Handler\Hierarchy;
 use Alchemy\MessengerBundle\Attribute\MessengerMessage;
 
 /**
- * Entities moved in the hierarchy of a list (their subtrees included), or the list bindings changed (no entity IDs).
+ * Entities moved in the hierarchy of a list (their subtrees included).
  */
 #[MessengerMessage('p2')]
 final readonly class EntityHierarchyChanged
 {
     /**
-     * @param string[]|null $entityIds null: the whole list
+     * @param string[] $entityIds
      */
     public function __construct(
         private string $workspaceId,
         private string $listId,
-        private ?array $entityIds = null,
+        private array $entityIds,
     ) {
     }
 
@@ -33,9 +33,9 @@ final readonly class EntityHierarchyChanged
     }
 
     /**
-     * @return string[]|null
+     * @return string[]
      */
-    public function getEntityIds(): ?array
+    public function getEntityIds(): array
     {
         return $this->entityIds;
     }

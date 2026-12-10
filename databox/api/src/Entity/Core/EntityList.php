@@ -337,6 +337,8 @@ class EntityList extends AbstractUuidEntity implements AuditableInterface, Logga
 
     /**
      * The flag in a state of the options (e.g. from a Doctrine changeset).
+     *
+     * @param array<string, mixed>|null $options
      */
     public static function isHierarchyOption(?array $options): bool
     {

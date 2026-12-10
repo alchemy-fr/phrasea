@@ -4,7 +4,6 @@ import {useEffect} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {useTranslation} from 'react-i18next';
 import {FormRow, Input} from '@alchemy/ui/ui/input';
-import {Checkbox, LabeledControl} from '@alchemy/ui/ui/controls';
 import {getAttributeEntities, getEntityList} from '@/lib/api/metadata';
 import {idFromIri} from '@/lib/utils/iri';
 
@@ -13,7 +12,6 @@ export type HierarchyBindingValue = {
     depthMin: string;
     /** Empty: no upper bound */
     depthMax: string;
-    autoFillParents: boolean;
 };
 
 export function isHierarchyBound(value: HierarchyBindingValue): boolean {
@@ -43,9 +41,8 @@ export function formatDepthRange(
 
 /**
  * Binds an entity attribute to a range of depths of its list hierarchy: the
- * attribute then only accepts the entities between those levels, and a value
- * may fill the attributes bound to the levels above. Nothing for a list not
- * flagged as a hierarchy, whose binding is cleared.
+ * attribute then only accepts the entities between those levels. Nothing for
+ * a list not flagged as a hierarchy, whose binding is cleared.
  */
 export function HierarchyBindingFields({
     entityList,
@@ -69,7 +66,7 @@ export function HierarchyBindingFields({
 
     useEffect(() => {
         if (flat && bound) {
-            onChange({depthMin: '', depthMax: '', autoFillParents: false});
+            onChange({depthMin: '', depthMax: ''});
         }
     }, [flat, bound, onChange]);
 
@@ -77,12 +74,8 @@ export function HierarchyBindingFields({
         return null;
     }
 
-    const set = (patch: Partial<HierarchyBindingValue>) => {
-        const next = {...value, ...patch};
-        onChange(
-            isHierarchyBound(next) ? next : {...next, autoFillParents: false}
-        );
-    };
+    const set = (patch: Partial<HierarchyBindingValue>) =>
+        onChange({...value, ...patch});
 
     return (
         <>
@@ -113,21 +106,6 @@ export function HierarchyBindingFields({
                         'The minimum level must not exceed the maximum one'
                     )}
                 </p>
-            ) : null}
-            {isHierarchyBound(value) ? (
-                <LabeledControl
-                    label={t(
-                        'attribute_def.hierarchy.auto_fill',
-                        'Fill the attributes of the levels above'
-                    )}
-                >
-                    <Checkbox
-                        checked={value.autoFillParents}
-                        onCheckedChange={v =>
-                            set({autoFillParents: v === true})
-                        }
-                    />
-                </LabeledControl>
             ) : null}
         </>
     );

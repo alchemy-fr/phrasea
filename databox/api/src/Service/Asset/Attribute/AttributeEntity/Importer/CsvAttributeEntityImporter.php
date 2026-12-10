@@ -147,7 +147,7 @@ final readonly class CsvAttributeEntityImporter implements AttributeEntityImport
     }
 
     /**
-     * @return array{0: array, 1: list<array>} the headers and the rows
+     * @return array{0: string[], 1: list<list<string|null>>} the headers and the rows
      */
     private function parse(string $data): array
     {

@@ -91,7 +91,7 @@ export function EntityListForm({
                     ),
                     description: t(
                         'entity_list.flatten_confirm',
-                        'Every value goes back to the top level, the empty levels are removed, the attribute definitions are no longer bound to hierarchy levels and the values filled by the hierarchy are removed from the assets.'
+                        'Every value goes back to the top level, the empty levels are removed, the attribute definitions are no longer bound to hierarchy levels.'
                     ),
                     confirmLabel: t(
                         'entity_list.flatten',

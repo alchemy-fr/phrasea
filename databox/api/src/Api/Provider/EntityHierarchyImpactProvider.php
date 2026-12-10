@@ -17,6 +17,9 @@ use App\Repository\Core\AttributeEntityRepository;
 use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @implements ProviderInterface<EntityHierarchyImpactOutput>
+ */
 final class EntityHierarchyImpactProvider implements ProviderInterface
 {
     use SecurityAwareTrait;
@@ -47,18 +50,6 @@ final class EntityHierarchyImpactProvider implements ProviderInterface
         foreach ($usage as $u) {
             $output->attributeCount += $u['attributes'];
             $output->humanAttributeCount += $u['humanAttributes'];
-        }
-
-        foreach ($definitions as $definition) {
-            if ($definition->isHierarchical()) {
-                $output->definitions[] = [
-                    'id' => $definition->getId(),
-                    'name' => $definition->getName(),
-                    'depthMin' => $definition->getEntityHierarchyDepthMin(),
-                    'depthMax' => $definition->getEntityHierarchyDepthMax(),
-                    'autoFillParents' => $definition->isAutoFillParents(),
-                ];
-            }
         }
 
         return $output;

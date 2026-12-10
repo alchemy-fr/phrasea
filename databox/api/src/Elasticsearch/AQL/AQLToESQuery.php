@@ -316,6 +316,8 @@ final readonly class AQLToESQuery
     /**
      * An entity matches the values of its descendants too (parent level selected in a facet). The ID field
      * keeps matching the assets indexed before the branch field.
+     *
+     * @param string[] $locales
      */
     private function createEntityBranchQuery(string $idFieldName, array $locales, ConditionOperatorEnum $operator, mixed $value): Query\AbstractQuery
     {

@@ -5,8 +5,8 @@ without parent is at the top level (depth 0), and any entity can take children. 
 attributes are then bound to levels of that forest: Continent, Country, Region, City,
 District and Street all use the same "Geography" list, each one at its own depth, while
 a "Place" attribute may accept any level from Country to City.
-Selecting a deep value fills the levels above it (City = Paris fills Region, Country
-and Continent), while a general level can still be entered alone (Country without City).
+Each attribute is filled on its own: selecting a deep value (City = Paris) leaves the other
+levels as they are.
 
 Nothing changes for lists without a hierarchy, nor for the attributes not bound to one.
 
@@ -21,7 +21,6 @@ Nothing changes for lists without a hierarchy, nor for the attributes not bound 
 | `AttributeDefinition` | `entityHierarchyDepthMin` | Lowest level whose entities the attribute accepts (included). Null: no bound.     |
 |                       | `entityHierarchyDepthMax` | Deepest level whose entities the attribute accepts (included). Null: no bound.    |
 |                       |                           | Both null: any entity of the list (not bound to the hierarchy).                   |
-|                       | `autoFillParents`         | A value fills the attributes bound to the ancestor levels.                        |
 
 **Same concept, same depth.** All the entities of a concept (every street) are at the
 same absolute depth, whatever their branch. When a level is missing in a branch (no
@@ -48,9 +47,8 @@ A flat list is a forest of single entities at depth 0: lists can be organized pr
   hierarchy and thesaurus actions, nor the depth fields of the definitions.
 - Turned off (PATCH), the list is flattened at once by `EntityListFlattener` (in the request,
   plain DQL, then reindexing): every entity at the top level, the placeholders deleted, the definitions of the
-  list unbound (`entityHierarchyDepthMin/Max` null, no `autoFillParents`) and the values filled
-  by the hierarchy (origin `hierarchy`) removed from the assets. The client asks for a
-  confirmation when a hierarchy exists.
+  list unbound (`entityHierarchyDepthMin/Max` null) and the assets holding a value of the list
+  reindexed. The client asks for a confirmation when a hierarchy exists.
 - The migration flagged the lists having a hierarchy already; a workspace template without the
   flag gets it when one of its entities has a parent.
 
@@ -94,8 +92,7 @@ With a search, it lists every match the definition accepts, in the order of the 
 - `PATCH /attribute-entities/{id}` `{"parent": …, "position": n}`: moves a branch (`"parent": null`:
   to the top level); the depth of the whole subtree is shifted (`EntityHierarchyManager`).
 - `GET /attribute-entities/{id}/hierarchy-impact`: entities of the branch, attribute values referencing
-  them on the assets the user can read (and how many were entered by users), bound definitions — shown
-  before a move.
+  them on the assets the user can read (and how many were entered by users) — shown before a move.
 - `GET /attribute-entities` parameters: `parent` (children, by position), `depth` (`0`: the top
   level), `branch` (descendants), `placeholder`, and `definition`, which applies the depth range of a
   definition and excludes the placeholders. Each entity has `parentId`, `hierarchyDepth`,
@@ -176,57 +173,15 @@ second half). The hierarchy CSV reports the entities written, by batches of 200,
 An invalid entity still rejects the whole import before anything is written; only a database failure in the middle
 leaves a partial import, which importing the same file again completes.
 
-## Upward filling
-
-`HierarchyAttributeFiller`. For each asset, the values of the definitions having `autoFillParents`
-(the *sources*, any origin but `hierarchy`) walk up the tree; every other definition of the list is
-filled with the closest ancestor within its depth range (Paris fills a Place bound to levels 1 to 3 with
-Île-de-France). A value of another origin holding a farther ancestor of that range (Place = France) is
-consistent: it is kept, and nothing is filled. Multi-valued sources fill multi-valued parents, deduplicated by entity
-(Paris + Rome give France + Italie). Filled values get the `hierarchy` origin.
-
-The `hierarchy` values follow their sources: they are added, updated and removed when the sources
-change. A value of another origin is never overwritten silently. A single-valued attribute holding
-another value than the expected ancestor is a **conflict**:
-
-| `hierarchyConflict` | Behavior                                                                                           |
-|---------------------|----------------------------------------------------------------------------------------------------|
-| `reject` (default)  | 422, a violation per attribute (code `hierarchy_conflict`, path `hierarchy.<definition ID>`).      |
-| `replace`           | The values written by the request win: Paris selected while Country holds Belgique replaces it;    |
-|                     | Country changed from France to Italie removes Region = Île-de-France and City = Paris.             |
-
-A single-valued parent cannot hold several expected parents (Paris and Rome): always rejected.
-
-The strategy is a field of the attribute batch updates (`POST /assets/{id}/attributes`,
-`POST /attributes/batch-update`), which fill the hierarchy synchronously, in the same transaction.
-The client asks for confirmation on a conflict and sends the update again with `replace`.
-
-The other writes (single attribute API, upload form, initial values, workflows…) are caught by
-`HierarchyAttributeListener`, which recomputes the asset asynchronously (`FillAssetsHierarchy`):
-missing parents are filled, `hierarchy` values follow, user values are kept and the remaining
-conflicts are logged.
-
-## Provenance
-
-The origin of an attribute value (`Attribute::$origin`) tells the filled values apart:
-
-| Origin                     | Meaning                     | On a recompute                      |
-|----------------------------|-----------------------------|-------------------------------------|
-| `human`                    | Entered by a user           | Kept, conflicts reported            |
-| `hierarchy`                | Filled from a deeper value  | Updated or removed                  |
-| `machine`, `initial`       | Integrations, imports       | Kept, conflicts reported            |
-
-A filled value edited by a user takes the origin of the edit (`human`).
-
 ## Hierarchy changes and indexing
 
-Moving an entity (or changing the binding of a definition) dispatches `EntityHierarchyChanged`: the
+Moving an entity dispatches `EntityHierarchyChanged` (`EntityHierarchyMoveListener`): the
 moved entities and their subtree are indexed again (parent, depth and ancestors of the
-`attribute_entity` index), and the assets holding one of them are recomputed in chunks
-(`FillAssetsHierarchy`) and indexed again. Only these assets are touched; a definition change
-recomputes the assets holding a value of the list.
+`attribute_entity` index), and the assets holding one of them are indexed again in chunks, their
+indexed branches changing. Only these assets are touched.
 
-Search and facets need nothing specific: filled values are real attributes.
+A value is indexed with its ancestors (`branch`): searching or faceting a parent level also finds
+the assets holding one of its descendants.
 
 **Upgrade:** the `attribute_entity` index gets new fields (`parentId`, `ancestorIds`, `depth`,
 `placeholder`). Populate it again once deployed (`bin/console fos:elastica:populate --index=attribute_entity`),

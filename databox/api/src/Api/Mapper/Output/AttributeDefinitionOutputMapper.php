@@ -53,7 +53,6 @@ class AttributeDefinitionOutputMapper implements OutputMapperInterface
         $output->entityList = $data->getEntityList();
         $output->entityHierarchyDepthMin = $data->getEntityHierarchyDepthMin();
         $output->entityHierarchyDepthMax = $data->getEntityHierarchyDepthMax();
-        $output->autoFillParents = $data->isAutoFillParents();
         $output->searchable = $data->isSearchable();
         $output->sortable = $data->isSortable();
         $output->enabled = $data->isEnabled();

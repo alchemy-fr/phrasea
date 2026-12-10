@@ -80,7 +80,7 @@ final class EntityListHierarchyFlagTest extends AbstractDataboxTestCase
             'value' => $this->e['paris']->getId(),
         ]]]);
         $this->assertResponseIsSuccessful();
-        $this->assertCount(4, $this->attributesOf($asset), 'Ville, filled up to the continent');
+        $this->assertCount(1, $this->attributesOf($asset));
 
         $this->api('PATCH', '/entity-lists/'.$this->geo->getId(), self::USER, ['isHierarchy' => false]);
         $this->assertResponseIsSuccessful();
@@ -99,13 +99,12 @@ final class EntityListHierarchyFlagTest extends AbstractDataboxTestCase
         foreach ($this->defs as $definition) {
             $definition = $em->find(AttributeDefinition::class, $definition->getId());
             $this->assertFalse($definition->isHierarchical());
-            $this->assertFalse($definition->isAutoFillParents());
         }
 
         $this->assertSame(
             [$this->defs['ville']->getId() => Attribute::ORIGIN_HUMAN],
             $this->attributesOf($asset),
-            'The values filled by the hierarchy are removed',
+            'The values are kept',
         );
         $this->assertFalse($em->find(EntityList::class, $this->geo->getId())->isHierarchy());
     }

@@ -14,12 +14,11 @@ import {InlineLoader} from '@alchemy/ui/ui/loader';
 import {AttributeEntitySelect} from '@/components/form/selects';
 import {FormDialog} from '@alchemy/ui/modals/FormDialog';
 import type {ModalProps} from '@alchemy/ui/modals/ModalProvider';
-import {formatDepthRange} from '@/features/attributes/hierarchy/HierarchyBindingFields';
 
 /**
  * Moves an entity (and its branch) under another parent, after showing what
- * the move affects: the "hierarchy" values of the assets holding the branch
- * are recomputed, the values entered by users are kept.
+ * the move affects: the entities of the branch and the attribute values
+ * referencing them, whose assets are reindexed.
  *
  * A drop gives the parent and the position; no parent moves the branch to
  * the top level.
@@ -113,22 +112,6 @@ export function MoveEntityDialog({
                             }
                         )}
                     </p>
-                    {impact.data.definitions.length > 0 ? (
-                        <p className="text-muted-foreground">
-                            {t(
-                                'entity_hierarchy.impact.definitions',
-                                'Recomputed attributes: {{names}}. Values entered by users are kept; remaining inconsistencies are reported.',
-                                {
-                                    names: impact.data.definitions
-                                        .map(
-                                            d =>
-                                                `${d.name} (${formatDepthRange(d.depthMin, d.depthMax)})`
-                                        )
-                                        .join(', '),
-                                }
-                            )}
-                        </p>
-                    ) : null}
                 </div>
             ) : (
                 <InlineLoader />

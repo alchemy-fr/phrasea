@@ -12,6 +12,8 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * An entity having children in the hierarchy is not removed: its subtree would lose its place.
+ *
+ * @implements ProcessorInterface<AttributeEntity, null>
  */
 final readonly class DeleteAttributeEntityProcessor implements ProcessorInterface
 {

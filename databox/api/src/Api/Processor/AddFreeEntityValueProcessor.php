@@ -25,6 +25,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * attribute fields ("Accept new values from attribute fields"), under the
  * given parent (the top level without one), at a depth the definition accepts. A value of that
  * name already under the parent is reused rather than duplicated.
+ *
+ * @implements ProcessorInterface<AddFreeEntityValueInput, AttributeEntity>
  */
 class AddFreeEntityValueProcessor implements ProcessorInterface
 {
@@ -74,7 +76,7 @@ class AddFreeEntityValueProcessor implements ProcessorInterface
         $entity->setList($list);
         $entity->setParent($parent);
         $entity->setValue($value);
-        $entity->setCreatorId($this->getStrictUserOrOAuthClient()?->getUserIdentifier());
+        $entity->setCreatorId($this->getStrictUserOrOAuthClient()->getUserIdentifier());
         if (!$list->isApproveNewValues() && !$this->isGranted(EntityListVoter::EDIT_VALUES, $list)) {
             $entity->setStatus(AttributeEntity::STATUS_PENDING);
         }

@@ -781,7 +781,7 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
      * Ancestors from the top (placeholders left out): tells homonyms apart, e.g. "16e / Paris / Île-de-France".
      * The collection provider preloads the ancestors of a page.
      *
-     * @return list<array{id: string, value: ?string, translations: ?array}>
+     * @return list<array{id: string, value: ?string, translations: ?array<string, string>}>
      */
     #[Groups([self::GROUP_LIST, ResolveEntitiesOutput::GROUP_READ])]
     public function getPath(): array

@@ -12,6 +12,8 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * PATCH of an entity: a new parent or position moves it in the list hierarchy.
+ *
+ * @implements ProcessorInterface<AttributeEntity, AttributeEntity>
  */
 final readonly class AttributeEntityHierarchyProcessor implements ProcessorInterface
 {

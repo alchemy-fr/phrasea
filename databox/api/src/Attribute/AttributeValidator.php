@@ -98,6 +98,9 @@ final readonly class AttributeValidator
         }
     }
 
+    /**
+     * @return string[]|null
+     */
     private function validateValue(AttributeDefinition $definition, AttributeTypeInterface $type, mixed $normalized): ?array
     {
         return $type->validate($normalized) ?? $this->hierarchyValueValidator->validate($definition, $normalized);

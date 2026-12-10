@@ -11,7 +11,7 @@ final class Version20261109100000 extends AbstractMigration
 {
     public function getDescription(): string
     {
-        return 'Entity hierarchies: parent, depth and placeholder of the entities, depth range and parent filling of the attribute definitions';
+        return 'Entity hierarchies: parent, depth and placeholder of the entities, depth range of the attribute definitions';
     }
 
     public function up(Schema $schema): void
@@ -26,12 +26,10 @@ final class Version20261109100000 extends AbstractMigration
 
         $this->addSql('ALTER TABLE attribute_definition ADD entity_hierarchy_depth_min INT DEFAULT NULL');
         $this->addSql('ALTER TABLE attribute_definition ADD entity_hierarchy_depth_max INT DEFAULT NULL');
-        $this->addSql('ALTER TABLE attribute_definition ADD auto_fill_parents BOOLEAN DEFAULT false NOT NULL');
     }
 
     public function down(Schema $schema): void
     {
-        $this->addSql('ALTER TABLE attribute_definition DROP auto_fill_parents');
         $this->addSql('ALTER TABLE attribute_definition DROP entity_hierarchy_depth_max');
         $this->addSql('ALTER TABLE attribute_definition DROP entity_hierarchy_depth_min');
 

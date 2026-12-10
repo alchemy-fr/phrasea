@@ -56,8 +56,6 @@ class AttributeDefinitionInput
     #[Assert\PositiveOrZero]
     public ?int $entityHierarchyDepthMax;
 
-    public ?bool $autoFillParents = null;
-
     /**
      * @var string
      */

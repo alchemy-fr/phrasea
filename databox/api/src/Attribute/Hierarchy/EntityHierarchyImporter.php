@@ -21,6 +21,8 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
  * column are kept. The
  * synonyms are never changed; placeholder is only read on a creation.
  * Rows that cannot be applied (invalid values included) are reported.
+ *
+ * @phpstan-type EntityFields array{value?: string, emoji?: string, color?: string, status?: string, translations?: array<string, string>}
  */
 final readonly class EntityHierarchyImporter
 {
@@ -178,7 +180,7 @@ final readonly class EntityHierarchyImporter
      * @param array<string, ?string>                $parentOf
      * @param array<string, int>                    $depthOf
      * @param array<string, int>                    $positionOf
-     * @param array<string, array>                  $fieldsOf
+     * @param array<string, EntityFields>           $fieldsOf
      * @param array<string, string>                 $newKeys      id => external ID, of the entities to create
      * @param array<string, mixed>                  $placeholders the entities to create as placeholders, by ID
      * @param \Closure(int $done, int $total): void $onProgress
@@ -235,9 +237,9 @@ final readonly class EntityHierarchyImporter
      * Applies the columns of each row to its entity, or to the entity it creates, and validates it, without
      * saving: the reason of the invalid rows, by line.
      *
-     * @param array<int, array{entity_external_id: string, parent_external_id: string, placeholder: bool, fields: array}> $rows
-     * @param array<string, string>                                                                                       $byKey
-     * @param array<int, string>                                                                                          $newLines the key to create, by line
+     * @param array<int, array{entity_external_id: string, parent_external_id: string, placeholder: bool, fields: EntityFields}> $rows
+     * @param array<string, string>                                                                                              $byKey
+     * @param array<int, string>                                                                                                 $newLines the key to create, by line
      *
      * @return array<int, string>
      */
@@ -302,6 +304,8 @@ final readonly class EntityHierarchyImporter
 
     /**
      * A new entity: its columns, and the value of an empty level when none is given.
+     *
+     * @param EntityFields $fields
      */
     private static function initNew(AttributeEntity $entity, array $fields, bool $placeholder): void
     {
@@ -315,7 +319,7 @@ final readonly class EntityHierarchyImporter
     }
 
     /**
-     * @param array{value?: string, emoji?: string, color?: string, status?: string, translations?: array<string, string>} $fields
+     * @param EntityFields $fields
      */
     private static function applyFields(AttributeEntity $entity, array $fields): void
     {
@@ -431,7 +435,7 @@ final readonly class EntityHierarchyImporter
     /**
      * @param list<array{line: int, entity: ?string, reason: string}> $rejected
      *
-     * @return array<int, array{entity_external_id: string, parent_external_id: string, placeholder: bool, fields: array}> by line number
+     * @return array<int, array{entity_external_id: string, parent_external_id: string, placeholder: bool, fields: EntityFields}> by line number
      */
     private function parse(string $csv, array &$rejected): array
     {

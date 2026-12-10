@@ -33,7 +33,7 @@ export type HierarchyDrop = {
     entity: AttributeEntity;
     parentId: string | null;
     position: number;
-    /** The parent changes: the assets holding the branch are recomputed */
+    /** The parent changes: the assets holding the branch are reindexed */
     reparent: boolean;
 };
 

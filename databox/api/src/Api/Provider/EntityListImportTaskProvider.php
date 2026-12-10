@@ -20,6 +20,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /**
  * The state of an import queued by ImportEntitiesProcessor: {status, output, progress, itemTotal}, output holding the
  * error of a failed import. The task itself stays reserved to the admins.
+ *
+ * @implements ProviderInterface<JsonResponse>
  */
 final class EntityListImportTaskProvider implements ProviderInterface
 {

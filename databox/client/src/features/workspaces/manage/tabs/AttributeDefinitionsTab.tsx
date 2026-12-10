@@ -40,7 +40,6 @@ import {RenditionPicker} from '@/features/integrations/config/pickers/RenditionP
 import {
     HierarchyBindingFields,
     type HierarchyBindingValue,
-    isHierarchyBound,
     isHierarchyRangeInvalid,
 } from '@/features/attributes/hierarchy/HierarchyBindingFields';
 
@@ -53,7 +52,6 @@ function hierarchyBindingData(
     return {
         entityHierarchyDepthMin: h.depthMin !== '' ? Number(h.depthMin) : null,
         entityHierarchyDepthMax: h.depthMax !== '' ? Number(h.depthMax) : null,
-        autoFillParents: isHierarchyBound(h) && h.autoFillParents,
     };
 }
 
@@ -202,7 +200,6 @@ function DefinitionForm({
         hierarchy: {
             depthMin: d?.entityHierarchyDepthMin?.toString() ?? '',
             depthMax: d?.entityHierarchyDepthMax?.toString() ?? '',
-            autoFillParents: d?.autoFillParents ?? false,
         } as HierarchyBindingValue,
         target: String(d?.target ?? AssetType.Asset),
         searchable: d?.searchable ?? true,

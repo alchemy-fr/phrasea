@@ -18,6 +18,8 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * Answers the import report: {applied, rejected: [{line, entity, reason}]}.
+ *
+ * @implements ProcessorInterface<EntityHierarchyImportInput, JsonResponse>
  */
 final class ImportEntityHierarchyProcessor implements ProcessorInterface
 {

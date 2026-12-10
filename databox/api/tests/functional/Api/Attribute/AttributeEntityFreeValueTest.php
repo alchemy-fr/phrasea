@@ -46,6 +46,9 @@ final class AttributeEntityFreeValueTest extends AbstractDataboxTestCase
         self::getEntityManager()->flush();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function postFreeValue(?string $userId, string $value, ?AttributeDefinition $definition = null, ?AttributeEntity $parent = null): array
     {
         return $this->api('POST', '/attribute-entities/free-value', $userId, [

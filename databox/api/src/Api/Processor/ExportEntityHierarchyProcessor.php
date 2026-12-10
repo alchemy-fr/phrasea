@@ -22,6 +22,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * The hierarchy of the list as the CSV ImportEntityHierarchyProcessor reads, depth first: the siblings in their
  * order, which the import keeps. Each row also has the columns of the values CSV (CsvAttributeEntityExporter)
  * but id and external_id, which the entity_external_id column replaces, and whether the entity is a placeholder.
+ *
+ * @implements ProcessorInterface<mixed, Response>
  */
 final class ExportEntityHierarchyProcessor implements ProcessorInterface
 {

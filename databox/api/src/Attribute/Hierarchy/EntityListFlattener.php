@@ -13,10 +13,11 @@ use App\Entity\Core\AttributeEntity;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * Flattens the hierarchy of a list: every entity at the top level, the placeholders (empty levels) removed, the
- * attribute definitions no longer bound to hierarchy depths and the values filled by the hierarchy removed.
+ * Flattens the hierarchy of a list: every entity at the top level, the placeholders (empty levels) removed and the
+ * attribute definitions no longer bound to hierarchy depths.
  *
- * Plain DQL, which the Doctrine listeners do not see: the entities and the assets are reindexed here. Synchronous,
+ * Plain DQL, which the Doctrine listeners do not see: the entities and the assets holding them (their indexed
+ * branches change) are reindexed here. Synchronous,
  * so that the list is flat as soon as its flag is turned off (flagged again, it starts from a flat list).
  */
 final readonly class EntityListFlattener
@@ -40,8 +41,8 @@ final readonly class EntityListFlattener
             ['list' => $listId],
         );
         $assetIds = empty($definitionIds) ? [] : $this->ids(
-            'SELECT DISTINCT IDENTITY(a.asset) FROM '.Attribute::class.' a WHERE a.definition IN (:definitions) AND a.origin = :origin',
-            ['definitions' => $definitionIds, 'origin' => Attribute::ORIGIN_HIERARCHY],
+            'SELECT DISTINCT IDENTITY(a.asset) FROM '.Attribute::class.' a WHERE a.definition IN (:definitions)',
+            ['definitions' => $definitionIds],
         );
 
         $this->em->wrapInTransaction(function () use ($listId, $placeholderIds, $definitionIds): void {
@@ -54,12 +55,8 @@ final readonly class EntityListFlattener
                     ->execute();
             }
             if (!empty($definitionIds)) {
-                $this->em->createQuery('UPDATE '.AttributeDefinition::class.' d SET d.entityHierarchyDepthMin = NULL, d.entityHierarchyDepthMax = NULL, d.autoFillParents = false WHERE d.id IN (:ids)')
+                $this->em->createQuery('UPDATE '.AttributeDefinition::class.' d SET d.entityHierarchyDepthMin = NULL, d.entityHierarchyDepthMax = NULL WHERE d.id IN (:ids)')
                     ->setParameter('ids', $definitionIds)
-                    ->execute();
-                $this->em->createQuery('DELETE FROM '.Attribute::class.' a WHERE a.definition IN (:definitions) AND a.origin = :origin')
-                    ->setParameter('definitions', $definitionIds)
-                    ->setParameter('origin', Attribute::ORIGIN_HIERARCHY)
                     ->execute();
             }
         });
@@ -77,6 +74,8 @@ final readonly class EntityListFlattener
     }
 
     /**
+     * @param array<string, mixed> $parameters
+     *
      * @return list<string>
      */
     private function ids(string $dql, array $parameters): array
