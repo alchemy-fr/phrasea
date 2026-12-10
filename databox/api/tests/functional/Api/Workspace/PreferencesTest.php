@@ -20,6 +20,9 @@ final class PreferencesTest extends AbstractDataboxTestCase
     private const string USER = KeycloakClientTestMock::USER_UID;
     private const string OTHER = KeycloakClientTestMock::OTHER_USER_UID;
 
+    /**
+     * @return array<string, mixed>
+     */
     private function put(?string $userId, string $body): array
     {
         $response = static::createClient()->request('PUT', '/preferences', [
@@ -105,6 +108,9 @@ final class PreferencesTest extends AbstractDataboxTestCase
         $this->assertCount(2, self::getEntityManager()->getRepository(UserPreference::class)->findAll());
     }
 
+    /**
+     * @return array<string, array{string}>
+     */
     public static function invalidPayloadProvider(): array
     {
         return [
@@ -127,6 +133,7 @@ final class PreferencesTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: Alchemy\\CoreBundle\\Listener\\JsonConverterSubscriber throws its BadRequestHttpException on every kernel.controller event, including the error-rendering sub-request (same body): the exception escapes the kernel instead of producing a 400 response');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->put(self::USER, '{not json');
 
         $this->assertResponseStatusCodeSame(400);

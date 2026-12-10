@@ -43,6 +43,9 @@ final class EntityAttributeType extends TextAttributeType
         return true;
     }
 
+    /**
+     * @return list<string>|null
+     */
     #[\Override]
     public function validate(mixed $value): ?array
     {
@@ -119,6 +122,11 @@ final class EntityAttributeType extends TextAttributeType
         ];
     }
 
+    /**
+     * @param list<array<string, mixed>> $buckets
+     *
+     * @return list<array<string, mixed>|null>
+     */
     #[\Override]
     public function normalizeBuckets(array $buckets): array
     {
@@ -149,6 +157,9 @@ final class EntityAttributeType extends TextAttributeType
         }, $buckets);
     }
 
+    /**
+     * @return array{id: string, value: string|null, note: string|null, emoji: string|null, color: string|null, thumbnail: string|null}
+     */
     private function normalizeEntity(AttributeEntity $entity): array
     {
         $canSeeValue = $this->canSeeValue($entity);
@@ -269,6 +280,9 @@ final class EntityAttributeType extends TextAttributeType
         return $this->getEntityBestTranslation($value, $locale) ?? '';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[\Override]
     public function getElasticSearchMapping(string $locale): array
     {

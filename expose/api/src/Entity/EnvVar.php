@@ -8,16 +8,14 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Ramsey\Uuid\Doctrine\UuidType;
 use Ramsey\Uuid\Uuid;
+use Ramsey\Uuid\UuidInterface;
 
 #[ORM\Entity]
 class EnvVar
 {
-    /**
-     * @var Uuid
-     */
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME, unique: true)]
-    protected $id;
+    protected UuidInterface $id;
 
     #[ORM\Column(type: Types::STRING, unique: true)]
     private string $name = '';

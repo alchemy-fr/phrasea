@@ -9,6 +9,9 @@ use App\Entity\Core\AssetPolicy\AssetPolicyUser;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
+/**
+ * @extends ServiceEntityRepository<AssetPolicy>
+ */
 class AssetPolicyRepository extends ServiceEntityRepository
 {
     public function __construct(
@@ -19,6 +22,8 @@ class AssetPolicyRepository extends ServiceEntityRepository
 
     /**
      * The enabled policies targeting the user or one of their groups, in one workspace or in all of them.
+     *
+     * @param string[] $groups
      *
      * @return AssetPolicy[]
      */

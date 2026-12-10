@@ -43,7 +43,6 @@ class ImportWorkspaceCommand extends Command
         #[Option('Force updating an existing workspace without asking for confirmation', shortcut: 'f')]
         bool $force = false,
     ): int {
-        /** @var Workspace $ws */
         $ws = $this->em->getRepository(Workspace::class)->findOneBy(['name' => $name]);
         if ($ws instanceof Workspace) {
             if (!$force) {

@@ -28,6 +28,9 @@ class TemplateSandboxTest extends TestCase
         $this->assertSame($expected, new TemplateResolver()->resolve($template, $this->createValues()));
     }
 
+    /**
+     * @return list<array{string, string}>
+     */
     public static function getLegitTemplates(): array
     {
         return [
@@ -64,6 +67,9 @@ class TemplateSandboxTest extends TestCase
         new TemplateResolver()->resolve($template, $this->createValues());
     }
 
+    /**
+     * @return array<string, array{string, class-string<\Throwable>}>
+     */
     public static function getLeakingTemplates(): array
     {
         // `a.b` reads the property first, then the getter: refusing both reports the property
@@ -104,6 +110,9 @@ class TemplateSandboxTest extends TestCase
         }
     }
 
+    /**
+     * @return array<string, array{string}>
+     */
     public static function getMaliciousTemplates(): array
     {
         return [
@@ -135,6 +144,9 @@ class TemplateSandboxTest extends TestCase
         $this->assertCount(1, $validator->validate('{{ unclosed', new TwigConstraint()));
     }
 
+    /**
+     * @return array{asset: Asset, file: FileMetadataAccessorWrapper, rawFile: File}
+     */
     private function createValues(): array
     {
         $file = new File();

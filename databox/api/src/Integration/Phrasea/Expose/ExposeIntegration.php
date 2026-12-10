@@ -20,6 +20,7 @@ use App\Integration\IntegrationConfig;
 use App\Integration\IntegrationContext;
 use App\Integration\IntegrationDataTransformerInterface;
 use App\Integration\Phrasea\Expose\Message\SyncBasket;
+use App\Integration\Phrasea\PhraseaApiIdentifier;
 use App\Integration\Phrasea\PhraseaClientFactory;
 use App\Integration\UserActionsIntegrationInterface;
 use App\Security\Voter\AbstractVoter;
@@ -41,12 +42,14 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
     public const string NAME = 'phrasea.expose';
     private const string DATA_PUBLICATION_ID = 'publication_id';
     private const string DATA_PUBLICATION = 'publication';
+    public const string MISSING_TOKEN_MESSAGE = 'You have not authorized the Expose integration, or its authorization has expired: authorize it again from the Integrations tab, then retry.';
 
     public function __construct(
         private readonly UrlGeneratorInterface $urlGenerator,
         private readonly ExposeClient $exposeClient,
         private readonly MessageBusInterface $bus,
         private readonly PhraseaClientFactory $clientFactory,
+        private readonly PhraseaApiIdentifier $apiIdentifier,
     ) {
     }
 
@@ -88,7 +91,7 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
             case 'sync':
                 $integrationToken = $this->getIntegrationToken($config->getWorkspaceIntegration());
                 if (null === $integrationToken) {
-                    throw new \InvalidArgumentException('Missing integration token');
+                    throw new BadRequestHttpException(self::MISSING_TOKEN_MESSAGE);
                 }
 
                 $data = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
@@ -141,7 +144,7 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
                 if ($deletePublication) {
                     $integrationToken = $this->getIntegrationToken($config->getWorkspaceIntegration());
                     if (null === $integrationToken) {
-                        throw new \InvalidArgumentException('Missing integration token');
+                        throw new BadRequestHttpException(self::MISSING_TOKEN_MESSAGE);
                     }
 
                     $intData = $this->integrationDataManager->getById(
@@ -267,6 +270,8 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
         $this->validate($config, 'baseUrl', [
             new Url(),
         ]);
+
+        $this->apiIdentifier->assertIsExposeApi((string) $config['baseUrl']);
     }
 
     #[\Override]

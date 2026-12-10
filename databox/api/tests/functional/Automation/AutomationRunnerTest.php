@@ -83,6 +83,9 @@ final class AutomationRunnerTest extends AbstractSearchTestCase
         self::waitForESIndex('asset');
     }
 
+    /**
+     * @return array{type: string, config: array<string, mixed>}
+     */
     private function tagAction(): array
     {
         return ['type' => AttributeAction::TYPE, 'config' => [

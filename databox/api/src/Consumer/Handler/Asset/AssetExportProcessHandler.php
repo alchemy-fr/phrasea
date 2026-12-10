@@ -14,6 +14,8 @@ use Alchemy\MetadataManipulatorBundle\MetadataManipulator;
 use Alchemy\StorageBundle\Storage\FileStorageManager;
 use Alchemy\StorageBundle\Storage\PathGeneratorInterface;
 use Alchemy\StorageBundle\Util\FileUtil;
+use App\Automation\Export\ExportPathTemplate;
+use App\Automation\Export\ExportPathVariables;
 use App\Entity\Basket\BasketAsset;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetAttachment;
@@ -27,14 +29,15 @@ use App\Model\ExportStatusEnum;
 use App\Model\MediaClip;
 use App\Model\UserData;
 use App\Repository\Core\AssetRenditionRepository;
+use App\Repository\Core\AssetRepository;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\Voter\AbstractVoter;
-use App\Service\Asset\Attribute\AssetNameResolver;
 use App\Service\Asset\Attribute\AttributeMetadataEmbedder;
 use App\Service\Asset\FileFetcher;
 use App\Service\Clip\ClipException;
 use App\Service\Clip\ClipResolver;
 use App\Service\Clip\MediaClipper;
+use App\Service\Export\ArchivePathRegistry;
 use App\Service\Metadata\FileMetadataEmbedder;
 use App\Service\Metadata\RenditionDefinitionMetadataEmbedder;
 use App\Service\Storage\TemporaryFiles;
@@ -59,7 +62,7 @@ class AssetExportProcessHandler
 
     public function __construct(
         private readonly EntityManagerInterface $em,
-        private readonly AssetNameResolver $assetNameResolver,
+        private readonly ExportPathVariables $pathVariables,
         private readonly FileFetcher $fileFetcher,
         private readonly MetadataManipulator $metadataManipulator,
         private readonly RenditionDefinitionMetadataEmbedder $definitionMetadataEmbedder,
@@ -110,12 +113,20 @@ class AssetExportProcessHandler
             $workspaceIds = [];
             $attachmentsExported = [];
 
+            // Every entry of the archive goes through it, so that none overwrites another
+            $registry = new ArchivePathRegistry();
+            $exportTemplate = $export->getFileNameTemplate();
+            /** @var array<string, string> $workspaceTemplates indexed by workspace ID */
+            $workspaceTemplates = [];
+            /** @var array<string, true> $exportedRenditions indexed by item and rendition */
+            $exportedRenditions = [];
+
             try {
                 // The files of a batch are downloaded at once, then processed one by one, in the order of the items
                 foreach (array_chunk($items, max(1, $this->downloadConcurrency) * self::BATCH_SIZE_FACTOR) as $batch) {
                     // The attribute filter rules of the assets of the batch, evaluated at once
                     $this->attributeFilterChecker->preload(
-                        $this->em->getRepository(Asset::class)->findByIds(array_values(array_unique(array_column($batch, 'assetId')))),
+                        $this->getAssetRepository()->findByIds(array_values(array_unique(array_column($batch, 'assetId')))),
                         $userData->id,
                         $userData->groupsId,
                     );
@@ -126,11 +137,11 @@ class AssetExportProcessHandler
                         $attachmentTasks = [];
                         if (!isset($attachmentsExported[$item['assetId']])) {
                             $attachmentsExported[$item['assetId']] = true;
-                            $attachmentTasks = $this->prepareAttachments($item['assetId'], $userData, $archiveDir, $toDownload);
+                            $attachmentTasks = $this->prepareAttachments($item['assetId'], $userData, $archiveDir, $registry, $toDownload);
                         }
 
                         $batchTasks[] = [
-                            'renditions' => $this->prepareRenditions($item, $renditionIds, $userData, $archiveDir, $toDownload),
+                            'renditions' => $this->prepareRenditions($item, $renditionIds, $userData, $archiveDir, $registry, $exportTemplate, $workspaceTemplates, $exportedRenditions, $toDownload),
                             'attachments' => $attachmentTasks,
                         ];
                     }
@@ -150,7 +161,7 @@ class AssetExportProcessHandler
                                 throw $failures[$task['path']];
                             }
 
-                            if ($this->exportRendition($task, $item, $clip, $user, $sourceMetadataCache, $attributeMetadataCache, $definitionMetadataCache)) {
+                            if ($this->exportRendition($task, $item, $clip, $user, $archiveDir, $registry, $sourceMetadataCache, $attributeMetadataCache, $definitionMetadataCache)) {
                                 ++$fileCount;
                                 $workspaceIds[$task['rendition']->getAsset()->getWorkspaceId()] = true;
                             }
@@ -193,7 +204,7 @@ class AssetExportProcessHandler
                     return;
                 }
 
-                $this->exportTermsPdf(array_keys($workspaceIds), $archiveDir);
+                $this->exportTermsPdf(array_keys($workspaceIds), $archiveDir, $registry);
 
                 $archivePath = $this->pathGenerator->generatePath('zip', 'exports/');
                 $archiveSrc = $this->temporaryFiles->createPath('archive-file', 'zip');
@@ -242,7 +253,7 @@ class AssetExportProcessHandler
     /**
      * The clip of a basket item replaces the region of interest of its asset.
      *
-     * @return list<array{assetId: string, basketAssetId: string|null, clip: array|null}>
+     * @return list<array{assetId: string, basketAssetId: string|null, clip: array<string, mixed>|null}>
      */
     private function getExportItems(AssetExport $export): array
     {
@@ -293,47 +304,93 @@ class AssetExportProcessHandler
      * The renditions of the item the user may read (rendition policies, and the asset policies that
      * apply to that user, see AssetRenditionVoter), scheduled for download into $toDownload.
      *
-     * @param array{assetId: string, basketAssetId: string|null, clip: array|null} $item
-     * @param string[]                                                             $renditionIds
-     * @param array<string, File>                                                  $toDownload
+     * @param array{assetId: string, basketAssetId: string|null, clip: array<string, mixed>|null} $item
+     * @param string[]                                                                            $renditionIds
+     * @param array<string, string>                                                               $workspaceTemplates
+     * @param array<string, true>                                                                 $exportedRenditions
+     * @param array<string, File>                                                                 $toDownload
      *
-     * @return list<array{rendition: AssetRendition, path: string, pathPrefix: string, ext: string}>
+     * @return list<array{rendition: AssetRendition, path: string, relativePath: string, relativePrefix: string, ext: string}>
      */
-    private function prepareRenditions(array $item, array $renditionIds, UserData $userData, string $archiveDir, array &$toDownload): array
-    {
-        // The same asset may be exported twice, from two basket items
-        $nameSuffix = $item['basketAssetId'] ?? $item['assetId'];
-
-        $renditions = $this->em->getRepository(AssetRendition::class)->findAssetRenditions($item['assetId'], [
+    private function prepareRenditions(
+        array $item,
+        array $renditionIds,
+        UserData $userData,
+        string $archiveDir,
+        ArchivePathRegistry $registry,
+        ?string $exportTemplate,
+        array &$workspaceTemplates,
+        array &$exportedRenditions,
+        array &$toDownload,
+    ): array {
+        $renditions = $this->getAssetRenditionRepository()->findAssetRenditions($item['assetId'], [
             AssetRenditionRepository::OPT_DEFINITION_IDS => $renditionIds,
             AssetRenditionRepository::OPT_WITH_FILE => true,
         ]);
 
+        $template = null;
+        $assetVariables = null;
         $tasks = [];
-        /** @var AssetRendition[] $renditions */
         foreach ($renditions as $rendition) {
             if (!$this->isGrantedForUser($userData, AbstractVoter::READ, $rendition)) {
                 continue;
             }
 
-            $file = $rendition->getFile();
-            $extension = FileUtil::getExtensionFromType($file->getType());
-            $ext = $extension ? '.'.$extension : '';
-
-            $assetName = $this->assetNameResolver->resolveNameAsString($rendition->getAsset());
-
-            $pathPrefix = sprintf('%s/%s-%s-%s', $archiveDir, StringUtil::slugify($rendition->getName()), StringUtil::slugify($assetName ?? ''), $nameSuffix);
-            $path = $pathPrefix.$ext;
-            if (isset($toDownload[$path])) {
-                // The same asset listed twice in the batch: its file, processed in place, is exported once
+            // The same asset listed twice: its file, processed in place, is exported once.
+            // The same asset from two basket items is exported twice (their clips may differ).
+            $key = ($item['basketAssetId'] ?? $item['assetId']).'|'.$rendition->getId();
+            if (isset($exportedRenditions[$key])) {
                 continue;
             }
 
+            /** @var File $file loaded with OPT_WITH_FILE */
+            $file = $rendition->getFile();
+            $asset = $rendition->getAsset();
+            $template ??= $this->getFileNameTemplate($asset, $exportTemplate, $workspaceTemplates);
+            $assetVariables ??= $this->pathVariables->getAssetVariables($asset, $template);
+            $fileVariables = $this->pathVariables->getFileVariables($file, $rendition->getName(), $asset);
+
+            try {
+                try {
+                    $relativePath = ExportPathTemplate::render($template, $assetVariables + $fileVariables);
+                } catch (\InvalidArgumentException $e) {
+                    $this->logger->warning('The export file name template does not apply to the file: the default one is used', [
+                        'exception' => $e,
+                        'assetId' => $item['assetId'],
+                        'rendition' => $rendition->getName(),
+                        'template' => $template,
+                    ]);
+                    $relativePath = ExportPathTemplate::render(
+                        ExportPathTemplate::ARCHIVE_DEFAULT,
+                        $this->pathVariables->getAssetVariables($asset, ExportPathTemplate::ARCHIVE_DEFAULT) + $fileVariables,
+                    );
+                }
+
+                [$relativePath, $path] = $this->reservePath($registry, $archiveDir, $relativePath);
+            } catch (\InvalidArgumentException|\RuntimeException $e) {
+                $this->logger->error('Invalid path of an exported file: it is not exported', [
+                    'exception' => $e,
+                    'assetId' => $item['assetId'],
+                    'rendition' => $rendition->getName(),
+                ]);
+
+                continue;
+            }
+
+            // The extension kept by the registry, replaced when clipping changes the format
+            $extension = $fileVariables['ext'];
+            $ext = null !== $extension && '' !== $extension ? '.'.$extension : '';
+            $ext = '' !== $ext && 0 === strcasecmp(substr($relativePath, -strlen($ext)), $ext)
+                ? substr($relativePath, -strlen($ext))
+                : '';
+
+            $exportedRenditions[$key] = true;
             $toDownload[$path] = $file;
             $tasks[] = [
                 'rendition' => $rendition,
                 'path' => $path,
-                'pathPrefix' => $pathPrefix,
+                'relativePath' => $relativePath,
+                'relativePrefix' => substr($relativePath, 0, strlen($relativePath) - strlen($ext)),
                 'ext' => $ext,
             ];
         }
@@ -342,13 +399,78 @@ class AssetExportProcessHandler
     }
 
     /**
+     * The template of the export, or else of the workspace of the asset, or else the default one.
+     *
+     * @param array<string, string> $workspaceTemplates
+     */
+    private function getFileNameTemplate(Asset $asset, ?string $exportTemplate, array &$workspaceTemplates): string
+    {
+        if (null !== $exportTemplate) {
+            return $exportTemplate;
+        }
+
+        $workspaceId = $asset->getWorkspaceId();
+        if (!isset($workspaceTemplates[$workspaceId])) {
+            $template = $asset->getWorkspace()?->getExportFileNameTemplate();
+            if (null !== $template && null !== $error = ExportPathTemplate::validateArchive($template)) {
+                $this->logger->warning('Invalid export file name template of the workspace: the default one is used', [
+                    'workspaceId' => $workspaceId,
+                    'error' => $error,
+                ]);
+                $template = null;
+            }
+
+            $workspaceTemplates[$workspaceId] = $template ?? ExportPathTemplate::ARCHIVE_DEFAULT;
+        }
+
+        return $workspaceTemplates[$workspaceId];
+    }
+
+    /**
+     * Reserves the path of an entry, then creates its directory. Nothing is written out of the
+     * archive directory: the path is checked before the directory is created, then once resolved.
+     *
+     * @return array{string, string} the relative path reserved, and the absolute one
+     *
+     * @throws \InvalidArgumentException|\RuntimeException when the path cannot be used
+     */
+    private function reservePath(ArchivePathRegistry $registry, string $archiveDir, string $relativePath): array
+    {
+        $relativePath = $registry->reserve($relativePath);
+        $path = $archiveDir.'/'.$relativePath;
+
+        try {
+            if (str_starts_with($relativePath, '/') || in_array('..', explode('/', $relativePath), true)) {
+                throw new \InvalidArgumentException(sprintf('The export entry "%s" is out of the archive', $relativePath));
+            }
+
+            $dir = dirname($path);
+            if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+                throw new \RuntimeException(sprintf('Unable to create the directory of the export entry "%s"', $relativePath));
+            }
+
+            $root = realpath($archiveDir);
+            $realDir = realpath($dir);
+            if (false === $root || false === $realDir || !str_starts_with($realDir.'/'.basename($path), $root.'/')) {
+                throw new \InvalidArgumentException(sprintf('The export entry "%s" is out of the archive', $relativePath));
+            }
+        } catch (\InvalidArgumentException|\RuntimeException $e) {
+            $registry->release($relativePath);
+
+            throw $e;
+        }
+
+        return [$relativePath, $path];
+    }
+
+    /**
      * Clips the downloaded rendition file, then writes its metadata.
      *
-     * @param array{rendition: AssetRendition, path: string, pathPrefix: string, ext: string} $task
-     * @param array{assetId: string, basketAssetId: string|null, clip: array|null}            $item
-     * @param array<string, MetadataBag|null>                                                 $sourceMetadataCache
-     * @param array<string, MetadataBag|null>                                                 $attributeMetadataCache
-     * @param array<string, MetadataBag|null>                                                 $definitionMetadataCache
+     * @param array{rendition: AssetRendition, path: string, relativePath: string, relativePrefix: string, ext: string} $task
+     * @param array{assetId: string, basketAssetId: string|null, clip: array<string, mixed>|null}                       $item
+     * @param array<string, MetadataBag|null>                                                                           $sourceMetadataCache
+     * @param array<string, MetadataBag|null>                                                                           $attributeMetadataCache
+     * @param array<string, MetadataBag|null>                                                                           $definitionMetadataCache
      *
      * @return bool whether the file is exported
      */
@@ -357,6 +479,8 @@ class AssetExportProcessHandler
         array $item,
         ?MediaClip $clip,
         JwtUser $user,
+        string $archiveDir,
+        ArchivePathRegistry $registry,
         array &$sourceMetadataCache,
         array &$attributeMetadataCache,
         array &$definitionMetadataCache,
@@ -372,7 +496,21 @@ class AssetExportProcessHandler
                 $clipped = $this->mediaClipper->apply($path, $file->getType(), $clip);
                 if ($clipped->transformed) {
                     unlink($path);
-                    $path = $task['pathPrefix'].(null !== $clipped->extension ? '.'.$clipped->extension : $task['ext']);
+                    if (null !== $clipped->extension && '.'.$clipped->extension !== $task['ext']) {
+                        $registry->release($task['relativePath']);
+                        try {
+                            [, $path] = $this->reservePath($registry, $archiveDir, $task['relativePrefix'].'.'.$clipped->extension);
+                        } catch (\InvalidArgumentException|\RuntimeException $e) {
+                            $this->logger->error('Invalid path of a clipped exported file: it is not exported', [
+                                'exception' => $e,
+                                'assetId' => $item['assetId'],
+                                'basketAssetId' => $item['basketAssetId'],
+                                'rendition' => $renditionName,
+                            ]);
+
+                            return false;
+                        }
+                    }
                     rename($clipped->path, $path);
                 }
             } catch (ClipException $e) {
@@ -384,6 +522,7 @@ class AssetExportProcessHandler
                     'rendition' => $renditionName,
                 ]);
                 @unlink($path);
+                $registry->release($task['relativePath']);
 
                 return false;
             } finally {
@@ -465,7 +604,7 @@ class AssetExportProcessHandler
      *
      * @return list<array{attachmentId: string, path: string}>
      */
-    private function prepareAttachments(string $assetId, UserData $userData, string $archiveDir, array &$toDownload): array
+    private function prepareAttachments(string $assetId, UserData $userData, string $archiveDir, ArchivePathRegistry $registry, array &$toDownload): array
     {
         $tasks = [];
 
@@ -497,12 +636,18 @@ class AssetExportProcessHandler
 
             $name = $attachment->getName() ?: pathinfo($file->getFileName(), PATHINFO_FILENAME);
 
-            $dir = $archiveDir.'/attachments';
-            if (!is_dir($dir)) {
-                mkdir($dir, 0755, true);
+            try {
+                [, $path] = $this->reservePath($registry, $archiveDir, sprintf('attachments/%s-%s%s', StringUtil::slugify($name), $attachment->getId(), $ext));
+            } catch (\InvalidArgumentException|\RuntimeException $e) {
+                $this->logger->error('Invalid path of an exported attachment: it is not exported', [
+                    'exception' => $e,
+                    'assetId' => $assetId,
+                    'attachmentId' => $attachment->getId(),
+                ]);
+
+                continue;
             }
 
-            $path = sprintf('%s/%s-%s%s', $dir, StringUtil::slugify($name), $attachment->getId(), $ext);
             $toDownload[$path] = $file;
             $tasks[] = [
                 'attachmentId' => $attachment->getId(),
@@ -522,7 +667,7 @@ class AssetExportProcessHandler
     private function getAttachmentFile(Asset $attachedAsset, UserData $userData): ?File
     {
         /** @var AssetRendition[] $renditions ordered by priority */
-        $renditions = $this->em->getRepository(AssetRendition::class)->findAssetRenditions($attachedAsset->getId(), [
+        $renditions = $this->getAssetRenditionRepository()->findAssetRenditions($attachedAsset->getId(), [
             AssetRenditionRepository::OPT_WITH_FILE => true,
         ]);
         $renditions = array_filter(
@@ -548,7 +693,7 @@ class AssetExportProcessHandler
     /**
      * @param string[] $workspaceIds
      */
-    private function exportTermsPdf(array $workspaceIds, string $archiveDir): void
+    private function exportTermsPdf(array $workspaceIds, string $archiveDir, ArchivePathRegistry $registry): void
     {
         foreach ($workspaceIds as $workspaceId) {
             $workspace = $this->em->find(Workspace::class, $workspaceId);
@@ -563,7 +708,8 @@ class AssetExportProcessHandler
 
             try {
                 $pdf = $this->termsManager->getPdfContent($terms) ?? $this->termsPdfGenerator->generatePdf($terms);
-                file_put_contents(sprintf('%s/terms-%s-v%d.pdf', $archiveDir, StringUtil::slugify($workspace->getSlug()), $terms->getVersion()), $pdf);
+                [, $path] = $this->reservePath($registry, $archiveDir, sprintf('terms-%s-v%d.pdf', StringUtil::slugify($workspace->getSlug()), $terms->getVersion()));
+                file_put_contents($path, $pdf);
             } catch (\Throwable $e) {
                 $this->logger->error('Failed to generate Terms & Conditions PDF for export', [
                     'exception' => $e,
@@ -576,5 +722,21 @@ class AssetExportProcessHandler
     private function refresh(AssetExport $export): AssetExport
     {
         return DoctrineUtil::findStrict($this->em, AssetExport::class, $export->getId());
+    }
+
+    private function getAssetRepository(): AssetRepository
+    {
+        /** @var AssetRepository $repository */
+        $repository = $this->em->getRepository(Asset::class);
+
+        return $repository;
+    }
+
+    private function getAssetRenditionRepository(): AssetRenditionRepository
+    {
+        /** @var AssetRenditionRepository $repository */
+        $repository = $this->em->getRepository(AssetRendition::class);
+
+        return $repository;
     }
 }

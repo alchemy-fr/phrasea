@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace App\Service\Asset;
 
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
+use Alchemy\StorageBundle\Storage\InlineContentTypePolicy;
 use App\Doctrine\Delete\AssetDelete;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetStatusEnum;
+use App\Entity\Core\File;
+use App\File\FileTypeChanger;
+use App\Model\AuditLogActionEnum;
 use App\Model\QuarantineBatchActionEnum;
 use App\Security\Voter\AbstractVoter;
 use App\Security\Voter\AssetVoter;
+use App\Service\Log\AuditLogManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 
@@ -32,14 +37,69 @@ class QuarantineResolver
     final public const string REASON_NO_VALID_TARGET = 'no_valid_target';
     final public const string REASON_TARGET_REQUIRED = 'target_required';
     final public const string REASON_INVALID_TARGET = 'invalid_target';
+    final public const string REASON_NO_SOURCE = 'no_source';
+    final public const string REASON_NO_DETECTED_TYPE = 'no_detected_type';
 
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly AssetManager $assetManager,
         private readonly AssetDelete $assetDelete,
         private readonly DuplicateAssetResolver $duplicateAssetResolver,
+        private readonly QuarantineAnalysisRerunner $analysisRerunner,
+        private readonly AuditLogManager $auditLogManager,
         private readonly LoggerInterface $logger,
     ) {
+    }
+
+    /**
+     * Checks and analyzes the source file again (see QuarantineAnalysisRerunner).
+     * The asset stays quarantined until the analysis accepts its file.
+     *
+     * @return string|null why nothing was rerun, null when the analysis was triggered again
+     */
+    public function rerunAnalysis(Asset $asset): ?string
+    {
+        $result = $this->analysisRerunner->rerun($asset, $this->isGranted(AssetVoter::QUARANTINE_BYPASS, $asset));
+        if (null !== $result->reason) {
+            return $result->reason;
+        }
+
+        $this->auditLogManager->log(AuditLogActionEnum::AssetQuarantineAnalysisRerun, $asset, array_filter([
+            'workflowId' => $result->workflowId,
+            'jobIds' => $result->jobIds,
+            'ingestDispatched' => $result->ingestDispatched,
+        ]));
+        $this->em->flush();
+
+        return null;
+    }
+
+    /**
+     * Gives the source file, refused by the content check, the type detected from
+     * its content, and the extension of this type to its name, then checks it again.
+     * The storage path of the file is kept.
+     *
+     * @return string|null why nothing was rerun, null when the check was triggered again
+     */
+    public function acceptDetectedType(Asset $asset): ?string
+    {
+        $source = $asset->getSource() ?? throw new \InvalidArgumentException('Quarantined asset has no source file.');
+        $from = $source->getType();
+        $to = InlineContentTypePolicy::normalize($source->getDetectedType()) ?? throw new \InvalidArgumentException('The source file has no detected type.');
+        $fileName = $source->getFileName();
+
+        FileTypeChanger::changeType($source, $to);
+        $this->em->persist($source);
+
+        $this->auditLogManager->log(AuditLogActionEnum::AssetDetectedTypeAccepted, $asset, [
+            'from' => $from,
+            'to' => $to,
+            'fileName' => $fileName,
+        ]);
+        $this->em->flush();
+
+        // The check, run again, decides whether the file leaves the quarantine
+        return $this->analysisRerunner->rerun($asset, $this->isGranted(AssetVoter::QUARANTINE_BYPASS, $asset))->reason;
     }
 
     /**
@@ -159,7 +219,54 @@ class QuarantineResolver
                 $addAsVersion,
                 $mergeTargets ?? $this->resolveMergeTargets($asset),
             ),
+            QuarantineBatchActionEnum::RerunAnalysis => $this->checkRerunAnalysisEligibility($asset),
         };
+    }
+
+    /**
+     * @return string|null why the asset cannot rerun its analysis, null when it can
+     */
+    public function checkRerunAnalysisEligibility(?Asset $asset): ?string
+    {
+        $reason = $this->checkQuarantined($asset);
+        if (null !== $reason || null === $asset) {
+            return $reason ?? self::REASON_NOT_FOUND;
+        }
+        if (!$this->isGranted(AssetVoter::QUARANTINE, $asset)) {
+            return self::REASON_FORBIDDEN;
+        }
+        if (null === $asset->getSource()) {
+            return self::REASON_NO_SOURCE;
+        }
+
+        return null;
+    }
+
+    /**
+     * Only a file refused by the content check, whose detected type differs from its declared one, may take it.
+     *
+     * @return string|null why the asset cannot accept the type detected from its content, null when it can
+     */
+    public function checkAcceptDetectedTypeEligibility(?Asset $asset): ?string
+    {
+        $reason = $this->checkRerunAnalysisEligibility($asset);
+        if (null !== $reason || null === $asset) {
+            return $reason ?? self::REASON_NOT_FOUND;
+        }
+
+        $source = $asset->getSource();
+        if (null === $source || !$source->isContentRejected() || !self::hasOtherDetectedType($source)) {
+            return self::REASON_NO_DETECTED_TYPE;
+        }
+
+        return null;
+    }
+
+    private static function hasOtherDetectedType(File $file): bool
+    {
+        $detectedType = InlineContentTypePolicy::normalize($file->getDetectedType());
+
+        return null !== $detectedType && $detectedType !== InlineContentTypePolicy::normalize($file->getType());
     }
 
     /**

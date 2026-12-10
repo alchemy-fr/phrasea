@@ -9,10 +9,12 @@
         "php": "^8.5",
         "symfony/string": "^7.4 || ^8.0",
         "symfony/framework-bundle": "^7.4 || ^8.0",
+        "symfony/error-handler": "^7.4 || ^8.0",
         "symfony/http-client-contracts": "^3.0",
         "symfony/monolog-bundle": "^4.0",
         "sentry/sentry-symfony": "^5.10",
         "symfony/security-bundle": "^7.4 || ^8.0",
+        "symfony/serializer": "^7.4 || ^8.0",
         "ramsey/uuid-doctrine": "^1.6 || ^2.1.0"
     },
     "config": {
@@ -43,6 +45,7 @@
         }
     },
     "require-dev": {
+        "doctrine/migrations": "^3.9",
         "dragonmantank/cron-expression": "^3.4",
         "friendsofphp/php-cs-fixer": "^3.17",
         "php-parallel-lint/php-var-dump-check": "v0.5",

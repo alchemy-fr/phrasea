@@ -28,6 +28,20 @@ namespace App\Tests\Functional\Permission\Model;
  */
 class PermissionsTestCase
 {
+    /**
+     * @param list<int|string> $root
+     * @param list<int|string> $a
+     * @param list<int|string> $b
+     * @param list<int|string> $lostRoot
+     * @param list<int|string> $lostAlice
+     * @param list<int|string> $lostBob
+     * @param list<int|string> $inARoot
+     * @param list<int|string> $inAAlice
+     * @param list<int|string> $inABob
+     * @param list<int|string> $inBRoot
+     * @param list<int|string> $inBAlice
+     * @param list<int|string> $inBBob
+     */
     public function __construct(
         public string $name,
         // Username of user which we are testing permissions

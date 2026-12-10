@@ -28,12 +28,15 @@ class AssetInput extends AbstractOwnerIdInput
     public ?string $privacyLabel = null;
 
     /**
-     * @var Workspace
+     * @var Workspace|null
      */
     public $workspace;
 
     public ?Collection $collection = null;
 
+    /**
+     * @var string[]|null
+     */
     public ?array $destinations = null;
 
     /**
@@ -53,6 +56,9 @@ class AssetInput extends AbstractOwnerIdInput
     #[Assert\Valid]
     public ?array $renditions = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[Groups(['_'])]
     public ?array $relationExtraMetadata = null;
 

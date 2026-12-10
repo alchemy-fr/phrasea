@@ -11,6 +11,9 @@ use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
+/**
+ * @extends ServiceEntityRepository<AttributeEntity>
+ */
 class AttributeEntityRepository extends ServiceEntityRepository
 {
     public function __construct(

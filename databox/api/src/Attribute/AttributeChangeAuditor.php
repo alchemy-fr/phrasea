@@ -9,6 +9,7 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
 use App\Model\AuditLogActionEnum;
+use App\Repository\Core\AssetRepository;
 use App\Service\Log\AuditLogManager;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -87,7 +88,9 @@ final readonly class AttributeChangeAuditor
         }
 
         $names = $this->getDefinitionNames(array_keys($definitionIds));
-        $assets = $this->em->getRepository(Asset::class)->findByIds(array_keys($changesByAsset));
+        /** @var AssetRepository $assetRepository */
+        $assetRepository = $this->em->getRepository(Asset::class);
+        $assets = $assetRepository->findByIds(array_keys($changesByAsset));
         foreach ($assets as $asset) {
             $changes = array_map(static function (array $change) use ($names): array {
                 $change['definitionName'] = $names[$change['definitionId']] ?? null;
@@ -104,6 +107,8 @@ final readonly class AttributeChangeAuditor
 
     /**
      * The action that changed the values of a definition of an asset ("set" when several did).
+     *
+     * @param array<array{definitionId: ?string, action: ?string, assets: ?string[]}> $operations
      */
     private static function getOperation(array $operations, string $assetId, string $definitionId): string
     {
@@ -120,6 +125,8 @@ final readonly class AttributeChangeAuditor
 
     /**
      * The values of the assets: a suggestion is not one.
+     *
+     * @param string[] $assetIds
      *
      * @return array<string, array<string, array{definitionId: string, locale: ?string, values: string[]}>> asset ID => definition|locale => values
      */
@@ -149,6 +156,8 @@ final readonly class AttributeChangeAuditor
     }
 
     /**
+     * @param string[] $definitionIds
+     *
      * @return array<string, string>
      */
     private function getDefinitionNames(array $definitionIds): array

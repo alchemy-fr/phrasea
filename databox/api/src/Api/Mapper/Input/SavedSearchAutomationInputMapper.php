@@ -112,10 +112,10 @@ class SavedSearchAutomationInputMapper extends AbstractInputMapper implements In
     }
 
     /**
-     * @param array<int, mixed>                        $actions
-     * @param list<array{type: string, config: array}> $previousActions
+     * @param array<int, mixed>                                       $actions
+     * @param list<array{type: string, config: array<string, mixed>}> $previousActions
      *
-     * @return list<array{type: string, config: array}>
+     * @return list<array{type: string, config: array<string, mixed>}>
      */
     private function mapActions(array $actions, array $previousActions): array
     {
@@ -158,7 +158,7 @@ class SavedSearchAutomationInputMapper extends AbstractInputMapper implements In
 
             // A secret left empty keeps the value of the action at the same position, if of the same type
             $previous = $previousActions[$i] ?? null;
-            $previousConfig = null !== $previous && ($previous['type'] ?? null) === $type ? ($previous['config'] ?? []) : null;
+            $previousConfig = null !== $previous && $previous['type'] === $type ? $previous['config'] : null;
 
             $mapped[] = [
                 'type' => $type,
@@ -196,7 +196,7 @@ class SavedSearchAutomationInputMapper extends AbstractInputMapper implements In
     {
         $violations = new ConstraintViolationList();
         foreach ($automation->getActions() as $i => $definition) {
-            $type = (string) ($definition['type'] ?? '');
+            $type = $definition['type'];
             if (!$this->actionRegistry->has($type)) {
                 continue;
             }
@@ -206,7 +206,7 @@ class SavedSearchAutomationInputMapper extends AbstractInputMapper implements In
             }
 
             // The API cannot decrypt the secrets: these constraints do not depend on them
-            $config = $this->secretsHandler->mask($type, $definition['config'] ?? []);
+            $config = $this->secretsHandler->mask($type, $definition['config']);
             if ($action instanceof ScopeAwareActionInterface) {
                 foreach ($action->getScopeViolations($config, $automation->getScope()) as $key => $message) {
                     $path = $actionsWritten ? sprintf('actions[%d].config.%s', $i, $key) : 'scope';

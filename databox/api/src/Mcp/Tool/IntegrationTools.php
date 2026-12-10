@@ -39,6 +39,9 @@ final readonly class IntegrationTools
         return $result;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_integration_type',
         description: 'Get an integration type with the reference of its configuration. Read it before writing the configuration of an integration.',
@@ -77,6 +80,9 @@ final readonly class IntegrationTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_integration',
         description: 'Get an integration with its configuration.',
@@ -89,6 +95,11 @@ final readonly class IntegrationTools
         return $this->client->get('/integrations/'.rawurlencode($id));
     }
 
+    /**
+     * @param array<int, string>|null $needs
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_integration',
         description: 'Set up an integration in a workspace, or on the whole instance when the type allows it. Unset configuration options get their defaults.',
@@ -123,6 +134,11 @@ final readonly class IntegrationTools
         ]));
     }
 
+    /**
+     * @param array<int, string>|null $needs
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_integration',
         description: 'Update an integration. Only the given fields are changed.',

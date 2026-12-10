@@ -22,6 +22,10 @@ final readonly class ElasticSearchClient
     ) {
     }
 
+    /**
+     * @param array<string, mixed>|null   $query
+     * @param string|array<string, mixed> $script
+     */
     public function updateByQuery(string $indexName, ?array $query, string|array $script): void
     {
         $index = $this->getIndexName($indexName);
@@ -38,7 +42,8 @@ final readonly class ElasticSearchClient
     }
 
     /**
-     * @param bool $proceedOnConflicts skips the documents changed or already deleted meanwhile, instead of failing
+     * @param array<string, mixed> $query
+     * @param bool                 $proceedOnConflicts skips the documents changed or already deleted meanwhile, instead of failing
      */
     public function deleteByQuery(string $indexName, array $query, bool $proceedOnConflicts = false): void
     {
@@ -65,6 +70,9 @@ final readonly class ElasticSearchClient
         return $this->{$key.'Index'}->getName();
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function request(string $path, array $data = [], string $method = 'POST'): Elasticsearch
     {
         $request = $this->createRequest(

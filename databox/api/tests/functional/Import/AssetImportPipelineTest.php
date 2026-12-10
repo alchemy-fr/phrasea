@@ -61,11 +61,11 @@ final class AssetImportPipelineTest extends AbstractDataboxTestCase
         $this->assertSame('export.ndjson', $data['originalName']);
         $this->assertSame(self::OWNER, $data['owner']['id']);
         $importId = $data['id'];
-        $this->assertCount(1, $this->getQueuedMessages($this->taskQueue, DispatchAssetImport::class));
+        $this->assertCount(1, $this->getQueuedMessagesOfClass($this->taskQueue, DispatchAssetImport::class));
 
         // Reading the file
         $this->consumeImportMessages(DispatchAssetImport::class);
-        $entries = $this->getQueuedMessages($this->bulkQueue, ImportAssetEntry::class);
+        $entries = $this->getQueuedMessagesOfClass($this->bulkQueue, ImportAssetEntry::class);
         $this->assertSame([1, 3], array_map(static fn (ImportAssetEntry $entry): int => $entry->line, $entries));
         $import = $this->findImport($importId);
         $this->assertSame(AssetImportStatusEnum::Processing, $import->getStatus());
@@ -91,7 +91,7 @@ final class AssetImportPipelineTest extends AbstractDataboxTestCase
         foreach ($asset->getRenditions() as $rendition) {
             $renditions[$rendition->getDefinition()->getId()] = $rendition;
         }
-        $importedFileIds = array_map(static fn (ImportFile $message): string => $message->getFileId(), $this->getQueuedMessages($this->heavyQueue, ImportFile::class));
+        $importedFileIds = array_map(static fn (ImportFile $message): string => $message->getFileId(), $this->getQueuedMessagesOfClass($this->heavyQueue, ImportFile::class));
         foreach ([
             'preview' => 'https://cdn.example.com/a-preview.jpg',
             'thumbnail' => 'https://cdn.example.com/a-thumb.jpg',
@@ -228,7 +228,7 @@ final class AssetImportPipelineTest extends AbstractDataboxTestCase
         $this->assertSame(AssetImportStatusEnum::Failed, $import->getStatus());
         $this->assertStringStartsWith('Invalid JSON', $import->getError());
         $this->assertNotNull($import->getEndedAt());
-        $this->assertSame([], $this->getQueuedMessages($this->bulkQueue, ImportAssetEntry::class));
+        $this->assertSame([], $this->getQueuedMessagesOfClass($this->bulkQueue, ImportAssetEntry::class));
 
         $data = $this->apiRequest('GET', '/asset-imports/'.$importId, self::OWNER)->toArray();
         $this->assertSame('failed', $data['status']);

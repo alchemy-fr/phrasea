@@ -13,6 +13,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The data a target merges into its commits: null when it has none. The operation checks the access.
+ *
+ * @implements ProviderInterface<JsonResponse>
  */
 final readonly class TargetDataContentProvider implements ProviderInterface
 {

@@ -41,7 +41,7 @@ class AttributeOutput extends AbstractUuidOutput
         Attribute::GROUP_LIST,
         Attribute::GROUP_READ,
         AssetDataTemplate::GROUP_READ, Share::GROUP_PUBLIC_READ])]
-    public $value;
+    public mixed $value = null;
 
     #[Groups([Asset::GROUP_LIST,
         Asset::GROUP_READ,
@@ -51,7 +51,7 @@ class AttributeOutput extends AbstractUuidOutput
     public ?bool $invalid = null;
 
     #[Groups([Asset::GROUP_LIST, Asset::GROUP_READ, Attribute::GROUP_LIST, Attribute::GROUP_READ])]
-    public string|array|null $highlight = null;
+    public ?string $highlight = null;
 
     /**
      * "human" or "machine".
@@ -71,6 +71,9 @@ class AttributeOutput extends AbstractUuidOutput
     #[Groups([Attribute::GROUP_LIST, Attribute::GROUP_READ])]
     public ?string $originVendorContext = null;
 
+    /**
+     * @var list<array<string, mixed>>|null
+     */
     #[Groups([Attribute::GROUP_LIST, Attribute::GROUP_READ, Asset::GROUP_READ, Share::GROUP_PUBLIC_READ])]
     public ?array $assetAnnotations = null;
 
@@ -97,5 +100,5 @@ class AttributeOutput extends AbstractUuidOutput
     public $status;
 
     #[Groups([Attribute::GROUP_LIST, Attribute::GROUP_READ, Asset::GROUP_READ])]
-    public $confidence;
+    public ?float $confidence = null;
 }

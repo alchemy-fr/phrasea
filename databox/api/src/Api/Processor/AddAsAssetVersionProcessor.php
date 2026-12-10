@@ -20,12 +20,12 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * Attaches a quarantined asset's source file to an existing (duplicate) asset
  * as its new current source. The existing asset's previous source becomes a
  * file version, and the quarantined asset is removed.
+ *
+ * @implements ProcessorInterface<AssetAddAsVersionInput, Asset>
  */
 final class AddAsAssetVersionProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
-
-    private const string DOC_UNIQUE_ID_ANALYZER = 'doc_unique_id';
 
     public function __construct(
         private readonly EntityManagerInterface $em,

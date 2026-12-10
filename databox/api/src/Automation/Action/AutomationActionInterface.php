@@ -32,7 +32,9 @@ interface AutomationActionInterface
      * Normalizes and validates the configuration when the automation is written,
      * as the user writing it.
      *
-     * @return array the normalized configuration
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed> the normalized configuration
      *
      * @throws ValidationException
      */
@@ -54,6 +56,8 @@ interface AutomationActionInterface
 
     /**
      * Called once after the last batch (even when no asset matched), for aggregated actions.
+     *
+     * @param array<string, mixed> $config
      */
     public function finish(AutomationActionState $state, array $config, AutomationRunContext $context): void;
 }

@@ -6,6 +6,7 @@ namespace App\Integration\Phrasea\Expose;
 
 use Alchemy\AuthBundle\Security\ApiAudience;
 use Alchemy\CoreBundle\Upload\MultipartUploader;
+use Alchemy\StorageBundle\Util\FileUtil;
 use App\Attribute\AttributeInterface;
 use App\Attribute\AttributeTypeRegistry;
 use App\Attribute\Type\EntityAttributeType;
@@ -21,7 +22,9 @@ use App\Model\MediaClip;
 use App\Service\Asset\Attribute\AssetNameResolver;
 use App\Service\Asset\Attribute\AttributesResolver;
 use App\Service\Asset\FileFetcher;
+use App\Service\Clip\ClipResult;
 use App\Service\Clip\MediaClipper;
+use App\Service\Waveform\FileWaveformManager;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -40,6 +43,7 @@ final readonly class ExposeClient
         private MultipartUploader $multipartUploader,
         private MediaClipper $mediaClipper,
         private ExposeAttributeHtmlRenderer $attributeHtmlRenderer,
+        private FileWaveformManager $fileWaveformManager,
     ) {
     }
 
@@ -59,6 +63,11 @@ final readonly class ExposeClient
         return $this->create($config, $integrationToken);
     }
 
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
     public function createPublication(
         IntegrationConfig $config,
         IntegrationToken $integrationToken,
@@ -74,6 +83,8 @@ final readonly class ExposeClient
     /**
      * Creates a publication owned by the user of the token from a user input: only the main properties
      * are accepted, the parent and the profile by ID or IRI.
+     *
+     * @param array<string, mixed> $input
      *
      * @return array{id: string, title: string}
      */
@@ -109,6 +120,10 @@ final readonly class ExposeClient
         try {
             $publication = $this->createPublication($config, $integrationToken, $data);
         } catch (ClientExceptionInterface $e) {
+            if (Response::HTTP_FORBIDDEN === $e->getResponse()->getStatusCode()) {
+                throw self::createPublicationRefusal($e, $parent, $profile);
+            }
+
             throw $this->createExposeError($e, $config);
         }
 
@@ -118,6 +133,30 @@ final readonly class ExposeClient
         ];
     }
 
+    /**
+     * Expose does not tell which permission is missing (its 403 only says "Access Denied."): the right to
+     * create publications, to edit the parent publication, or to read the profile.
+     */
+    private static function createPublicationRefusal(ClientExceptionInterface $e, ?string $parent, ?string $profile): BadRequestHttpException
+    {
+        $permissions = ['to create publications'];
+        if (null !== $parent) {
+            $permissions[] = sprintf('to add a publication to the publication "%s" (which requires the right to edit it)', self::normalizeId($parent));
+        }
+        if (null !== $profile) {
+            $permissions[] = sprintf('to use the publication profile "%s"', self::normalizeId($profile));
+        }
+        $last = array_pop($permissions);
+
+        return new BadRequestHttpException(sprintf(
+            'Expose refused to create the publication: your Expose account is not allowed %s. Ask an Expose administrator to grant you this permission.',
+            [] === $permissions ? $last : implode(', ', $permissions).' or '.$last,
+        ), $e);
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
     private static function getOptionalString(array $input, string $key): ?string
     {
         $value = $input[$key] ?? null;
@@ -172,6 +211,9 @@ final readonly class ExposeClient
             ->request('DELETE', '/publications/'.$id);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getPublication(IntegrationConfig $config, IntegrationToken $integrationToken, string $id): array
     {
         return $this->create($config, $integrationToken)
@@ -179,6 +221,11 @@ final readonly class ExposeClient
             ->toArray();
     }
 
+    /**
+     * @param array<string, mixed> $extraData
+     *
+     * @return array<string, mixed>
+     */
     public function getAssetProperties(
         Asset $asset,
         array $extraData = [],
@@ -284,6 +331,9 @@ final readonly class ExposeClient
         });
     }
 
+    /**
+     * @param array<string, mixed> $properties
+     */
     public function postAsset(
         IntegrationConfig $config,
         IntegrationToken $integrationToken,
@@ -309,7 +359,7 @@ final readonly class ExposeClient
                 'publication_id' => $publicationId,
                 'asset_id' => $asset->getId(),
                 'multipart' => $multipart,
-            ], $properties);
+            ], $this->waveformData($source, $file), $properties);
 
             $pubAsset = $this->create($config, $integrationToken)
                 ->request('POST', '/assets', [
@@ -343,6 +393,28 @@ final readonly class ExposeClient
         return $name;
     }
 
+    /**
+     * The waveform of an audio file, sent with it when already computed: never computed here
+     * (the publication may run within an HTTP request), nor for a clip (another sound).
+     *
+     * @return array{waveform?: array{duration: float, peaks: float[]}}
+     */
+    private function waveformData(File $file, ClipResult $published): array
+    {
+        if ($published->transformed || !FileUtil::isAudioType($published->mimeType)) {
+            return [];
+        }
+
+        $waveform = $this->fileWaveformManager->getWaveform($file);
+
+        return null !== $waveform ? ['waveform' => $waveform->toArray()] : [];
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
     public function putAsset(
         IntegrationConfig $config,
         IntegrationToken $integrationToken,
@@ -359,6 +431,9 @@ final readonly class ExposeClient
             ->toArray();
     }
 
+    /**
+     * @param array<string, mixed> $extraData
+     */
     public function postSubDefinition(
         IntegrationConfig $config,
         IntegrationToken $integrationToken,
@@ -390,6 +465,7 @@ final readonly class ExposeClient
                         'use_as_thumbnail' => 'thumbnail' === $renditionName,
                         'use_as_poster' => 'poster' === $renditionName,
                         'multipart' => $multipart,
+                        ...$this->waveformData($file, $clipped),
                         ...$extraData,
                     ],
                 ])

@@ -31,7 +31,8 @@ final readonly class AssetSimilarityScorer
      * `@similar = "<id>"` condition. Null when there is none, or when it does not rank the
      * results alone (inverted, combined with another expression, several references).
      *
-     * @param array<string|array{query?: string, inversed?: bool, disabled?: bool}> $conditions
+     * @param array<string|array<string, mixed>> $conditions the conditions of the search input: AQL queries,
+     *                                                       or objects with a "query" and the "inversed" and "disabled" flags
      */
     public function getReferenceAssetId(array $conditions): ?string
     {

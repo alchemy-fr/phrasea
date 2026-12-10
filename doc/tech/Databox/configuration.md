@@ -86,7 +86,7 @@ by the stack (see [S3](../Storage/01_s3.md)).
 | ---------------------------------- | ------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `DATABOX_MAX_UPLOAD_FILE_SIZE`     | `107374182400` (100 GiB) | `MAX_UPLOAD_FILE_SIZE` (API, client) | Largest file uploaded to Databox, in bytes, within `S3_MAX_OBJECT_SIZE`: `alchemy_storage.upload.max_file_size`, checked when the multipart upload is created and when it is completed (null or below 1: `S3_MAX_OBJECT_SIZE` only). The client refuses a larger file before uploading it. |
 | `DATABOX_MAX_RENDITION_BUILD_TIME` | `3600` (1 hour)          | same (API, workers)                  | Highest `timeout` a rendition definition may set on a module, in seconds (ffmpeg modules, `document_to_pdf`), and the default `timeout` of the ffmpeg modules: `alchemy_rendition_factory.max_timeout`. A definition asking for more is refused when it is saved and when it is built.     |
-| `DATABOX_ALLOWED_FILE_TYPES`       | empty: `ALLOWED_FILE_TYPES` (shared, see below) | `ALLOWED_FILE_TYPES` (API, client)   | Allowed MIME types, each with its allowed extensions: `alchemy_storage.upload.allowed_types`, the file picker of the client, and the content check of the ingestion workflow (`CheckFileContentAction`: a refused file is quarantined, see [Quarantine](./quarantine.md)).                 |
+| `DATABOX_ALLOWED_FILE_TYPES`       | empty: `ALLOWED_FILE_TYPES` (shared, see below) | `ALLOWED_FILE_TYPES` (API, client)   | Allowed MIME types, each with its allowed extensions: `alchemy_storage.upload.allowed_types`, the file picker of the client, and the Content Check integration of the ingestion workflow (`ContentCheckAction`: a refused file is quarantined, see [Quarantine](./quarantine.md)).            |
 
 `ALLOWED_FILE_TYPES`, shared by Databox, Uploader and Expose, gives the allowed types of
 Databox when `DATABOX_ALLOWED_FILE_TYPES` is empty. Its default, in the
@@ -192,6 +192,22 @@ reach the browser. See [Ticketing](./ticketing.md).
 
 The role is a realm role of the identity provider, mapped by `Alchemy\AuthBundle\Security\RoleMapper`
 (`admin`, `tech`, `databox-admin`…). See [Access control](./access-control.md).
+
+## Search highlight
+
+The asset search highlights the matched words (`[hl]…[/hl]`) of the name and the attributes of each
+hit (`AssetHighlight`). On a large index, the highlight may cost far more than the search itself:
+these variables trade its cost against its precision. The ES query of the _Search debug_ dialog
+includes the resulting `highlight` part, and _Replay with profile_ gives the time of its
+`HighlightPhase`.
+
+| Variable                                       | Default | Container variable                           | Effect                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------------------------- | ------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABOX_SEARCH_HIGHLIGHT_ENABLED`             | `true`  | `SEARCH_HIGHLIGHT_ENABLED` (API)             | `false` returns no highlight at all.                                                                                                                                                                                                                                                                                            |
+| `DATABOX_SEARCH_HIGHLIGHT_ALL_ATTRIBUTES`      | `false` | `SEARCH_HIGHLIGHT_ALL_ATTRIBUTES` (API)      | `true` highlights every attribute field (`attrs.*`) instead of the ones the query searches: Elasticsearch then goes through every field of the mapping for each hit, for the same highlights.                                                                                                                                   |
+| `DATABOX_SEARCH_HIGHLIGHT_FUZZINESS`           | `none`  | `SEARCH_HIGHLIGHT_FUZZINESS` (API)           | Fuzziness of the highlight: `none` only highlights the words as typed, `query` also the ones the search found by approximation (up to two typos), or an Elasticsearch fuzziness (`0`, `1`, `2`, `AUTO`, `AUTO:5,100`…). Two typos cost seconds per page, one about ten times less. Any other value makes the asset search fail. |
+| `DATABOX_SEARCH_HIGHLIGHT_PREFIX_LENGTH`       | `0`     | `SEARCH_HIGHLIGHT_PREFIX_LENGTH` (API)       | With a fuzzy highlight, the leading characters an approximate word must share with the typed one; `0` keeps the setting of the search.                                                                                                                                                                                          |
+| `DATABOX_SEARCH_HIGHLIGHT_MAX_ANALYZED_OFFSET` | `0`     | `SEARCH_HIGHLIGHT_MAX_ANALYZED_OFFSET` (API) | The characters of each value the highlight analyzes, `0` for the index setting: the words beyond are not highlighted.                                                                                                                                                                                                           |
 
 ## Integrations: instance variables
 

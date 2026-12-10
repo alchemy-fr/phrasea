@@ -9,5 +9,8 @@ class OperationTaskInput
     #[Assert\NotBlank]
     public ?string $task = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     public ?array $payload = null;
 }

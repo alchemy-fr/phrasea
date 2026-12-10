@@ -17,6 +17,9 @@ abstract class AbstractDataboxAdminTestCase extends AbstractAdminTestCase
 {
     use FixturesTrait;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[\Override]
     protected static function bootKernel(array $options = []): KernelInterface
     {

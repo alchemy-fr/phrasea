@@ -19,6 +19,8 @@ final readonly class IndexAllCollectionsHandler extends AbstractBatchHandler
 
     /**
      * @param IndexAllCollections $message
+     *
+     * @return iterable<array{id: mixed}>
      */
     protected function getIterator(object $message): iterable
     {
@@ -39,6 +41,9 @@ final readonly class IndexAllCollectionsHandler extends AbstractBatchHandler
             ->toIterable();
     }
 
+    /**
+     * @param list<string> $stack
+     */
     protected function flushIndexStack(array $stack): void
     {
         $this->searchIndexer->scheduleObjectsIndex(Collection::class, $stack, Operation::Upsert);

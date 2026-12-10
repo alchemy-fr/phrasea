@@ -14,6 +14,9 @@ use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Contracts\Cache\CacheInterface;
 
+/**
+ * @extends ServiceEntityRepository<Attribute>
+ */
 class AttributeRepository extends ServiceEntityRepository
 {
     private const string CACHE_KEY_PREFIX = 'a.';
@@ -62,6 +65,9 @@ class AttributeRepository extends ServiceEntityRepository
             ->getResult();
     }
 
+    /**
+     * @return Attribute[]
+     */
     private function getAssetAttributes(string $assetId): array
     {
         return $this
@@ -165,6 +171,9 @@ class AttributeRepository extends ServiceEntityRepository
         $this->attributeCache->delete(self::CACHE_KEY_PREFIX.$asset->getId());
     }
 
+    /**
+     * @return Attribute[]
+     */
     public function getCachedAssetAttributes(string $assetId): array
     {
         return $this->attributeCache->get(self::CACHE_KEY_PREFIX.$assetId, fn (): array => array_filter($this->getAssetAttributes($assetId), fn (Attribute $attribute): bool => $attribute->isValidValue()));
@@ -467,7 +476,10 @@ class AttributeRepository extends ServiceEntityRepository
             ->execute();
     }
 
-    public function replaceAttributeEntity(string $workspaceId, string $entityListId, $newId, array $previousIds): void
+    /**
+     * @param string[] $previousIds
+     */
+    public function replaceAttributeEntity(string $workspaceId, string $entityListId, string $newId, array $previousIds): void
     {
         $expr = $this->getEntityManager()->getExpressionBuilder();
         $this

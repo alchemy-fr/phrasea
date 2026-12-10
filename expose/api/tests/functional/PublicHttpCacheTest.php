@@ -34,6 +34,9 @@ class PublicHttpCacheTest extends AbstractExposeTestCase
         }
     }
 
+    /**
+     * @return list<array{0: string}>
+     */
     public static function getAcceptTypes(): array
     {
         return [
@@ -71,6 +74,9 @@ class PublicHttpCacheTest extends AbstractExposeTestCase
         $this->assertNotPubliclyCached($response);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[DataProvider('getNonCacheablePublications')]
     public function testNonCacheablePublication(array $options, int $publicationStatus): void
     {
@@ -91,6 +97,9 @@ class PublicHttpCacheTest extends AbstractExposeTestCase
         $this->assertNotPubliclyCached($response);
     }
 
+    /**
+     * @return array<string, array{0: array<string, mixed>, 1: int}>
+     */
     public static function getNonCacheablePublications(): array
     {
         return [

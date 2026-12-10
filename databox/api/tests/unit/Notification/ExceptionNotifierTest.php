@@ -10,6 +10,7 @@ use Alchemy\NotifierBundle\NotifierState;
 use Alchemy\NotifierBundle\Subscriber\UserDirectoryRegistry;
 use Alchemy\NotifierBundle\Topic\TopicRegistry;
 use App\Entity\Core\AttributeDefinition;
+use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Entity\Integration\WorkspaceIntegration;
 use App\Integration\IntegrationRegistry;
@@ -103,6 +104,52 @@ final class ExceptionNotifierTest extends TestCase
         $this->assertSame('edit_attribute_definition', $payload['action']);
     }
 
+    public function testRenditionDefinition(): void
+    {
+        $workspace = new Workspace();
+        $workspace->setName('alchemy');
+        $workspace->setOwnerId('owner');
+        $definition = new RenditionDefinition();
+        $definition->setName('Low res');
+        $definition->setWorkspace($workspace);
+
+        $payload = $this->notify(new EntityDisableNotifyableException($definition, 'Rendition "Low res" error', 'Invalid format audio-mp3'));
+
+        $this->assertSame('Rendition "Low res" error', $payload['subject']);
+        $this->assertSame('Invalid format audio-mp3 (in workspace: alchemy)', $payload['message']);
+        $this->assertSame([
+            ['key' => 'instance', 'value' => 'https://databox.example.com'],
+            ['key' => 'workspace', 'value' => 'alchemy'],
+            ['key' => 'rendition_definition', 'value' => 'Low res'],
+        ], $payload['details']);
+        $this->assertSame(sprintf('/workspaces/%s/manage/renditions/%s', $workspace->getId(), $definition->getId()), $payload['url']);
+        $this->assertSame('edit_rendition_definition', $payload['action']);
+        $this->assertSame(1, $definition->getErrorCount());
+        $this->assertTrue($definition->isEnabled());
+    }
+
+    public function testRenditionDefinitionIsDisabledAfterThreeErrors(): void
+    {
+        $workspace = new Workspace();
+        $workspace->setName('alchemy');
+        $workspace->setOwnerId('owner');
+        $definition = new RenditionDefinition();
+        $definition->setName('Low res');
+        $definition->setWorkspace($workspace);
+
+        $notifier = $this->createNotifier(self::CLIENT_URL);
+        for ($i = 0; $i < 4; ++$i) {
+            $notifier->notifyException(new EntityDisableNotifyableException($definition, 'Rendition error', 'Failure'));
+        }
+
+        $this->assertFalse($definition->isEnabled());
+        $this->assertSame(3, $definition->getErrorCount());
+        $this->assertCount(3, $this->messages);
+
+        $definition->setEnabled(true);
+        $this->assertSame(0, $definition->getErrorCount());
+    }
+
     public function testPlainException(): void
     {
         $payload = $this->notify(new UserNotifyableException('owner', 'Automation error', 'Failure'));
@@ -142,6 +189,9 @@ final class ExceptionNotifierTest extends TestCase
         return $integration;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function notify(UserNotifyableException $exception, string $clientUrl = self::CLIENT_URL): array
     {
         $this->createNotifier($clientUrl)->notifyException($exception);

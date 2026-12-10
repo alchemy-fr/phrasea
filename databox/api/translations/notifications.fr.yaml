@@ -126,6 +126,7 @@ user:
             greeting: 'Bonjour %recipient%,'
             action_edit_integration: 'Modifier l''intégration'
             action_edit_attribute_definition: 'Modifier l''attribut'
+            action_edit_rendition_definition: 'Modifier le rendu'
         in_app:
             subject: 'Une erreur est survenue'
         details:
@@ -134,4 +135,5 @@ user:
             integration: 'Intégration'
             integration_type: 'Type d''intégration'
             attribute_definition: 'Attribut'
+            rendition_definition: 'Rendu'
             basket: 'Panier'

@@ -9,6 +9,7 @@ use Alchemy\RenditionFactory\DTO\InputFileInterface;
 use Alchemy\RenditionFactory\DTO\OutputFile;
 use Alchemy\RenditionFactory\DTO\OutputFileInterface;
 use Alchemy\RenditionFactory\Transformer\Documentation;
+use Alchemy\RenditionFactory\Transformer\FamilyAwareModuleInterface;
 use Alchemy\RenditionFactory\Transformer\TransformerConfigHelper;
 use Alchemy\RenditionFactory\Transformer\TransformerModuleInterface;
 use Alchemy\RenditionFactory\Transformer\Video\FFMpeg\Filter\FrameQualityFilter;
@@ -25,7 +26,7 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
 #[AsTaggedItem(index: self::NAME)]
-final readonly class VideoToFrameTransformerModule implements TransformerModuleInterface
+final readonly class VideoToFrameTransformerModule implements TransformerModuleInterface, FamilyAwareModuleInterface
 {
     public const string NAME = 'video_to_frame';
 
@@ -39,6 +40,16 @@ final readonly class VideoToFrameTransformerModule implements TransformerModuleI
     public static function getName(): string
     {
         return self::NAME;
+    }
+
+    public static function getSupportedInputFamilies(): ?array
+    {
+        return [FamilyEnum::Video];
+    }
+
+    public function getOutputFamily(array $options, FamilyEnum $inputFamily): ?FamilyEnum
+    {
+        return ModuleCommonArgs::getOutputFamily($this->formats, self::getSupportedOutputFormats(), $options);
     }
 
     private static function getSupportedOutputFormats(): array
@@ -109,7 +120,7 @@ final readonly class VideoToFrameTransformerModule implements TransformerModuleI
         $context->log("Applying '".self::getName()."' module");
 
         if (FamilyEnum::Video !== $inputFile->getFamily()) {
-            throw new \InvalidArgumentException('Invalid input file family, should be video');
+            throw new \InvalidArgumentException(sprintf('Module "%s" cannot take a file of family "%s" as input, only video', self::getName(), $inputFile->getFamily()->value));
         }
 
         $commonArgs = new ModuleCommonArgs($this->formats, self::getSupportedOutputFormats(), $options, $context, $this->optionsResolver, $this->maxTimeout);

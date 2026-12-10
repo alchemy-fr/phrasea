@@ -12,6 +12,7 @@ use App\Entity\Core\Attribute;
 use App\Entity\Core\Collection;
 use App\Entity\Core\File;
 use App\Entity\Core\Workspace;
+use App\Repository\Core\AttributeRepository;
 use App\Service\Asset\Attribute\AssetNameResolver;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -19,6 +20,11 @@ class AssetCopier
 {
     final public const string OPT_WITH_ATTRIBUTES = 'withAttributes';
 
+    /**
+     * The copies of the files by source file ID and destination workspace ID.
+     *
+     * @var array<string, File>
+     */
     private array $fileCopies = [];
 
     public function __construct(
@@ -29,6 +35,11 @@ class AssetCopier
     ) {
     }
 
+    /**
+     * @param string[]                  $allowedRenditions     the IDs of the rendition definitions to copy
+     * @param array<string, mixed>      $options
+     * @param array<string, mixed>|null $relationExtraMetadata
+     */
     public function copyAsset(
         string $userId,
         Asset $asset,
@@ -80,6 +91,11 @@ class AssetCopier
         }
     }
 
+    /**
+     * @param string[]                  $allowedRenditions     the IDs of the rendition definitions to copy
+     * @param array<string, mixed>      $options
+     * @param array<string, mixed>|null $relationExtraMetadata
+     */
     private function doCopyAsset(
         string $userId,
         Asset $asset,
@@ -110,8 +126,9 @@ class AssetCopier
             $this->copyRenditions($asset, $copy, $allowedRenditions);
 
             if ($options[self::OPT_WITH_ATTRIBUTES] ?? false) {
-                $attributes = $this->em->getRepository(Attribute::class)
-                    ->getCachedAssetAttributes($asset->getId());
+                /** @var AttributeRepository $attributeRepository */
+                $attributeRepository = $this->em->getRepository(Attribute::class);
+                $attributes = $attributeRepository->getCachedAssetAttributes($asset->getId());
 
                 foreach ($attributes as $attr) {
                     $this->copyAttribute($attr, $copy);
@@ -143,6 +160,9 @@ class AssetCopier
         $this->em->persist($copy);
     }
 
+    /**
+     * @param string[] $allowedRenditions the IDs of the rendition definitions to copy
+     */
     private function copyRenditions(Asset $asset, Asset $target, array $allowedRenditions): void
     {
         $renditions = [];

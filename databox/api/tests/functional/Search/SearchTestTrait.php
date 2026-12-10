@@ -21,6 +21,7 @@ use Symfony\Component\HttpKernel\TerminableInterface;
 
 trait SearchTestTrait
 {
+    /** @var array<string, Index> */
     protected static array $documentIndices = [];
 
     /**
@@ -30,7 +31,7 @@ trait SearchTestTrait
 
     protected static function bootSearch(KernelInterface $kernel): void
     {
-        $container = static::getContainer() ?? $kernel->getContainer();
+        $container = static::getContainer();
 
         $indexes = [
             'asset',
@@ -107,7 +108,16 @@ trait SearchTestTrait
                 'clear_object_manager' => false,
                 'debug_logging' => true,
             ]);
-            $pagerPersister->insert($pager, ['indexName' => $indexName]);
+            $pagerPersister->insert($pager, [
+                'indexName' => $indexName,
+                'delete' => false,
+                'reset' => false,
+                'ignore_errors' => false,
+                'sleep' => 0,
+                'first_page' => 1,
+                'max_per_page' => 100,
+                'pager_persister' => InPlacePagerPersister::NAME,
+            ]);
         }
         $container->get(EntityManagerInterface::class)->clear();
 

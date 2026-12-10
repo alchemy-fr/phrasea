@@ -48,6 +48,11 @@ class AttributeSearch
         $this->cache = $cacheFactory->createCache();
     }
 
+    /**
+     * @param string[] $groupIds
+     *
+     * @return list<array<string, mixed>>
+     */
     public function buildSearchableAttributeDefinitionsGroups(?string $userId, array $groupIds): array
     {
         return $this->cache->get('sa_'.$userId, function () use ($userId, $groupIds) {
@@ -64,11 +69,13 @@ class AttributeSearch
         });
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function buildAllAttributeDefinitionsGroups(): array
     {
         return $this->cache->get('sa_all', function () {
-            $definitions = $this->em->getRepository(AttributeDefinition::class)
-                ->getAllSearchableAttributes();
+            $definitions = $this->getDefinitionRepository()->getAllSearchableAttributes();
 
             return $this->createClustersFromDefinitions($definitions);
         });
@@ -83,7 +90,7 @@ class AttributeSearch
     {
         $index = $this->cache->get('sortable_keys', function (): array {
             $index = [];
-            foreach ($this->em->getRepository(AttributeDefinition::class)->getSortabilityRows() as $row) {
+            foreach ($this->getDefinitionRepository()->getSortabilityRows() as $row) {
                 $fieldName = $this->fieldNameResolver->getFieldName($row['slug'], $row['type'], $row['multiple']);
                 $index[$fieldName] = ($index[$fieldName] ?? false) || $row['sortable'];
             }
@@ -96,6 +103,8 @@ class AttributeSearch
 
     /**
      * Whether the user may read the values of at least one definition producing this key.
+     *
+     * @param string[] $groupIds
      */
     public function isReadableAttributeKey(?string $userId, array $groupIds, string $key): bool
     {
@@ -106,6 +115,8 @@ class AttributeSearch
      * The workspaces in which the indexed values of an attribute key may be used for the user
      * (matched, aggregated, sorted). The ES field of a key holds the values of the definitions
      * of every workspace, whereas the user may only read some of them.
+     *
+     * @param string[] $groupIds
      *
      * @return string[]|null null when the user may read every definition producing the key,
      *                       an empty list when they may read none
@@ -121,6 +132,8 @@ class AttributeSearch
      * Within the readable workspaces of an attribute key, the assets on which asset policies
      * hide its definition from the user (see HiddenAttributeScope).
      *
+     * @param string[] $groupIds
+     *
      * @return list<array{w: string, p: string[]}>
      */
     public function getHiddenScopes(?string $userId, array $groupIds, string $key): array
@@ -129,6 +142,8 @@ class AttributeSearch
     }
 
     /**
+     * @param string[] $groupIds
+     *
      * @return array<string, array{w: string[]|null, x: list<array{w: string, p: string[]}>}>
      */
     private function getKeyVisibilityIndex(?string $userId, array $groupIds): array
@@ -166,6 +181,8 @@ class AttributeSearch
      * Restricts the documents whose values of an attribute key may be used to the workspaces
      * where the user may read it, minus the assets on which asset policies hide it.
      *
+     * @param string[] $groupIds
+     *
      * @return Query\AbstractQuery|null null when the values may be used wherever they are indexed
      */
     public function createVisibilityQuery(?string $userId, array $groupIds, string $key): ?Query\AbstractQuery
@@ -193,7 +210,9 @@ class AttributeSearch
      * each other policy hiding it, the collection paths the policy applies to (see
      * AssetPolicyManager::getHiddenAttributeScopes()).
      *
-     * @return array<array<string, mixed>>
+     * @param string[] $groupIds
+     *
+     * @return list<array<string, mixed>>
      */
     private function getDefinitionsWithPermission(?string $userId, array $groupIds): array
     {
@@ -201,7 +220,7 @@ class AttributeSearch
             $hiddenScopes = $this->assetPolicyManager->getHiddenAttributeScopes($userId, $groupIds);
 
             $rows = [];
-            foreach ($this->em->getRepository(AttributeDefinition::class)->getAttributesWithPermission($userId, $groupIds) as $row) {
+            foreach ($this->getDefinitionRepository()->getAttributesWithPermission($userId, $groupIds) as $row) {
                 $workspaceId = (string) $row['workspaceId'];
                 $scopes = HiddenAttributeScope::ofDefinition($hiddenScopes, (string) ($row['id'] ?? ''), $workspaceId);
                 if ($row['allowed'] && !empty($scopes)) {
@@ -218,6 +237,11 @@ class AttributeSearch
         });
     }
 
+    /**
+     * @param iterable<array<string, mixed>> $definitions
+     *
+     * @return list<array<string, mixed>>
+     */
     public function createClustersFromDefinitions(iterable $definitions): array
     {
         $groups = [];
@@ -340,6 +364,9 @@ class AttributeSearch
         return array_values($clusters);
     }
 
+    /**
+     * @param array<string, mixed> $group
+     */
     private function hasDiversity(array $group): bool
     {
         if (($group['f'] ?? false) || !empty($group['x'])) {
@@ -366,7 +393,8 @@ class AttributeSearch
     }
 
     /**
-     * @param AttributeDefinition[] $attributeDefinitionClusters
+     * @param array<array<string, mixed>> $attributeDefinitionClusters
+     * @param array<string, mixed>        $options
      */
     public function buildAttributeQuery(
         array $attributeDefinitionClusters,
@@ -465,6 +493,10 @@ class AttributeSearch
         return $this->fieldNameResolver->getFieldFromName($attr);
     }
 
+    /**
+     * @param array<string, int|float> $weights
+     * @param array<string, mixed>     $options
+     */
     private function createMultiMatch(string $queryString, array $weights, bool $fuzziness, array $options): Query\MultiMatch
     {
         $multiMatch = new Query\MultiMatch();
@@ -489,6 +521,10 @@ class AttributeSearch
         return $multiMatch;
     }
 
+    /**
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     */
     public function buildFacets(
         Query $query,
         ?string $userId,
@@ -500,7 +536,7 @@ class AttributeSearch
         $attributeTypes = array_map(fn (AttributeTypeInterface $attributeType): string => $attributeType::getName(), array_filter($this->typeRegistry->getTypes(), fn (AttributeTypeInterface $attributeType): bool => $attributeType->supportsAggregation()));
 
         /** @var AttributeDefinition[] $attributeDefinitions */
-        $attributeDefinitions = $this->em->getRepository(AttributeDefinition::class)
+        $attributeDefinitions = $this->getDefinitionRepository()
             ->getSearchableAttributes($userId, $groupIds, [
                 AttributeDefinitionRepository::OPT_FACET_ENABLED => true,
                 AttributeDefinitionRepository::OPT_TYPES => $attributeTypes,
@@ -590,14 +626,12 @@ class AttributeSearch
                         10000,
                     ];
                     $ranges = [];
-                    for ($i = 0; $i < count($distances) - 1; ++$i) {
+                    for ($i = 0; $i < count($distances); ++$i) {
                         $r = ['key' => (string) $i];
                         if ($i > 0) {
                             $r['from'] = $distances[$i - 1] * 1000;
                         }
-                        if ($i < count($distances) - 1) {
-                            $r['to'] = $distances[$i] * 1000;
-                        }
+                        $r['to'] = $distances[$i] * 1000;
                         $ranges[] = $r;
                     }
                     $agg->setParam('ranges', $ranges);
@@ -619,6 +653,10 @@ class AttributeSearch
         }
     }
 
+    /**
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $options
+     */
     public function buildConditionQuery(
         array $fieldClusters,
         string $condition,
@@ -634,6 +672,9 @@ class AttributeSearch
 
     /**
      * The query of an attribute filter rule, applied as a trusted condition.
+     *
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $options
      *
      * @throws UnsupportedEvaluationException the condition uses a field a rule cannot use
      */
@@ -652,5 +693,13 @@ class AttributeSearch
             ...$options,
             AQLToESQuery::OPT_TRUSTED_CONDITIONS => true,
         ]);
+    }
+
+    private function getDefinitionRepository(): AttributeDefinitionRepository
+    {
+        /** @var AttributeDefinitionRepository $repository */
+        $repository = $this->em->getRepository(AttributeDefinition::class);
+
+        return $repository;
     }
 }

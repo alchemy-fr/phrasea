@@ -19,6 +19,8 @@ use Ramsey\Uuid\Uuid;
  * Tells, for each selected quarantined asset, which batch action it is
  * eligible to. An unknown or unreadable asset is reported as such rather than
  * failing the whole request.
+ *
+ * @implements ProcessorInterface<QuarantineBatchPrepareInput, QuarantineBatchPrepareOutput>
  */
 final readonly class QuarantineBatchPrepareProcessor implements ProcessorInterface
 {
@@ -48,6 +50,19 @@ final readonly class QuarantineBatchPrepareProcessor implements ProcessorInterfa
         ));
     }
 
+    /**
+     * @return array{
+     *     id: string,
+     *     bypass: bool,
+     *     trash: bool,
+     *     delete: bool,
+     *     mergeAsVersion: bool,
+     *     mergeDiscard: bool,
+     *     rerunAnalysis: bool,
+     *     reasons: array<string, string>,
+     *     duplicates: list<array{asset: Asset, analyzers: string[], validTarget: bool}>,
+     * }
+     */
     private function prepareItem(string $id, ?Asset $asset): array
     {
         // Duplicates of an asset the user cannot resolve are none of their business
@@ -61,6 +76,7 @@ final readonly class QuarantineBatchPrepareProcessor implements ProcessorInterfa
             'delete' => $this->quarantineResolver->checkEligibility($asset, QuarantineBatchActionEnum::Delete),
             'mergeAsVersion' => $this->quarantineResolver->checkEligibility($asset, QuarantineBatchActionEnum::Merge, true, $mergeTargets),
             'mergeDiscard' => $this->quarantineResolver->checkEligibility($asset, QuarantineBatchActionEnum::Merge, false, $mergeTargets),
+            'rerunAnalysis' => $this->quarantineResolver->checkEligibility($asset, QuarantineBatchActionEnum::RerunAnalysis),
         ];
 
         return [

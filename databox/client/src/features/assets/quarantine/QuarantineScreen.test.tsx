@@ -39,6 +39,8 @@ const {api} = vi.hoisted(() => ({
         searchAssets: vi.fn(),
         getAssetDuplicates: vi.fn(),
         bypassQuarantine: vi.fn(),
+        rerunQuarantineAnalysis: vi.fn(),
+        acceptDetectedType: vi.fn(),
         prepareQuarantineBatch: vi.fn(),
         runQuarantineBatch: vi.fn(),
     },
@@ -99,7 +101,9 @@ function renderScreen() {
 
 function eligibility(
     id: string,
-    eligible: Partial<Record<'bypass' | 'trash' | 'delete', boolean>>
+    eligible: Partial<
+        Record<'bypass' | 'trash' | 'delete' | 'rerunAnalysis', boolean>
+    >
 ): QuarantineBatchPrepareItem {
     return {
         id,
@@ -108,6 +112,7 @@ function eligibility(
         delete: false,
         mergeAsVersion: false,
         mergeDiscard: false,
+        rerunAnalysis: false,
         ...eligible,
         reasons: {},
         duplicates: [],
@@ -163,6 +168,78 @@ describe('QuarantineScreen', () => {
         expect(queueItems()).toBe(1);
     });
 
+    it('reruns the analysis and keeps the asset in the queue', async () => {
+        const assets = [quarantined(1), quarantined(2)];
+        api.searchAssets.mockResolvedValue({
+            items: assets,
+            total: assets.length,
+            facets: {},
+        });
+        api.getAssetDuplicates.mockResolvedValue([]);
+        api.rerunQuarantineAnalysis.mockResolvedValue(assets[0]);
+
+        renderScreen();
+        await waitFor(() => expect(queueItems()).toBe(2));
+        // The content was not refused: its type is not in question
+        expect(
+            screen.queryByTestId('quarantine-accept-detected-type')
+        ).toBeNull();
+        expect(screen.queryByTestId('quarantine-type-mismatch')).toBeNull();
+
+        fireEvent.click(screen.getByTestId('quarantine-rerun-analysis'));
+
+        await waitFor(() =>
+            expect(api.rerunQuarantineAnalysis).toHaveBeenCalledWith('q-1')
+        );
+        expect(queueItems()).toBe(2);
+        expect(screen.getByTestId('quarantine-details').textContent).toContain(
+            'Quarantined 1'
+        );
+    });
+
+    it('offers the type detected from a refused content', async () => {
+        const refused = {
+            ...quarantined(1),
+            source: {
+                id: 'file-1',
+                type: 'image/jpeg',
+                detectedType: 'image/png',
+                contentRejected: true,
+                accepted: false,
+                analysis: {
+                    status: 'failed',
+                    message:
+                        'Declared type "image/jpeg", content is "image/png"',
+                },
+            },
+        } as unknown as Asset;
+        api.searchAssets.mockResolvedValue({
+            items: [refused],
+            total: 1,
+            facets: {},
+        });
+        api.getAssetDuplicates.mockResolvedValue([]);
+        api.acceptDetectedType.mockResolvedValue(refused);
+
+        renderScreen();
+        const mismatch = await screen.findByTestId('quarantine-type-mismatch');
+        expect(mismatch.textContent).toBe(
+            'Declared type image/jpeg, detected image/png'
+        );
+        const accept = screen.getByTestId('quarantine-accept-detected-type');
+        expect(accept.textContent).toContain(
+            'Accept the detected type (image/png)'
+        );
+
+        fireEvent.click(accept);
+
+        await waitFor(() =>
+            expect(api.acceptDetectedType).toHaveBeenCalledWith('q-1')
+        );
+        // Checked again: it leaves the queue once accepted only
+        expect(queueItems()).toBe(1);
+    });
+
     it('keeps resolved assets out of the queue when the screen is revisited', async () => {
         const assets = [quarantined(1), quarantined(2)];
         // The search index lags behind: the asset is still listed as quarantined
@@ -208,6 +285,7 @@ describe('QuarantineScreen', () => {
                     bypass: id !== 'q-3',
                     trash: true,
                     delete: true,
+                    rerunAnalysis: true,
                 })
             )
         );
@@ -235,6 +313,9 @@ describe('QuarantineScreen', () => {
         ) as HTMLButtonElement;
         expect(merge.textContent).toBe('Merge duplicates (0 of 3)');
         expect(merge.disabled).toBe(true);
+        expect(
+            screen.getByTestId('quarantine-batch-rerun_analysis').textContent
+        ).toBe('Rerun the analysis (3 of 3)');
         expect(api.prepareQuarantineBatch).toHaveBeenCalledTimes(1);
         expect(api.prepareQuarantineBatch).toHaveBeenCalledWith([
             'q-1',

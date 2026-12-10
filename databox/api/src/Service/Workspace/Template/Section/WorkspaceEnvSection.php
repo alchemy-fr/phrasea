@@ -18,6 +18,9 @@ final class WorkspaceEnvSection extends AbstractTemplateSection
         return 'WorkspaceEnv';
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array
     {
         return array_map(fn (WorkspaceEnv $item): array => [
@@ -26,6 +29,9 @@ final class WorkspaceEnvSection extends AbstractTemplateSection
         ], $this->findByWorkspace(WorkspaceEnv::class, $workspace, ['name' => 'ASC']));
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     public function import(array $data, TemplateImportContext $context): void
     {
         $ws = $context->workspace;

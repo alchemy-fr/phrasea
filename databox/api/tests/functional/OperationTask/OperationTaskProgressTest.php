@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\OperationTask;
 
-use App\Consumer\Handler\IngestWorkspaceAsset;
-use App\Consumer\Handler\IngestWorkspaceAssetHandler;
 use App\Entity\Admin\OperationTask;
 use App\OperationTask\OperationTaskProgress;
 use App\Tests\Functional\AbstractDataboxTestCase;
-use Ramsey\Uuid\Uuid;
 
 class OperationTaskProgressTest extends AbstractDataboxTestCase
 {
@@ -56,29 +53,30 @@ class OperationTaskProgressTest extends AbstractDataboxTestCase
     public function testTheLastItemCompletesTheTask(): void
     {
         $taskId = $this->createRunningTask(2);
-        $em = self::getEntityManager();
-        $handler = self::getService(IngestWorkspaceAssetHandler::class);
+        $progress = self::getService(OperationTaskProgress::class);
 
-        $handler(new IngestWorkspaceAsset($taskId, Uuid::uuid4()->toString()));
-        $em->flush();
-        $handler(new IngestWorkspaceAsset($taskId, Uuid::uuid4()->toString()));
+        $progress->increment($taskId);
+        $progress->finalizeIfComplete($taskId);
+        $this->assertSame(OperationTask::STATUS_IN_PROGRESS, $this->findTask($taskId)->getStatus());
+
+        $progress->increment($taskId);
+        $progress->finalizeIfComplete($taskId);
 
         $task = $this->findTask($taskId);
         $this->assertSame(2, $task->getProgress());
         $this->assertSame(OperationTask::STATUS_COMPLETED, $task->getStatus());
     }
 
-    public function testAnItemOfATaskCancelledAfterTheWorkerLoadedItIsDropped(): void
+    public function testACancelledTaskIsNotCompleted(): void
     {
-        $taskId = $this->createRunningTask(2);
-        $em = self::getEntityManager();
-        $handler = self::getService(IngestWorkspaceAssetHandler::class);
-
-        $handler(new IngestWorkspaceAsset($taskId, Uuid::uuid4()->toString()));
-        $em->getConnection()->update('operation_task', [
+        $taskId = $this->createRunningTask(1);
+        $progress = self::getService(OperationTaskProgress::class);
+        self::getEntityManager()->getConnection()->update('operation_task', [
             'status' => OperationTask::STATUS_CANCELLED,
         ], ['id' => $taskId]);
-        $handler(new IngestWorkspaceAsset($taskId, Uuid::uuid4()->toString()));
+
+        $progress->increment($taskId);
+        $progress->finalizeIfComplete($taskId);
 
         $task = $this->findTask($taskId);
         $this->assertSame(1, $task->getProgress());

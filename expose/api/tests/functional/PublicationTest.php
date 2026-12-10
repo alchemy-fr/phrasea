@@ -389,6 +389,9 @@ class PublicationTest extends AbstractExposeTestCase
         $this->assertEquals($shouldBeVisible ? 200 : 401, $response->getStatusCode());
     }
 
+    /**
+     * @return list<array{0: bool, 1: string|null, 2: string|null, 3: bool}>
+     */
     public static function getPublicationVisibilityData(): array
     {
         return [
@@ -421,6 +424,9 @@ class PublicationTest extends AbstractExposeTestCase
         $this->assertCount($shouldBeVisible ? 1 : 0, $json);
     }
 
+    /**
+     * @return list<array{0: bool, 1: bool, 2: string|null, 3: string|null, 4: bool}>
+     */
     public static function getPublicationPubliclyListedData(): array
     {
         return [

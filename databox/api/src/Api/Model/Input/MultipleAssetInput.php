@@ -17,7 +17,7 @@ class MultipleAssetInput extends AbstractOwnerIdInput
     public ?bool $isStory = false;
 
     /**
-     * @var AssetStoryInput
+     * @var AssetStoryInput|null
      */
     public $story;
 }

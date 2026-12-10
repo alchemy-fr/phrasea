@@ -98,6 +98,9 @@ class ClipBuildConfigFactoryTest extends TestCase
         $this->assertSame($expectedHeight, $options['filters'][0]['height']);
     }
 
+    /**
+     * @return iterable<string, array{int, int, int}>
+     */
     public static function provideRotations(): iterable
     {
         yield 'none' => [0, 1920, 1080];
@@ -123,6 +126,9 @@ class ClipBuildConfigFactoryTest extends TestCase
         $this->assertSame($expectedKbps, $options['video_kilobitrate']);
     }
 
+    /**
+     * @return iterable<string, array{string, string, string, int|null, int}>
+     */
     public static function provideVideoFormats(): iterable
     {
         yield 'mp4' => ['video/mp4', 'video-mpeg4', 'mp4', 3000, 0];
@@ -158,6 +164,9 @@ class ClipBuildConfigFactoryTest extends TestCase
         $this->assertSame($extension, $options['extension']);
     }
 
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
     public static function provideAudioFormats(): iterable
     {
         yield 'mp3' => ['audio/mpeg', 'audio-mp3', 'mp3'];
@@ -206,6 +215,9 @@ class ClipBuildConfigFactoryTest extends TestCase
         $this->assertNull(new ClipBuildConfigFactory()->create($family, 'application/octet-stream', MediaClip::fromArray(self::RANGE + self::CROP)));
     }
 
+    /**
+     * @return iterable<string, array{FamilyEnum}>
+     */
     public static function provideNoopFamilies(): iterable
     {
         yield 'animation' => [FamilyEnum::Animation];
@@ -234,6 +246,11 @@ class ClipBuildConfigFactoryTest extends TestCase
         $this->assertNull(new ClipBuildConfigFactory()->create(FamilyEnum::Video, 'video/mp4', MediaClip::fromArray([])));
     }
 
+    /**
+     * @param array<string, mixed> $clip
+     *
+     * @return array<string, mixed>
+     */
     private function createOptions(FamilyEnum $family, string $mimeType, array $clip, ?VideoProbe $probe, string $expectedModule): array
     {
         $buildConfig = new ClipBuildConfigFactory()->create($family, $mimeType, MediaClip::fromArray($clip), $probe);

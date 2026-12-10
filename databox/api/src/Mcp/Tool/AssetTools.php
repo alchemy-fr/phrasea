@@ -30,7 +30,12 @@ final readonly class AssetTools
     }
 
     /**
-     * @return array{items: list<array>, totalItems: int|null, page: int, hasNextPage: bool}
+     * @param array<int, string>|null    $conditions
+     * @param array<int, string>|null    $workspaceIds
+     * @param array<int, string>|null    $parentIds
+     * @param array<string, string>|null $order
+     *
+     * @return array{items: list<array<string, mixed>>, totalItems: int|null, page: int, hasNextPage: bool, facets?: array<string, mixed>}
      */
     #[McpTool(
         name: 'search_assets',
@@ -79,6 +84,9 @@ final readonly class AssetTools
         ]), $withFacets ? ['facets'] : []);
     }
 
+    /**
+     * @return array<string, mixed> mixed>
+     */
     #[McpTool(
         name: 'get_asset',
         description: 'Get an asset with its attributes, collections and its main (web display), preview and thumbnail renditions.',
@@ -91,6 +99,12 @@ final readonly class AssetTools
         return $this->client->get('/assets/'.rawurlencode($id));
     }
 
+    /**
+     * @param array<int, array<string, mixed>>|null $attributes
+     * @param array<int, string>|null               $storyAssetIds
+     *
+     * @return array<string, mixed> mixed>
+     */
     #[McpTool(
         name: 'create_asset_from_url',
         description: 'Create an asset in a workspace or a collection from the URL of its file, or an empty story. The renditions are built in the background. With a "key" already used in the workspace, the existing asset is updated instead.',
@@ -157,6 +171,9 @@ final readonly class AssetTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed> mixed>
+     */
     #[McpTool(
         name: 'update_asset',
         description: 'Update the privacy or the external ID of an asset. To change its title, its tags or any other metadata, use set_asset_attributes.',
@@ -176,6 +193,11 @@ final readonly class AssetTools
         ]));
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $actions
+     *
+     * @return array<string, mixed> mixed>
+     */
     #[McpTool(
         name: 'set_asset_attributes',
         description: 'Change the attribute values (metadata) of an asset. The values are recorded as written by a machine. Get the definition IDs and types with list_attribute_definitions; the asset is returned with its new values.',
@@ -202,6 +224,9 @@ final readonly class AssetTools
     }
 
     /**
+     * @param array<int, array<string, mixed>> $actions
+     * @param array<int, string>|null          $assetIds
+     *
      * @return array{updated: list<string>}
      */
     #[McpTool(
@@ -246,6 +271,8 @@ final readonly class AssetTools
     }
 
     /**
+     * @param array<int, string> $ids
+     *
      * @return array{moved: list<string>}
      */
     #[McpTool(
@@ -271,6 +298,8 @@ final readonly class AssetTools
     }
 
     /**
+     * @param array<int, string> $ids
+     *
      * @return array{copied: list<string>}
      */
     #[McpTool(
@@ -302,6 +331,8 @@ final readonly class AssetTools
     }
 
     /**
+     * @param array<int, string> $ids
+     *
      * @return array{added: list<string>}
      */
     #[McpTool(
@@ -350,6 +381,8 @@ final readonly class AssetTools
     }
 
     /**
+     * @param array<int, string> $ids
+     *
      * @return array{trashed: list<string>}
      */
     #[McpTool(
@@ -368,6 +401,8 @@ final readonly class AssetTools
     }
 
     /**
+     * @param array<int, string> $ids
+     *
      * @return array{restored: list<string>}
      */
     #[McpTool(
@@ -386,7 +421,7 @@ final readonly class AssetTools
     }
 
     /**
-     * @return array{items: list<array>, totalItems: int|null, page: int, hasNextPage: bool}
+     * @return array{items: list<array<string, mixed>>, totalItems: int|null, page: int, hasNextPage: bool, scores?: array<string, float>}
      */
     #[McpTool(
         name: 'find_similar_assets',
@@ -414,6 +449,10 @@ final readonly class AssetTools
     /**
      * Values written by the model are flagged as such, unlike those of the users. On a "delete"
      * action, the origin would restrict the deletion to the values of that origin.
+     *
+     * @param array<string, mixed> $value
+     *
+     * @return array<string, mixed> mixed>
      */
     private static function machineValue(array $value, ?string $originVendor): array
     {

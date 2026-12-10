@@ -44,6 +44,9 @@ class PrivacyAttributeType extends KeywordAttributeType
         return parent::normalizeValue($value);
     }
 
+    /**
+     * @return list<string>|null
+     */
     #[\Override]
     public function validate(mixed $value): ?array
     {

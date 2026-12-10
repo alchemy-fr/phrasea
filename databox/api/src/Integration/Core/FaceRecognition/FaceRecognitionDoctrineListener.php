@@ -84,7 +84,7 @@ final class FaceRecognitionDoctrineListener
                 if (null === $config) {
                     continue;
                 }
-                [$previous] = $changeSet['value'];
+                $previous = $changeSet['value'][0];
                 $this->faceManager->confirm($entity, $userId);
                 $uow->recomputeSingleEntityChangeSet($em->getClassMetadata(Attribute::class), $entity);
                 $namedFaces[] = $entity;

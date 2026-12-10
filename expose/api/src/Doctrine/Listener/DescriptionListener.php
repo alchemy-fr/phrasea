@@ -60,6 +60,11 @@ readonly class DescriptionListener
         $config->setText($this->cleanHtml($config->getText()));
     }
 
+    /**
+     * @param array<string, mixed>|null $translations
+     *
+     * @return array<string, mixed>|null
+     */
     private function cleanTranslatedDescriptions(?array $translations): ?array
     {
         if (!is_array($translations['description'] ?? null)) {

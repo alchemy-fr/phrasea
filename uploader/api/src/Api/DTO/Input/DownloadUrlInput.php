@@ -16,7 +16,9 @@ final class DownloadUrlInput
 
     public ?Target $target = null;
 
+    /** @var array<string, mixed>|null */
     public ?array $data = null;
+    /** @var array<string, mixed>|null */
     public ?array $formData = null;
 
     #[Assert\Callback]

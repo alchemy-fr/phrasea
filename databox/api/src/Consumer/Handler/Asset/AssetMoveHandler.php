@@ -9,6 +9,7 @@ use ApiPlatform\Metadata\IriConverterInterface;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Entity\Core\CollectionAsset;
+use App\Repository\Core\CollectionAssetRepository;
 use App\Service\Asset\StoryContactSheetScheduler;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -37,11 +38,11 @@ readonly class AssetMoveHandler
 
         $this->em->wrapInTransaction(function () use ($asset, $destination): void {
             $from = $asset->getReferenceCollection();
+            /** @var CollectionAssetRepository $collectionAssetRepository */
+            $collectionAssetRepository = $this->em->getRepository(CollectionAsset::class);
 
             if ($from instanceof Collection) {
-                $this->em
-                    ->getRepository(CollectionAsset::class)
-                    ->deleteCollectionAsset($asset->getId(), $from->getId());
+                $collectionAssetRepository->deleteCollectionAsset($asset->getId(), $from->getId());
 
                 // A DQL delete triggers no Doctrine listener
                 if (null !== $storyAsset = $from->getStoryAsset()) {
@@ -50,9 +51,7 @@ readonly class AssetMoveHandler
             }
 
             if ($destination instanceof Collection) {
-                $this->em
-                    ->getRepository(CollectionAsset::class)
-                    ->deleteCollectionAsset($asset->getId(), $destination->getId());
+                $collectionAssetRepository->deleteCollectionAsset($asset->getId(), $destination->getId());
 
                 $asset->setReferenceCollection($destination);
                 $collectionAsset = new CollectionAsset();

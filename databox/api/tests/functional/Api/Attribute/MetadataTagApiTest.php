@@ -14,6 +14,9 @@ final class MetadataTagApiTest extends AbstractDataboxTestCase
 {
     use AttributeApiTestTrait;
 
+    /**
+     * @return list<string>
+     */
     private function search(?string $query): array
     {
         $response = $this->api('GET', '/metadata-tags', self::USER, options: [

@@ -8,7 +8,7 @@ use Elastica\Query\AbstractQuery;
 
 class MatchBoolPrefix extends AbstractQuery
 {
-    public function __construct(?string $field = null, $value = null)
+    public function __construct(?string $field = null, mixed $value = null)
     {
         if (null !== $field && null !== $value) {
             $this->setParam($field, $value);
@@ -20,7 +20,7 @@ class MatchBoolPrefix extends AbstractQuery
      *
      * @return $this
      */
-    public function setField(string $field, $values): self
+    public function setField(string $field, mixed $values): self
     {
         return $this->setParam($field, $values);
     }

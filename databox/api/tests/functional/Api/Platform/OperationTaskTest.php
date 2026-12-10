@@ -6,9 +6,19 @@ namespace App\Tests\Functional\Api\Platform;
 
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\MessengerBundle\Transport\TestTransport;
+use Alchemy\Workflow\State\WorkflowState as ModelWorkflowState;
+use App\Consumer\Handler\IngestNextWorkspaceAsset;
+use App\Consumer\Handler\IngestNextWorkspaceAssetHandler;
 use App\Consumer\Handler\RunOperationTask;
+use App\Consumer\WorkerQueue;
 use App\Entity\Admin\OperationTask;
+use App\Entity\Admin\OperationTaskItem;
+use App\Entity\Workflow\WorkflowState;
+use App\OperationTask\OperationTaskManager;
+use App\OperationTask\Task\IngestWorkspaceAssetsTask;
+use App\Service\Asset\WorkspaceAssetIngester;
 use App\Tests\Functional\AbstractDataboxTestCase;
+use App\Tests\Functional\InterceptedTransports;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -17,6 +27,18 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 final class OperationTaskTest extends AbstractDataboxTestCase
 {
+    private const array WORKFLOW_QUEUES = [
+        WorkerQueue::P2,
+        WorkerQueue::HEAVY,
+        WorkerQueue::HEAVY_LOW,
+        WorkerQueue::BULK,
+        WorkerQueue::BULK_HEAVY,
+        WorkerQueue::BULK_HEAVY_LOW,
+    ];
+
+    /**
+     * @return array<string, string>
+     */
     private function headers(?string $userId): array
     {
         return null === $userId ? [] : [
@@ -24,6 +46,9 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     private function createTask(string $name, array $payload = [], int $status = OperationTask::STATUS_PENDING, string $createdAt = 'now'): OperationTask
     {
         $em = self::getEntityManager();
@@ -43,6 +68,9 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         return $task;
     }
 
+    /**
+     * @return iterable<string, array{string|null, string, string, int}>
+     */
     public static function getForbiddenCalls(): iterable
     {
         yield 'anonymous list' => [null, 'GET', '/operation-tasks', 401];
@@ -176,6 +204,7 @@ final class OperationTaskTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: an unknown task name makes OperationTaskRegistry::getTask() throw an \InvalidArgumentException: POST /operation-tasks answers 500 instead of 400/422 (src/OperationTask/OperationTaskRegistry.php:19).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         static::createClient()->request('POST', '/operation-tasks', [
             'headers' => $this->headers(KeycloakClientTestMock::ADMIN_UID),
             'json' => ['task' => 'format_hard_drive'],
@@ -185,12 +214,18 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         $this->assertSame(0, self::getEntityManager()->getRepository(OperationTask::class)->count([]));
     }
 
+    /**
+     * @return iterable<string, array{int}>
+     */
     public static function getCancellableStatuses(): iterable
     {
         yield 'pending' => [OperationTask::STATUS_PENDING];
         yield 'in progress' => [OperationTask::STATUS_IN_PROGRESS];
     }
 
+    /**
+     * @return iterable<string, array{int}>
+     */
     public static function getTerminatedStatuses(): iterable
     {
         yield 'completed' => [OperationTask::STATUS_COMPLETED];
@@ -198,6 +233,9 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         yield 'cancelled' => [OperationTask::STATUS_CANCELLED];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cancel(string $id, ?string $userId = KeycloakClientTestMock::ADMIN_UID): array
     {
         return static::createClient()->request('POST', '/operation-tasks/'.$id.'/cancel', [
@@ -237,6 +275,59 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         $task = $this->findTask($task->getId());
         $this->assertSame(OperationTask::STATUS_CANCELLED, $task->getStatus());
         $this->assertNotNull($task->getEndedAt());
+    }
+
+    public function testCancellingAWorkspaceIngestionCancelsItsRunningWorkflows(): void
+    {
+        $workspace = $this->createWorkspace();
+        $asset = $this->createAsset(['workspace' => $workspace]);
+        // No workflow job runs: the workflows stay started
+        InterceptedTransports::intercept(self::getContainer(), ...self::WORKFLOW_QUEUES);
+        $task = $this->createTask(IngestWorkspaceAssetsTask::NAME, ['workspaceId' => $workspace->getId()]);
+        self::getService(OperationTaskManager::class)->handleTask($task);
+        self::getService(IngestNextWorkspaceAssetHandler::class)(new IngestNextWorkspaceAsset($task->getId()));
+        $taskWorkflows = $this->getWorkflowIds($asset->getId());
+        $this->assertNotEmpty($taskWorkflows);
+        // Started by someone else on the same asset
+        self::getService(WorkspaceAssetIngester::class)->ingestAsset($asset, KeycloakClientTestMock::USER_UID);
+        $otherWorkflows = array_diff($this->getWorkflowIds($asset->getId()), $taskWorkflows);
+        $this->assertNotEmpty($otherWorkflows);
+
+        $client = static::createClient();
+        $queues = InterceptedTransports::intercept(static::getContainer(), ...self::WORKFLOW_QUEUES);
+        $queues->reset();
+        $data = $client->request('POST', '/operation-tasks/'.$task->getId().'/cancel', [
+            'headers' => $this->headers(KeycloakClientTestMock::ADMIN_UID),
+            'json' => [],
+        ])->toArray(false);
+
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSame(OperationTask::STATUS_CANCELLED, $data['status']);
+        $em = self::getEntityManager();
+        $em->clear();
+        foreach ($taskWorkflows as $id) {
+            $this->assertSame(ModelWorkflowState::STATUS_CANCELLED, $em->find(WorkflowState::class, $id)->getStatus());
+        }
+        foreach ($otherWorkflows as $id) {
+            $this->assertSame(ModelWorkflowState::STATUS_STARTED, $em->find(WorkflowState::class, $id)->getStatus());
+        }
+        $this->assertSame([], array_filter(
+            $queues->getSent(),
+            static fn ($envelope): bool => $envelope->getMessage() instanceof IngestNextWorkspaceAsset,
+        ), 'no asset is started any more');
+        $this->assertSame(1, $em->getRepository(OperationTaskItem::class)->count(['task' => $task->getId()]));
+        $this->assertSame(OperationTask::STATUS_CANCELLED, $this->findTask($task->getId())->getStatus());
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getWorkflowIds(string $assetId): array
+    {
+        return array_map(
+            static fn (WorkflowState $workflow): string => $workflow->getId(),
+            self::getEntityManager()->getRepository(WorkflowState::class)->findBy(['asset' => $assetId]),
+        );
     }
 
     #[DataProvider('getTerminatedStatuses')]
@@ -281,6 +372,9 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         $this->assertNotNull($this->findTask($task->getId()));
     }
 
+    /**
+     * @return iterable<string, array{string|null, string, int, int}>
+     */
     public static function getForbiddenTaskActions(): iterable
     {
         yield 'anonymous cancel' => [null, 'cancel', OperationTask::STATUS_IN_PROGRESS, 401];

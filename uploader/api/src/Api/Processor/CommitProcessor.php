@@ -37,6 +37,8 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  * Committing again files already stored as one commit, all of them and them only, by the same owner to the same
  * target is a retry of that commit (the first answer was lost or failed after the storage): it answers 200 without
  * storing or logging anything again, and notifies the target only if the first request failed to (see CommitNotifier).
+ *
+ * @implements ProcessorInterface<Commit, JsonResponse>
  */
 final readonly class CommitProcessor implements ProcessorInterface
 {
@@ -117,7 +119,7 @@ final readonly class CommitProcessor implements ProcessorInterface
         $this->commitValidator->validate($data);
 
         $data->setUserId($userId);
-        $data->setLocale($request->getLocale() ?? $request->getDefaultLocale());
+        $data->setLocale($request->getLocale());
 
         $formData = $data->getFormData();
         // Nobody to notify behind a link: the commit is attributed to its creator

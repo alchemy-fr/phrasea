@@ -261,7 +261,7 @@ class Collection extends AbstractUuidEntity implements AuditableInterface, Follo
     private ?self $parent = null;
 
     /**
-     * @var self[]|DoctrineCollection
+     * @var DoctrineCollection<int, self>|null
      */
     #[ORM\OneToMany(mappedBy: 'parent', targetEntity: Collection::class)]
     #[ORM\JoinColumn(nullable: true)]
@@ -273,9 +273,15 @@ class Collection extends AbstractUuidEntity implements AuditableInterface, Follo
      */
     private ?bool $hasChildren = null;
 
+    /**
+     * @var DoctrineCollection<int, CollectionAsset>|null
+     */
     #[ORM\OneToMany(mappedBy: 'collection', targetEntity: CollectionAsset::class, cascade: ['persist', 'remove'])]
     private ?DoctrineCollection $assets = null;
 
+    /**
+     * @var DoctrineCollection<int, Asset>|null
+     */
     #[ORM\OneToMany(mappedBy: 'referenceCollection', targetEntity: Asset::class)]
     private ?DoctrineCollection $referenceAssets = null;
 
@@ -294,9 +300,15 @@ class Collection extends AbstractUuidEntity implements AuditableInterface, Follo
     #[ORM\Column(type: Types::STRING, length: 4096, nullable: true)]
     private ?string $key = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[Groups(['_'])]
     private ?array $relationExtraMetadata = null;
 
+    /**
+     * @var array<array<mixed>>|null
+     */
     private ?array $highlights = null;
 
     public function __construct()
@@ -375,7 +387,7 @@ class Collection extends AbstractUuidEntity implements AuditableInterface, Follo
     }
 
     /**
-     * @return Collection[]
+     * @return DoctrineCollection<int, self>
      */
     public function getChildren(): DoctrineCollection
     {
@@ -383,11 +395,19 @@ class Collection extends AbstractUuidEntity implements AuditableInterface, Follo
     }
 
     /**
-     * @return CollectionAsset[]
+     * @return DoctrineCollection<int, CollectionAsset>
      */
     public function getAssets(): DoctrineCollection
     {
         return $this->assets;
+    }
+
+    /**
+     * @return DoctrineCollection<int, Asset>
+     */
+    public function getReferenceAssets(): DoctrineCollection
+    {
+        return $this->referenceAssets;
     }
 
     public function getAbsolutePath(): string
@@ -418,12 +438,17 @@ class Collection extends AbstractUuidEntity implements AuditableInterface, Follo
 
     /**
      * Used by ES.
+     *
+     * @return list<int>
      */
     public function getPrivacyRoots(): array
     {
         return array_keys(array_filter($this->computePrivacyRoots(), fn (bool $r): bool => $r));
     }
 
+    /**
+     * @return array<int, bool>
+     */
     private function computePrivacyRoots(): array
     {
         $roots = [];
@@ -549,11 +574,17 @@ class Collection extends AbstractUuidEntity implements AuditableInterface, Follo
         return sprintf('Collection %s', $this->getName() ?: $this->getId());
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getRelationExtraMetadata(): array
     {
         return $this->relationExtraMetadata ?? [];
     }
 
+    /**
+     * @param array<string, mixed>|null $relationExtraMetadata
+     */
     public function setRelationExtraMetadata(?array $relationExtraMetadata): void
     {
         $this->relationExtraMetadata = $relationExtraMetadata;
@@ -587,11 +618,17 @@ class Collection extends AbstractUuidEntity implements AuditableInterface, Follo
             || $this->workspace->isDeleted();
     }
 
+    /**
+     * @param array<array<mixed>> $highlights
+     */
     public function setElasticHighlights(array $highlights): void
     {
         $this->highlights = $highlights;
     }
 
+    /**
+     * @return array<array<mixed>>|null
+     */
     public function getElasticHighlights(): ?array
     {
         return $this->highlights;

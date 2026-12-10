@@ -21,6 +21,27 @@ class PublicationConfigTest extends TestCase
         $this->assertFalse($config->isPasswordValid('other'));
     }
 
+    public function testThePasswordIsHashedAtTheTestCost(): void
+    {
+        $config = new PublicationConfig();
+        $options = new \ReflectionProperty(PublicationConfig::class, 'securityOptions');
+
+        $config->setPassword('s3cr3t');
+        $this->assertSame(4, password_get_info($options->getValue($config)['password'])['options']['cost']);
+
+        $config->setSecurityOptions(['password' => 'new_one']);
+        $this->assertSame(4, password_get_info($options->getValue($config)['password'])['options']['cost']);
+    }
+
+    public function testAHashOfTheDefaultCostIsAccepted(): void
+    {
+        $config = new PublicationConfig();
+        $config->setSecurityMethod(PublicationConfig::SECURITY_METHOD_PASSWORD);
+        new \ReflectionProperty(PublicationConfig::class, 'securityOptions')->setValue($config, ['password' => password_hash('s3cr3t', PASSWORD_DEFAULT)]);
+
+        $this->assertTrue($config->isPasswordValid('s3cr3t'));
+    }
+
     public function testEmptyPasswordKeepsTheCurrentOne(): void
     {
         $config = new PublicationConfig();

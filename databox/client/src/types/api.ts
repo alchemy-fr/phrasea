@@ -219,6 +219,10 @@ export interface ApiFile extends Entity, Partial<HydraObject> {
     accepted?: boolean;
     analysis?: Record<string, unknown> | null;
     analysisPending: boolean;
+    /** Type detected from the content by the content check, with `analysis` */
+    detectedType?: string | null;
+    /** Refused by the content check, with `analysis` */
+    contentRejected?: boolean;
     usages?: FileUsage[];
 }
 
@@ -251,6 +255,8 @@ export interface RenditionDefinition extends HydraObject, Entity {
     useAsThumbnail?: boolean;
     useAsAnimatedThumbnail?: boolean;
     buildFirst?: boolean;
+    enabled?: boolean;
+    lastErrors?: LastError[];
     priority: number;
     target: AssetType;
     translations?: Record<string, Translations>;
@@ -283,6 +289,8 @@ export interface Workspace
     trashRetentionDelay?: number;
     assetDefaultStatus?: AssetStatus;
     fileAnalysisRequired?: boolean;
+    /** Path of the rendition files in the export archives, the default one when null */
+    exportFileNameTemplate?: string | null;
     enabledLocales?: string[];
     localeFallbacks?: string[];
     owner?: User;
@@ -648,11 +656,17 @@ export type DuplicateAsset = {
     analyzers: string[];
 };
 
-export type QuarantineBatchAction = 'bypass' | 'merge' | 'trash' | 'delete';
+export type QuarantineBatchAction =
+    'bypass' | 'merge' | 'trash' | 'delete' | 'rerun_analysis';
 
 /** Eligibility keys of a prepared item: merge splits on its mode */
 export type QuarantineBatchEligibility =
-    'bypass' | 'trash' | 'delete' | 'mergeAsVersion' | 'mergeDiscard';
+    | 'bypass'
+    | 'trash'
+    | 'delete'
+    | 'mergeAsVersion'
+    | 'mergeDiscard'
+    | 'rerunAnalysis';
 
 export type QuarantineBatchPrepareItem = {
     id: string;
@@ -1157,6 +1171,11 @@ export type WorkflowJob = {
     errors?: string[];
     /** Why the job was skipped */
     skipReason?: string;
+    /**
+     * The job has a state in the run but is no longer part of its definition
+     * (`missingJobs`): it cannot be rerun.
+     */
+    missing?: boolean;
 };
 
 export type WorkflowStage = {
@@ -1190,6 +1209,8 @@ export type WorkflowDetail = {
     /** Formatted by the API, `-` while running */
     duration?: string;
     stages: WorkflowStage[];
+    /** Jobs having a state in the run but no longer part of its definition */
+    missingJobs?: WorkflowJob[];
     context?: Record<string, unknown> | unknown[] | null;
     outputs?: Record<string, unknown> | unknown[] | null;
     event?: {name: string; inputs?: Record<string, unknown> | unknown[]};
@@ -1470,8 +1491,28 @@ export type Facet = {
 
 export type Facets = Record<string, Facet>;
 
+/** Durations of a search, in milliseconds */
+export type ESTimings = {
+    /** The Elasticsearch requests, then the loading and the access check of the hits */
+    search: number;
+    /** The HTTP round trips to Elasticsearch */
+    es: number;
+    /** What Elasticsearch reports having spent on the requests */
+    took: number | null;
+};
+
+/** The asset search request that returned the debug, to replay it */
+export type ESDebugRequest = {
+    url?: string;
+    params?: Record<string, unknown>;
+};
+
 export type ESDebug = {
     query: object;
-    esQueryTime: number;
+    timings: ESTimings;
+    /** The whole response as seen by the browser, in milliseconds */
     totalResponseTime: number;
+    /** The Elasticsearch profile, when the search was profiled */
+    profile?: object;
+    request: ESDebugRequest;
 };

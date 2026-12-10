@@ -51,6 +51,11 @@ class AssetGeoClusterTest extends AbstractSearchTestCase
         self::waitForESIndex('asset');
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return array<string, mixed>
+     */
     private function requestClusters(array $query, int $expectedCode = 200): array
     {
         $response = static::createClient()->request('GET', '/assets/geo-clusters', [

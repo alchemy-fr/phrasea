@@ -20,6 +20,9 @@ final readonly class PhraseanetClient
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $stat
+     */
     public function patchField(array $stat): void
     {
         if (0 === preg_match('#^(?:\./)?\w+_(\d+)_(\d+)$#', (string) $stat['label'], $regs)) {
@@ -78,6 +81,10 @@ final readonly class PhraseanetClient
     }
 }
 
+/**
+ * @param array<mixed> $current
+ * @param array<mixed> $new
+ */
 function shouldUpdate(array $current, array $new): bool
 {
     if (empty($current)) {

@@ -18,6 +18,7 @@ import {
     type AudioSeek,
     AudioPlayer,
 } from '@/features/assets/player/AudioPlayer';
+import {useFileWaveform} from '@/features/assets/player/useFileWaveform';
 import {
     type CropRatioName,
     cropRatioNames,
@@ -97,6 +98,7 @@ export function ClipEditorDialog({
     const mediaKind = getFileKind(media?.type);
     const isVideo = mediaKind === FileKind.Video;
     const isAudio = mediaKind === FileKind.Audio;
+    const waveform = useFileWaveform(isAudio ? media : undefined);
 
     const [ranges, setRanges] = useState<ClipTimeRange[]>(
         capabilities.timeRange ? (initial?.timeRanges ?? []) : []
@@ -349,6 +351,8 @@ export function ClipEditorDialog({
             {mediaKind === FileKind.Audio && media?.url ? (
                 <AudioPlayer
                     src={media.url}
+                    size={media.size}
+                    {...waveform}
                     timeRanges={playedRanges}
                     boundPlayback="playing"
                     seekRef={audioSeekRef}

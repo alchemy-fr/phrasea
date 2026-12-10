@@ -104,6 +104,9 @@ final class BooleanAttributeType extends AbstractAttributeType
         return null;
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function validate(mixed $value): ?array
     {
         if (!is_bool($value)) {

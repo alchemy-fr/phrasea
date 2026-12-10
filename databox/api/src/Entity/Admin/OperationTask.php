@@ -23,6 +23,8 @@ use App\Entity\Traits\OwnerIdTrait;
 use App\Util\Time;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Ramsey\Uuid\Doctrine\UuidType;
+use Ramsey\Uuid\UuidInterface;
 
 #[ApiResource(
     shortName: 'operation-task',
@@ -75,6 +77,9 @@ class OperationTask extends AbstractUuidEntity
     #[ORM\Column(type: Types::STRING, length: 255, nullable: false)]
     private ?string $task = null;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private array $payload = [];
 
@@ -103,6 +108,13 @@ class OperationTask extends AbstractUuidEntity
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
     private ?string $remaining = null;
 
+    /**
+     * Last asset claimed by a task that walks the assets of a workspace in id order
+     * (see OperationTaskItem). Only written by atomic DQL updates.
+     */
+    #[ORM\Column(name: 'item_cursor', type: UuidType::NAME, nullable: true)]
+    private UuidInterface|string|null $itemCursor = null; // @phpstan-ignore property.unusedType, property.unusedType (hydrated by Doctrine, written by DQL updates only)
+
     public ?UserOutput $owner = null;
 
     public function getTask(): ?string
@@ -115,11 +127,17 @@ class OperationTask extends AbstractUuidEntity
         $this->task = $task;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getPayload(): array
     {
         return $this->payload;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function setPayload(array $payload): void
     {
         $this->payload = $payload;
@@ -262,6 +280,12 @@ class OperationTask extends AbstractUuidEntity
     public function setItemTotal(?int $itemTotal): void
     {
         $this->itemTotal = $itemTotal;
+    }
+
+    #[ApiProperty(readable: false, writable: false)]
+    public function getItemCursor(): ?string
+    {
+        return null !== $this->itemCursor ? (string) $this->itemCursor : null;
     }
 
     public function getOutput(): ?string

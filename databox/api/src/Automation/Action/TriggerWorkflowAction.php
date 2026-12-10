@@ -25,6 +25,11 @@ final class TriggerWorkflowAction extends AbstractAutomationAction
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function validateConfig(array $config): array
     {
         return [];

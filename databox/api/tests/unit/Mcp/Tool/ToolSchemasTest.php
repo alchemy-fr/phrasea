@@ -24,6 +24,9 @@ class ToolSchemasTest extends TestCase
         $this->assertSame($valid, $this->isValid(ToolSchemas::TRANSLATIONS, $translations));
     }
 
+    /**
+     * @return array<string, array{mixed, bool}>
+     */
     public static function getTranslations(): array
     {
         return [
@@ -40,6 +43,9 @@ class ToolSchemasTest extends TestCase
         $this->assertSame($valid, $this->isValid(ToolSchemas::ATTRIBUTES, $attributes));
     }
 
+    /**
+     * @return array<string, array{mixed, bool}>
+     */
     public static function getAttributes(): array
     {
         return [
@@ -60,6 +66,9 @@ class ToolSchemasTest extends TestCase
         $this->assertSame($valid, $this->isValid(ToolSchemas::ATTRIBUTE_ACTIONS, $actions));
     }
 
+    /**
+     * @return array<string, array{mixed, bool}>
+     */
     public static function getAttributeActions(): array
     {
         return [
@@ -82,6 +91,9 @@ class ToolSchemasTest extends TestCase
         $this->assertSame($valid, $this->isValid(ToolSchemas::BATCH_ATTRIBUTE_ACTIONS, $actions));
     }
 
+    /**
+     * @return array<string, array{mixed, bool}>
+     */
     public static function getBatchAttributeActions(): array
     {
         return [
@@ -101,7 +113,7 @@ class ToolSchemasTest extends TestCase
     public function testPrivacyMatchesTheApi(): void
     {
         $this->assertEqualsCanonicalizing(
-            [null, ...array_values(WorkspaceItemPrivacyInterface::KEYS)],
+            [null, ...WorkspaceItemPrivacyInterface::KEYS],
             ToolSchemas::PRIVACY['enum'],
         );
     }
@@ -114,6 +126,9 @@ class ToolSchemasTest extends TestCase
         );
     }
 
+    /**
+     * @param array<string, mixed> $schema
+     */
     private function isValid(array $schema, mixed $data): bool
     {
         return (new Validator())

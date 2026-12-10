@@ -49,6 +49,11 @@ final readonly class DataboxClient implements DataboxClientInterface
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return array<string, mixed>
+     */
     public function get(string $path, array $query = []): array
     {
         $user = $this->security->getUser();
@@ -69,6 +74,11 @@ final readonly class DataboxClient implements DataboxClientInterface
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return array<string, mixed>
+     */
     private function getForLink(UploadLinkUser $user, string $path, array $query): array
     {
         if (self::LINK_ALLOWED_PATH !== $path) {
@@ -105,6 +115,13 @@ final readonly class DataboxClient implements DataboxClientInterface
         ], $options);
     }
 
+    /**
+     * @param array<string, mixed>  $query
+     * @param array<string, string> $headers
+     * @param array<string, mixed>  $options
+     *
+     * @return array<string, mixed>
+     */
     private function request(HttpClientInterface $client, string $url, string $path, array $query, array $headers, array $options = []): array
     {
         $locale = $this->requestStack->getCurrentRequest()?->getLocale();

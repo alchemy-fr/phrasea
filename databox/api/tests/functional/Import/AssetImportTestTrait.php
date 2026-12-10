@@ -25,7 +25,6 @@ trait AssetImportTestTrait
     use RenditionTestTrait;
 
     private const string OWNER = KeycloakClientTestMock::USER_UID;
-    private const string OTHER = KeycloakClientTestMock::OTHER_USER_UID;
 
     private InMemoryTransport $taskQueue;
     private InMemoryTransport $bulkQueue;
@@ -56,6 +55,9 @@ trait AssetImportTestTrait
 
     /**
      * The kernel is not rebooted between the requests of a test, so that the queues stay intercepted.
+     *
+     * @param array<string, mixed>|null $json
+     * @param array<string, mixed>      $options
      */
     private function apiRequest(string $method, string $uri, ?string $userId, ?array $json = null, array $options = []): ResponseInterface
     {
@@ -74,6 +76,9 @@ trait AssetImportTestTrait
         return $client->request($method, $uri, $options);
     }
 
+    /**
+     * @param array<string, mixed> $extra
+     */
     private function postImport(Workspace $workspace, string $data, array $extra = [], string $userId = self::OWNER): ResponseInterface
     {
         return $this->apiRequest('POST', '/asset-imports', $userId, [
@@ -131,7 +136,7 @@ trait AssetImportTestTrait
      *
      * @return T[]
      */
-    private function getQueuedMessages(InMemoryTransport $queue, string $class): array
+    private function getQueuedMessagesOfClass(InMemoryTransport $queue, string $class): array
     {
         return array_values(array_filter(
             array_map(static fn ($envelope): object => $envelope->getMessage(), $queue->getSent()),

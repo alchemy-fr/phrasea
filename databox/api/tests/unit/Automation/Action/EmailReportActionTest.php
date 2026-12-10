@@ -21,6 +21,11 @@ final class EmailReportActionTest extends TestCase
 {
     private const string OTHER = KeycloakClientTestMock::OTHER_USER_UID;
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     private function validate(array $config): array
     {
         $action = new EmailReportAction(
@@ -64,6 +69,9 @@ final class EmailReportActionTest extends TestCase
         ]));
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
     public static function getInvalidConfigs(): array
     {
         $tooMany = [];
@@ -84,6 +92,9 @@ final class EmailReportActionTest extends TestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     #[DataProvider('getInvalidConfigs')]
     public function testInvalidConfig(array $config, string $path): void
     {

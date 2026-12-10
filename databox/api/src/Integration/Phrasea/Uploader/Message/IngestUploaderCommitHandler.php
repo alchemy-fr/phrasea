@@ -75,6 +75,9 @@ final readonly class IngestUploaderCommitHandler
         }
     }
 
+    /**
+     * @param array<string, mixed> $formData
+     */
     private function createStory(string $userId, array $formData, ?string $formLocale, IntegrationConfig $config): Asset
     {
         $workspace = null;

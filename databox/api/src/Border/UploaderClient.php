@@ -17,11 +17,17 @@ class UploaderClient
     ) {
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getCommit(string $baseUrl, string $id, string $token): array
     {
         return $this->doRequest(sprintf('%s/commits/%s', $baseUrl, $id), $token);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getAsset(string $baseUrl, string $id, string $token): array
     {
         return $this->doRequest(sprintf('%s/assets/%s', $baseUrl, $id), $token);
@@ -40,6 +46,9 @@ class UploaderClient
             ]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function doRequest(string $path, string $token): array
     {
         $response = $this->getClient($path)

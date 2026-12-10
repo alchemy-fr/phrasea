@@ -18,10 +18,16 @@ final class AssetPolicyInput
     #[Groups([AssetPolicy::GROUP_WRITE])]
     public ?bool $enabled = null;
 
+    /**
+     * @var string[]|null
+     */
     #[Groups([AssetPolicy::GROUP_WRITE])]
     #[Assert\Count(max: 30)]
     public ?array $users = null;
 
+    /**
+     * @var string[]|null
+     */
     #[Groups([AssetPolicy::GROUP_WRITE])]
     #[Assert\Count(max: 30)]
     public ?array $groups = null;
@@ -30,11 +36,17 @@ final class AssetPolicyInput
     #[Assert\NotNull(groups: ['create'])]
     public ?string $workspace = null;
 
+    /**
+     * @var list<array<string, mixed>>|null
+     */
     #[Groups([AssetPolicy::GROUP_WRITE])]
     #[Assert\NotNull(groups: ['create'])]
     #[Assert\Count(min: 0, max: 100)]
     public ?array $conditions = null;
 
+    /**
+     * @var list<array<string, mixed>>|null
+     */
     #[Groups([AssetPolicy::GROUP_WRITE])]
     #[Assert\NotNull(groups: ['create'])]
     #[Assert\Count(min: 1, max: 100)]

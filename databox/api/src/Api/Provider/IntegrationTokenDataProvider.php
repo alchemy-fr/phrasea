@@ -14,6 +14,9 @@ use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+/**
+ * @implements ProviderInterface<IntegrationToken>
+ */
 final class IntegrationTokenDataProvider implements ProviderInterface
 {
     use SecurityAwareTrait;
@@ -23,7 +26,10 @@ final class IntegrationTokenDataProvider implements ProviderInterface
     ) {
     }
 
-    public function provide(Operation $operation, array $uriVariables = [], array $context = []): object|array|null
+    /**
+     * @return list<IntegrationToken>
+     */
+    public function provide(Operation $operation, array $uriVariables = [], array $context = []): array
     {
         $integrationId = (string) $uriVariables['integrationId'];
         $integration = $this->em->find(WorkspaceIntegration::class, $integrationId)

@@ -267,7 +267,7 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
     protected ?AttributePolicy $policy = null;
 
     /**
-     * @var Attribute[]
+     * @var DoctrineCollection<int, Attribute>|null
      */
     #[ORM\OneToMany(mappedBy: 'definition', targetEntity: Attribute::class, cascade: ['remove'])]
     private ?DoctrineCollection $attributes = null;
@@ -359,6 +359,8 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
 
     /**
      * Initialize attributes after asset creation from a Twig template; key=locale, value=Twig code.
+     *
+     * @var array<string, string|null>|null
      */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     #[Assert\All([new TwigConstraint()])]
@@ -394,6 +396,8 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
 
     /**
      * Resolve this template (TWIG syntax) if no user value provided.
+     *
+     * @var array<string, string|null>|null
      */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     #[Assert\All([new TwigConstraint()])]
@@ -405,9 +409,15 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
     #[ORM\Column(type: Types::STRING, length: 150, nullable: true)]
     private ?string $key = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $labels = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $options = null;
 
@@ -421,7 +431,16 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
     {
         parent::__construct();
 
+        $this->attributes = new ArrayCollection();
         $this->writeMetadataRenditions = new ArrayCollection();
+    }
+
+    /**
+     * @return DoctrineCollection<int, Attribute>
+     */
+    public function getAttributes(): DoctrineCollection
+    {
+        return $this->attributes;
     }
 
     public function getName(): ?string
@@ -454,11 +473,17 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
         $this->type = $type;
     }
 
+    /**
+     * @return array<string, string|null>|null
+     */
     public function getFallback(): ?array
     {
         return $this->fallback;
     }
 
+    /**
+     * @param array<string, string|null>|null $fallback
+     */
     public function setFallback(?array $fallback): void
     {
         $this->fallback = $fallback;
@@ -608,11 +633,17 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
         $this->position = $position;
     }
 
+    /**
+     * @return array<string, string|null>|null
+     */
     public function getInitialValues(): ?array
     {
         return $this->initialValues;
     }
 
+    /**
+     * @param array<string, string|null>|null $initialValues
+     */
     public function setInitialValues(?array $initialValues): void
     {
         $this->initialValues = $initialValues;
@@ -754,21 +785,33 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
         $this->sortable = $sortable;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getLabels(): ?array
     {
         return $this->labels;
     }
 
+    /**
+     * @param array<string, mixed>|null $labels
+     */
     public function setLabels(?array $labels): void
     {
         $this->labels = $labels;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getOptions(): ?array
     {
         return $this->options;
     }
 
+    /**
+     * @param array<string, mixed>|null $options
+     */
     public function setOptions(?array $options): void
     {
         $this->options = $options;

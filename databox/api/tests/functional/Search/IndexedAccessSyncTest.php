@@ -178,6 +178,9 @@ final class IndexedAccessSyncTest extends AbstractSearchTestCase
         return $ids;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function getDocument(string $index, string $id): array
     {
         $document = $this->findDocument($index, $id);
@@ -186,6 +189,9 @@ final class IndexedAccessSyncTest extends AbstractSearchTestCase
         return $document;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     private function findDocument(string $index, string $id): ?array
     {
         try {

@@ -155,11 +155,19 @@ class PublicationShareAccessTest extends AbstractExposeTestCase
         return ['HTTP_X-Share-Tokens' => implode(',', $tokens)];
     }
 
+    /**
+     * @param array<string, string> $headers
+     */
     private function get(string $uri, array $headers = []): Response
     {
         return $this->request(null, 'GET', $uri, [], [], $headers);
     }
 
+    /**
+     * @param array<string, string> $headers
+     *
+     * @return array<string, mixed>
+     */
     private function getJson(string $uri, array $headers = []): array
     {
         $response = $this->get($uri, $headers);

@@ -20,6 +20,8 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  *
  * Reserved to the users who may create a publication: the answer tells whether a
  * publication exists, readable or not.
+ *
+ * @implements ProviderInterface<JsonResponse>
  */
 final readonly class PublicationSlugAvailabilityProvider implements ProviderInterface
 {

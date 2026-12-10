@@ -29,6 +29,8 @@ use App\Api\Processor\InputMapperProcessor;
 use App\Api\Processor\Sort\RenditionDefinitionSortProcessor;
 use App\Audit\AuditableInterface;
 use App\Entity\Traits\AssetTypeTargetTrait;
+use App\Entity\Traits\ErrorDisableInterface;
+use App\Entity\Traits\ErrorDisableTrait;
 use App\Entity\Traits\TranslationsTrait;
 use App\Entity\Traits\WorkspaceTrait;
 use App\Repository\Core\RenditionDefinitionRepository;
@@ -164,13 +166,14 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[SameWorkspaceConstraint(
     properties: ['workspace', 'policy.workspace', 'parent.workspace'],
 )]
-class RenditionDefinition extends AbstractUuidEntity implements AuditableInterface, LoggableChangeSetInterface, \Stringable
+class RenditionDefinition extends AbstractUuidEntity implements AuditableInterface, LoggableChangeSetInterface, ErrorDisableInterface, \Stringable
 {
     use CreatedAtTrait;
     use UpdatedAtTrait;
     use WorkspaceTrait;
     use TranslationsTrait;
     use AssetTypeTargetTrait;
+    use ErrorDisableTrait;
     final public const int OBJECT_INDEX = 16;
 
     final public const int BUILD_MODE_NONE = 0;
@@ -241,6 +244,8 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
 
     /**
      * Arbitrary configuration for the rendition definition (e.g. metadata).
+     *
+     * @var array<string, mixed>|null
      */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $config = null;
@@ -266,6 +271,12 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
     #[ORM\Column(type: Types::BOOLEAN, nullable: false, options: ['default' => false])]
     private bool $buildFirst = false;
 
+    /**
+     * Turned off after repeated build errors: the definition is no longer built until it is enabled again.
+     */
+    #[ORM\Column(type: Types::BOOLEAN, nullable: false, options: ['default' => true])]
+    private bool $enabled = true;
+
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     #[CustomAssert\ValidRenditionDefinitionConstraint]
     private ?string $definition = null;
@@ -274,11 +285,14 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
     #[Assert\NotNull]
     private int $priority = 0;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $labels = null;
 
     /**
-     * @var AssetRendition[]
+     * @var DoctrineCollection<int, AssetRendition>|null
      */
     #[ORM\OneToMany(mappedBy: 'definition', targetEntity: AssetRendition::class, cascade: ['remove'])]
     protected ?DoctrineCollection $renditions = null;
@@ -393,6 +407,30 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
         $this->buildFirst = $buildFirst;
     }
 
+    public function isEnabled(): bool
+    {
+        return $this->enabled;
+    }
+
+    public function setEnabled(bool $enabled): void
+    {
+        if (!$this->enabled && $enabled) {
+            $this->clearErrors();
+        }
+
+        $this->enabled = $enabled;
+    }
+
+    public function disableAfterErrors(): void
+    {
+        $this->setEnabled(false);
+    }
+
+    public function getOwnerId(): ?string
+    {
+        return $this->getWorkspace()?->getOwnerId();
+    }
+
     public function getDefinition(): ?string
     {
         return $this->definition;
@@ -425,11 +463,7 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
 
     public function __toString(): string
     {
-        if (null !== $name = $this->getName()) {
-            return sprintf('%s (%s)', $name, $this->getWorkspace()->getName());
-        }
-
-        return $this->getId();
+        return sprintf('%s (%s)', $this->getName(), $this->getWorkspace()->getName());
     }
 
     public function isDownload(): bool
@@ -462,11 +496,17 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
         $this->key = $key;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getLabels(): ?array
     {
         return $this->labels;
     }
 
+    /**
+     * @param array<string, mixed>|null $labels
+     */
     public function setLabels(?array $labels): void
     {
         $this->labels = $labels;
@@ -482,11 +522,17 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
         $this->substitutable = $substitutable;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getConfig(): ?array
     {
         return $this->config;
     }
 
+    /**
+     * @param array<string, mixed>|null $config
+     */
     public function setConfig(?array $config): void
     {
         $this->config = $config;

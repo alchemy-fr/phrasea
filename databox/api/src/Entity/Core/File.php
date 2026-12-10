@@ -12,6 +12,7 @@ use ApiPlatform\Metadata\Get;
 use App\Api\Model\Output\AssetDuplicateOutput;
 use App\Api\Model\Output\FileOutput;
 use App\Api\Provider\FileDuplicatesProvider;
+use App\Api\Provider\FileWaveformProvider;
 use App\Entity\Traits\WorkspaceTrait;
 use App\Repository\Core\FileRepository;
 use App\Security\Voter\AbstractVoter;
@@ -40,6 +41,13 @@ use Symfony\Component\Serializer\Attribute\Groups;
             output: AssetDuplicateOutput::class,
             name: 'file_duplicates',
             provider: FileDuplicatesProvider::class,
+        ),
+        new Get(
+            uriTemplate: '/files/{id}/waveform',
+            description: 'The waveform of an audio file: its duration (in seconds) and its peaks. Not found until a rendition job computed it.',
+            normalizationContext: ['groups' => []],
+            name: 'file_waveform',
+            provider: FileWaveformProvider::class,
         ),
     ],
     normalizationContext: [
@@ -143,6 +151,9 @@ class File extends AbstractUuidEntity implements \Stringable
     #[ORM\Column(type: Types::STRING, length: self::MAX_EXTENSION_SIZE, nullable: true)]
     private ?string $extension = null;
 
+    /**
+     * @var array<string, string>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $alternateUrls = null;
 
@@ -279,6 +290,9 @@ class File extends AbstractUuidEntity implements \Stringable
         $this->importPending = $importPending;
     }
 
+    /**
+     * @return array<string, string>|null
+     */
     public function getAlternateUrls(): ?array
     {
         return $this->alternateUrls;
@@ -299,6 +313,9 @@ class File extends AbstractUuidEntity implements \Stringable
         $this->pathPublic = $pathPublic;
     }
 
+    /**
+     * @param array<string, string>|null $alternateUrls
+     */
     public function setAlternateUrls(?array $alternateUrls): void
     {
         $this->alternateUrls = $alternateUrls;
@@ -362,6 +379,9 @@ class File extends AbstractUuidEntity implements \Stringable
 
     /**
      * The metadata read from the file, with the application overrides applied on top.
+     * With a name ("Group:Tag"), only the values of this tag.
+     *
+     * @return array<string, array<string, list<mixed>>>|list<mixed>|null
      */
     public function getMetadata(?string $name = null): ?array
     {
@@ -385,6 +405,8 @@ class File extends AbstractUuidEntity implements \Stringable
 
     /**
      * The metadata read from the file, without any application override.
+     *
+     * @return array<string, array<string, list<mixed>>>|null
      */
     public function getReadMetadata(): ?array
     {
@@ -394,6 +416,8 @@ class File extends AbstractUuidEntity implements \Stringable
     /**
      * The metadata set by the application. These are the only ones written back into
      * rendition and export files.
+     *
+     * @return array<string, array<string, list<mixed>>>
      */
     public function getOverriddenMetadata(): array
     {
@@ -401,13 +425,16 @@ class File extends AbstractUuidEntity implements \Stringable
     }
 
     /**
-     * @return array<string, array> overridden values only, indexed by "Group:Tag"
+     * @return array<string, list<mixed>> overridden values only, indexed by "Group:Tag"
      */
     public function getOverriddenMetadataValues(): array
     {
         return $this->overriddenMetadata?->getMetadataValues() ?? [];
     }
 
+    /**
+     * @return array<string, list<mixed>> values indexed by "Group:Tag"
+     */
     public function getMetadataValues(): array
     {
         $values = $this->metadata?->getMetadataValues() ?? [];
@@ -415,6 +442,9 @@ class File extends AbstractUuidEntity implements \Stringable
         return array_merge($values, $this->getOverriddenMetadataValues());
     }
 
+    /**
+     * @param array<string, array<string, list<mixed>>>|null $metadata
+     */
     public function setMetadata(?array $metadata): void
     {
         if (null === $metadata) {
@@ -450,6 +480,9 @@ class File extends AbstractUuidEntity implements \Stringable
         $this->overriddenMetadata?->removeMetadataValue($name);
     }
 
+    /**
+     * @return list<mixed>|null
+     */
     public function getMetadataNameValues(string $name): ?array
     {
         return $this->overriddenMetadata?->getMetadataNameValues($name)
@@ -514,6 +547,8 @@ class File extends AbstractUuidEntity implements \Stringable
 
     /**
      * Records the outcome of an analysis, replacing any previous one.
+     *
+     * @param array<array<string, mixed>> $results
      */
     public function setAnalysisResult(string $status, array $results = [], ?string $hash = null, ?string $message = null): FileAnalysis
     {

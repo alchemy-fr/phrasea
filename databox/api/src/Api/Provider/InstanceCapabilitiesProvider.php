@@ -10,6 +10,9 @@ use App\Security\InstancePermission;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
+/**
+ * @implements ProviderInterface<JsonResponse>
+ */
 final readonly class InstanceCapabilitiesProvider implements ProviderInterface
 {
     public function __construct(

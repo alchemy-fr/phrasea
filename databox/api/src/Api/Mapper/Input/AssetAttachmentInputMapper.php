@@ -17,7 +17,7 @@ class AssetAttachmentInputMapper extends AbstractFileInputMapper implements Inpu
      */
     public function map(object $data, ?object $target, array $context = []): ?object
     {
-        /** @var AssetAttachment $object */
+        /** @var AssetAttachment|null $object */
         $object = $target;
         $isNew = null === $object;
         if ($isNew) {

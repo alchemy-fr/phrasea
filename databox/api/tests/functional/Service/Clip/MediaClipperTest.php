@@ -206,6 +206,9 @@ final class MediaClipperTest extends KernelTestCase
         $this->assertSame('original.'.$extension, $result->renameFile('original.src'));
     }
 
+    /**
+     * @param list<string> $input
+     */
     private function generate(string $name, array $input): string
     {
         $path = $this->dir.'/'.$name;

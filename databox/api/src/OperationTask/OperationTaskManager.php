@@ -22,6 +22,9 @@ final readonly class OperationTaskManager
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function createTask(
         JwtUser $user,
         string $taskName,
@@ -37,7 +40,7 @@ final readonly class OperationTaskManager
         $task->setTask($taskHandler::getName());
 
         $this->em->persist($task);
-        $this->em->flush($task);
+        $this->em->flush();
 
         $this->bus->dispatch(new RunOperationTask($task->getId()));
 

@@ -45,11 +45,14 @@ final class PopulateLockManager
         private readonly string $redisDsn,
         private readonly EntityManagerInterface $em,
         /**
-         * The ES index prefix of this deployment: two stacks sharing a Redis server
-         * must not lock (nor release) each other's populates.
+         * The ES index prefix and the environment of this deployment, which make up the names of
+         * its indices: two stacks (or a stack and its test suite) sharing a Redis server must
+         * not lock (nor release, nor journal the writes of) each other's populates.
          */
         #[Autowire('%es_index_prefix%')]
-        private readonly string $indexPrefix = '',
+        private readonly string $indexPrefix,
+        #[Autowire('%kernel.environment%')]
+        private readonly string $environment,
     ) {
     }
 
@@ -58,7 +61,7 @@ final class PopulateLockManager
      */
     public function getLockName(string $indexName): string
     {
-        return self::LOCK_PREFIX.$this->indexPrefix.$indexName;
+        return $this->getKey(self::LOCK_PREFIX, $indexName);
     }
 
     /**
@@ -66,7 +69,7 @@ final class PopulateLockManager
      */
     public function getKey(string $prefix, string $indexName): string
     {
-        return $prefix.$this->indexPrefix.$indexName;
+        return $prefix.$this->indexPrefix.$indexName.'_'.$this->environment;
     }
 
     public function isLocked(string $indexName): bool

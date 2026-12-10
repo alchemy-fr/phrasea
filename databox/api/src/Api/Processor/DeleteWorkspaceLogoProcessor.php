@@ -10,6 +10,9 @@ use App\Entity\Core\Workspace;
 use App\Service\Workspace\LogoManager;
 use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @implements ProcessorInterface<Workspace, null>
+ */
 final readonly class DeleteWorkspaceLogoProcessor implements ProcessorInterface
 {
     public function __construct(

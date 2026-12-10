@@ -32,6 +32,9 @@ final class EntityListSection extends AbstractTemplateSection
         return 'EntityList';
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array
     {
         $o = [];
@@ -70,6 +73,9 @@ final class EntityListSection extends AbstractTemplateSection
         return $o;
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     public function import(array $data, TemplateImportContext $context): void
     {
         $ws = $context->workspace;
@@ -110,6 +116,9 @@ final class EntityListSection extends AbstractTemplateSection
         }
     }
 
+    /**
+     * @param array<string, mixed> $item
+     */
     private function importEntity(EntityList $list, array $item, TemplateImportContext $context): void
     {
         $entity = $context->findExisting(AttributeEntity::class, isset($item['externalId']) ? [

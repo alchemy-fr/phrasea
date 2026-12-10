@@ -27,8 +27,8 @@ final readonly class ImportEntryReader
     /**
      * @param resource $stream
      *
-     * @return \Generator<int, array|string> the entries by line number (NDJSON) or position from 1 (JSON);
-     *                                       the error message of an entry that is not a JSON object
+     * @return \Generator<int, array<string, mixed>|string> the entries by line number (NDJSON) or position from 1 (JSON);
+     *                                                      the error message of an entry that is not a JSON object
      *
      * @throws ImportFileException
      */

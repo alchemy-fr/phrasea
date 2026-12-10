@@ -15,7 +15,7 @@ import type {ActionId, CardId, ServiceCard} from './services';
 
 /** The image of each card, or an icon when there is no logo */
 const logos: Record<CardId, string | LucideIcon> = {
-    iam: '/images/keycloak.png',
+    iam: '/images/identity.svg',
     databox: '/images/databox.svg',
     expose: '/images/expose.svg',
     uploader: '/images/uploader.svg',
@@ -38,8 +38,11 @@ function useCardTexts(): Record<CardId, {title: string; description: string}> {
 
     return {
         iam: {
-            title: t('service.iam.title', 'Identity Manager'),
-            description: t('service.iam.description', 'Keycloak IAM'),
+            title: 'Identity',
+            description: t(
+                'service.iam.description',
+                'Users, groups and sign-in'
+            ),
         },
         databox: {
             title: 'Databox',

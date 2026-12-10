@@ -136,6 +136,9 @@ class AttributeEntitySuggestionsScriptTest extends AbstractSearchTestCase
         $this->assertSuggestions(null, $assetId);
     }
 
+    /**
+     * @return array{definitionId: string, locale: string, value: string, entityId?: string}
+     */
     private static function entry(string $definitionId, string $locale, string $value, ?string $entityId = null): array
     {
         $entry = [
@@ -150,6 +153,9 @@ class AttributeEntitySuggestionsScriptTest extends AbstractSearchTestCase
         return $entry;
     }
 
+    /**
+     * @param list<array<string, string>>|null $suggestions
+     */
     private function indexAsset(?array $suggestions): string
     {
         $assetId = Uuid::uuid4()->toString();
@@ -174,6 +180,9 @@ class AttributeEntitySuggestionsScriptTest extends AbstractSearchTestCase
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     private function runScript(string $assetId, string $source, array $params): void
     {
         $response = $this->getEsClient()->request($this->getAssetIndexName().'/_update_by_query?conflicts=proceed&refresh=true', [
@@ -193,6 +202,9 @@ class AttributeEntitySuggestionsScriptTest extends AbstractSearchTestCase
         $this->assertSame(1, $response['updated'], 'The document must be updated');
     }
 
+    /**
+     * @param list<array<string, string>>|null $expected
+     */
     private function assertSuggestions(?array $expected, string $assetId): void
     {
         $response = $this->getEsClient()->request($this->getAssetIndexName().'/_search', [

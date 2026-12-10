@@ -45,6 +45,8 @@ final readonly class TermsManager
      * Creates a new version when the content differs from the current one
      * (the provided PDF, if any, is carried over).
      * An empty text clears the terms.
+     *
+     * @param array<string, string>|null $textTranslations the text by locale
      */
     public function updateTerms(Workspace $workspace, ?string $text, ?array $textTranslations = null): ?TermsVersion
     {
@@ -161,6 +163,9 @@ final readonly class TermsManager
         return $signature;
     }
 
+    /**
+     * @param array<string, string> $textTranslations
+     */
     private function createVersion(
         Workspace $workspace,
         ?TermsVersion $current,

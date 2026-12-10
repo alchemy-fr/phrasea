@@ -34,6 +34,12 @@ final readonly class ShareTools
         return $this->client->getCollection('/shares', ['assetId' => $assetId]);
     }
 
+    /**
+     * @param array<int, string>      $assetIds
+     * @param array<int, string>|null $renditionDefinitionIds
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_share',
         description: 'Create a public link giving access to assets of one workspace, without signing in.',
@@ -65,6 +71,12 @@ final readonly class ShareTools
         ]));
     }
 
+    /**
+     * @param array<int, string>|null $assetIds
+     * @param array<int, string>|null $renditionDefinitionIds
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_share',
         description: 'Update a share link. Only the given fields are changed; "assetIds" and "renditionDefinitionIds" replace the current lists.',
@@ -116,7 +128,7 @@ final readonly class ShareTools
     }
 
     /**
-     * @param list<string> $ids
+     * @param array<int, string> $ids
      *
      * @return list<string>
      */

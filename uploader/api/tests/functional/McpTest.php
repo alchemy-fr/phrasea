@@ -484,6 +484,9 @@ class McpTest extends AbstractUploaderTestCase
         return KeycloakClientTestMock::getJwtFor($userId);
     }
 
+    /**
+     * @param string[]|null $allowedGroups
+     */
     private function createTarget(string $name, ?array $allowedGroups = null): Target
     {
         $target = new Target();

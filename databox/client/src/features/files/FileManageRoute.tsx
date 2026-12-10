@@ -22,6 +22,10 @@ import {CopyButton} from '@/components/ui/copy-button';
 import {AnalysisChip} from '@/features/assets/quarantine/AnalysisChip';
 import {AnalysisReport} from '@/features/assets/quarantine/AnalysisReport';
 import {fileAnalysis} from '@/features/assets/quarantine/analysis';
+import {
+    fileSearchState,
+    searchStateToParams,
+} from '@/features/search/searchState';
 
 type TabProps = {file: ApiFile};
 
@@ -83,6 +87,12 @@ function InfoTab({file}: TabProps) {
         <dl className="divide-y">
             <InfoRow label="ID" copy={file.id}>
                 <code className="font-mono text-xs">{file.id}</code>
+                <Link
+                    href={`${routes.assets()}?${searchStateToParams(fileSearchState(file.id))}`}
+                    className="block text-xs text-primary hover:underline"
+                >
+                    {t('file.search_assets', 'Search the assets')}
+                </Link>
             </InfoRow>
             {file.url ? (
                 <InfoRow label="URL" copy={file.url}>

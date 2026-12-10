@@ -30,15 +30,21 @@ use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
  * throws SecretKeyUnavailableException. So a key the API reads itself
  * (ConfigWidget::ATTR_READ_BY_API, e.g. the key a webhook compares to its requests) cannot
  * refer to a secret.
+ *
+ * @implements \ArrayAccess<string, mixed>
  */
 class IntegrationConfig implements \ArrayAccess
 {
     private const string REFERENCE_PATTERN = '#\$(?:\{([^}]+)}|([A-Z\d_]+))#i';
 
+    /**
+     * @var array<string, mixed>
+     */
     private array $cache = [];
     private ?bool $instanceEnvAllowed = null;
 
     /**
+     * @param array<string, mixed>       $config
      * @param array<string, string|null> $urlDefaults the default value of each URL key, null when it has none
      * @param array<string, mixed>       $defaults    the default value of each key having one
      * @param list<string>               $secretKeys

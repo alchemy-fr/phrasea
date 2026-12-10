@@ -22,6 +22,7 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
 use App\Entity\Core\AttributePolicy;
+use App\Repository\Core\AssetRepository;
 use App\Repository\Core\AttributeDefinitionRepository;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\Voter\AssetVoter;
@@ -56,6 +57,9 @@ class BatchAttributeManager
     ) {
     }
 
+    /**
+     * @param string[]|null $assetsId
+     */
     public function validate(string $workspaceId, ?array $assetsId, AssetAttributeBatchUpdateInput $input): void
     {
         $allAssetIndex = [];
@@ -97,6 +101,9 @@ class BatchAttributeManager
         $this->attributeValidator->validateAttributeInputs($workspaceId, array_filter($input->actions, fn (AbstractBaseAttributeInput $input): bool => in_array($input->action, [self::ACTION_ADD, self::ACTION_SET], true)), 'actions');
     }
 
+    /**
+     * @param string[]|null $assetsId
+     */
     public function handleBatch(
         string $workspaceId,
         ?array $assetsId,
@@ -345,6 +352,9 @@ class BatchAttributeManager
         );
     }
 
+    /**
+     * @param string[] $assetsId
+     */
     private function upsertOrRemoveAttribute(
         ?Attribute $attribute,
         array $assetsId,
@@ -355,7 +365,9 @@ class BatchAttributeManager
             throw new \InvalidArgumentException('Attribute update is provided with many assets ID');
         }
 
-        $assets = $this->em->getRepository(Asset::class)->findByIds($assetsId);
+        /** @var AssetRepository $assetRepository */
+        $assetRepository = $this->em->getRepository(Asset::class);
+        $assets = $assetRepository->findByIds($assetsId);
         $assets = array_filter($assets, fn (Asset $asset): bool => $asset->getWorkspaceId() === $definition->getWorkspaceId() && $definition->isTargetedForAsset($asset));
 
         foreach ($assets as $asset) {
@@ -400,6 +412,10 @@ class BatchAttributeManager
             ?? throw new BadRequestHttpException(sprintf('Attribute definition slug "%s" not found in workspace "%s"', $slug, $workspaceId));
     }
 
+    /**
+     * @param string[]             $assetsId
+     * @param array<string, mixed> $options
+     */
     private function deleteAttributes(
         array $assetsId,
         AttributeDefinition $definition,
@@ -431,9 +447,13 @@ class BatchAttributeManager
                 ->setParameter('values', $options['values']);
         }
         if ($options['origin'] ?? null) {
+            $origin = array_search($options['origin'], Attribute::ORIGIN_LABELS, true);
+            if (false === $origin) {
+                throw new BadRequestHttpException(sprintf('Invalid origin value "%s", allowed ones are: %s', $options['origin'], implode(', ', Attribute::ORIGIN_LABELS)));
+            }
             $qb
                 ->andWhere('a.origin = :origin')
-                ->setParameter('origin', $options['origin']);
+                ->setParameter('origin', $origin);
         }
         if ($options['originVendor'] ?? null) {
             $qb

@@ -9,6 +9,9 @@ use Symfony\Component\Serializer\Attribute\Groups;
 
 final readonly class WorkspaceTermsOutput
 {
+    /**
+     * @param array<string, string>|null $translations
+     */
     public function __construct(
         private ?string $text,
         private ?int $version,
@@ -40,6 +43,8 @@ final readonly class WorkspaceTermsOutput
 
     /**
      * Text translations, indexed by locale (for editing).
+     *
+     * @return array<string, string>|null
      */
     #[Groups([Workspace::GROUP_READ])]
     public function getTranslations(): ?array

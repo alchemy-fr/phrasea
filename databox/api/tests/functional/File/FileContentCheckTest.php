@@ -11,11 +11,13 @@ use Alchemy\StorageBundle\Upload\ContentTypeDetector;
 use Alchemy\StorageBundle\Upload\FileValidator;
 use Alchemy\Workflow\Executor\EnvContainer;
 use Alchemy\Workflow\Executor\RunContext;
+use Alchemy\Workflow\Message\JobConsumer;
 use Alchemy\Workflow\Repository\WorkflowRepositoryInterface;
 use Alchemy\Workflow\State\Inputs;
 use Alchemy\Workflow\State\JobState;
 use Alchemy\Workflow\State\Outputs;
 use Alchemy\Workflow\State\Repository\StateRepositoryInterface;
+use Alchemy\WorkflowBundle\Doctrine\DoctrineStateRepository;
 use App\Api\Mapper\Output\FileOutputMapper;
 use App\Api\Model\Output\FileOutput;
 use App\Entity\Core\Asset;
@@ -25,19 +27,29 @@ use App\Entity\Core\FileAnalysisStateEnum;
 use App\Entity\Core\Workspace;
 use App\Entity\Integration\WorkspaceIntegration;
 use App\Entity\Workflow\WorkflowState;
+use App\Integration\Core\ContentCheck\ContentCheckAction;
+use App\Integration\Core\ContentCheck\ContentCheckIntegration;
 use App\Integration\Core\FileAnalyzer\FileAnalyzerAction;
 use App\Integration\Core\FileAnalyzer\FileAnalyzerIntegration;
+use App\Integration\Core\ReadMetadata\ReadMetadataIntegration;
+use App\Integration\IntegrationManager;
+use App\Integration\WorkflowHelper;
+use App\Notification\ExceptionNotifier;
 use App\Service\Asset\FileFetcher;
+use App\Service\Asset\QuarantineResolver;
 use App\Service\Asset\WorkspaceAssetIngester;
-use App\Service\Workflow\Action\CheckFileContentAction;
 use App\Service\Workflow\Event\AssetIngestWorkflowEvent;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\Api\Rendition\RenditionTestTrait;
+use App\Tests\Functional\InterceptedTransports;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
 
 /**
- * The check_content job of the asset ingest: the content of the source file
+ * The Content Check integration of the asset ingest: the content of the source file
  * against its declared type (see ContentTypeDetectorTest for the detection).
  */
 final class FileContentCheckTest extends AbstractDataboxTestCase
@@ -45,9 +57,11 @@ final class FileContentCheckTest extends AbstractDataboxTestCase
     use RenditionTestTrait;
 
     private const string EDITOR = KeycloakClientTestMock::USER_UID;
-    private const string CHECK_CONTENT_JOB_ID = 'check_content';
     private const string HTML = '<!DOCTYPE html><html><body><script>alert(document.cookie)</script></body></html>';
     private const string PNG = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\xdac\xf8\xcf\xc0\xf0\x1f\x00\x05\x00\x01\xff\x89\x99=\x1d\x00\x00\x00\x00IEND\xaeB`\x82";
+    private const string PDF = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n";
+
+    private Outputs $outputs;
 
     protected function setUp(): void
     {
@@ -168,25 +182,203 @@ final class FileContentCheckTest extends AbstractDataboxTestCase
 
     public function testNoIntegrationRunsAfterARejection(): void
     {
-        [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
-        $this->createAnalyzerIntegration($ws);
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $contentCheckJobId = self::getContentCheckJobId($defaults->integrations['contentCheck']);
+        $this->createAnalyzerIntegration($ws, $defaults->integrations['contentCheck']);
         $asset = $this->createAssetWithSource($ws, self::HTML, 'image/jpeg', 'photo.jpg');
 
-        /** @var TestTransport $transport */
-        $transport = self::getContainer()->get('messenger.transport.p2');
-        $transport->intercept(false);
-        self::getService(WorkspaceAssetIngester::class)->ingestAsset($asset, null);
+        $this->ingest($asset);
 
         $workflow = self::getEntityManager()->getRepository(WorkflowState::class)->findOneBy(['asset' => $asset->getId()]);
         $stateRepository = self::getService(StateRepositoryInterface::class);
-        $this->assertSame(JobState::STATUS_FAILURE, $stateRepository->getLastJobState($workflow->getId(), self::CHECK_CONTENT_JOB_ID)->getStatus());
+        $this->assertSame(JobState::STATUS_FAILURE, $stateRepository->getLastJobState($workflow->getId(), $contentCheckJobId)->getStatus());
 
-        $jobIds = self::getService(WorkflowRepositoryInterface::class)
-            ->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName($ws->getId()))
-            ->getJobIds();
-        $ran = array_values(array_filter($jobIds, static fn (string $jobId): bool => null !== $stateRepository->getLastJobState($workflow->getId(), $jobId)));
-        $this->assertSame(['import_source', self::CHECK_CONTENT_JOB_ID], $ran, 'no rendition nor analysis ran');
+        // The source is stored: the run has no import job
+        $this->assertSame([$contentCheckJobId], $this->getJobsRan($workflow, $ws), 'no rendition nor analysis ran');
         $this->assertTrue($this->reloadSource($asset)->isContentRejected());
+        $outputs = $stateRepository->getLastJobState($workflow->getId(), $contentCheckJobId)->getOutputs()->getArrayCopy();
+        $this->assertSame('Declared type "image/jpeg", content is "text/html"', $outputs['refusal'] ?? null);
+    }
+
+    public function testTheJobOutputsTheDetectedType(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $contentCheck = $defaults->integrations['contentCheck'];
+        $this->disableIntegrationsBut($defaults->integrations, $contentCheck);
+        $asset = $this->createAssetWithSource($ws, self::PNG, 'image/png', 'pixel.png');
+
+        $this->ingest($asset);
+
+        $jobState = $this->getLastJobState($asset, self::getContentCheckJobId($contentCheck));
+        $this->assertSame(JobState::STATUS_SUCCESS, $jobState->getStatus());
+        $outputs = $jobState->getOutputs()->getArrayCopy();
+        $this->assertSame('image/png', $outputs['detectedType'] ?? null);
+        $this->assertNull($outputs['refusal'] ?? null);
+    }
+
+    public function testAnAssetWithoutSourceIsNotChecked(): void
+    {
+        [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $asset = $this->createAsset(['workspace' => $ws, 'ownerId' => self::EDITOR]);
+
+        $context = $this->checkContent($asset);
+
+        $this->assertNull($context->getEndStatus());
+        $this->assertSame('The asset has no source file.', $this->getOutput('skipped'));
+    }
+
+    public function testAcceptingTheDetectedTypeResumesTheWorkflow(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $contentCheck = $defaults->integrations['contentCheck'];
+        $this->disableIntegrationsBut($defaults->integrations, $contentCheck);
+        $analyzerJobId = WorkflowHelper::getJobIdPrefix(self::getService(IntegrationManager::class)->getIntegrationConfiguration(
+            $this->createAnalyzerIntegration($ws, $contentCheck)
+        ));
+        $contentCheckJobId = self::getContentCheckJobId($contentCheck);
+        $asset = $this->createAssetWithSource($ws, self::PDF, 'image/jpeg', 'document.jpg');
+        $this->ingest($asset);
+        $this->assertTrue($this->reloadSource($asset)->isContentRejected());
+        $this->assertNull($this->getLastJobState($asset, $analyzerJobId));
+        // Job states are dated to the second: the rerun must come after the first run
+        self::getEntityManager()->getConnection()->executeStatement('UPDATE job_state SET triggered_at = :date', [
+            'date' => new \DateTimeImmutable('-1 hour')->format('Y-m-d H:i:s'),
+        ]);
+        /** @var DoctrineStateRepository $stateRepository */
+        $stateRepository = self::getService(StateRepositoryInterface::class);
+        $stateRepository->flush();
+
+        $jobQueues = InterceptedTransports::intercept(self::getContainer(), 'p2', 'heavy', 'heavy_low');
+
+        $this->assertNull(self::getService(QuarantineResolver::class)->acceptDetectedType($this->reloadAsset($asset)));
+
+        // Run the queued check as a worker does, without the states the request cached
+        $jobs = array_filter($jobQueues->getSent(), static fn (Envelope $envelope): bool => $envelope->getMessage() instanceof JobConsumer);
+        $this->assertCount(1, $jobs, 'the content check is queued again');
+        InterceptedTransports::stop(self::getContainer(), 'p2', 'heavy', 'heavy_low');
+        $stateRepository->flush();
+        foreach ($jobs as $envelope) {
+            self::getService(MessageBusInterface::class)->dispatch($envelope->getMessage(), $envelope->all(TransportNamesStamp::class));
+        }
+        $stateRepository->flush();
+
+        $file = $this->reloadSource($asset);
+        $this->assertSame('application/pdf', $file->getType());
+        $this->assertSame('document.pdf', $file->getOriginalName());
+        $this->assertSame('pdf', $file->getExtension());
+        $this->assertStringEndsWith('.jpg', $file->getPath(), 'the stored object is not renamed');
+        $this->assertFalse($file->isContentRejected());
+        $this->assertSame(AssetStatusEnum::Accepted, $this->reloadAsset($asset)->getStatus());
+
+        $this->assertCount(1, self::getEntityManager()->getRepository(WorkflowState::class)->findBy(['asset' => $asset->getId()]), 'the workflow is resumed, not run again');
+        $jobState = $this->getLastJobState($asset, $contentCheckJobId);
+        $this->assertSame(JobState::STATUS_SUCCESS, $jobState->getStatus(), 'the content check was run again');
+        $this->assertSame('application/pdf', $jobState->getOutputs()->getArrayCopy()['detectedType'] ?? null);
+        $this->assertNotNull($this->getLastJobState($asset, $analyzerJobId), 'the analysis waiting for the check ran');
+    }
+
+    public function testNoCheckInAWorkspaceWithoutTheIntegration(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $em = self::getEntityManager();
+        $contentCheck = $defaults->integrations['contentCheck'];
+        foreach ($defaults->integrations as $integration) {
+            $integration->getNeeds()->removeElement($contentCheck);
+        }
+        $em->remove($contentCheck);
+        $em->flush();
+        $asset = $this->createAssetWithSource($ws, self::HTML, 'image/jpeg', 'photo.jpg');
+
+        $this->ingest($asset);
+
+        $workflow = $em->getRepository(WorkflowState::class)->findOneBy(['asset' => $asset->getId()]);
+        $ran = $this->getJobsRan($workflow, $ws);
+        $this->assertSame([], array_values(array_filter($ran, static fn (string $jobId): bool => str_starts_with($jobId, ContentCheckIntegration::NAME.':'))), 'no content check');
+        $this->assertContains(sprintf('%s:%s:extract', ReadMetadataIntegration::NAME, $defaults->integrations['readMetadata']->getId()), $ran);
+        $file = $this->reloadSource($asset);
+        $this->assertFalse($file->isContentRejected());
+        $this->assertNull($file->getDetectedType());
+        $this->assertNotSame(AssetStatusEnum::Quarantined, $this->reloadAsset($asset)->getStatus());
+    }
+
+    public function testFixMimeTypeReplacesAnOpaqueBinaryType(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $this->enableFixMimeType($defaults->integrations['contentCheck']);
+        $asset = $this->createAssetWithSource($ws, self::readJpeg(), 'application/octet-stream', 'photo.jpg');
+
+        $context = $this->checkContent($asset);
+
+        $this->assertNull($context->getEndStatus());
+        $this->assertSame('image/jpeg', $this->getOutput('correctedType'));
+        $this->assertSame('image/jpeg', $this->getOutput('detectedType'));
+        $file = $this->reloadSource($asset);
+        $this->assertSame('image/jpeg', $file->getType());
+        $this->assertFalse($file->isContentRejected());
+    }
+
+    public function testFixMimeTypeGivesTheFileTheExtensionOfItsType(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $this->enableFixMimeType($defaults->integrations['contentCheck']);
+        $asset = $this->createAssetWithSource($ws, self::readJpeg(), 'application/octet-stream', 'photo.bin');
+
+        $this->checkContent($asset);
+
+        $this->assertSame('image/jpeg', $this->getOutput('correctedType'));
+        $file = $this->reloadSource($asset);
+        $this->assertSame('image/jpeg', $file->getType());
+        $this->assertSame('jpg', $file->getExtension());
+        $this->assertSame('photo.jpg', $file->getOriginalName());
+    }
+
+    public function testFixMimeTypeAcceptsAnAllowedContentOfAnotherFamily(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $this->enableFixMimeType($defaults->integrations['contentCheck']);
+        $asset = $this->createAssetWithSource($ws, self::PDF, 'image/jpeg', 'document.pdf');
+
+        $context = $this->checkContent($asset, 'image/jpeg(.jpg),application/pdf(.pdf)');
+
+        $this->assertNull($context->getEndStatus());
+        $this->assertSame('application/pdf', $this->getOutput('correctedType'));
+        $this->assertNull($this->getOutput('refusal'));
+        $file = $this->reloadSource($asset);
+        $this->assertSame('application/pdf', $file->getType());
+        $this->assertSame('application/pdf', $file->getDetectedType());
+        $this->assertFalse($file->isContentRejected());
+        $this->assertSame(AssetStatusEnum::Accepted, $this->reloadAsset($asset)->getStatus());
+    }
+
+    public function testFixMimeTypeStillRefusesAContentNotAllowed(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $this->enableFixMimeType($defaults->integrations['contentCheck']);
+        $asset = $this->createAssetWithSource($ws, self::PDF, 'image/jpeg', 'document.pdf');
+
+        $context = $this->checkContent($asset, 'image/jpeg(.jpg)');
+
+        $this->assertSame(JobState::STATUS_FAILURE, $context->getEndStatus());
+        $this->assertNull($this->getOutput('correctedType'));
+        $file = $this->reloadSource($asset);
+        $this->assertTrue($file->isContentRejected());
+        $this->assertSame('image/jpeg', $file->getType(), 'the declared type is kept');
+        $this->assertStringContainsString('File type "application/pdf" with extension "pdf" is not allowed', $file->getAnalysis()->getMessage());
+        $this->assertSame(AssetStatusEnum::Quarantined, $this->reloadAsset($asset)->getStatus());
+    }
+
+    public function testTypeIsNeverChangedWithoutFixMimeType(): void
+    {
+        [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $asset = $this->createAssetWithSource($ws, self::readJpeg(), 'application/octet-stream', 'photo.jpg');
+
+        $context = $this->checkContent($asset);
+
+        $this->assertNull($context->getEndStatus());
+        $this->assertNull($this->getOutput('correctedType'));
+        $file = $this->reloadSource($asset);
+        $this->assertSame('application/octet-stream', $file->getType());
+        $this->assertSame('image/jpeg', $file->getDetectedType());
     }
 
     public function testDirectUploadOfANotAllowedTypeIsRefused(): void
@@ -279,18 +471,91 @@ final class FileContentCheckTest extends AbstractDataboxTestCase
 
     private function checkContent(Asset $asset, string $allowedFileTypes = ''): RunContext
     {
-        $action = new CheckFileContentAction(
-            self::getEntityManager(),
+        $em = self::getEntityManager();
+        $integration = $em->getRepository(WorkspaceIntegration::class)->findOneBy([
+            'workspace' => $asset->getWorkspace()->getId(),
+            'integration' => ContentCheckIntegration::NAME,
+        ]);
+
+        $action = new ContentCheckAction(
             self::getService(FileFetcher::class),
             new FileValidator($allowedFileTypes),
             new ContentTypeDetector(),
         );
-        $context = $this->createRunContext(['assetId' => $asset->getId()]);
+        $action->setEntityManager($em);
+        $action->setIntegrationManager(self::getService(IntegrationManager::class));
+        $action->setExceptionNotifier(self::getService(ExceptionNotifier::class));
+        $context = $this->createRunContext([
+            'assetId' => $asset->getId(),
+            'integrationId' => $integration->getId(),
+        ]);
         $action->handle($context);
 
         return $context;
     }
 
+    /**
+     * @param array<string, WorkspaceIntegration> $integrations
+     */
+    private function disableIntegrationsBut(array $integrations, WorkspaceIntegration $kept): void
+    {
+        foreach ($integrations as $integration) {
+            if ($integration !== $kept) {
+                $integration->setEnabled(false);
+            }
+        }
+        self::getEntityManager()->flush();
+    }
+
+    private function getLastJobState(Asset $asset, string $jobId): ?JobState
+    {
+        $workflow = self::getEntityManager()->getRepository(WorkflowState::class)->findOneBy(['asset' => $asset->getId()]);
+        $this->assertNotNull($workflow);
+
+        return self::getService(StateRepositoryInterface::class)->getLastJobState($workflow->getId(), $jobId);
+    }
+
+    private function enableFixMimeType(WorkspaceIntegration $integration): void
+    {
+        $integration->setConfig(['fixMimeType' => true]);
+        self::getEntityManager()->persist($integration);
+        self::getEntityManager()->flush();
+    }
+
+    private static function readJpeg(): string
+    {
+        return file_get_contents(__DIR__.'/../../fixtures/files/Metadata_test_file.jpg');
+    }
+
+    private static function getContentCheckJobId(WorkspaceIntegration $integration): string
+    {
+        return ContentCheckIntegration::NAME.':'.$integration->getId();
+    }
+
+    private function ingest(Asset $asset): void
+    {
+        /** @var TestTransport $transport */
+        $transport = self::getContainer()->get('messenger.transport.p2');
+        $transport->intercept(false);
+        self::getService(WorkspaceAssetIngester::class)->ingestAsset($asset, null);
+    }
+
+    /**
+     * @return string[] the IDs of the jobs of the run having a state
+     */
+    private function getJobsRan(WorkflowState $workflow, Workspace $workspace): array
+    {
+        $stateRepository = self::getService(StateRepositoryInterface::class);
+        $jobIds = self::getService(WorkflowRepositoryInterface::class)
+            ->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName($workspace->getId()), $workflow->getWorkflowState()->getEvent())
+            ->getJobIds();
+
+        return array_values(array_filter($jobIds, static fn (string $jobId): bool => null !== $stateRepository->getLastJobState($workflow->getId(), $jobId)));
+    }
+
+    /**
+     * @param array<string, mixed> $inputs
+     */
     private function createRunContext(array $inputs): RunContext
     {
         return new RunContext(
@@ -298,13 +563,24 @@ final class FileContentCheckTest extends AbstractDataboxTestCase
             new NullOutput(),
             new Inputs($inputs),
             new EnvContainer(),
-            new Outputs(),
+            $this->outputs = new Outputs(),
         );
     }
 
-    private function createAnalyzerIntegration(Workspace $workspace): WorkspaceIntegration
+    /**
+     * An output of the last job run by checkContent(), null when not set.
+     */
+    private function getOutput(string $key): mixed
+    {
+        return $this->outputs->getArrayCopy()[$key] ?? null;
+    }
+
+    private function createAnalyzerIntegration(Workspace $workspace, ?WorkspaceIntegration $need = null): WorkspaceIntegration
     {
         $integration = new WorkspaceIntegration();
+        if (null !== $need) {
+            $integration->getNeeds()->add($need);
+        }
         $integration->setWorkspace($workspace);
         $integration->setOwnerId($workspace->getOwnerId());
         $integration->setPublic(false);

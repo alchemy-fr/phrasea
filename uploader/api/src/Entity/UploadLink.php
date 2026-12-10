@@ -205,12 +205,14 @@ class UploadLink extends AbstractUuidEntity
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     #[ApiProperty(writable: false)]
     #[Groups([self::GROUP_READ])]
+    // @phpstan-ignore property.unusedType (set by Gedmo Timestampable)
     private ?\DateTimeImmutable $createdAt = null;
 
     #[Gedmo\Timestampable(on: 'update')]
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     #[ApiProperty(writable: false)]
     #[Groups([self::GROUP_READ])]
+    // @phpstan-ignore property.unusedType (set by Gedmo Timestampable)
     private ?\DateTimeImmutable $updatedAt = null;
 
     public function __construct()

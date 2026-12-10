@@ -47,6 +47,7 @@ class RenditionDefinitionCrudController extends AbstractAdminCrudController
             ->add(EntityFilter::new('workspace'))
             ->add(EntityFilter::new('policy'))
             ->add(TextFilter::new('name'))
+            ->add(BooleanFilter::new('enabled'))
             ->add(BooleanFilter::new('substitutable'))
             ->add(BooleanFilter::new('useAsMain'))
             ->add(BooleanFilter::new('useAsPreview'))
@@ -64,6 +65,7 @@ class RenditionDefinitionCrudController extends AbstractAdminCrudController
     public function configureFields(string $pageName): iterable
     {
         yield IdField::new();
+        yield BooleanField::new('enabled');
         yield TextField::new('name');
         yield JsonField::new('translations')
             ->hideOnIndex();

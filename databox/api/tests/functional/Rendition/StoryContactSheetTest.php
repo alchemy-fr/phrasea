@@ -43,6 +43,7 @@ final class StoryContactSheetTest extends AbstractDataboxTestCase
 
     private const array COLORS = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff'];
 
+    /** @var list<string> */
     private array $tmpFiles = [];
 
     protected function tearDown(): void
@@ -551,6 +552,9 @@ YAML,
         return $this->getRendition($item, $defaults->renditionDefinitions['thumbnail'])?->getFile()?->getId();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function getAssetOutput(Asset $asset): array
     {
         self::getEntityManager()->flush();

@@ -33,8 +33,9 @@ readonly class UriDownloader
     }
 
     /**
-     * @param bool $allowPrivateNetwork only for URLs the platform trusts: user-supplied ones
-     *                                  could reach the internal services or the cloud metadata
+     * @param array<string, list<string>> $headers             the response headers
+     * @param bool                        $allowPrivateNetwork only for URLs the platform trusts: user-supplied ones
+     *                                                         could reach the internal services or the cloud metadata
      *
      * @return string The temporary file path
      *

@@ -13,6 +13,7 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Post;
 use App\Api\Model\Output\UserOutput;
 use App\Api\Processor\AssetExportProcessor;
+use App\Automation\Export\ExportPathTemplate;
 use App\Entity\Traits\OwnerIdTrait;
 use App\Model\ExportStatusEnum;
 use App\Model\UserData;
@@ -21,6 +22,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[ApiResource(
     shortName: 'asset-export',
@@ -61,6 +63,9 @@ class AssetExport extends AbstractUuidEntity
     #[Assert\Length(min: 1, max: 36)]
     protected ?string $ownerId = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private ?array $userData = null;
 
@@ -70,7 +75,7 @@ class AssetExport extends AbstractUuidEntity
     /**
      * Asset IDs. Derived from the basket items when they are given.
      *
-     * @var string[]
+     * @var list<string>|null
      */
     #[Groups(self::GROUP_WRITE)]
     #[Assert\When(
@@ -87,7 +92,7 @@ class AssetExport extends AbstractUuidEntity
      * Basket item IDs, in place of the assets: their clip (or else the region of interest
      * of their asset) is applied to the exported files.
      *
-     * @var string[]|null
+     * @var list<string>|null
      */
     #[Groups(self::GROUP_WRITE)]
     #[Assert\Count(min: 1)]
@@ -96,7 +101,7 @@ class AssetExport extends AbstractUuidEntity
     private ?array $basketAssets = null;
 
     /**
-     * @var string[]
+     * @var list<string>|null
      */
     #[Groups(self::GROUP_WRITE)]
     #[Assert\NotNull]
@@ -110,6 +115,14 @@ class AssetExport extends AbstractUuidEntity
     #[Groups(self::GROUP_WRITE)]
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
     private bool $ignoreRoi = false;
+
+    /**
+     * The path of the rendition files in the archive (see ExportPathTemplate), in place of the
+     * one of the workspace of each asset.
+     */
+    #[Groups(self::GROUP_WRITE)]
+    #[ORM\Column(type: Types::STRING, length: 1000, nullable: true)]
+    private ?string $fileNameTemplate = null;
 
     #[Groups(self::GROUP_READ)]
     public ?string $downloadUrl = null;
@@ -127,31 +140,49 @@ class AssetExport extends AbstractUuidEntity
         $this->status = $status;
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function getAssets(): ?array
     {
         return $this->assets;
     }
 
+    /**
+     * @param list<string>|null $assets
+     */
     public function setAssets(?array $assets): void
     {
         $this->assets = $assets;
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function getBasketAssets(): ?array
     {
         return $this->basketAssets;
     }
 
+    /**
+     * @param list<string>|null $basketAssets
+     */
     public function setBasketAssets(?array $basketAssets): void
     {
         $this->basketAssets = $basketAssets;
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function getRenditions(): ?array
     {
         return $this->renditions;
     }
 
+    /**
+     * @param list<string>|null $renditions
+     */
     public function setRenditions(?array $renditions): void
     {
         $this->renditions = $renditions;
@@ -165,6 +196,31 @@ class AssetExport extends AbstractUuidEntity
     public function setIgnoreRoi(bool $ignoreRoi): void
     {
         $this->ignoreRoi = $ignoreRoi;
+    }
+
+    public function getFileNameTemplate(): ?string
+    {
+        return $this->fileNameTemplate;
+    }
+
+    public function setFileNameTemplate(?string $fileNameTemplate): void
+    {
+        $fileNameTemplate = null !== $fileNameTemplate ? trim($fileNameTemplate) : null;
+        $this->fileNameTemplate = '' !== $fileNameTemplate ? $fileNameTemplate : null;
+    }
+
+    #[Assert\Callback]
+    public function validateFileNameTemplate(ExecutionContextInterface $context): void
+    {
+        if (null === $this->fileNameTemplate) {
+            return;
+        }
+
+        if (null !== $error = ExportPathTemplate::validateArchive($this->fileNameTemplate)) {
+            $context->buildViolation($error)
+                ->atPath('fileNameTemplate')
+                ->addViolation();
+        }
     }
 
     public function getUserData(): UserData

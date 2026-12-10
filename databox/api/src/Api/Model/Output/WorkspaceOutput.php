@@ -20,6 +20,9 @@ class WorkspaceOutput extends AbstractUuidOutput
     use CapabilitiesDTOTrait;
     use CreatedAtDTOTrait;
 
+    /**
+     * @var array<string, bool>
+     */
     #[Groups([
         '_',
         Workspace::GROUP_LIST,
@@ -55,12 +58,18 @@ class WorkspaceOutput extends AbstractUuidOutput
     #[Groups([Workspace::GROUP_LIST])]
     private bool $public;
 
+    /**
+     * @var list<string>|null
+     */
     #[Groups([
         Workspace::GROUP_LIST,
         Workspace::GROUP_READ,
     ])]
     private ?array $enabledLocales = null;
 
+    /**
+     * @var list<string>|null
+     */
     #[Groups([Workspace::GROUP_READ])]
     private ?array $localeFallbacks = null;
 
@@ -73,6 +82,12 @@ class WorkspaceOutput extends AbstractUuidOutput
     #[Groups([Workspace::GROUP_READ])]
     public ?bool $fileAnalysisRequired = null;
 
+    #[Groups([Workspace::GROUP_READ])]
+    public ?string $exportFileNameTemplate = null;
+
+    /**
+     * @var array<string, array<string, mixed>>|null
+     */
     #[Groups([Workspace::GROUP_READ])]
     public ?array $translations = null;
 
@@ -132,21 +147,33 @@ class WorkspaceOutput extends AbstractUuidOutput
         $this->slug = $slug;
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function getEnabledLocales(): ?array
     {
         return $this->enabledLocales;
     }
 
+    /**
+     * @param list<string>|null $enabledLocales
+     */
     public function setEnabledLocales(?array $enabledLocales): void
     {
         $this->enabledLocales = $enabledLocales;
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function getLocaleFallbacks(): ?array
     {
         return $this->localeFallbacks;
     }
 
+    /**
+     * @param list<string>|null $localeFallbacks
+     */
     public function setLocaleFallbacks(?array $localeFallbacks): void
     {
         $this->localeFallbacks = $localeFallbacks;

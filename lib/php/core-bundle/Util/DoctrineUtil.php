@@ -26,7 +26,7 @@ final readonly class DoctrineUtil
     }
 
     /**
-     * @template T
+     * @template T of object
      *
      * @param class-string<T> $class
      *

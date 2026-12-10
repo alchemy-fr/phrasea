@@ -39,6 +39,11 @@ final class AttributeEntitySearchTest extends AbstractSearchTestCase
         self::waitForESIndex('attribute_entity');
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return list<string>
+     */
     private function searchValues(?string $userId, array $query): array
     {
         $response = $this->api('GET', '/attribute-entities', $userId, options: ['query' => $query]);
@@ -182,6 +187,9 @@ final class AttributeEntitySearchTest extends AbstractSearchTestCase
         self::waitForESIndex('attribute_entity');
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function getIndexedDocument(AttributeEntity $entity): array
     {
         return self::$documentIndices['attribute_entity']->getDocument($entity->getId())->getData();

@@ -1,8 +1,8 @@
 'use client';
 
-import {useEffect, useMemo, useRef} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
-import {PauseIcon, PlayIcon} from 'lucide-react';
+import {AudioLinesIcon, PauseIcon, PlayIcon} from 'lucide-react';
 import {useWavesurfer} from '@wavesurfer/react';
 import TimelinePlugin from 'wavesurfer.js/dist/plugins/timeline.esm.js';
 import ZoomPlugin from 'wavesurfer.js/dist/plugins/zoom.esm.js';
@@ -10,6 +10,12 @@ import {Button} from '@alchemy/ui/ui/button';
 import {Spinner} from '@alchemy/ui/ui/loader';
 import {formatDuration} from '@/lib/utils/format';
 import {cn} from '@alchemy/ui/utils/cn';
+import {
+    type AudioWaveformData,
+    canDecodeAudio,
+    decodeAudioPeaks,
+    FLAT_PEAKS,
+} from '@alchemy/ui/utils/audioWaveform';
 
 /**
  * Resolve a CSS color expression (may use `var(--token)` / `color-mix`) to a
@@ -37,10 +43,19 @@ function formatTime(seconds: number): string {
 }
 
 /**
- * Sound player rendering the waveform with wavesurfer.js. With `controls`, the
- * waveform is seekable, shows a timeline, can be zoomed (ctrl + wheel) and is
- * driven by a play/pause button and a `current / duration` counter; otherwise
- * it is a static waveform (grid thumbnails, unlocked hover preview).
+ * Sound player rendering the waveform with wavesurfer.js.
+ *
+ * The player is usable right away: the sound is streamed, under a flat
+ * waveform. The waveform is drawn in its place once known, without
+ * interrupting the playback: `waveform` when given, otherwise decoded in the
+ * background from `src` when the file is small enough (`size`, see
+ * `canDecodeAudio`). When it will not be drawn (larger or unknown size,
+ * decoding failure), an icon says so.
+ *
+ * With `controls`, the waveform is seekable, shows a timeline, can be zoomed
+ * (ctrl + wheel) and is driven by a play/pause button and a
+ * `current / duration` counter; otherwise it is a static waveform (grid
+ * thumbnails, unlocked hover preview).
  *
  * With `autoPlay`, playback follows the visibility of the player: it starts
  * when the waveform scrolls into view and pauses when it leaves. With
@@ -58,8 +73,17 @@ export function AudioPlayer({
     className,
     onTimeUpdate,
     onDuration,
+    size,
+    waveform,
 }: {
     src: string;
+    /** Size of the file, in bytes: decoded for its waveform when small enough */
+    size?: number | null;
+    /**
+     * Waveform of the sound, drawn instead of decoding the file. Keep the
+     * same object while it does not change: a new one draws it again.
+     */
+    waveform?: AudioWaveformData | null;
     autoPlay?: boolean;
     playing?: boolean;
     controls?: boolean;
@@ -108,8 +132,66 @@ export function AudioPlayer({
         cursorWidth: controls ? 1 : 0,
         interact: controls,
         normalize: true,
+        peaks: FLAT_PEAKS,
         plugins,
     });
+
+    // The waveform, drawn in place of the flat one
+    const decodable = canDecodeAudio(size);
+    const [failedSrc, setFailedSrc] = useState<string>();
+    const waveformUnavailable =
+        !waveform?.peaks.length && (!decodable || failedSrc === src);
+    useEffect(() => {
+        if (!wavesurfer || !isReady) {
+            return;
+        }
+        const draw = ({peaks, duration}: AudioWaveformData): boolean => {
+            const mediaDuration = wavesurfer.getDuration();
+            const total =
+                Number.isFinite(mediaDuration) && mediaDuration > 0
+                    ? mediaDuration
+                    : duration;
+            if (!peaks.length || !(total > 0) || !Number.isFinite(total)) {
+                return false;
+            }
+            try {
+                // A copy: wavesurfer.js normalizes the peaks in place
+                wavesurfer.setOptions({
+                    peaks: [Float32Array.from(peaks)],
+                    duration: total,
+                });
+                // setOptions() redraws the previous data
+                const data = wavesurfer.getDecodedData();
+                if (data) {
+                    void wavesurfer.getRenderer().render(data);
+                }
+            } catch {
+                return false;
+            }
+
+            return true;
+        };
+
+        if (waveform?.peaks.length) {
+            draw(waveform);
+
+            return;
+        }
+        if (!decodable) {
+            return;
+        }
+        const controller = new AbortController();
+        decodeAudioPeaks(src, controller.signal)
+            .then(data => !controller.signal.aborted && draw(data))
+            .catch(() => false)
+            .then(drawn => {
+                if (!drawn && !controller.signal.aborted) {
+                    setFailedSrc(src);
+                }
+            });
+
+        return () => controller.abort();
+    }, [wavesurfer, isReady, src, decodable, waveform]);
 
     // Autoplay follows visibility: play when shown, pause when scrolled away.
     useEffect(() => {
@@ -190,6 +272,28 @@ export function AudioPlayer({
                     {!isReady ? (
                         <div className="absolute inset-0 flex items-center justify-center">
                             <Spinner />
+                        </div>
+                    ) : waveformUnavailable ? (
+                        <div
+                            className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-center gap-2 text-muted-foreground opacity-70"
+                            style={{height}}
+                            data-testid="audio-waveform-unavailable"
+                        >
+                            <AudioLinesIcon
+                                className="size-5 shrink-0"
+                                aria-hidden
+                            />
+                            <span
+                                className={cn(
+                                    'text-sm',
+                                    !controls && 'sr-only'
+                                )}
+                            >
+                                {t(
+                                    'player.waveform_unavailable',
+                                    'Waveform not available'
+                                )}
+                            </span>
                         </div>
                     ) : null}
                 </div>

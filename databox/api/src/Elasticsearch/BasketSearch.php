@@ -34,6 +34,12 @@ class BasketSearch extends AbstractSearch
     ) {
     }
 
+    /**
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     *
+     * @return Pagerfanta<Basket>
+     */
     public function search(
         string $userId,
         array $groupIds,
@@ -111,7 +117,7 @@ class BasketSearch extends AbstractSearch
             ],
         ]);
 
-        /** @var FantaPaginatorAdapter $adapter */
+        /** @var FantaPaginatorAdapter<Basket> $adapter */
         $adapter = $this->finder->findPaginated($query)->getAdapter();
         $result = new Pagerfanta(new FilteredPager(fn (Basket $basket): bool => $this->isGranted(AbstractVoter::READ, $basket), $adapter));
         self::applyPagination($result, $options, $maxLimit);
@@ -120,6 +126,9 @@ class BasketSearch extends AbstractSearch
         return $result;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function applySort(Query $query, array $options): void
     {
         $order = trim((string) ($options['order'] ?? ''));
@@ -144,6 +153,8 @@ class BasketSearch extends AbstractSearch
     /**
      * Admins included: they only list their own baskets and the ones shared with them,
      * even though AdminVoter still grants them any basket by its id.
+     *
+     * @param string[] $groupIds
      */
     private function createBasketACLBoolQuery(string $userId, array $groupIds): Query\BoolQuery
     {

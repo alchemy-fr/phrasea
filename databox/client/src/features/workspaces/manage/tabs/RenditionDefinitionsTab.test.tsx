@@ -164,6 +164,59 @@ describe('RenditionDefinitionsTab', () => {
         ).toBeTruthy();
     });
 
+    it('shows a definition disabled after errors, and enables it again', async () => {
+        const disabled = {
+            ...definition,
+            enabled: false,
+            lastErrors: [
+                {
+                    date: '2026-12-01T10:00:00+00:00',
+                    message: 'Invalid format audio-mp3',
+                },
+            ],
+        } as RenditionDefinition;
+        api.getRenditionDefinitions.mockResolvedValue({
+            total: 1,
+            items: [disabled],
+        });
+        api.getRenditionDefinition.mockResolvedValue(disabled);
+        renderTab();
+
+        await waitFor(() => expect(nameField().value).toBe('preview'));
+        expect(screen.getByText('disabled')).toBeTruthy();
+        expect(screen.getByText('Last errors')).toBeTruthy();
+        expect(
+            screen.getByText(
+                '2026-12-01T10:00:00+00:00: Invalid format audio-mp3'
+            )
+        ).toBeTruthy();
+
+        const enabledSwitch = screen.getByRole('switch', {name: /^Enabled/});
+        expect(enabledSwitch.getAttribute('aria-checked')).toBe('false');
+        fireEvent.click(enabledSwitch);
+        fireEvent.click(screen.getByRole('button', {name: /Save/}));
+
+        await waitFor(() =>
+            expect(api.putRenditionDefinition).toHaveBeenCalledTimes(1)
+        );
+        expect(api.putRenditionDefinition.mock.calls[0][1]).toMatchObject({
+            enabled: true,
+        });
+    });
+
+    it('shows neither badge nor errors for an enabled definition', async () => {
+        renderTab();
+
+        await waitFor(() => expect(nameField().value).toBe('preview'));
+        expect(screen.queryByText('disabled')).toBeNull();
+        expect(screen.queryByText('Last errors')).toBeNull();
+        expect(
+            screen
+                .getByRole('switch', {name: /^Enabled/})
+                .getAttribute('aria-checked')
+        ).toBe('true');
+    });
+
     it('edits the name alone without locale', async () => {
         renderTab();
 

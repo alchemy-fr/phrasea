@@ -21,6 +21,9 @@ enum AutomationRunStatusEnum: string
         return !in_array($this, [self::Pending, self::Running], true);
     }
 
+    /**
+     * @return array<string, self>
+     */
     public static function getChoices(): array
     {
         $choices = [];

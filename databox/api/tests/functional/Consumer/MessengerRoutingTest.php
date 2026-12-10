@@ -10,7 +10,7 @@ use Alchemy\NotifierBundle\Message\SendNotification;
 use Alchemy\Workflow\Message\JobConsumer;
 use App\Consumer\Handler\Asset\AssetExportProcess;
 use App\Consumer\Handler\File\ImportFile;
-use App\Consumer\Handler\IngestWorkspaceAsset;
+use App\Consumer\Handler\IngestNextWorkspaceAsset;
 use App\Consumer\Handler\Rendition\BuildDynamicRendition;
 use App\Consumer\Handler\Search\ESPopulate;
 use App\Consumer\Handler\Search\IndexAllAssets;
@@ -51,6 +51,9 @@ final class MessengerRoutingTest extends KernelTestCase
         $this->assertSame([$expectedQueue], $this->dispatch(new Envelope($message)));
     }
 
+    /**
+     * @return iterable<string, array{0: class-string, 1: string}>
+     */
     public static function getMessages(): iterable
     {
         yield 'index' => [ESIndex::class, WorkerQueue::P1];
@@ -59,7 +62,7 @@ final class MessengerRoutingTest extends KernelTestCase
         yield 'dynamic rendition' => [BuildDynamicRendition::class, WorkerQueue::HEAVY];
         yield 'file import' => [ImportFile::class, WorkerQueue::HEAVY];
         yield 'export' => [AssetExportProcess::class, WorkerQueue::HEAVY];
-        yield 'workspace ingestion fan-out' => [IngestWorkspaceAsset::class, WorkerQueue::BULK];
+        yield 'workspace ingestion' => [IngestNextWorkspaceAsset::class, WorkerQueue::BULK];
         yield 'populate' => [ESPopulate::class, WorkerQueue::TASK];
         yield 'index all assets' => [IndexAllAssets::class, WorkerQueue::TASK];
         yield 'workspace deletion' => [DeleteWorkspace::class, WorkerQueue::TASK];
@@ -84,6 +87,9 @@ final class MessengerRoutingTest extends KernelTestCase
         $this->assertSame([$queue], $this->dispatch(new Envelope($message, [new TransportNamesStamp([$queue])])));
     }
 
+    /**
+     * @return iterable<int, array{0: string}>
+     */
     public static function getJobQueues(): iterable
     {
         yield [WorkerQueue::HEAVY];

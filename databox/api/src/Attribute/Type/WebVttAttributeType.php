@@ -15,6 +15,9 @@ class WebVttAttributeType extends CodeAttributeType
 {
     public const string NAME = 'web_vtt';
 
+    /**
+     * @return list<string>|null
+     */
     #[\Override]
     public function validate(mixed $value): ?array
     {

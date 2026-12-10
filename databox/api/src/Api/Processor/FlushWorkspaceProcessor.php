@@ -12,6 +12,8 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * Replaces the workspace by an empty copy of its configuration.
+ *
+ * @implements ProcessorInterface<Workspace, Workspace>
  */
 final readonly class FlushWorkspaceProcessor implements ProcessorInterface
 {

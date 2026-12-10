@@ -72,6 +72,30 @@ class FileSystemStateRepository implements LockAwareStateRepositoryInterface
         return $this->getJobState($workflowId, $jobStateId);
     }
 
+    public function getJobIds(string $workflowId): array
+    {
+        $dir = dirname($this->getWorkflowPath($workflowId, self::WORKFLOW_FILENAME));
+        if (!is_dir($dir)) {
+            return [];
+        }
+
+        $jobIds = [];
+        foreach (scandir($dir) as $file) {
+            if (!str_starts_with($file, self::JOB_PREFIX) || !str_ends_with($file, '.state')) {
+                continue;
+            }
+
+            $jobStateId = substr($file, strlen(self::JOB_PREFIX), -strlen('.state'));
+            // A locked job file is empty until its state is persisted
+            $state = $this->getJobState($workflowId, $jobStateId);
+            if (null !== $state) {
+                $jobIds[$state->getJobId()] = true;
+            }
+        }
+
+        return array_keys($jobIds);
+    }
+
     public function createJobState(string $workflowId, string $jobId): JobState
     {
         return new JobState($workflowId, $jobId, id: $this->getStateId($jobId));

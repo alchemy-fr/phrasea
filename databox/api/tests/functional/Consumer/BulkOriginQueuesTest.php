@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Consumer;
 
 use Alchemy\Workflow\Message\JobConsumer;
-use App\Consumer\Handler\IngestWorkspaceAsset;
+use App\Consumer\Handler\IngestNextWorkspaceAsset;
 use App\Consumer\WorkerQueue;
 use App\Entity\Admin\OperationTask;
 use App\Entity\Core\File;
+use App\OperationTask\Task\IngestWorkspaceAssetsTask;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\InterceptedTransports;
 use Symfony\Component\Messenger\Envelope;
@@ -38,8 +39,10 @@ class BulkOriginQueuesTest extends AbstractDataboxTestCase
 
         $task = new OperationTask();
         $task->setOwnerId('custom_owner');
-        $task->setTask('ingest-workspace-assets');
+        $task->setTask(IngestWorkspaceAssetsTask::NAME);
         $task->setPayload(['workspaceId' => $workspace->getId()]);
+        $task->setStatus(OperationTask::STATUS_IN_PROGRESS);
+        $task->setStartedAt(new \DateTimeImmutable());
         $em->persist($task);
         $em->flush();
 
@@ -48,7 +51,7 @@ class BulkOriginQueuesTest extends AbstractDataboxTestCase
 
         // As a worker consuming the bulk transport does
         self::getService(MessageBusInterface::class)->dispatch(new Envelope(
-            new IngestWorkspaceAsset($task->getId(), $asset->getId()),
+            new IngestNextWorkspaceAsset($task->getId()),
             [new ReceivedStamp(WorkerQueue::BULK)],
         ));
 

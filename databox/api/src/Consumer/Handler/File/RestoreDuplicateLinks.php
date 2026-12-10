@@ -9,11 +9,17 @@ use Alchemy\MessengerBundle\Attribute\MessengerMessage;
 #[MessengerMessage('p2')]
 final readonly class RestoreDuplicateLinks
 {
+    /**
+     * @param string[] $fileIds
+     */
     public function __construct(
         private array $fileIds,
     ) {
     }
 
+    /**
+     * @return string[]
+     */
     public function getFileIds(): array
     {
         return $this->fileIds;

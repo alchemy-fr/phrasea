@@ -48,7 +48,7 @@ class PublicationVoter extends AbstractVoter
         return is_a($subjectType, Publication::class, true);
     }
 
-    protected function supports($attribute, $subject): bool
+    protected function supports(string $attribute, mixed $subject): bool
     {
         return $subject instanceof Publication;
     }

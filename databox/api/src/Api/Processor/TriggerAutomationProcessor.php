@@ -20,6 +20,8 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * Runs an automation on demand (even when disabled), as the owner of its saved search.
+ *
+ * @implements ProcessorInterface<TriggerAutomationInput, AutomationRun>
  */
 final class TriggerAutomationProcessor implements ProcessorInterface
 {

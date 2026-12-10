@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Import;
 
 use Alchemy\AclBundle\Security\PermissionInterface;
+use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\StorageBundle\Storage\FileStorageManager;
 use App\Consumer\Handler\File\DeleteFileFromStorage;
 use App\Consumer\Handler\File\DeleteFileFromStorageHandler;
@@ -24,6 +25,8 @@ final class AssetImportApiTest extends AbstractDataboxTestCase
 {
     use AssetImportTestTrait;
     use MultipartUploadTestTrait;
+
+    private const string OTHER = KeycloakClientTestMock::OTHER_USER_UID;
 
     protected function setUp(): void
     {
@@ -152,7 +155,7 @@ final class AssetImportApiTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(204);
 
         $this->assertNull(self::getEntityManager()->find(AssetImport::class, $importId));
-        $deletions = $this->getQueuedMessages($this->p2Queue, DeleteFileFromStorage::class);
+        $deletions = $this->getQueuedMessagesOfClass($this->p2Queue, DeleteFileFromStorage::class);
         $this->assertSame([[$sourcePath]], array_map(static fn (DeleteFileFromStorage $message): array => $message->getPaths(), $deletions));
         $this->assertCount(1, self::getEntityManager()->getRepository(Asset::class)->findBy(['workspace' => $workspace->getId()]));
     }
@@ -193,7 +196,7 @@ final class AssetImportApiTest extends AbstractDataboxTestCase
         $this->apiRequest('DELETE', '/asset-imports/'.$importId, self::OWNER);
         $this->assertResponseStatusCodeSame(204);
 
-        $deletions = $this->getQueuedMessages($this->p2Queue, DeleteFileFromStorage::class);
+        $deletions = $this->getQueuedMessagesOfClass($this->p2Queue, DeleteFileFromStorage::class);
         $this->assertCount(1, $deletions);
         $handler = self::getService(DeleteFileFromStorageHandler::class);
         $handler($deletions[0]);

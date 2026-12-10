@@ -39,6 +39,7 @@ final readonly class FacePhotoCropper
      *
      * @throws \App\Service\Asset\Exception\PrivateFileException  when the image cannot be fetched
      * @throws \Intervention\Image\Exception\NotReadableException when the image cannot be decoded
+     * @throws \ImagickException                                  when the image cannot be processed
      */
     public function crop(Attribute $face, IntegrationConfig $config): ?string
     {

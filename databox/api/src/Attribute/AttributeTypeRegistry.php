@@ -14,6 +14,9 @@ class AttributeTypeRegistry
      */
     private array $types;
 
+    /**
+     * @param iterable<string, AttributeTypeInterface> $types
+     */
     public function __construct(
         #[AutowireIterator(AttributeTypeInterface::TAG, indexAttribute: 'key')]
         iterable $types,

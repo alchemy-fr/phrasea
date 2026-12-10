@@ -79,6 +79,9 @@ final readonly class PublicationTools
         return $result;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_publication',
         description: 'Get a publication with its settings, assets and children.',
@@ -107,6 +110,12 @@ final readonly class PublicationTools
         ];
     }
 
+    /**
+     * @param array<string, array<string, string>>|null $translations
+     * @param array<string, mixed>|null                 $config
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_publication',
         description: 'Create a publication. Unset settings are inherited from the profile, if any.',
@@ -137,6 +146,12 @@ final readonly class PublicationTools
         ]));
     }
 
+    /**
+     * @param array<string, array<string, string>>|null $translations
+     * @param array<string, mixed>|null                 $config
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_publication',
         description: 'Update a publication. Only the given fields are changed; "config" keys are merged into the current settings.',
@@ -205,6 +220,11 @@ final readonly class PublicationTools
         return ['deleted' => $id];
     }
 
+    /**
+     * @param array<string> $assetIds
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'sort_publication_assets',
         description: 'Reorder the assets of a publication.',

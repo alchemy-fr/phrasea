@@ -16,6 +16,8 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * Accepts or declines a suggestion, with the right to edit the attribute.
+ *
+ * @implements ProcessorInterface<AttributeReviewInput, Attribute|null>
  */
 final class AttributeReviewProcessor implements ProcessorInterface
 {

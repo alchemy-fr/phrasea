@@ -14,6 +14,9 @@ use Doctrine\ORM\Mapping\ManyToManyOwningSideMapping;
 
 final class OrphanFileRemover
 {
+    /**
+     * @var array<string, list<string>>|null
+     */
     private ?array $columns = null;
 
     public function __construct(
@@ -80,10 +83,13 @@ final class OrphanFileRemover
             ->getOneOrNullResult();
     }
 
+    /**
+     * @return array<string, list<string>> the columns referencing a file, indexed by table name
+     */
     private function getColumns(): array
     {
         if (null === $this->columns) {
-            /** @var ClassMetadata[] $allMeta */
+            /** @var ClassMetadata<object>[] $allMeta */
             $allMeta = $this->em->getMetadataFactory()
                 ->getAllMetadata();
 

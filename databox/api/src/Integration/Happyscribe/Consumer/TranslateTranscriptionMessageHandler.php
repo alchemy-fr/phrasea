@@ -28,7 +28,7 @@ final readonly class TranslateTranscriptionMessageHandler
         $integrationId = $message->getIntegrationId();
         $translateId = $message->getTranslateId();
 
-        $integration = $this->integrationManager->loadIntegration($integrationId) ?? throw new \InvalidArgumentException('Integration not found: '.$integrationId);
+        $integration = $this->integrationManager->loadIntegration($integrationId);
 
         $integrationConfig = $this->integrationManager->getIntegrationConfiguration($integration);
 

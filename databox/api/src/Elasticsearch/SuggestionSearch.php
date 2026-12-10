@@ -79,11 +79,15 @@ class SuggestionSearch extends AbstractSearch
         private readonly TranslatorInterface $translator,
         private readonly LoggerInterface $logger,
         private readonly AssetPolicyManager $assetPolicyManager,
+        private readonly EsRequestRecorder $esRequestRecorder,
     ) {
     }
 
     /**
-     * @return array{0: Pagerfanta, 1: array, 2: float}
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     *
+     * @return array{0: Pagerfanta<array<string, mixed>>, 1: array<string, mixed>, 2: SearchTimings}
      *
      * @throws NoWorkspaceAllowedException
      */
@@ -102,7 +106,7 @@ class SuggestionSearch extends AbstractSearch
             // Not a UUID: no such definition (and no SQL error on the uuid column)
             $definitionIds = array_filter($definitionIds, Uuid::isValid(...));
             if (empty($definitionIds)) {
-                return [new Pagerfanta(new ArrayAdapter([])), [], 0.0];
+                return [new Pagerfanta(new ArrayAdapter([])), [], new SearchTimings(0.0, 0.0, null)];
             }
 
             return $this->searchDefinitionValues($userId, $groupIds, $options, $queryString, $definitionIds);
@@ -121,9 +125,7 @@ class SuggestionSearch extends AbstractSearch
             $multiSearch->addSearch($this->assetIndex->createSearch($valuesQuery), 'values');
         }
 
-        $start = microtime(true);
-        $resultSets = $this->executeSearch(fn (): array => $multiSearch->search()->getResultSets());
-        $searchTime = microtime(true) - $start;
+        [$resultSets, $timings] = $this->esRequestRecorder->record(fn (): array => $this->executeSearch(fn (): array => $multiSearch->search()->getResultSets()));
 
         // A multi search does not throw when one of its searches fails: the failed one comes back
         // as a result set holding the error, without the aggregations.
@@ -141,13 +143,16 @@ class SuggestionSearch extends AbstractSearch
             $esQuery['values'] = $valuesQuery->toArray();
         }
 
-        return [new Pagerfanta(new ArrayAdapter($items)), $esQuery, $searchTime];
+        return [new Pagerfanta(new ArrayAdapter($items)), $esQuery, $timings];
     }
 
     /**
      * The most frequent values of the suggested definitions on the assets the user can see.
      *
-     * @return array{0: Pagerfanta, 1: array, 2: float}
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     *
+     * @return array{0: Pagerfanta<array<string, mixed>>, 1: array<string, mixed>, 2: SearchTimings}
      *
      * @throws NoWorkspaceAllowedException
      */
@@ -158,7 +163,7 @@ class SuggestionSearch extends AbstractSearch
     ): array {
         $definitions = $this->getSuggestedDefinitions($userId, $groupIds);
         if (empty($definitions)) {
-            return [new Pagerfanta(new ArrayAdapter([])), [], 0.0];
+            return [new Pagerfanta(new ArrayAdapter([])), [], new SearchTimings(0.0, 0.0, null)];
         }
 
         $valuesQuery = $this->createAttributeValuesQuery(
@@ -170,22 +175,22 @@ class SuggestionSearch extends AbstractSearch
             self::MAX_POPULAR,
         );
 
-        $start = microtime(true);
-        $resultSet = $this->executeSearch(fn (): ResultSet => $this->assetIndex->search($valuesQuery));
-        $searchTime = microtime(true) - $start;
+        [$resultSet, $timings] = $this->esRequestRecorder->record(fn (): ResultSet => $this->executeSearch(fn (): ResultSet => $this->assetIndex->search($valuesQuery)));
 
         $items = $this->createAttributeValueItems($resultSet, $definitions, self::MAX_POPULAR);
 
-        return [new Pagerfanta(new ArrayAdapter($items)), ['values' => $valuesQuery->toArray()], $searchTime];
+        return [new Pagerfanta(new ArrayAdapter($items)), ['values' => $valuesQuery->toArray()], $timings];
     }
 
     /**
      * Values of the given attribute definitions only, whatever their "suggest" flag (the
      * permissions and the "searchable" flag still apply). An empty query lists the values.
      *
-     * @param string[] $definitionIds
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     * @param string[]             $definitionIds
      *
-     * @return array{0: Pagerfanta, 1: array, 2: float}
+     * @return array{0: Pagerfanta<array<string, mixed>>, 1: array<string, mixed>, 2: SearchTimings}
      */
     private function searchDefinitionValues(
         ?string $userId,
@@ -196,7 +201,7 @@ class SuggestionSearch extends AbstractSearch
     ): array {
         $definitions = $this->getSuggestedDefinitions($userId, $groupIds, $definitionIds);
         if (empty($definitions)) {
-            return [new Pagerfanta(new ArrayAdapter([])), [], 0.0];
+            return [new Pagerfanta(new ArrayAdapter([])), [], new SearchTimings(0.0, 0.0, null)];
         }
 
         $valuesQuery = $this->createAttributeValuesQuery(
@@ -208,13 +213,11 @@ class SuggestionSearch extends AbstractSearch
             self::MAX_SCOPED_VALUES,
         );
 
-        $start = microtime(true);
-        $resultSet = $this->executeSearch(fn (): ResultSet => $this->assetIndex->search($valuesQuery));
-        $searchTime = microtime(true) - $start;
+        [$resultSet, $timings] = $this->esRequestRecorder->record(fn (): ResultSet => $this->executeSearch(fn (): ResultSet => $this->assetIndex->search($valuesQuery)));
 
         $items = $this->createAttributeValueItems($resultSet, $definitions, self::MAX_SCOPED_VALUES);
 
-        return [new Pagerfanta(new ArrayAdapter($items)), ['values' => $valuesQuery->toArray()], $searchTime];
+        return [new Pagerfanta(new ArrayAdapter($items)), ['values' => $valuesQuery->toArray()], $timings];
     }
 
     /**
@@ -227,6 +230,9 @@ class SuggestionSearch extends AbstractSearch
      *
      * "hidden" holds the assets of the workspace on which asset policies hide the definition from
      * the user (see HiddenAttributeScope); a definition hidden on every asset is left out.
+     *
+     * @param string[]      $groupIds
+     * @param string[]|null $definitionIds
      *
      * @return array<string, array{name: string, locales: string[], locale: ?string, hidden: list<array{w: string, p: string[]}>}> indexed by definition ID
      */
@@ -287,6 +293,9 @@ class SuggestionSearch extends AbstractSearch
      *
      * Assets have no name of their own (their title is an attribute, suggested as an attribute
      * value), so the asset index is not searched.
+     *
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
      */
     private function createNamesQuery(?string $userId, array $groupIds, array $options, string $queryString): Query
     {
@@ -324,6 +333,8 @@ class SuggestionSearch extends AbstractSearch
      * Distinct attribute values matching the query (all of them when the query is empty): no hit,
      * only nested aggregations.
      *
+     * @param string[]                                                                                                            $groupIds
+     * @param array<string, mixed>                                                                                                $options
      * @param array<string, array{name: string, locales: string[], locale: ?string, hidden: list<array{w: string, p: string[]}>}> $definitions see getSuggestedDefinitions()
      */
     private function createAttributeValuesQuery(
@@ -458,6 +469,8 @@ class SuggestionSearch extends AbstractSearch
      * The most frequent values of every group of definitions (see createAttributeValuesQuery()).
      *
      * @param array<string, array{name: string, locales: string[], locale: ?string, hidden: list<array{w: string, p: string[]}>}> $definitions see getSuggestedDefinitions()
+     *
+     * @return list<array<string, mixed>>
      */
     private function createAttributeValueItems(ResultSet $resultSet, array $definitions, int $size): array
     {
@@ -495,6 +508,8 @@ class SuggestionSearch extends AbstractSearch
     /**
      * The hits whose collection the user may read: a stale document (collection moved, trashed
      * or purged since its indexing) must not leak its name.
+     *
+     * @return list<array<string, mixed>>
      */
     private function createNameItems(ResultSet $resultSet): array
     {

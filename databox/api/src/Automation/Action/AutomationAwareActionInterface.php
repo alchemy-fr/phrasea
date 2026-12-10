@@ -22,7 +22,7 @@ interface AutomationAwareActionInterface
      * Checked with the rights of the current user once the automation is mapped,
      * when it is created or when its actions, scope or workspace are written.
      *
-     * @param array $config the normalized configuration (see validateConfig()), secrets decrypted
+     * @param array<string, mixed> $config the normalized configuration (see validateConfig()), secrets decrypted
      *
      * @return array<string, string> messages indexed by configuration key, empty when valid
      */

@@ -20,6 +20,9 @@ final class WorkspaceSection extends AbstractTemplateSection
         return 'Workspace';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array
     {
         return [
@@ -32,6 +35,9 @@ final class WorkspaceSection extends AbstractTemplateSection
         ];
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     public function import(array $data, TemplateImportContext $context): void
     {
         $ws = $context->workspace;

@@ -2,9 +2,11 @@
 
 import type {TFunction} from 'i18next';
 import {
+    BadgeCheckIcon,
     BlendIcon,
     CaptionsIcon,
     EraserIcon,
+    FileCheckIcon,
     FileInputIcon,
     FileSearchIcon,
     FlaskConicalIcon,
@@ -30,8 +32,10 @@ import type {IntegrationCategory, IntegrationType} from '@/types/api';
 import {cn} from '@alchemy/ui/utils/cn';
 
 const icons: Record<string, LucideIcon> = {
+    'ai.brand_compliance': BadgeCheckIcon,
     'ai.describer': SparklesIcon,
     'core.rendition': ImagesIcon,
+    'core.content_check': FileCheckIcon,
     'core.read_metadata': FileSearchIcon,
     'core.file_analyzer': ShieldCheckIcon,
     'core.watermark': StampIcon,

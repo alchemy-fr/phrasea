@@ -19,10 +19,15 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Maps the resource(s) returned by the provider or the processor of an operation
  * to the operation output DTO, once written and before serialization.
+ *
+ * @implements ProcessorInterface<mixed, mixed>
  */
 #[AsDecorator('api_platform.state_processor.main', priority: 140)]
 final readonly class OutputMapperProcessor implements ProcessorInterface
 {
+    /**
+     * @param ProcessorInterface<mixed, mixed> $decorated
+     */
     public function __construct(
         #[AutowireDecorated]
         private ProcessorInterface $decorated,
@@ -54,6 +59,9 @@ final readonly class OutputMapperProcessor implements ProcessorInterface
         return $this->decorated->process($data, $operation, $uriVariables, $context);
     }
 
+    /**
+     * @param array<string, mixed> $context
+     */
     private function mapData(mixed $data, string $outputClass, array $context): mixed
     {
         if ($data instanceof ApiMetaWrapperOutput) {
@@ -75,6 +83,9 @@ final readonly class OutputMapperProcessor implements ProcessorInterface
         return $data;
     }
 
+    /**
+     * @param array<string, mixed> $context
+     */
     private function mapItem(object $item, string $outputClass, array $context): object
     {
         if (!$this->outputMapperRegistry->supports($item, $outputClass)) {

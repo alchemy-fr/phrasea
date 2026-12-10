@@ -240,6 +240,9 @@ final class IntegrationConfigTest extends TestCase
         }
     }
 
+    /**
+     * @param array<string, mixed> $values
+     */
     private function createConfig(array $values, bool $workspace = true): IntegrationConfig
     {
         $workspaceIntegration = new WorkspaceIntegration();
@@ -291,6 +294,7 @@ final class IntegrationConfigTest extends TestCase
         $em->method('getRepository')->willReturnCallback(fn (string $class): EntityRepository => match ($class) {
             WorkspaceSecret::class => $secrets,
             WorkspaceEnv::class => $envs,
+            default => throw new \LogicException(sprintf('Unexpected repository "%s"', $class)),
         });
 
         $logger = $this->createStub(LoggerInterface::class);

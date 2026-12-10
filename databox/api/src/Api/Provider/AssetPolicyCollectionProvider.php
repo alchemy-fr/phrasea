@@ -10,6 +10,9 @@ use App\Security\Voter\AbstractVoter;
 
 class AssetPolicyCollectionProvider extends AbstractWorkspaceFilteredCollectionProvider
 {
+    /**
+     * @return list<AssetPolicy>
+     */
     public function provideCollection(Operation $operation, array $uriVariables = [], array $context = []): array
     {
         $workspace = $this->getWorkspace($operation);

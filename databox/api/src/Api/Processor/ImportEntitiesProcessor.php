@@ -22,10 +22,16 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Contracts\Service\ServiceProviderInterface;
 
+/**
+ * @implements ProcessorInterface<ImportEntitiesInput, EntityList>
+ */
 class ImportEntitiesProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
 
+    /**
+     * @param ServiceProviderInterface<AttributeEntityImporterInterface> $importers
+     */
     public function __construct(
         private readonly EntityManagerInterface $em,
         #[AutowireLocator(AttributeEntityImporterInterface::TAG)]

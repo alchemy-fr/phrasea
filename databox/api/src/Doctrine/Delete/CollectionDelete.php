@@ -94,7 +94,6 @@ final readonly class CollectionDelete
             $this->em->clear();
         }
 
-        /** @var Collection $collection */
         $collection = $this->em->find(Collection::class, $collectionId);
         if (!$collection instanceof Collection) {
             // Already removed (concurrent deletion or replayed job): nothing left to do.
@@ -160,6 +159,9 @@ final readonly class CollectionDelete
         });
     }
 
+    /**
+     * @param class-string $entityClass
+     */
     private function deleteDependencies(string $entityClass, string $collectionId): void
     {
         $items = $this->em->getRepository($entityClass)->findBy([

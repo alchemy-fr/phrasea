@@ -16,6 +16,7 @@ use App\Repository\Core\CollectionRepository;
 use App\Security\Voter\AbstractVoter;
 use Elastica\Query;
 use FOS\ElasticaBundle\Finder\PaginatedFinderInterface;
+use Pagerfanta\Adapter\AdapterInterface;
 use Pagerfanta\Pagerfanta;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -71,6 +72,12 @@ class CollectionSearch extends AbstractSearch
     ) {
     }
 
+    /**
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     *
+     * @return Pagerfanta<Collection>
+     */
     public function search(
         ?string $userId,
         array $groupIds,
@@ -129,9 +136,11 @@ class CollectionSearch extends AbstractSearch
         // The voter has the last word: a stale document must not expose the collection, and
         // a collection in the trash is only readable with the DELETE permission (the index
         // has no field for it). As for the other indices, the total is the one of Elasticsearch.
+        /** @var AdapterInterface<Collection> $adapter */
+        $adapter = $this->finder->findPaginated($query)->getAdapter();
         $data = new Pagerfanta(new FilteredPager(
             fn (Collection $collection): bool => $this->isGranted(AbstractVoter::READ, $collection),
-            $this->finder->findPaginated($query)->getAdapter(),
+            $adapter,
         ));
         self::applyPagination($data, $options, $maxLimit);
         $this->executeSearch($data->getCurrentPageResults(...));
@@ -142,7 +151,10 @@ class CollectionSearch extends AbstractSearch
     /**
      * Same order as CollectionSorter: displayed name (natural order), then creation date, then ID.
      *
-     * @param Collection[] $parentCollections
+     * @param Collection[]         $parentCollections
+     * @param array<string, mixed> $options
+     *
+     * @return list<array<string, mixed>>
      */
     private function getDefaultSort(array $parentCollections, array $options): array
     {
@@ -164,7 +176,7 @@ class CollectionSearch extends AbstractSearch
                     'n' => $n,
                     'lang' => str_contains($n, '_') ? explode('_', $n)[0] : null,
                 ];
-            }, array_values($this->getPreferredLocales($workspace)));
+            }, $this->getPreferredLocales($workspace));
         }
 
         return [
@@ -186,6 +198,9 @@ class CollectionSearch extends AbstractSearch
     }
 
     /**
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     *
      * @return Collection[] the parent collections the search is restricted to
      */
     private function applyFilters(
@@ -212,16 +227,14 @@ class CollectionSearch extends AbstractSearch
 
         $includeDeleted = false;
         foreach ($parsed['filters'] as $filter) {
-            if (isset($filter['in'])) {
-                switch ($filter['in']) {
-                    case 'all':
-                        $includeDeleted = true;
-                        break;
-                    case 'trash':
-                        $boolQuery->addFilter(new Query\Term(['deleted' => true]));
-                        $includeDeleted = true;
-                        break;
-                }
+            switch ($filter['in']) {
+                case 'all':
+                    $includeDeleted = true;
+                    break;
+                case 'trash':
+                    $boolQuery->addFilter(new Query\Term(['deleted' => true]));
+                    $includeDeleted = true;
+                    break;
             }
         }
 

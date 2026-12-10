@@ -31,6 +31,8 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * refuses throws whatever the document. Whatever cannot be reproduced exactly throws
  * {@see UnsupportedEvaluationException} (see {@see DocumentTextAnalyzer} for the text analysis):
  * callers deny on any exception.
+ *
+ * @phpstan-type Ref array{path: string, source: string, mapping: array<string, mixed>|null}
  */
 final readonly class AQLDocumentEvaluator
 {
@@ -93,6 +95,7 @@ final readonly class AQLDocumentEvaluator
         'fileFamily' => self::KEYWORD,
         'checksum' => self::KEYWORD,
         'docUniqueId' => self::KEYWORD,
+        'fileIds' => self::KEYWORD,
         'createdAt' => self::DATE,
         'editedAt' => self::DATE,
         'attributesEditedAt' => self::DATE,
@@ -104,9 +107,10 @@ final readonly class AQLDocumentEvaluator
     }
 
     /**
-     * @param array $ast      the "data" of the parsed condition
-     * @param array $document the source of the Elasticsearch document of the asset
-     * @param array $options  as for {@see AQLToESQuery::createQuery()}: "userId", "groupIds", "locale"…
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $ast           the "data" of the parsed condition
+     * @param array<string, mixed>        $document      the source of the Elasticsearch document of the asset
+     * @param array<string, mixed>        $options       as for {@see AQLToESQuery::createQuery()}: "userId", "groupIds", "locale"…
      */
     public function evaluate(array $fieldClusters, array $ast, array $document, string $documentId, array $options): bool
     {
@@ -116,7 +120,11 @@ final readonly class AQLDocumentEvaluator
     }
 
     /**
-     * @return \Closure(array): bool
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $data
+     * @param array<string, mixed>        $options
+     *
+     * @return \Closure(array<string, mixed>): bool
      */
     private function compileNode(array $fieldClusters, array $data, array $options): \Closure
     {
@@ -127,6 +135,11 @@ final readonly class AQLDocumentEvaluator
         };
     }
 
+    /**
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $data
+     * @param array<string, mixed>        $options
+     */
     private function compileExpression(array $fieldClusters, array $data, array $options): \Closure
     {
         $conditions = array_map(fn (array $c): \Closure => $this->compileNode($fieldClusters, $c, $options), $data['conditions']);
@@ -138,6 +151,11 @@ final readonly class AQLDocumentEvaluator
         };
     }
 
+    /**
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $data
+     * @param array<string, mixed>        $options
+     */
     private function compileCriteria(array $fieldClusters, array $data, array $options): \Closure
     {
         $leftOperand = $data['leftOperand'];
@@ -185,6 +203,11 @@ final readonly class AQLDocumentEvaluator
         };
     }
 
+    /**
+     * @param array<string, mixed> $field
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $options
+     */
     private function compileFieldCriteria(array $field, array $data, array $options): \Closure
     {
         $criteria = $this->resolver->resolveCriteria($field, $data, $options);
@@ -324,7 +347,7 @@ final readonly class AQLDocumentEvaluator
      * A field of the document: the field queried ("path"), where its values are read from the source
      * ("source") and its mapping (null when unknown: the field cannot be evaluated if it has values).
      *
-     * @return array{path: string, source: string, mapping: ?array}
+     * @return Ref
      */
     private function createRef(AttributeTypeInterface $type, ?BuiltInAttributeInterface $builtInAttribute, string $field, ?string $subField): array
     {
@@ -377,6 +400,8 @@ final readonly class AQLDocumentEvaluator
     /**
      * The mapping IndexMappingTemplatesMaker gives an attribute field in a locale, null when no
      * template applies (dynamic mapping).
+     *
+     * @return array<string, mixed>|null
      */
     private function getAttributeMapping(AttributeTypeInterface $type, string $locale): ?array
     {
@@ -396,6 +421,9 @@ final readonly class AQLDocumentEvaluator
         return array_merge(['type' => $type->getElasticSearchType()], $mapping);
     }
 
+    /**
+     * @return Ref
+     */
     private function createSingleRef(ResolvedCriteria $criteria, ?string $subField): array
     {
         if (str_contains($criteria->field, '*')) {
@@ -408,7 +436,7 @@ final readonly class AQLDocumentEvaluator
     /**
      * The fields a "*" locale spans, as AQLToESQuery::yieldShouldQuery() does.
      *
-     * @return list<array{path: string, source: string, mapping: ?array}>
+     * @return list<Ref>
      */
     private function createLocaleRefs(ResolvedCriteria $criteria, ?string $subField): array
     {
@@ -427,7 +455,9 @@ final readonly class AQLDocumentEvaluator
     /**
      * The fields a "*" pattern matches in the document, as a multi_match query on a field pattern.
      *
-     * @return list<array{path: string, source: string, mapping: ?array}>
+     * @param array<string, mixed> $doc
+     *
+     * @return list<Ref>
      */
     private function getPatternRefs(array $doc, ResolvedCriteria $criteria, ?string $subField): array
     {
@@ -455,6 +485,9 @@ final readonly class AQLDocumentEvaluator
         return array_values($refs);
     }
 
+    /**
+     * @param Ref $ref
+     */
     private function getKind(array $ref): string
     {
         $mapping = $ref['mapping'] ?? throw new UnsupportedEvaluationException(sprintf('The mapping of field "%s" is not known', $ref['path']));
@@ -475,6 +508,11 @@ final readonly class AQLDocumentEvaluator
 
     /**
      * The values of the field, null when it has none, which do not depend on its mapping.
+     *
+     * @param array<string, mixed> $doc
+     * @param Ref                  $ref
+     *
+     * @return list<mixed>
      */
     private function readFieldValues(array $doc, array $ref): array
     {
@@ -489,7 +527,10 @@ final readonly class AQLDocumentEvaluator
     /**
      * The values of a keyword field that are indexed: those not exceeding ignore_above.
      *
-     * @return string[]
+     * @param array<string, mixed> $doc
+     * @param Ref                  $ref
+     *
+     * @return list<string>
      */
     private function readIndexedKeywords(array $doc, array $ref): array
     {
@@ -501,6 +542,10 @@ final readonly class AQLDocumentEvaluator
         return $values;
     }
 
+    /**
+     * @param array<string, mixed> $doc
+     * @param Ref                  $ref
+     */
     private function exists(array $doc, array $ref): bool
     {
         $values = $this->readFieldValues($doc, $ref);
@@ -534,6 +579,9 @@ final readonly class AQLDocumentEvaluator
         }
     }
 
+    /**
+     * @param Ref $ref
+     */
     private function getAnalyzer(array $ref): string
     {
         $mapping = $ref['mapping'];
@@ -548,7 +596,8 @@ final readonly class AQLDocumentEvaluator
     /**
      * A terms (or term) query on one field.
      *
-     * @param array $values the terms
+     * @param Ref         $ref
+     * @param list<mixed> $values the terms
      */
     private function compileTerms(array $ref, array $values): \Closure
     {
@@ -569,6 +618,11 @@ final readonly class AQLDocumentEvaluator
     /**
      * The values of a document field as the term queries compare them: numbers as indexed, terms of
      * the analyzed fields.
+     *
+     * @param Ref         $ref
+     * @param list<mixed> $values
+     *
+     * @return list<mixed>
      */
     private function normalizeDocumentValues(?string $kind, array $ref, array $values): array
     {
@@ -704,6 +758,8 @@ final readonly class AQLDocumentEvaluator
 
     /**
      * A prefix ("starts") or wildcard ("contains", "ends") query on a keyword field.
+     *
+     * @param Ref $ref
      */
     private function compilePattern(array $ref, string $kind, string $needle, bool $caseInsensitive): \Closure
     {
@@ -763,6 +819,7 @@ final readonly class AQLDocumentEvaluator
     }
 
     /**
+     * @param Ref                                 $ref
      * @param array<'gt'|'gte'|'lt'|'lte', float> $bounds
      */
     private function compileRange(array $ref, array $bounds): \Closure
@@ -792,6 +849,8 @@ final readonly class AQLDocumentEvaluator
     /**
      * A bound of a range. An integer field compares exactly to a decimal bound. A date is compared in
      * milliseconds, its missing components rounded up for a "gt" or "lte" bound, as Elasticsearch does.
+     *
+     * @param Ref $ref
      */
     private function compileBound(array $ref, mixed $value, bool $roundUp, bool $strictDateTime = false): float
     {
@@ -834,6 +893,8 @@ final readonly class AQLDocumentEvaluator
 
     /**
      * A date as the date field indexes it (strict_date_optional_time||epoch_millis), in milliseconds.
+     *
+     * @param Ref $ref
      */
     private function parseDocumentDate(mixed $value, array $ref): float
     {
@@ -871,6 +932,8 @@ final readonly class AQLDocumentEvaluator
 
     /**
      * The value an integer field indexes: decimals truncated (coerce).
+     *
+     * @param Ref $ref
      */
     private function toIndexedInteger(mixed $value, array $ref): int
     {
@@ -907,6 +970,9 @@ final readonly class AQLDocumentEvaluator
         return $number;
     }
 
+    /**
+     * @param Ref $ref
+     */
     private function compileWithinCircle(array $ref, mixed $value): \Closure
     {
         if ('geo' !== $this->getKind($ref) || !is_array($value) || 3 !== count($value)
@@ -928,6 +994,9 @@ final readonly class AQLDocumentEvaluator
         };
     }
 
+    /**
+     * @param Ref $ref
+     */
     private function compileWithinRectangle(array $ref, mixed $value): \Closure
     {
         if ('geo' !== $this->getKind($ref) || !is_array($value) || 4 !== count($value)
@@ -966,6 +1035,8 @@ final readonly class AQLDocumentEvaluator
     }
 
     /**
+     * @param Ref $ref
+     *
      * @return array{float, float}
      */
     private static function toPoint(mixed $point, array $ref): array
@@ -1004,6 +1075,8 @@ final readonly class AQLDocumentEvaluator
 
     /**
      * Mirror of the createFilterQuery() of {@see DeletedBuiltInAttribute} and {@see AssetStatusBuiltInAttribute}.
+     *
+     * @param array<string, mixed> $options
      */
     private function compileCustomBuiltIn(CustomFilterQueryBuiltInAttributeInterface $builtInAttribute, mixed $value, ConditionOperatorEnum $operator, array $options): \Closure
     {
@@ -1043,6 +1116,9 @@ final readonly class AQLDocumentEvaluator
         }
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function compileDeletedEquals(mixed $value, array $options): \Closure
     {
         if (null !== $value) {
@@ -1076,6 +1152,9 @@ final readonly class AQLDocumentEvaluator
             && (in_array(true, self::readBooleans($doc, 'deleted'), true) || in_array(true, self::readBooleans($doc, 'collectionDeleted'), true));
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function compileStatusEquals(mixed $value, array $options): \Closure
     {
         $status = AssetStatusAttributeType::normalizeInput($value)
@@ -1085,6 +1164,9 @@ final readonly class AQLDocumentEvaluator
         return static fn (array $doc): bool => in_array($status->value, self::readIntegers($doc, 'status'), true) && (null === $access || $access($doc));
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function compileQuarantineAccess(array $options): \Closure
     {
         $userId = $options['userId'] ?? null;
@@ -1101,9 +1183,14 @@ final readonly class AQLDocumentEvaluator
     /**
      * Mirror of AQLToESQuery::visitCriteriaWithScripting(): a criteria comparing fields, or values
      * computed from fields, evaluated as the Painless script would be on the doc values.
+     *
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $data
+     * @param array<string, mixed>        $options
      */
     private function compileScriptedCriteria(array $fieldClusters, array $data, array $options): \Closure
     {
+        /** @var \ArrayObject<string, Ref> $scriptFields */
         $scriptFields = new \ArrayObject();
         $groups = $this->compileScriptNode($data, $fieldClusters, $options, $scriptFields);
         if (empty($groups)) {
@@ -1130,7 +1217,9 @@ final readonly class AQLDocumentEvaluator
     /**
      * Mirror of AQLToESQuery::expressionToScript().
      *
-     * @param \ArrayObject<string, array> $scriptFields the fields read by the scripts, by name
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $options
+     * @param \ArrayObject<string, Ref>   $scriptFields  the fields read by the scripts, by name
      *
      * @return ClusterGroup[] groups whose item is a \Closure(array $doc): mixed
      */
@@ -1246,6 +1335,9 @@ final readonly class AQLDocumentEvaluator
         }
     }
 
+    /**
+     * @return Ref
+     */
     private function createScriptFieldRef(ClusterGroup $field, string $fieldName): array
     {
         $item = $field->getItem();
@@ -1266,6 +1358,11 @@ final readonly class AQLDocumentEvaluator
 
     /**
      * The doc values of a field, sorted as Elasticsearch sorts them: a script reads the first one.
+     *
+     * @param array<string, mixed> $doc
+     * @param Ref                  $ref
+     *
+     * @return list<mixed>
      */
     private function readDocValues(array $doc, array $ref): array
     {
@@ -1361,6 +1458,8 @@ final readonly class AQLDocumentEvaluator
 
     /**
      * The functions a script calls, with the arguments their Painless and PHP implementations convert alike.
+     *
+     * @param list<mixed> $args
      */
     private static function callScriptFunction(Function\AQLFunctionInterface $functionHandle, array $args): mixed
     {
@@ -1380,6 +1479,10 @@ final readonly class AQLDocumentEvaluator
 
     /**
      * The values of a field, lists flattened at every level (Elasticsearch array semantics), nulls removed.
+     *
+     * @param array<string, mixed> $doc
+     *
+     * @return list<mixed>
      */
     private function readValues(array $doc, string $path): array
     {
@@ -1397,6 +1500,11 @@ final readonly class AQLDocumentEvaluator
         return array_values(array_filter(self::flatten($nodes), static fn (mixed $v): bool => null !== $v));
     }
 
+    /**
+     * @param array<mixed> $nodes
+     *
+     * @return list<mixed>
+     */
     private static function flatten(array $nodes): array
     {
         $flat = [];
@@ -1412,7 +1520,9 @@ final readonly class AQLDocumentEvaluator
     }
 
     /**
-     * @return string[]
+     * @param array<string, mixed> $doc
+     *
+     * @return list<string>
      */
     private function readKeywords(array $doc, string $field): array
     {
@@ -1420,7 +1530,9 @@ final readonly class AQLDocumentEvaluator
     }
 
     /**
-     * @return bool[]
+     * @param array<string, mixed> $doc
+     *
+     * @return list<bool>
      */
     private static function readBooleans(array $doc, string $field): array
     {
@@ -1430,7 +1542,9 @@ final readonly class AQLDocumentEvaluator
     }
 
     /**
-     * @return int[]
+     * @param array<string, mixed> $doc
+     *
+     * @return list<int>
      */
     private static function readIntegers(array $doc, string $field): array
     {
@@ -1447,6 +1561,9 @@ final readonly class AQLDocumentEvaluator
         return static fn (array $doc): bool => array_any($matchers, static fn (\Closure $m): bool => $m($doc));
     }
 
+    /**
+     * @return list<mixed>
+     */
     private static function assertList(mixed $value): array
     {
         if (!is_array($value)) {

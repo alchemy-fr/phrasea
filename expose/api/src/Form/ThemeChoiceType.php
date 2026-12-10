@@ -10,6 +10,9 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 
 class ThemeChoiceType extends AbstractType
 {
+    /**
+     * @param array<string, string> $choices label by value
+     */
     public function __construct(private readonly array $choices)
     {
     }

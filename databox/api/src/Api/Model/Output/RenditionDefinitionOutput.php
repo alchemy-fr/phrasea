@@ -60,6 +60,9 @@ class RenditionDefinitionOutput extends AbstractUuidOutput
     #[Groups([RenditionDefinition::GROUP_LIST, RenditionDefinition::GROUP_READ])]
     public ?array $metadata = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[Groups([RenditionDefinition::GROUP_READ])]
     public ?array $labels = null;
 
@@ -82,11 +85,23 @@ class RenditionDefinitionOutput extends AbstractUuidOutput
     public ?bool $buildFirst = null;
 
     #[Groups([RenditionDefinition::GROUP_LIST, RenditionDefinition::GROUP_READ])]
+    public ?bool $enabled = null;
+
+    /**
+     * @var list<array<string, mixed>>|null
+     */
+    #[Groups([RenditionDefinition::GROUP_LIST, RenditionDefinition::GROUP_READ])]
+    public ?array $lastErrors = null;
+
+    #[Groups([RenditionDefinition::GROUP_LIST, RenditionDefinition::GROUP_READ])]
     public ?string $definition = null;
 
     #[Groups([RenditionDefinition::GROUP_LIST, RenditionDefinition::GROUP_READ])]
     public ?int $priority = null;
 
+    /**
+     * @var array<string, array<string, mixed>>|null
+     */
     #[Groups([RenditionDefinition::GROUP_LIST, RenditionDefinition::GROUP_READ])]
     public ?array $translations = null;
 

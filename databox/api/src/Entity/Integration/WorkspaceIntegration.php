@@ -126,6 +126,9 @@ class WorkspaceIntegration extends AbstractUuidEntity implements AuditableInterf
     #[Assert\NotNull]
     private ?string $integration = null;
 
+    /**
+     * @var Collection<int, WorkspaceIntegration>|null
+     */
     #[ORM\ManyToMany(targetEntity: WorkspaceIntegration::class)]
     private ?Collection $needs = null;
 
@@ -135,23 +138,33 @@ class WorkspaceIntegration extends AbstractUuidEntity implements AuditableInterf
     #[ORM\Column(type: Types::BOOLEAN, nullable: false)]
     private bool $enabled = true;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ApiProperty(security: 'is_granted("'.AbstractVoter::EDIT.'", object.workspace)')]
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private array $config = [];
 
+    /**
+     * @var Collection<int, IntegrationData>
+     */
     #[ORM\OneToMany(mappedBy: 'integration', targetEntity: IntegrationData::class, cascade: ['remove'])]
-    private ?Collection $data = null;
+    private Collection $data;
 
+    /**
+     * @var Collection<int, IntegrationToken>
+     */
     #[ORM\OneToMany(mappedBy: 'integration', targetEntity: IntegrationToken::class, cascade: ['remove'])]
-    private ?Collection $tokens = null;
+    private Collection $tokens;
 
-    private ?string $optionsJson = null;
     private ?string $optionsYaml = null;
 
     public function __construct()
     {
         parent::__construct();
         $this->needs = new ArrayCollection();
+        $this->data = new ArrayCollection();
+        $this->tokens = new ArrayCollection();
     }
 
     public function getName(): ?string
@@ -174,11 +187,17 @@ class WorkspaceIntegration extends AbstractUuidEntity implements AuditableInterf
         $this->integration = $integration;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getConfig(): array
     {
         return $this->config;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function setConfig(array $config): void
     {
         $this->config = $config;
@@ -222,7 +241,23 @@ class WorkspaceIntegration extends AbstractUuidEntity implements AuditableInterf
     }
 
     /**
-     * @return WorkspaceIntegration[]
+     * @return Collection<int, IntegrationData>
+     */
+    public function getData(): Collection
+    {
+        return $this->data;
+    }
+
+    /**
+     * @return Collection<int, IntegrationToken>
+     */
+    public function getTokens(): Collection
+    {
+        return $this->tokens;
+    }
+
+    /**
+     * @return Collection<int, WorkspaceIntegration>
      */
     public function getNeeds(): Collection
     {
@@ -242,7 +277,7 @@ class WorkspaceIntegration extends AbstractUuidEntity implements AuditableInterf
     }
 
     #[Assert\Callback]
-    public function validateNeeds(ExecutionContextInterface $context, $payload): void
+    public function validateNeeds(ExecutionContextInterface $context, mixed $payload): void
     {
         foreach ($this->needs as $need) {
             if ($need === $this) {
@@ -265,6 +300,9 @@ class WorkspaceIntegration extends AbstractUuidEntity implements AuditableInterf
         }
     }
 
+    /**
+     * @param list<string> $branch
+     */
     public function detectCircularNeed(array $branch): void
     {
         foreach ($this->needs as $need) {

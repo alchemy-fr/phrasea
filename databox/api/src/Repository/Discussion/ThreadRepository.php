@@ -8,6 +8,9 @@ use App\Entity\Discussion\Thread;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
+/**
+ * @extends ServiceEntityRepository<Thread>
+ */
 class ThreadRepository extends ServiceEntityRepository
 {
     public function __construct(

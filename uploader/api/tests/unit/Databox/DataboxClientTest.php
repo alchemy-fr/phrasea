@@ -102,6 +102,9 @@ class DataboxClientTest extends TestCase
         $this->assertSame([], $this->requests);
     }
 
+    /**
+     * @return iterable<string, array{0: string|null, 1: string|null, 2?: bool}>
+     */
     public static function provideUnboundTargets(): iterable
     {
         yield 'no target URL' => [null, self::KEY];

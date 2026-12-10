@@ -1,5 +1,6 @@
 import {api, isApiError} from './http';
 import {toPage} from './hydra';
+import type {AudioWaveformData} from '@alchemy/ui/utils/audioWaveform';
 import {
     Ace,
     ApiFile,
@@ -433,6 +434,27 @@ export function getFileMetadata(id: string): Promise<ApiFile> {
     return api.get<ApiFile>(`/${EntityName.File}/${id}/metadata`);
 }
 
+/**
+ * The waveform computed for an audio file: `null` while it is not computed,
+ * or for a file which is not an audio file.
+ */
+export async function getFileWaveform(
+    id: string,
+    signal?: AbortSignal
+): Promise<AudioWaveformData | null> {
+    try {
+        return await api.get<AudioWaveformData>(
+            `/${EntityName.File}/${id}/waveform`,
+            {signal}
+        );
+    } catch (e) {
+        if (isApiError(e, 404)) {
+            return null;
+        }
+        throw e;
+    }
+}
+
 export async function getFileDuplicates(id: string): Promise<DuplicateAsset[]> {
     const res = await api.get<{duplicates?: DuplicateAsset[]}>(
         `/${EntityName.File}/${id}/duplicates`
@@ -546,6 +568,8 @@ export function exportAssets(data: {
     basketAssets?: string[];
     renditions: string[];
     ignoreRoi?: boolean;
+    /** Path of the files in the archive, in place of the one of each workspace */
+    fileNameTemplate?: string;
 }): Promise<AssetExport> {
     return api.post<AssetExport>('/asset-exports', data);
 }

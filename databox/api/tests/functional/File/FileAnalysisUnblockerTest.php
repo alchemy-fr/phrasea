@@ -10,6 +10,7 @@ use Alchemy\Workflow\Repository\WorkflowRepositoryInterface;
 use Alchemy\Workflow\State\JobState;
 use Alchemy\Workflow\State\Repository\StateRepositoryInterface;
 use Alchemy\Workflow\State\WorkflowState as ModelWorkflowState;
+use Alchemy\WorkflowBundle\Doctrine\DoctrineStateRepository;
 use App\Entity\Core\Asset;
 use App\Entity\Core\File;
 use App\Entity\Core\Workspace;
@@ -178,9 +179,9 @@ class FileAnalysisUnblockerTest extends AbstractDataboxTestCase
     {
         $workspace = $this->createWorkspaceWithAnalyzer();
         $analyzerJobId = $this->getAnalyzerJobId($workspace);
-        $dependencyJobId = $this->getNonAnalyzerJobId($workspace);
 
         [$file, $asset] = $this->createPendingSourceFile($workspace);
+        $dependencyJobId = $this->getNonAnalyzerJobId($asset);
         $workflow = $this->createIngestWorkflow($asset, status: ModelWorkflowState::STATUS_FAILURE);
         $this->createJobState($workflow, $dependencyJobId, JobState::STATUS_FAILURE);
 
@@ -259,6 +260,8 @@ class FileAnalysisUnblockerTest extends AbstractDataboxTestCase
 
     /**
      * @return FileAnalysisUnblockResult[]
+     *
+     * @phpstan-impure
      */
     private function unblock(bool $dryRun = false, int $limit = FileAnalysisUnblocker::DEFAULT_LIMIT): array
     {
@@ -332,12 +335,12 @@ class FileAnalysisUnblockerTest extends AbstractDataboxTestCase
     }
 
     /**
-     * A job of the workspace ingest workflow the analyzer may depend on (e.g. metadata extraction).
+     * A job of the ingest workflow of the asset the analyzer may depend on (e.g. metadata extraction).
      */
-    private function getNonAnalyzerJobId(Workspace $workspace): string
+    private function getNonAnalyzerJobId(Asset $asset): string
     {
         $workflow = self::getService(WorkflowRepositoryInterface::class)
-            ->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName($workspace->getId()));
+            ->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName($asset->getWorkspaceId()), AssetIngestWorkflowEvent::createEvent($asset));
         $this->assertNotNull($workflow);
 
         foreach ($workflow->getJobIds() as $jobId) {
@@ -396,7 +399,7 @@ class FileAnalysisUnblockerTest extends AbstractDataboxTestCase
         $state = new ModelWorkflowState(
             $stateRepository,
             AssetIngestWorkflowEvent::getWorkflowName($workspaceId),
-            AssetIngestWorkflowEvent::createEvent($asset->getId(), $workspaceId),
+            AssetIngestWorkflowEvent::createEvent($asset),
         );
         $state->setStatus($status);
         if (ModelWorkflowState::STATUS_STARTED !== $status) {
@@ -464,8 +467,11 @@ class FileAnalysisUnblockerTest extends AbstractDataboxTestCase
             ->getOneOrNullResult();
     }
 
-    private function getStateRepository(): StateRepositoryInterface
+    private function getStateRepository(): DoctrineStateRepository
     {
-        return self::getService(StateRepositoryInterface::class);
+        /** @var DoctrineStateRepository $stateRepository */
+        $stateRepository = self::getService(StateRepositoryInterface::class);
+
+        return $stateRepository;
     }
 }

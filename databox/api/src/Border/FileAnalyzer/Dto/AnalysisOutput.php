@@ -9,7 +9,9 @@ final class AnalysisOutput
     public function __construct(
         /** @var AnalysisMessage[] */
         private array $messages = [],
+        /** @var array<string, mixed> */
         private array $data = [],
+        /** @var string[] */
         private array $duplicates = [],
     ) {
     }
@@ -19,6 +21,9 @@ final class AnalysisOutput
         return !array_any($this->messages, fn (AnalysisMessage $message): bool => $message->level->value >= LogLevelEnum::Error->value);
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function addMessage(
         LogLevelEnum $level,
         string $type,
@@ -40,11 +45,17 @@ final class AnalysisOutput
         return $this->duplicates;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function setData(array $data): void
     {
         $this->data = $data;
     }
 
+    /**
+     * @return array{messages?: list<array{LogLevelEnum, string, array<string, mixed>}>, data?: array<string, mixed>}
+     */
     public function toArray(): array
     {
         $map = fn (array $messages): array => array_map(static fn (AnalysisMessage $message,

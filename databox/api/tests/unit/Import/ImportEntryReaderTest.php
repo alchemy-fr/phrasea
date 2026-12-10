@@ -102,6 +102,9 @@ final class ImportEntryReaderTest extends TestCase
         $this->read('csv', 'a,b');
     }
 
+    /**
+     * @return array<int, array<string, mixed>|string>
+     */
     private function read(string $format, string $content, int $jsonMaxSize = 1024 * 1024): array
     {
         $stream = fopen('php://memory', 'w+');

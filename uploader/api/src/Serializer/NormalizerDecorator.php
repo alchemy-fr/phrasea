@@ -8,8 +8,9 @@ use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Component\Serializer\SerializerAwareInterface;
 use Symfony\Component\Serializer\SerializerInterface;
+use Symfony\Contracts\Service\ResetInterface;
 
-final readonly class NormalizerDecorator implements NormalizerInterface, DenormalizerInterface, SerializerAwareInterface
+final readonly class NormalizerDecorator implements NormalizerInterface, DenormalizerInterface, SerializerAwareInterface, ResetInterface
 {
     public function __construct(
         private DenormalizerInterface&NormalizerInterface $decorated,
@@ -49,5 +50,12 @@ final readonly class NormalizerDecorator implements NormalizerInterface, Denorma
     public function getSupportedTypes(?string $format): array
     {
         return $this->decorated->getSupportedTypes($format);
+    }
+
+    public function reset(): void
+    {
+        if ($this->decorated instanceof ResetInterface) {
+            $this->decorated->reset();
+        }
     }
 }

@@ -71,13 +71,16 @@ class BasketAsset extends AbstractUuidEntity implements WithOwnerIdInterface
     #[Groups([self::GROUP_LIST])]
     private ?Asset $asset = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     #[Groups([self::GROUP_LIST])]
     private ?array $context = [];
 
     #[ORM\Column(type: Types::BIGINT, nullable: false)]
     #[Groups([self::GROUP_LIST])]
-    private ?string $position = '0';
+    private string $position = '0';
 
     public function getBasket(): Basket
     {
@@ -99,11 +102,17 @@ class BasketAsset extends AbstractUuidEntity implements WithOwnerIdInterface
         $this->asset = $asset;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getContext(): ?array
     {
         return $this->context;
     }
 
+    /**
+     * @param array<string, mixed>|null $context
+     */
     public function setContext(?array $context): void
     {
         $this->context = $context;
@@ -120,6 +129,9 @@ class BasketAsset extends AbstractUuidEntity implements WithOwnerIdInterface
         return $this->getMediaClip()?->toArray();
     }
 
+    /**
+     * @param array<string, mixed>|null $clip
+     */
     public function setClip(?array $clip): void
     {
         $context = $this->context ?? [];
@@ -143,10 +155,6 @@ class BasketAsset extends AbstractUuidEntity implements WithOwnerIdInterface
 
     public function getPosition(): ?int
     {
-        if (null === $this->position) {
-            return null;
-        }
-
         return (int) $this->position;
     }
 

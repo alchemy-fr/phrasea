@@ -121,6 +121,9 @@ final class WorkspaceWriteTest extends AbstractDataboxTestCase
         $this->assertNull($this->findOneBy(Workspace::class, ['slug' => 'nope']));
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
     public static function invalidPayloadProvider(): array
     {
         return [
@@ -140,6 +143,9 @@ final class WorkspaceWriteTest extends AbstractDataboxTestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     #[DataProvider('invalidPayloadProvider')]
     public function testCreateValidation(array $payload, string $propertyPath): void
     {
@@ -190,6 +196,9 @@ final class WorkspaceWriteTest extends AbstractDataboxTestCase
         $this->assertResponseIsSuccessful();
     }
 
+    /**
+     * @return array<string, array{string|null, int|null, int}>
+     */
     public static function updateAccessProvider(): array
     {
         return [
@@ -334,6 +343,9 @@ final class WorkspaceWriteTest extends AbstractDataboxTestCase
         $this->assertSame(self::USER, self::getEntityManager()->find(Workspace::class, $ws->getId())->getOwnerId());
     }
 
+    /**
+     * @return array<string, array{string|null, int|null, int}>
+     */
     public static function deleteAccessProvider(): array
     {
         return [

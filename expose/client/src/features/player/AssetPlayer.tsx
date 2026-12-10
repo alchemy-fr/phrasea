@@ -160,7 +160,13 @@ export function AssetPlayer({
                         className
                     )}
                 >
-                    <AudioPlayer key={asset.id} src={url} autoPlay={autoPlay} />
+                    <AudioPlayer
+                        key={asset.id}
+                        src={url}
+                        size={asset.previewSize}
+                        waveform={asset.previewWaveform}
+                        autoPlay={autoPlay}
+                    />
                 </div>
             );
         case FileKind.Document:

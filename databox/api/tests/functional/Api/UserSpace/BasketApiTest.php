@@ -37,6 +37,7 @@ final class BasketApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: anonymous POST /baskets answers 400 "You must provide ownerId" instead of 401: the Post operation has no `security` (only securityPostValidation), unlike POST /profiles (src/Entity/Basket/Basket.php:87)');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->assertStatus(401, 'POST', '/baskets', null, ['name' => 'Anon']);
     }
 
@@ -244,6 +245,7 @@ final class BasketApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: AddToBasketProcessor assigns positions in the order returned by AssetRepository::findByIds(), not in the requested order (the $mapping built for that purpose is unused), see src/Api/Processor/AddToBasketProcessor.php:62-80');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $assets = [];
         for ($i = 0; $i < 6; ++$i) {
             $assets[] = $this->createReadableAsset(self::USER, 'A'.$i);
@@ -359,6 +361,7 @@ final class BasketApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: POST /baskets/default/assets picks the oldest basket of the user even when it is archived (hidden from GET /baskets by default), see AddToBasketProcessor::process()');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $asset = $this->createReadableAsset(self::USER);
         $archived = $this->createBasket(['name' => 'Archived', 'ownerId' => self::USER, 'createdAt' => '2020-01-01 10:00:00']);
         $archived->archive();
@@ -466,6 +469,7 @@ final class BasketApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: GET /baskets/{unknown}/assets answers 500 (InvalidArgumentException) instead of 404: DoctrineUtil::findStrictByRepo() is called without $throw404, see src/Api/Provider/BasketAssetCollectionProvider.php:25');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->assertStatus(404, 'GET', '/baskets/00000000-0000-4000-8000-000000000000/assets', self::USER);
     }
 
@@ -555,6 +559,9 @@ final class BasketApiTest extends AbstractDataboxTestCase
         $this->assertArrayNotHasKey('clip', $item);
     }
 
+    /**
+     * @param array<string, mixed> $clip
+     */
     #[DataProvider('provideInvalidClips')]
     public function testPatchValidatesTheClip(array $clip, string $path): void
     {
@@ -565,6 +572,9 @@ final class BasketApiTest extends AbstractDataboxTestCase
         $this->assertContains($path, array_column($response->toArray(false)['violations'], 'propertyPath'));
     }
 
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
     public static function provideInvalidClips(): iterable
     {
         yield 'negative start' => [['timeRanges' => [['s' => -1, 'e' => 2]]], 'clip.timeRanges[0].s'];
@@ -591,6 +601,9 @@ final class BasketApiTest extends AbstractDataboxTestCase
         $this->assertStatus(200, 'PATCH', $uri, self::USER, ['clip' => null]);
     }
 
+    /**
+     * @return iterable<string, array{string|null, bool, bool}>
+     */
     public static function provideSourceTypes(): iterable
     {
         yield 'video' => ['video/mp4', true, true];
@@ -699,11 +712,17 @@ final class BasketApiTest extends AbstractDataboxTestCase
         return [$basket, $this->getItems($basket)[0]['id']];
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     private function getItems(Basket $basket): array
     {
         return $this->members($this->apiJson('GET', '/baskets/'.$basket->getId().'/assets', self::USER));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function getItem(Basket $basket, string $itemId): array
     {
         foreach ($this->getItems($basket) as $item) {

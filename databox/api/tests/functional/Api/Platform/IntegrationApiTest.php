@@ -10,6 +10,7 @@ use App\Entity\Integration\IntegrationData;
 use App\Entity\Integration\IntegrationToken;
 use App\Entity\Integration\WorkspaceIntegration;
 use App\Tests\Functional\AbstractDataboxTestCase;
+use App\Tests\Functional\Integration\Phrasea\FakePhraseaApis;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -21,6 +22,15 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class IntegrationApiTest extends AbstractDataboxTestCase
 {
     use IntegrationTestTrait;
+
+    // The Uploader of the instance in the test environment (services_test.yaml)
+    private const string UPLOADER_API_URL = 'https://api-uploader.phrasea.test';
+
+    protected function tearDown(): void
+    {
+        FakePhraseaApis::reset();
+        parent::tearDown();
+    }
 
     public function testAWorkspaceOwnerCreatesAnIntegrationOfItsWorkspace(): void
     {
@@ -87,6 +97,9 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         $this->assertSame(0, self::getEntityManager()->getRepository(WorkspaceIntegration::class)->count(['integration' => 'remove.bg']));
     }
 
+    /**
+     * @return iterable<string, array{array<string, mixed>, int, string}>
+     */
     public static function getInvalidIntegrations(): iterable
     {
         yield 'unknown integration type' => [['integration' => 'acme.unknown', 'public' => true], 422, 'config'];
@@ -95,6 +108,9 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         yield 'missing public flag' => [['integration' => 'remove.bg'], 422, 'public'];
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     #[DataProvider('getInvalidIntegrations')]
     public function testInvalidIntegrationsAreRejected(array $payload, int $expectedCode, string $path): void
     {
@@ -130,6 +146,9 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         $this->assertStringContainsString('Invalid YAML configuration', $response->toArray(false)['description']);
     }
 
+    /**
+     * @return iterable<string, array{string, array<string, mixed>, string}>
+     */
     public static function getInvalidConfigurations(): iterable
     {
         yield 'out of range option' => ['core.face_recognition', ['attribute' => 'faces', 'minConfidence' => 2], 'config.minConfidence'];
@@ -141,6 +160,9 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         yield 'URL referring to a variable, former syntax' => ['core.webhook', ['url' => 'https://hook.test/?key=$AWS_ACCESS_KEY_SECRET'], 'config.url'];
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     #[DataProvider('getInvalidConfigurations')]
     public function testConfigurationViolationsPointToTheOption(string $type, array $config, string $path): void
     {
@@ -158,6 +180,87 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
 
         $this->assertResponseStatusCodeSame(422);
         $this->assertSame([$path], array_column($response->toArray(false)['violations'], 'propertyPath'));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string, string|null}>
+     */
+    public static function getPhraseaApiAnswers(): iterable
+    {
+        yield 'Uploader answering as Databox' => ['phrasea.uploader', self::UPLOADER_API_URL, 'databox', 'The URL answers as the Databox API, not the Uploader API: set the base URL of the Uploader API.'];
+        yield 'Uploader answering as Uploader' => ['phrasea.uploader', self::UPLOADER_API_URL, 'uploader', null];
+        yield 'Expose answering as Uploader' => ['phrasea.expose', self::EXPOSE_CONFIG['baseUrl'], 'uploader', 'The URL answers as the Uploader API, not the Expose API: set the base URL of the Expose API.'];
+        yield 'Expose answering as Expose' => ['phrasea.expose', self::EXPOSE_CONFIG['baseUrl'], 'expose', null];
+    }
+
+    /**
+     * The base URL of an Uploader or Expose integration must be the API of that application.
+     */
+    #[DataProvider('getPhraseaApiAnswers')]
+    public function testTheBaseUrlMustBeTheApiOfTheExpectedApplication(string $type, string $baseUrl, string $answeredApp, ?string $violation): void
+    {
+        FakePhraseaApis::answerAsApp($baseUrl, $answeredApp);
+        $payload = 'phrasea.expose' === $type
+            // Instance-wide, as set up by an administrator
+            ? ['config' => self::EXPOSE_CONFIG]
+            : ['config' => ['baseUrl' => $baseUrl], 'workspace' => '/workspaces/'.$this->createSharedWorkspace()->getId()];
+
+        $response = static::createClient()->request('POST', '/integrations', [
+            'headers' => $this->headers('phrasea.expose' === $type ? KeycloakClientTestMock::ADMIN_UID : self::OWNER),
+            'json' => [
+                'integration' => $type,
+                'public' => false,
+                ...$payload,
+            ],
+        ]);
+
+        if (null === $violation) {
+            $this->assertResponseStatusCodeSame(201);
+
+            return;
+        }
+
+        $this->assertResponseStatusCodeSame(422);
+        $violations = $response->toArray(false)['violations'];
+        $this->assertSame(['config.baseUrl'], array_column($violations, 'propertyPath'));
+        $this->assertSame([$violation], array_column($violations, 'message'));
+    }
+
+    public function testAPhraseaApiOlderThanTheAppFieldIsRefused(): void
+    {
+        FakePhraseaApis::answer(self::UPLOADER_API_URL, 200, '{"version":"5.0.0","commit":null}');
+        $workspace = $this->createSharedWorkspace();
+
+        $response = static::createClient()->request('POST', '/integrations', [
+            'headers' => $this->headers(self::OWNER),
+            'json' => [
+                'integration' => 'phrasea.uploader',
+                'workspace' => '/workspaces/'.$workspace->getId(),
+                'public' => false,
+                'config' => ['baseUrl' => self::UPLOADER_API_URL.'/'],
+            ],
+        ]);
+
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertSame(['config.baseUrl'], array_column($response->toArray(false)['violations'], 'propertyPath'));
+    }
+
+    public function testAnUnreachableApiIsNotChecked(): void
+    {
+        FakePhraseaApis::answer(self::UPLOADER_API_URL, 503, 'Service Unavailable');
+        $workspace = $this->createSharedWorkspace();
+
+        static::createClient()->request('POST', '/integrations', [
+            'headers' => $this->headers(self::OWNER),
+            'json' => [
+                'integration' => 'phrasea.uploader',
+                'workspace' => '/workspaces/'.$workspace->getId(),
+                'public' => false,
+                'config' => ['baseUrl' => self::UPLOADER_API_URL],
+            ],
+        ]);
+
+        $this->assertResponseStatusCodeSame(201);
     }
 
     public function testTheConfigurationIsOnlyShownToWhoCanEditTheIntegration(): void
@@ -542,6 +645,11 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         $this->assertSame('enum', $checksum['properties']['max_severity']['type']);
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return list<string>
+     */
     private function listIntegrationIds(string $userId, array $query = []): array
     {
         $response = static::createClient()->request('GET', '/integrations', [
@@ -553,6 +661,11 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         return array_column($response->toArray()['member'], 'id');
     }
 
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return list<string>
+     */
     private function listIntegrationTypes(string $userId, array $query = []): array
     {
         $response = static::createClient()->request('GET', '/integrations', [

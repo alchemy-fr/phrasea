@@ -10,6 +10,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Consumer\Handler\Asset\AssetsDelete;
 use App\Entity\Core\Asset;
+use App\Repository\Core\AssetRepository;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
@@ -17,6 +18,9 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
+/**
+ * @implements ProcessorInterface<mixed, null>
+ */
 final class DeleteAssetsByKeysProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
@@ -42,8 +46,9 @@ final class DeleteAssetsByKeysProcessor implements ProcessorInterface
         $workspaceId = UuidUtil::assertValid($workspaceId, 'workspaceId');
 
         foreach (array_chunk($keys, 50) as $chunk) {
-            $assets = $this->em->getRepository(Asset::class)
-                ->findByKeys($chunk, $workspaceId);
+            /** @var AssetRepository $assetRepository */
+            $assetRepository = $this->em->getRepository(Asset::class);
+            $assets = $assetRepository->findByKeys($chunk, $workspaceId);
             $this->attributeFilterChecker->preloadForCurrentUser($assets);
 
             $ids = [];

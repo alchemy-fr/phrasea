@@ -17,6 +17,9 @@ class NumberAttributeType extends AbstractAttributeType
         return static::NAME;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     #[\Override]
     public function getElasticSearchMapping(string $locale): ?array
     {
@@ -78,6 +81,9 @@ class NumberAttributeType extends AbstractAttributeType
         return null;
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function validate(mixed $value): ?array
     {
         if (!is_numeric($value)) {

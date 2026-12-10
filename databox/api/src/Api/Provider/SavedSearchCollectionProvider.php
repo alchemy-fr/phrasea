@@ -9,6 +9,7 @@ use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use ApiPlatform\Metadata\Operation;
 use App\Api\Traits\ParameterValuesTrait;
 use App\Entity\SavedSearch\SavedSearch;
+use App\Repository\SavedSearch\SavedSearchRepository;
 use Pagerfanta\Doctrine\ORM\QueryAdapter;
 use Pagerfanta\Pagerfanta;
 
@@ -29,8 +30,9 @@ class SavedSearchCollectionProvider extends AbstractCollectionProvider
         $userId = $user instanceof JwtUser ? $user->getId() : null;
         $groupIds = $user instanceof JwtUser ? $user->getGroups() : [];
 
-        $queryBuilder = $this->em->getRepository(SavedSearch::class)
-            ->createQueryBuilderAcl($userId, $groupIds)
+        /** @var SavedSearchRepository $repository */
+        $repository = $this->em->getRepository(SavedSearch::class);
+        $queryBuilder = $repository->createQueryBuilderAcl($userId, $groupIds)
             // A saved search granted by several ACEs (user and group) is joined once per ACE
             ->addGroupBy('t.id')
             ->addOrderBy('t.name', 'ASC')

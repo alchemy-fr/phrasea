@@ -4,6 +4,7 @@ import {I18nextProvider} from 'react-i18next';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {createI18n} from '@/i18n';
 import type {Asset, Workspace} from '@/types/api';
+import {ApiError} from '@/lib/api/http';
 import {ExportDialog} from './ExportDialog';
 
 const {misc, collections, utils} = vi.hoisted(() => ({
@@ -272,6 +273,7 @@ describe('ExportDialog', () => {
         expect(
             screen
                 .getAllByRole('checkbox')
+                .filter(c => !c.dataset.testid)
                 .map(c => c.closest('label')?.textContent)
         ).toEqual(['Main', 'Original', 'Thumbnail']);
     });
@@ -315,5 +317,117 @@ describe('ExportDialog', () => {
             assets: ['1'],
             renditions: ['rd1'],
         });
+    });
+    it('hides the file naming until asked', async () => {
+        collections.getWorkspace.mockResolvedValue(workspace('a', null));
+        renderDialog([asset('1', 'a')]);
+
+        await screen.findByRole('checkbox', {name: 'Preview'});
+        expect(screen.queryByTestId('export-file-name')).toBeNull();
+        const customize = screen.getByTestId('export-customize-file-name');
+        fireEvent.click(customize);
+        expect(screen.getByTestId('export-file-name')).toBeTruthy();
+        fireEvent.click(customize);
+        expect(screen.queryByTestId('export-file-name')).toBeNull();
+    });
+
+    it('does not send the file naming once unticked', async () => {
+        collections.getWorkspace.mockResolvedValue(workspace('a', null));
+        const {resolve} = renderDialog([asset('1', 'a')]);
+
+        fireEvent.click(await screen.findByRole('checkbox', {name: 'Preview'}));
+        const customize = screen.getByTestId('export-customize-file-name');
+        fireEvent.click(customize);
+        fireEvent.change(screen.getByTestId('export-file-name'), {
+            target: {value: '{assetId}.{ext}'},
+        });
+        fireEvent.click(customize);
+        const submit = screen.getByRole('button', {name: 'Export'});
+        await waitFor(() => expect(submit).toHaveProperty('disabled', false));
+        fireEvent.click(submit);
+
+        await waitFor(() => expect(resolve).toHaveBeenCalled());
+        expect(misc.exportAssets).toHaveBeenCalledWith({
+            assets: ['1'],
+            renditions: ['rd1'],
+        });
+    });
+
+    it('sends the file naming typed', async () => {
+        collections.getWorkspace.mockResolvedValue({
+            ...workspace('a', null),
+            exportFileNameTemplate: '{rendition}/{title}.{ext}',
+        });
+        const {resolve} = renderDialog([asset('1', 'a')]);
+
+        fireEvent.click(await screen.findByRole('checkbox', {name: 'Preview'}));
+        fireEvent.click(screen.getByTestId('export-customize-file-name'));
+        const input = screen.getByTestId('export-file-name');
+        // The naming of the workspace, applied when left empty
+        await waitFor(() =>
+            expect(input.getAttribute('placeholder')).toBe(
+                '{rendition}/{title}.{ext}'
+            )
+        );
+        fireEvent.change(input, {target: {value: ' {assetId}.{ext} '}});
+        const submit = screen.getByRole('button', {name: 'Export'});
+        await waitFor(() => expect(submit).toHaveProperty('disabled', false));
+        fireEvent.click(submit);
+
+        await waitFor(() => expect(resolve).toHaveBeenCalled());
+        expect(misc.exportAssets).toHaveBeenCalledWith({
+            assets: ['1'],
+            renditions: ['rd1'],
+            fileNameTemplate: '{assetId}.{ext}',
+        });
+    });
+
+    it('does not send an empty file naming', async () => {
+        collections.getWorkspace.mockResolvedValue(workspace('a', null));
+        const {resolve} = renderDialog([asset('1', 'a')]);
+
+        fireEvent.click(await screen.findByRole('checkbox', {name: 'Preview'}));
+        fireEvent.click(screen.getByTestId('export-customize-file-name'));
+        const input = screen.getByTestId('export-file-name');
+        expect(input.getAttribute('placeholder')).toBe(
+            '{title}-{rendition}.{ext}'
+        );
+        fireEvent.change(input, {target: {value: '   '}});
+        const submit = screen.getByRole('button', {name: 'Export'});
+        await waitFor(() => expect(submit).toHaveProperty('disabled', false));
+        fireEvent.click(submit);
+
+        await waitFor(() => expect(resolve).toHaveBeenCalled());
+        expect(misc.exportAssets).toHaveBeenCalledWith({
+            assets: ['1'],
+            renditions: ['rd1'],
+        });
+    });
+
+    it('shows the error of an invalid file naming', async () => {
+        collections.getWorkspace.mockResolvedValue(workspace('a', null));
+        misc.exportAssets.mockRejectedValue(
+            new ApiError('Validation failed', 422, {
+                violations: [
+                    {
+                        propertyPath: 'fileNameTemplate',
+                        message: 'The path cannot contain "..".',
+                    },
+                ],
+            })
+        );
+        const {resolve} = renderDialog([asset('1', 'a')]);
+
+        fireEvent.click(await screen.findByRole('checkbox', {name: 'Preview'}));
+        fireEvent.click(screen.getByTestId('export-customize-file-name'));
+        fireEvent.change(screen.getByTestId('export-file-name'), {
+            target: {value: '../x'},
+        });
+        const submit = screen.getByRole('button', {name: 'Export'});
+        await waitFor(() => expect(submit).toHaveProperty('disabled', false));
+        fireEvent.click(submit);
+
+        await screen.findByText('The path cannot contain "..".');
+        expect(resolve).not.toHaveBeenCalled();
     });
 });

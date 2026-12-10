@@ -287,6 +287,7 @@ final class AssetUpdateTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: AssetAttributeBatchUpdateProcessor loads the asset with DoctrineUtil::findStrict() without $throw404: an unknown asset gives a 500 instead of a 404 (src/Api/Processor/AssetAttributeBatchUpdateProcessor.php:32).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->createOwnedWorkspace();
 
         $this->request('POST', '/assets/7b2d1d6e-0f9a-4b1c-9c41-1f0d6d0c2f11/attributes', self::OWNER, [

@@ -40,12 +40,12 @@ final readonly class PopulateWriteJournal implements IndexWriteJournalInterface
             return;
         }
 
-        $this->lockManager->redis()->sAdd($this->getDocumentsKey($indexName), array_values(array_map(strval(...), $ids)));
+        $this->lockManager->redis()->sAdd($this->getDocumentsKey($indexName), array_map(strval(...), $ids));
     }
 
     /**
-     * @param self::QUERY_* $operation
-     * @param array         $body      the body of the _update_by_query / _delete_by_query request
+     * @param self::QUERY_*        $operation
+     * @param array<string, mixed> $body      the body of the _update_by_query / _delete_by_query request
      */
     public function recordQuery(string $indexName, string $operation, array $body): void
     {
@@ -98,7 +98,7 @@ final readonly class PopulateWriteJournal implements IndexWriteJournalInterface
     }
 
     /**
-     * @return array{operation: self::QUERY_*, body: array}|null the oldest query, removed from the detached journal
+     * @return array{operation: self::QUERY_*, body: array<string, mixed>}|null the oldest query, removed from the detached journal
      */
     public function popQuery(string $detachedKey): ?array
     {

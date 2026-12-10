@@ -26,7 +26,7 @@ abstract class AbstractExtendedAttributeInput extends AbstractBaseAttributeInput
      * Shapes drawn over the asset for this value (see AssetAnnotationsInterface).
      * Null leaves the stored annotations untouched, an empty list removes them.
      *
-     * @var array|null
+     * @var list<array<string, mixed>>|null
      */
     #[Assert\All([
         new Assert\Collection(

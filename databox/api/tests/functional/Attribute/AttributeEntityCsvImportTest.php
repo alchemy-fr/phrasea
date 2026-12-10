@@ -72,7 +72,6 @@ CSV, $entityById->getId()));
         self::assertSame('external-2', $updatedByExternalId->getExternalId());
         self::assertSame(['en' => 'Updated External EN', 'fr_FR' => 'Updated External FR'], $updatedByExternalId->getTranslations());
 
-        /** @var AttributeEntity $created */
         $created = $repository->findOneBy([
             'list' => $list->getId(),
             'externalId' => 'new-external-id',

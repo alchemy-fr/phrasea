@@ -85,6 +85,9 @@ class ClientLogAction
         }
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     private function pushLog(Request $request, string $action, ?string $item = null, array $payload = []): Response
     {
         $this->terminateStackListener->addCallback(function () use ($request, $action, $item, $payload): void {

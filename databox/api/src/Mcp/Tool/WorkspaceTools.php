@@ -41,6 +41,9 @@ final readonly class WorkspaceTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_workspace',
         description: 'Get a workspace with its settings (locales, trash retention, default asset status, terms…).',
@@ -57,9 +60,17 @@ final readonly class WorkspaceTools
         return $this->client->get('/workspaces-by-slug/'.rawurlencode($id));
     }
 
+    /**
+     * @param array<int, string>|null                   $enabledLocales
+     * @param array<int, string>|null                   $localeFallbacks
+     * @param array<string, array<string, string>>|null $translations
+     * @param array<string, string>|null                $termsTranslations
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_workspace',
-        description: 'Create a workspace, owned by the current user. Unlike a workspace created from the administration, it starts empty: no rendition policy nor definitions (Source, Main, Preview, Thumbnail…), no attribute policy nor "Name" attribute, no integration ("core.read_metadata", "core.rendition"). Create them afterwards (create_rendition_policy, create_rendition_definition, create_attribute_policy, create_attribute_definition with useAsName, create_integration): without them, its assets get neither renditions nor titles.',
+        description: 'Create a workspace, owned by the current user. Unlike a workspace created from the administration, it starts empty: no rendition policy nor definitions (Source, Main, Preview, Thumbnail…), no attribute policy nor "Name" attribute, no integration ("core.content_check", "core.read_metadata", "core.rendition"). Create them afterwards (create_rendition_policy, create_rendition_definition, create_attribute_policy, create_attribute_definition with useAsName, create_integration): without them, its assets get neither renditions nor titles, and the content of their files is not checked (the integrations processing the files need "core.content_check" so as not to process a refused file).',
         annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, idempotentHint: false),
     )]
     public function create(
@@ -86,6 +97,8 @@ final readonly class WorkspaceTools
         ?array $termsTranslations = null,
         #[Schema(description: 'Whether the terms are attached to the exports')]
         ?bool $attachTermsToExports = null,
+        #[Schema(description: 'Path of the rendition files in the export archives, "/" creating directories, e.g. "{rendition}/{title}.{ext}". Variables: {assetId}, {title}, {rendition}, {ext}, {originalName}, {workspace}, {collection}, {date}. Default (or ""): "{title}-{rendition}.{ext}"')]
+        ?string $exportFileNameTemplate = null,
     ): array {
         return $this->client->post('/workspaces', ApiClient::withoutNulls([
             'name' => $name,
@@ -100,9 +113,18 @@ final readonly class WorkspaceTools
             'terms' => $terms,
             'termsTranslations' => $termsTranslations,
             'attachTermsToExports' => $attachTermsToExports,
+            'exportFileNameTemplate' => $exportFileNameTemplate,
         ]));
     }
 
+    /**
+     * @param array<int, string>|null                   $enabledLocales
+     * @param array<int, string>|null                   $localeFallbacks
+     * @param array<string, array<string, string>>|null $translations
+     * @param array<string, string>|null                $termsTranslations
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_workspace',
         description: 'Update the settings of a workspace. Only the given fields are changed; an empty "terms" removes the terms.',
@@ -134,6 +156,8 @@ final readonly class WorkspaceTools
         ?array $termsTranslations = null,
         #[Schema(description: 'Whether the terms are attached to the exports')]
         ?bool $attachTermsToExports = null,
+        #[Schema(description: 'Path of the rendition files in the export archives, "/" creating directories, e.g. "{rendition}/{title}.{ext}". Variables: {assetId}, {title}, {rendition}, {ext}, {originalName}, {workspace}, {collection}, {date}. Default (or ""): "{title}-{rendition}.{ext}"')]
+        ?string $exportFileNameTemplate = null,
     ): array {
         return $this->client->patch('/workspaces/'.rawurlencode($id), ApiClient::withoutNulls([
             'name' => $name,
@@ -148,6 +172,7 @@ final readonly class WorkspaceTools
             'terms' => $terms,
             'termsTranslations' => $termsTranslations,
             'attachTermsToExports' => $attachTermsToExports,
+            'exportFileNameTemplate' => $exportFileNameTemplate,
         ]));
     }
 }

@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 trait DataboxResponseTrait
 {
     /**
-     * @param callable(): array $read
+     * @param callable(): array<mixed> $read
      */
     private static function fromDatabox(callable $read): JsonResponse
     {

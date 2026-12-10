@@ -9,6 +9,7 @@ use App\Api\Model\Output\ProfileOutput;
 use App\Api\Traits\UserLocaleTrait;
 use App\Entity\Profile\Profile;
 use App\Entity\Profile\ProfileItem;
+use App\Repository\Profile\ProfileRepository;
 use App\Security\Voter\AbstractVoter;
 use App\Security\Voter\ProfileVoter;
 use Doctrine\ORM\EntityManagerInterface;
@@ -55,9 +56,10 @@ class ProfileOutputMapper implements OutputMapperInterface
         ], $context)) {
             $output->data = $data->getData()?->getData() ?? [];
 
+            /** @var ProfileRepository $profileRepository */
+            $profileRepository = $this->em->getRepository(Profile::class);
             /** @var ProfileItem[] $profileItems */
-            $profileItems = $this->em->getRepository(Profile::class)
-                ->getItemsIterator($data->getId());
+            $profileItems = $profileRepository->getItemsIterator($data->getId());
 
             $output->items = [];
             foreach ($profileItems as $item) {

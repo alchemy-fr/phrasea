@@ -43,7 +43,9 @@ final class RemoteDestinationConfig
     ];
 
     /**
-     * @return array the normalized destination: "protocol" and the options under its key, other protocols dropped
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed> the normalized destination: "protocol" and the options under its key, other protocols dropped
      *
      * @throws ValidationException
      */
@@ -94,6 +96,11 @@ final class RemoteDestinationConfig
         return null;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>
+     */
     private static function validateS3(array $options): array
     {
         $endpoint = self::getOptionalString($options, 'endpoint', 's3');
@@ -111,6 +118,11 @@ final class RemoteDestinationConfig
         ];
     }
 
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>
+     */
     private static function validateSftp(array $options): array
     {
         $privateKey = self::getSecret($options, 'privateKey', 'sftp');
@@ -130,6 +142,11 @@ final class RemoteDestinationConfig
         ];
     }
 
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>
+     */
     private static function validateFtp(array $options): array
     {
         return [
@@ -143,12 +160,18 @@ final class RemoteDestinationConfig
         ];
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private static function getRequiredOption(array $options, string $key, string $prefix): string
     {
         return self::getOptionalString($options, $key, $prefix)
             ?? self::throwViolations([$prefix.'.'.$key => 'This value should not be blank.']);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private static function getOptionalString(array $options, string $key, string $prefix): ?string
     {
         $value = $options[$key] ?? null;
@@ -165,6 +188,8 @@ final class RemoteDestinationConfig
 
     /**
      * A secret left empty keeps the stored one (see ActionConfigSecretsHandler): never required here.
+     *
+     * @param array<string, mixed> $options
      */
     private static function getSecret(array $options, string $key, string $prefix): ?string
     {
@@ -179,6 +204,9 @@ final class RemoteDestinationConfig
         return $value;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private static function getHost(array $options, string $prefix): string
     {
         $host = self::getRequiredOption($options, 'host', $prefix);
@@ -189,6 +217,9 @@ final class RemoteDestinationConfig
         return trim($host, '[]');
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private static function getPort(array $options, int $default, string $prefix): int
     {
         $port = $options['port'] ?? null;
@@ -205,6 +236,9 @@ final class RemoteDestinationConfig
         return $port;
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private static function getBool(array $options, string $key, bool $default, string $prefix): bool
     {
         $value = $options[$key] ?? null;

@@ -93,6 +93,9 @@ final class AssetCreateTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame($expectedStatus);
     }
 
+    /**
+     * @return list<array{string, int}>
+     */
     public static function sourceUrlProvider(): array
     {
         return [
@@ -148,6 +151,9 @@ final class AssetCreateTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame($expectedStatus);
     }
 
+    /**
+     * @return list<array{string, int}>
+     */
     public static function alternateUrlProvider(): array
     {
         return [
@@ -321,6 +327,7 @@ final class AssetCreateTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: a collection of another workspace makes Asset::addToCollection() throw a \\InvalidArgumentException, answered as a 500 instead of a 400 (AssetInputTransformer.php:104 -> Asset.php:565).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createOwnedWorkspace();
         $otherWorkspace = $this->createAnotherWorkspace('other-ws');
         $collection = $this->createCollection(['ownerId' => self::OWNER, 'workspace' => $otherWorkspace]);
@@ -391,6 +398,9 @@ final class AssetCreateTest extends AbstractDataboxTestCase
         yield 'none' => [[], WorkspaceItemPrivacyInterface::SECRET];
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     #[DataProvider('privacyProvider')]
     public function testWorkspaceOwnerSetsThePrivacy(array $payload, int $expectedPrivacy): void
     {
@@ -421,6 +431,7 @@ final class AssetCreateTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: AssetInput::$privacy has no Assert\Choice: any integer is stored (e.g. 42, read as "more than public" by the voters) (src/Api/Model/Input/AssetInput.php:26, src/Api/InputTransformer/AbstractInputTransformer.php:33).');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createOwnedWorkspace();
 
         $this->request('POST', '/assets', self::OWNER, [
@@ -471,6 +482,9 @@ final class AssetCreateTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(201);
     }
 
+    /**
+     * @return iterable<string, array{bool}>
+     */
     public static function getMultipartCreations(): iterable
     {
         yield 'single' => [false];

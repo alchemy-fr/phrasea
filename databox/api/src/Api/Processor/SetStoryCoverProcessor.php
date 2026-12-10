@@ -19,6 +19,8 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * Makes one of the story items the cover of the story (see StoryCoverManager).
+ *
+ * @implements ProcessorInterface<StoryCoverInput, Asset>
  */
 final class SetStoryCoverProcessor implements ProcessorInterface
 {

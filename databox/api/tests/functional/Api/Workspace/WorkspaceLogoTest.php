@@ -33,6 +33,9 @@ final class WorkspaceLogoTest extends AbstractDataboxTestCase
     private const string ADMIN = KeycloakClientTestMock::ADMIN_UID;
     private const string USER = KeycloakClientTestMock::USER_UID;
 
+    /**
+     * @param array<string, mixed>|null $multipart
+     */
     private function uploadLogo(Workspace|string $workspace, ?string $userId, ?array $multipart = null): void
     {
         static::createClient()->request('POST', self::iri($workspace).'/logo', [
@@ -241,6 +244,9 @@ final class WorkspaceLogoTest extends AbstractDataboxTestCase
         $this->assertStringContainsString('/Subtype /Image', $pdf, 'dompdf renders the WebP logo');
     }
 
+    /**
+     * @return array<string, array{string|null, int|null, int}>
+     */
     public static function accessProvider(): array
     {
         return [
@@ -376,6 +382,7 @@ final class WorkspaceLogoTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: flushing a workspace drops its logo: WorkspaceDuplicateManager/WorkspaceTemplater (WorkspaceSection) do not copy the logo, and the old logo image is hard-deleted with the old workspace');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $ws = $this->createWs('ws', ['ownerId' => self::USER]);
         $this->uploadLogo($ws, self::USER);
         $this->assertResponseIsSuccessful();

@@ -23,6 +23,7 @@ use App\Entity\SavedSearch\SavedSearch;
 use App\Entity\Template\AssetDataTemplate;
 use App\Entity\Template\TemplateAttribute;
 use App\Model\ExportStatusEnum;
+use App\Repository\Core\CollectionAssetRepository;
 use App\Tests\Functional\Api\Rendition\RenditionTestTrait;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -124,6 +125,8 @@ class McpTest extends AbstractDataboxTestCase
             'check_quarantined_assets',
             'resolve_quarantined_assets',
             'bypass_quarantine',
+            'rerun_quarantine_analysis',
+            'accept_quarantine_detected_type',
             'list_thread_messages',
             'post_message',
             'list_saved_searches',
@@ -491,6 +494,7 @@ class McpTest extends AbstractDataboxTestCase
             'storyId' => $story['id'],
         ]));
         self::getEntityManager()->clear();
+        /** @var CollectionAssetRepository $repository */
         $repository = self::getEntityManager()->getRepository(CollectionAsset::class);
         $this->assertSame(0, $repository->findCollectionAsset($second, $storyCollectionId)->getPosition());
         $this->assertSame(1, $repository->findCollectionAsset($first, $storyCollectionId)->getPosition());

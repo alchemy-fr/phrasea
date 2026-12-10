@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace App\Automation\Action;
 
-use Alchemy\CoreBundle\Util\StringUtil;
-use Alchemy\StorageBundle\Util\FileUtil;
 use App\Automation\AutomationActionState;
 use App\Automation\AutomationBatch;
 use App\Automation\AutomationRunContext;
 use App\Automation\Export\ExportPathTemplate;
+use App\Automation\Export\ExportPathVariables;
 use App\Automation\Export\RemoteDestinationConfig;
 use App\Automation\Export\RemoteFilesystemFactory;
 use App\Entity\Core\Asset;
@@ -17,7 +16,6 @@ use App\Entity\Core\AssetRendition;
 use App\Entity\Core\File;
 use App\Entity\Core\RenditionDefinition;
 use App\Security\Voter\AbstractVoter;
-use App\Service\Asset\Attribute\AssetNameResolver;
 use App\Service\Asset\FileFetcher;
 use App\Service\Storage\TemporaryFiles;
 use Doctrine\ORM\EntityManagerInterface;
@@ -45,7 +43,7 @@ final class RemoteExportAction extends AbstractAutomationAction
         private readonly EntityManagerInterface $em,
         private readonly RemoteFilesystemFactory $filesystemFactory,
         private readonly FileFetcher $fileFetcher,
-        private readonly AssetNameResolver $assetNameResolver,
+        private readonly ExportPathVariables $pathVariables,
         private readonly TemporaryFiles $temporaryFiles,
     ) {
     }
@@ -55,6 +53,11 @@ final class RemoteExportAction extends AbstractAutomationAction
         return RemoteDestinationConfig::SECRET_FIELDS;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function validateConfig(array $config): array
     {
         $destination = RemoteDestinationConfig::validate($config);
@@ -113,10 +116,10 @@ final class RemoteExportAction extends AbstractAutomationAction
             $error = null;
             $variables = null;
             foreach ($files as $renditionName => $file) {
-                $variables ??= $this->getAssetVariables($asset, $config['pathTemplate']);
+                $variables ??= $this->pathVariables->getAssetVariables($asset, $config['pathTemplate']);
 
                 try {
-                    $path = ExportPathTemplate::render($config['pathTemplate'], $variables + self::getFileVariables($file, $renditionName, $asset));
+                    $path = ExportPathTemplate::render($config['pathTemplate'], $variables + $this->pathVariables->getFileVariables($file, $renditionName, $asset));
                     $this->upload($filesystem, $file, $path, $config['overwrite']);
                 } catch (\Throwable $e) {
                     if (null !== $destinationError = RemoteDestinationConfig::getDestinationError($e)) {
@@ -142,6 +145,9 @@ final class RemoteExportAction extends AbstractAutomationAction
         }
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function finish(AutomationActionState $state, array $config, AutomationRunContext $context): void
     {
         // Closes the connection (FTP and SFTP adapters disconnect when destroyed)
@@ -241,54 +247,8 @@ final class RemoteExportAction extends AbstractAutomationAction
     }
 
     /**
-     * @return array<string, string|null>
-     */
-    private function getAssetVariables(Asset $asset, string $pathTemplate): array
-    {
-        $used = ExportPathTemplate::getUsedVariables($pathTemplate);
-        $variables = [
-            'assetId' => $asset->getId(),
-            'workspace' => $asset->getWorkspace()?->getSlug() ?? StringUtil::slugify((string) $asset->getWorkspace()?->getName()),
-            'collection' => null,
-            'title' => null,
-            // The creation date of the asset, not of the run: a retried asset goes to the same place
-            'date' => $asset->getCreatedAt()?->format('Y-m-d'),
-        ];
-
-        if (in_array('collection', $used, true)) {
-            $collectionName = $asset->getReferenceCollection()?->getName();
-            $variables['collection'] = null !== $collectionName ? StringUtil::slugify($collectionName) : null;
-        }
-        if (in_array('title', $used, true)) {
-            $title = StringUtil::slugify((string) $this->assetNameResolver->resolveNameAsString($asset));
-            $variables['title'] = '' !== $title ? $title : $asset->getId();
-        }
-
-        return $variables;
-    }
-
-    /**
-     * @return array<string, string|null>
-     */
-    private static function getFileVariables(File $file, string $renditionName, Asset $asset): array
-    {
-        $ext = FileUtil::getExtensionFromType($file->getType()) ?? $file->getExtension();
-        $originalName = $file->getOriginalName();
-        if (null === $originalName || '' === $originalName) {
-            // A rendition file has no name of its own: the name of the source with the rendition extension
-            $sourceName = $asset->getSource()?->getOriginalName();
-            $baseName = null !== $sourceName && '' !== $sourceName ? pathinfo($sourceName, PATHINFO_FILENAME) : $asset->getId();
-            $originalName = $baseName.(null !== $ext && '' !== $ext ? '.'.$ext : '');
-        }
-
-        return [
-            'rendition' => $renditionName,
-            'ext' => $ext,
-            'originalName' => $originalName,
-        ];
-    }
-
-    /**
+     * @param array<string, mixed> $config
+     *
      * @return string[]
      */
     private function validateRenditions(array $config): array
@@ -319,6 +279,9 @@ final class RemoteExportAction extends AbstractAutomationAction
         return $names;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private static function getBool(array $config, string $key, bool $default): bool
     {
         $value = $config[$key] ?? null;

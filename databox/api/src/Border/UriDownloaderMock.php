@@ -20,6 +20,8 @@ readonly class UriDownloaderMock extends UriDownloader
     private const string MP4 = "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom\x00\x00\x00\x08free";
 
     /**
+     * @param array<string, list<string>> $headers
+     *
      * @return string The temporary file path
      */
     #[\Override]

@@ -27,7 +27,7 @@ class PublicationDownloadTest extends AbstractExposeTestCase
         $json = $this->getJson('/publications/'.$publicationId);
         $this->assertNull($json['archiveDownloadUrl'] ?? null);
         $asset = $this->getJson('/assets/'.$assetId);
-        foreach (['url', 'downloadUrl', 'previewUrl', 'thumbUrl'] as $key) {
+        foreach (['url', 'downloadUrl', 'previewUrl', 'previewSize', 'thumbUrl'] as $key) {
             $this->assertNull($asset[$key] ?? null, sprintf('Asset exposes its %s', $key));
         }
         $this->assertCount(1, $asset['subDefinitions']);
@@ -92,6 +92,8 @@ class PublicationDownloadTest extends AbstractExposeTestCase
         $asset = $this->getJson('/assets/'.$assetId);
         $this->assertNotEmpty($asset['url'] ?? null);
         $this->assertNotEmpty($asset['previewUrl'] ?? null);
+        // No preview sub-definition: the original is the preview
+        $this->assertSame(42, $asset['previewSize'] ?? null);
         $this->assertNotEmpty($asset['subDefinitions'][0]['url'] ?? null);
 
         $this->assertSame(302, $this->request(null, 'GET', $asset['downloadUrl'])->getStatusCode());
@@ -257,6 +259,8 @@ class PublicationDownloadTest extends AbstractExposeTestCase
     }
 
     /**
+     * @param array<string, mixed> $options
+     *
      * @return array{string, string, string} the IDs of the publication, its asset and the rendition of the asset
      */
     private function createDownloadablePublication(array $options): array
@@ -305,6 +309,9 @@ class PublicationDownloadTest extends AbstractExposeTestCase
         $this->assertContains($response->getStatusCode(), $expected, $uri);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function getJson(string $uri, ?string $accessToken = null): array
     {
         $response = $this->request($accessToken, 'GET', $uri);

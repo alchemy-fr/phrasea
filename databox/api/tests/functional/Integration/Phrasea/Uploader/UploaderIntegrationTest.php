@@ -57,7 +57,6 @@ class UploaderIntegrationTest extends ApiTestCase
 
         $this->getService(EntityManagerInterface::class)->clear();
         $assetRepo = $this->getService(AssetRepository::class);
-        /** @var Asset $asset */
         $asset = $assetRepo->findOneBy([], ['createdAt' => 'DESC']);
         $this->assertNotNull($asset);
         $this->assertSame(KeycloakClientTestMock::ADMIN_UID, $asset->getOwnerId());
@@ -153,6 +152,9 @@ class UploaderIntegrationTest extends ApiTestCase
         ]));
     }
 
+    /**
+     * @return iterable<string, array{0: bool, 1: bool}>
+     */
     public static function provideRenditionSubstitution(): iterable
     {
         yield 'by the uploading user' => [false, true];
@@ -543,6 +545,9 @@ class UploaderIntegrationTest extends ApiTestCase
         return $ids;
     }
 
+    /**
+     * @param array<string, mixed> $query
+     */
     private function getEntities(Client $apiClient, WorkspaceIntegration $integration, string $key, array $query): ResponseInterface
     {
         return $apiClient->request('GET', '/attribute-entities?'.http_build_query($query), [
@@ -550,6 +555,9 @@ class UploaderIntegrationTest extends ApiTestCase
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function createIntegration(
         bool $enabled = true,
         string $type = UploaderIntegration::NAME,
@@ -619,6 +627,9 @@ class UploaderIntegrationTest extends ApiTestCase
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[\Override]
     protected static function bootKernel(array $options = []): KernelInterface
     {

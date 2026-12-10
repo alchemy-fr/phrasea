@@ -13,6 +13,9 @@ use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+/**
+ * @implements ProviderInterface<object>
+ */
 final class ThreadMessagesProvider implements ProviderInterface
 {
     use CollectionProviderAwareTrait;

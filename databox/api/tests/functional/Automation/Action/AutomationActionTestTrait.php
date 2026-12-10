@@ -33,8 +33,8 @@ trait AutomationActionTestTrait
     }
 
     /**
-     * @param Asset[] $assets
-     * @param array   $config the configuration, validated as the owner
+     * @param Asset[]              $assets
+     * @param array<string, mixed> $config the configuration, validated as the owner
      */
     protected function processAction(
         AutomationActionInterface $action,
@@ -58,6 +58,11 @@ trait AutomationActionTestTrait
         return $state;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     protected function validateActionConfig(AutomationActionInterface $action, array $config, string $userId = KeycloakClientTestMock::USER_UID): array
     {
         return self::getService(UserContextSwitcher::class)->runAs($userId, fn (): array => $action->validateConfig($config));

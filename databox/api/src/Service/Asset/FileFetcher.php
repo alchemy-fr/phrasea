@@ -224,6 +224,9 @@ class FileFetcher implements ResetInterface
         return $this->fileDownloader->downloadHead($this->getRemoteUrl($file), $length);
     }
 
+    /**
+     * @param array<string, list<string>> $headers
+     */
     public function downloadFile(File $file, array &$headers = []): string
     {
         if (!$file->isPathPublic()) {

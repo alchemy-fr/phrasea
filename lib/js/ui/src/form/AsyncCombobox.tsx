@@ -22,7 +22,10 @@ import {Spinner} from '../ui/loader';
 export type ComboOption<T = unknown> = {
     value: string;
     label: string;
+    /** The option as the selected value (and as a list entry without `renderOption`) */
     render?: ReactNode;
+    /** The option as an entry of the open list */
+    renderOption?: ReactNode;
     item?: T;
 };
 
@@ -332,7 +335,9 @@ export function AsyncCombobox<T = unknown>(
                                         )}
                                     />
                                     <span className="flex-1 truncate">
-                                        {opt.render ?? opt.label}
+                                        {opt.renderOption ??
+                                            opt.render ??
+                                            opt.label}
                                     </span>
                                 </CommandItem>
                             ))}

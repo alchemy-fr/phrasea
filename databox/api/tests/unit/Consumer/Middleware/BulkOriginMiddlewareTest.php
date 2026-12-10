@@ -30,6 +30,9 @@ class BulkOriginMiddlewareTest extends TestCase
         $this->assertFalse($bulkOrigin->isActive());
     }
 
+    /**
+     * @return iterable<string, array{Envelope, bool}>
+     */
     public static function getEnvelopes(): iterable
     {
         yield 'received from task' => [new Envelope(new \stdClass(), [new ReceivedStamp('task')]), true];

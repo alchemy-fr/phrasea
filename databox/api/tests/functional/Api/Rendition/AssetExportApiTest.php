@@ -26,8 +26,10 @@ use App\Entity\Core\Workspace;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Model\ExportStatusEnum;
 use App\Service\Asset\AssetPolicy\AssetPolicyManager;
+use App\Service\Storage\TemporaryFiles;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\InterceptedTransports;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * POST /asset-exports, GET /asset-exports/{id}.
@@ -91,6 +93,7 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: AssetExportProcessor uses DoctrineUtil::findStrict() without $throw404 (src/Api/Processor/AssetExportProcessor.php:37): an unknown asset ID raises an \InvalidArgumentException, i.e. a 500.');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->jsonRequest('POST', '/asset-exports', self::OWNER, [
             'assets' => ['f1b4b4a8-0000-4000-8000-000000000000'],
             'renditions' => ['f1b4b4a8-0000-4000-8000-000000000001'],
@@ -320,6 +323,8 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
 
     /**
      * An image of 200x100 as source and main rendition, stored in the (local) storage.
+     *
+     * @param array<string, mixed>|null $roi
      */
     private function createImageAsset(Workspace $workspace, RenditionDefinition $main, ?array $roi = null): Asset
     {
@@ -362,6 +367,8 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
 
     /**
      * Requests the export then processes it, as the worker does.
+     *
+     * @param array<string, mixed> $payload
      */
     private function runExport(array $payload, string $userId = self::OWNER): AssetExport
     {
@@ -381,6 +388,8 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
     }
 
     /**
+     * @param array<string, mixed> $payload
+     *
      * @return list<array{int, int}> the sizes of the exported images, in the order of their names
      */
     private function export(array $payload, string $userId = self::OWNER): array
@@ -396,9 +405,25 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
     }
 
     /**
+     * @param array<string, mixed> $payload
+     *
      * @return array<string, string> the contents of the exported images, by name
      */
     private function exportImages(array $payload, string $userId = self::OWNER): array
+    {
+        return array_filter(
+            $this->exportEntries($payload, $userId),
+            static fn (string $name): bool => str_ends_with($name, '.png'),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     *
+     * @return array<string, string> the contents of the entries of the archive, by name
+     */
+    private function exportEntries(array $payload, string $userId = self::OWNER): array
     {
         $export = $this->runExport($payload, $userId);
         $this->assertSame(ExportStatusEnum::Ready, $export->getStatus());
@@ -411,20 +436,30 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
         try {
             $zip = new \ZipArchive();
             $this->assertTrue($zip->open($zipPath));
-            $images = [];
+            $entries = [];
             for ($i = 0; $i < $zip->numFiles; ++$i) {
                 $name = $zip->getNameIndex($i);
-                if (str_ends_with($name, '.png')) {
-                    $images[$name] = $zip->getFromIndex($i);
+                if (!str_ends_with($name, '/')) {
+                    $entries[$name] = $zip->getFromIndex($i);
                 }
             }
             $zip->close();
         } finally {
             @unlink($zipPath);
         }
-        ksort($images);
+        ksort($entries);
 
-        return $images;
+        return $entries;
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     *
+     * @return list<string> the names of the files of the archive
+     */
+    private function exportFileNames(array $payload, string $userId = self::OWNER): array
+    {
+        return array_keys($this->exportEntries($payload, $userId));
     }
 
     public function testRoiIsAppliedToTheExportedFiles(): void
@@ -714,6 +749,8 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
     }
 
     /**
+     * @param array<string, mixed> $payload
+     *
      * @return array<string, string> the XMP-dc values of the single exported file, by tag
      */
     private function readExportedMetadata(array $payload, string $userId): array
@@ -737,5 +774,231 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
         ksort($values);
 
         return $values;
+    }
+
+    public function testEntriesAreNamedByTitleAndRenditionByDefault(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::OWNER);
+        $main = $defaults->renditionDefinitions['main'];
+        $asset = $this->createImageAsset($ws, $main);
+
+        // No title: the name of the source file
+        $this->assertSame([sprintf('content/image-png-%s.png', $main->getName())], $this->exportFileNames([
+            'assets' => [$asset->getId()],
+            'renditions' => [$main->getId()],
+        ]));
+    }
+
+    public function testTemplateOfTheWorkspaceCreatesDirectories(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::OWNER);
+        $ws->setExportFileNameTemplate('{rendition}/{assetId}.{ext}');
+        $main = $defaults->renditionDefinitions['main'];
+        $asset = $this->createImageAsset($ws, $main);
+
+        $this->assertSame([sprintf('content/%s/%s.png', $main->getName(), $asset->getId())], $this->exportFileNames([
+            'assets' => [$asset->getId()],
+            'renditions' => [$main->getId()],
+        ]));
+    }
+
+    public function testTemplateOfTheExportPrevailsOverTheWorkspaceOne(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::OWNER);
+        $ws->setExportFileNameTemplate('{rendition}/{assetId}.{ext}');
+        $main = $defaults->renditionDefinitions['main'];
+        $asset = $this->createImageAsset($ws, $main);
+
+        $this->assertSame([sprintf('content/export/%s-%s.png', $asset->getId(), $main->getName())], $this->exportFileNames([
+            'assets' => [$asset->getId()],
+            'renditions' => [$main->getId()],
+            'fileNameTemplate' => 'export/{assetId}-{rendition}.{ext}',
+        ]));
+    }
+
+    public function testEntriesOfTheSameNameAreSuffixed(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::OWNER);
+        $main = $defaults->renditionDefinitions['main'];
+        $first = $this->createImageAsset($ws, $main);
+        $second = $this->createImageAsset($ws, $main);
+
+        $this->assertSame([
+            'content/image-png-2.png',
+            'content/image-png.png',
+        ], $this->exportFileNames([
+            'assets' => [$first->getId(), $second->getId()],
+            'renditions' => [$main->getId()],
+            'fileNameTemplate' => '{title}.{ext}',
+        ]));
+    }
+
+    public function testTemplateCannotOverwriteTheAttachments(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::OWNER);
+        $main = $defaults->renditionDefinitions['main'];
+        $asset = $this->createImageAsset($ws, $main);
+        $em = self::getEntityManager();
+
+        $attachment = new AssetAttachment();
+        $attachment->setAsset($asset);
+        $attachment->setAttachment($this->createImageAsset($ws, $main));
+        $attachment->setName('attached');
+        $em->persist($attachment);
+        $em->flush();
+        $attachmentName = sprintf('attachments/attached-%s.png', $attachment->getId());
+
+        $entries = $this->exportFileNames([
+            'assets' => [$asset->getId()],
+            'renditions' => [$main->getId()],
+            'fileNameTemplate' => $attachmentName,
+        ]);
+        $this->assertSame([
+            'content/'.str_replace('.png', '-2.png', $attachmentName),
+            'content/'.$attachmentName,
+        ], $entries);
+    }
+
+    public function testSameAssetFromTwoBasketItemsGivesTwoFiles(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::OWNER);
+        $main = $defaults->renditionDefinitions['main'];
+        $asset = $this->createImageAsset($ws, $main);
+        $em = self::getEntityManager();
+
+        $basket = new Basket();
+        $basket->setName('Basket');
+        $basket->setOwnerId(self::OWNER);
+        $em->persist($basket);
+
+        $ids = [];
+        foreach ([null, ['crop' => ['x' => 0, 'y' => 0, 'w' => 0.25, 'h' => 1]]] as $position => $clip) {
+            $item = new BasketAsset();
+            $item->setBasket($basket);
+            $item->setAsset($asset);
+            $item->setOwnerId(self::OWNER);
+            $item->setPosition($position);
+            $item->setClip($clip);
+            $em->persist($item);
+            $em->flush();
+            $ids[] = $item->getId();
+        }
+
+        $images = $this->exportImages([
+            'basketAssets' => $ids,
+            'renditions' => [$main->getId()],
+            'fileNameTemplate' => '{assetId}.{ext}',
+        ]);
+        $this->assertSame([
+            sprintf('content/%s-2.png', $asset->getId()),
+            sprintf('content/%s.png', $asset->getId()),
+        ], array_keys($images));
+        $this->assertEqualsCanonicalizing([[200, 100], [50, 100]], array_values(array_map(static function (string $content): array {
+            $size = getimagesizefromstring($content);
+
+            return [$size[0], $size[1]];
+        }, $images)));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function invalidFileNameTemplates(): array
+    {
+        return [
+            'unknown variable' => ['{unknown}'],
+            'parent directory' => ['../x'],
+            'parent directories' => ['{title}/../../x'],
+            'absolute' => ['/etc/{title}'],
+            'backslash' => ['..\\x'],
+            'current directory' => ['a/./b'],
+            'too deep' => [implode('/', array_fill(0, 11, 'a')).'.{ext}'],
+        ];
+    }
+
+    #[DataProvider('invalidFileNameTemplates')]
+    public function testCreateRefusesAnInvalidFileNameTemplate(string $template): void
+    {
+        [$assetId, $definitionId] = $this->createExportableAsset();
+        $this->interceptExports();
+
+        $response = $this->jsonRequest('POST', '/asset-exports', self::OWNER, [
+            'assets' => [$assetId],
+            'renditions' => [$definitionId],
+            'fileNameTemplate' => $template,
+        ]);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertSame(['fileNameTemplate'], array_column($response->toArray(false)['violations'], 'propertyPath'));
+    }
+
+    public function testValuesNeverWriteOutOfTheArchive(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::OWNER);
+        $main = $defaults->renditionDefinitions['main'];
+        $em = self::getEntityManager();
+
+        $assetIds = [];
+        foreach (['../../evil.sh', '..', 'a\\..\\b', 'C:\\x', 'CON.jpg', "x\u{0000}y"] as $originalName) {
+            $asset = $this->createImageAsset($ws, $main);
+            $asset->getSource()->setOriginalName($originalName);
+            $assetIds[] = $asset->getId();
+        }
+        $em->flush();
+
+        // The archive is built in a directory of the temporary one
+        $temporaryDir = self::getService(TemporaryFiles::class)->getDirectory();
+        $dirs = [$temporaryDir, dirname($temporaryDir)];
+        $before = array_map(scandir(...), $dirs);
+
+        $entries = $this->exportFileNames([
+            'assets' => $assetIds,
+            'renditions' => [$main->getId()],
+            'fileNameTemplate' => '{originalName}',
+        ]);
+
+        $this->assertCount(6, $entries);
+        foreach ($entries as $entry) {
+            $this->assertStringStartsWith('content/', $entry);
+            $segments = explode('/', $entry);
+            $this->assertCount(2, $segments, $entry);
+            $this->assertNotContains('..', $segments, $entry);
+            $this->assertNotContains('.', $segments, $entry);
+            $this->assertDoesNotMatchRegularExpression('/[\\\\:\x00]/', $entry);
+        }
+        $this->assertContains('content/CON-.jpg', $entries);
+
+        foreach ($dirs as $i => $dir) {
+            $created = array_diff(scandir($dir), $before[$i]);
+            $this->assertSame([], array_values(array_intersect($created, ['evil.sh', 'b', 'x', 'y', 'CON.jpg'])), 'Nothing written out of the archive directory');
+            $this->assertFileDoesNotExist($dir.'/evil.sh');
+        }
+    }
+
+    public function testWorkspaceExportFileNameTemplateSetting(): void
+    {
+        [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::OWNER);
+        $uri = '/workspaces/'.$ws->getId();
+        $admin = KeycloakClientTestMock::ADMIN_UID;
+
+        $response = $this->jsonRequest('PATCH', $uri, $admin, ['exportFileNameTemplate' => '../{title}']);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertSame(['exportFileNameTemplate'], array_column($response->toArray(false)['violations'], 'propertyPath'));
+
+        $this->jsonRequest('PATCH', $uri, $admin, ['exportFileNameTemplate' => '{unknown}']);
+        $this->assertResponseStatusCodeSame(422);
+
+        $this->jsonRequest('PATCH', $uri, $admin, ['exportFileNameTemplate' => '{rendition}/{title}.{ext}']);
+        $this->assertResponseIsSuccessful();
+        $this->assertSame('{rendition}/{title}.{ext}', $this->jsonRequest('GET', $uri, $admin)->toArray()['exportFileNameTemplate'] ?? null);
+
+        // Untouched when not given
+        $this->jsonRequest('PATCH', $uri, $admin, ['attachTermsToExports' => false]);
+        $this->assertResponseIsSuccessful();
+        $this->assertSame('{rendition}/{title}.{ext}', $this->jsonRequest('GET', $uri, $admin)->toArray()['exportFileNameTemplate'] ?? null);
+
+        $this->jsonRequest('PATCH', $uri, $admin, ['exportFileNameTemplate' => '']);
+        $this->assertResponseIsSuccessful();
+        $this->assertNull($this->jsonRequest('GET', $uri, $admin)->toArray()['exportFileNameTemplate'] ?? null);
+        $this->assertNull(self::getEntityManager()->find(Workspace::class, $ws->getId())->getExportFileNameTemplate());
     }
 }

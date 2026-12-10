@@ -14,6 +14,9 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 
 class AssetAttributeBatchUpdateTest extends AbstractDataboxTestCase
 {
+    /**
+     * @var array{Description: string, Keywords: list<string>}
+     */
     private static array $defaultAttributes = [
         'Description' => 'This is a description test.',
         'Keywords' => ['This is KW #1', 'This is KW #2', 'This is KW #3'],
@@ -113,6 +116,10 @@ class AssetAttributeBatchUpdateTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(400);
     }
 
+    /**
+     * @param list<array<string, mixed>>         $actions
+     * @param array<string, string|list<string>> $expectedValues
+     */
     #[DataProvider('getCases')]
     public function testAssetAttributesBatchUpdateOK(array $actions, array $expectedValues): void
     {
@@ -223,6 +230,9 @@ class AssetAttributeBatchUpdateTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(422);
     }
 
+    /**
+     * @param list<array<string, mixed>> $actions
+     */
     private function assetBatchAction(array $actions): ResponseInterface
     {
         self::enableFixtures();
@@ -241,6 +251,9 @@ class AssetAttributeBatchUpdateTest extends AbstractDataboxTestCase
         ]);
     }
 
+    /**
+     * @return list<array{list<array<string, mixed>>, array<string, string|list<string>>}>
+     */
     public static function getCases(): array
     {
         $withoutKeywords = $withoutDesc = self::$defaultAttributes;

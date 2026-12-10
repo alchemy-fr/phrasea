@@ -19,8 +19,7 @@ class ValidRenditionMetadataConstraintValidator extends ConstraintValidator
     }
 
     /**
-     * @param array<string, mixed>|null        $value
-     * @param ValidRenditionMetadataConstraint $constraint
+     * @param array<mixed>|null $value
      */
     public function validate($value, Constraint $constraint): void
     {

@@ -82,6 +82,8 @@ final class AuditContext implements ResetInterface
 
     /**
      * Applies a context resolved elsewhere (see resolve()), e.g. carried by a message.
+     *
+     * @param array<string, mixed> $context
      */
     public function restore(array $context): void
     {
@@ -143,11 +145,12 @@ final class AuditContext implements ResetInterface
     }
 
     /**
-     * @template T
-     *
-     * @param callable(): T $fn
+     * @param callable(): T                                                                                         $fn
+     * @param array{actorType: int, userId: ?string, userName: ?string, impersonatorId: ?string, clientId: ?string} $actor
      *
      * @return T
+     *
+     * @template T
      */
     private function runWith(array $actor, string $source, callable $fn): mixed
     {
@@ -188,6 +191,9 @@ final class AuditContext implements ResetInterface
         ];
     }
 
+    /**
+     * @param array<string, mixed> $state
+     */
     public function load(array $state): void
     {
         $this->actor = $state['actor'] ?? null;

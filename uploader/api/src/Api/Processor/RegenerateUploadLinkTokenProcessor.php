@@ -14,6 +14,8 @@ use Symfony\Bundle\SecurityBundle\Security;
 
 /**
  * Gives the link a new token: the URL handed out so far stops working, the uploads made with it stay.
+ *
+ * @implements ProcessorInterface<UploadLink, UploadLink>
  */
 final readonly class RegenerateUploadLinkTokenProcessor implements ProcessorInterface
 {

@@ -52,6 +52,9 @@ class UploadContentTest extends AbstractExposeTestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     private function postAsset(array $payload): Response
     {
         return $this->request(self::token(), 'POST', '/assets', [
@@ -89,6 +92,8 @@ class UploadContentTest extends AbstractExposeTestCase
 
     /**
      * Creates an asset to upload to a presigned URL, and the check sent for later.
+     *
+     * @param array<string, mixed> $upload
      *
      * @return array{0: Asset, 1: CheckPresignedUpload}
      */

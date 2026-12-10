@@ -16,6 +16,8 @@ use App\Service\Asset\DuplicateAssetResolver;
 /**
  * Resolves the duplicates of a file into assets so the client can display
  * them with their thumbnail (file info modal).
+ *
+ * @implements ProviderInterface<AssetDuplicateOutput>
  */
 final class FileDuplicatesProvider implements ProviderInterface
 {

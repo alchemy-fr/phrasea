@@ -242,6 +242,9 @@ class FileDuplicateTest extends AbstractDataboxTestCase
         return $link;
     }
 
+    /**
+     * @param array<string, mixed> $analysis
+     */
     private function assignAnalysis(File $file, array $analysis): void
     {
         $file->setAnalysisResult(
@@ -252,6 +255,9 @@ class FileDuplicateTest extends AbstractDataboxTestCase
         );
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function buildFailedChecksumAnalysis(): array
     {
         return [

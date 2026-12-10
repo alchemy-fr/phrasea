@@ -187,12 +187,21 @@ class EntityList extends AbstractUuidEntity implements AuditableInterface, Logga
     #[Assert\Length(max: self::TYPE_LENGTH)]
     private ?string $name = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $options = null;
 
+    /**
+     * @var Collection<int, AttributeEntity>|null
+     */
     #[ORM\OneToMany(mappedBy: 'list', targetEntity: AttributeEntity::class, cascade: ['remove'])]
     private ?Collection $entities = null;
 
+    /**
+     * @var Collection<int, AttributeDefinition>|null
+     */
     #[ORM\OneToMany(mappedBy: 'entityList', targetEntity: AttributeDefinition::class, cascade: ['remove'])]
     private ?Collection $definitions = null;
 
@@ -223,7 +232,7 @@ class EntityList extends AbstractUuidEntity implements AuditableInterface, Logga
 
     public function __toString(): string
     {
-        return $this->name ?? $this->getId() ?? '';
+        return $this->name ?? $this->getId();
     }
 
     #[Groups([self::GROUP_READ, self::GROUP_LIST, self::GROUP_CREATE])]
@@ -232,6 +241,9 @@ class EntityList extends AbstractUuidEntity implements AuditableInterface, Logga
         return $this->workspace;
     }
 
+    /**
+     * @return Collection<int, AttributeDefinition>|null
+     */
     #[Groups([self::GROUP_READ, self::GROUP_LIST])]
     public function getDefinitions(): ?Collection
     {
@@ -345,6 +357,9 @@ class EntityList extends AbstractUuidEntity implements AuditableInterface, Logga
         $this->options[self::IS_HIERARCHY] = $isHierarchy;
     }
 
+    /**
+     * @return Collection<int, AttributeEntity>|null
+     */
     public function getEntities(): ?Collection
     {
         return $this->entities;

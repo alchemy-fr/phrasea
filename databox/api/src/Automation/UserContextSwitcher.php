@@ -28,9 +28,9 @@ final class UserContextSwitcher
      * Voters cache their decisions by spl_object_id() of the token: the tokens are kept alive
      * so that the ID of a released token is never reused by the token of another user.
      *
-     * @var TokenInterface[]
+     * @var \SplObjectStorage<TokenInterface, null>
      */
-    private array $tokens = [];
+    private readonly \SplObjectStorage $tokens;
 
     public function __construct(
         private readonly TokenStorageInterface $tokenStorage,
@@ -38,6 +38,7 @@ final class UserContextSwitcher
         private readonly RoleMapper $roleMapper,
         private readonly AuditContext $auditContext,
     ) {
+        $this->tokens = new \SplObjectStorage();
     }
 
     /**
@@ -68,6 +69,7 @@ final class UserContextSwitcher
      * @return T
      *
      * @throws AutomationOwnerUnavailableException
+     * @throws \Throwable                          what $fn throws
      */
     public function runAs(string $userId, callable $fn): mixed
     {
@@ -76,7 +78,7 @@ final class UserContextSwitcher
         $previousToken = $this->tokenStorage->getToken();
         $token = new JwtToken(self::FAKE_JWT, $user->getRoles());
         $token->setUser($user);
-        $this->tokens[] = $token;
+        $this->tokens->attach($token);
         $this->tokenStorage->setToken($token);
 
         try {

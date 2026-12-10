@@ -19,7 +19,6 @@ final readonly class BasketPostTransformListener implements EventSubscriberInter
 
     public function hydrateDocument(PostTransformEvent $event): void
     {
-        /** @var Basket $basket */
         if (!($basket = $event->getObject()) instanceof Basket) {
             return;
         }

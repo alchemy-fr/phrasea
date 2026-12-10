@@ -67,6 +67,9 @@ class AQLToESQueryTest extends TestCase
         self::COLL_SECRET => '/'.self::COLL_SECRET,
     ];
 
+    /**
+     * @param string|array<string, mixed> $expectedQuery
+     */
     #[DataProvider('getCases')]
     public function testAQLToQuery(string $expression, string|array $expectedQuery, ?string $locale = null): void
     {
@@ -82,6 +85,8 @@ class AQLToESQueryTest extends TestCase
 
     /**
      * Facet buckets of boolean fields are keyed 1/0: they must reach ES as real booleans.
+     *
+     * @param array<string, mixed> $expectedQuery
      */
     #[DataProvider('getBooleanCases')]
     public function testBooleanValuesAreSentAsBooleans(string $expression, array $expectedQuery): void
@@ -89,6 +94,9 @@ class AQLToESQueryTest extends TestCase
         $this->assertSame($expectedQuery, $this->convert($expression));
     }
 
+    /**
+     * @return iterable<string, array{string, array<string, mixed>}>
+     */
     public static function getBooleanCases(): iterable
     {
         yield 'true' => ['bool = true', ['term' => ['attrs._.bool_boolean_s' => true]]];
@@ -110,6 +118,9 @@ class AQLToESQueryTest extends TestCase
         $this->convert($expression);
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
     public static function getDisabledBuiltInCases(): iterable
     {
         yield 'criteria' => ['@owner = "u1"'];
@@ -139,6 +150,9 @@ class AQLToESQueryTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
     public static function getUnreadableCollectionCases(): iterable
     {
         yield 'recursive' => ['@collection', 'collectionPaths'];
@@ -181,6 +195,9 @@ class AQLToESQueryTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{0: string, 1: string, 2?: string}>
+     */
     public static function getInvalidConditionCases(): iterable
     {
         yield 'division by zero' => ['@createdAt > 1 / 0', 'Division by zero'];
@@ -200,6 +217,9 @@ class AQLToESQueryTest extends TestCase
         yield 'ends with too long' => ['field DOES NOT END WITH "'.str_repeat('a', AQLToESQuery::MAX_WILDCARD_VALUE_LENGTH + 1).'"', sprintf('The value of operator "NOT_ENDS_WITH" is limited to %d characters', AQLToESQuery::MAX_WILDCARD_VALUE_LENGTH)];
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[DataProvider('getListLimitCases')]
     public function testListOfValuesIsLimited(string $field, \Closure $value, array $options): void
     {
@@ -214,6 +234,9 @@ class AQLToESQueryTest extends TestCase
         $this->convert(sprintf('%s IN (%s)', $field, $list(AQLToESQuery::MAX_LIST_VALUES + 1)), options: $options);
     }
 
+    /**
+     * @return iterable<string, array{string, \Closure(int): string, array<string, mixed>}>
+     */
     public static function getListLimitCases(): iterable
     {
         $collectionId = static fn (int $i): string => sprintf('"2b2c8b1e-0000-4000-8000-%012d"', $i);
@@ -319,6 +342,9 @@ class AQLToESQueryTest extends TestCase
         ]]], $this->convert(sprintf('number %s othernumber', $operator)));
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
     public static function getScriptOperatorCases(): iterable
     {
         yield '=' => ['=', '=='];
@@ -384,6 +410,11 @@ class AQLToESQueryTest extends TestCase
             .sprintf('return %s;', $expression);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>
+     */
     private function convert(string $expression, ?string $locale = null, array $options = [], ?CollectionRepository $collectionRepository = null): array
     {
         $parser = new AQLParser();
@@ -507,6 +538,8 @@ class AQLToESQueryTest extends TestCase
     }
 
     /**
+     * @param list<string> $ids
+     *
      * @return array<string, Collection>
      */
     private function findCollectionStubs(array $ids): array
@@ -526,6 +559,9 @@ class AQLToESQueryTest extends TestCase
         return $collections;
     }
 
+    /**
+     * @return list<array{0: string, 1: string|array<string, mixed>, 2?: string}>
+     */
     public static function getCases(): array
     {
         return [

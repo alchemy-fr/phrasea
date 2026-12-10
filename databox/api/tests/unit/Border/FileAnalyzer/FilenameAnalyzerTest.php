@@ -11,6 +11,9 @@ use PHPUnit\Framework\TestCase;
 
 class FilenameAnalyzerTest extends TestCase
 {
+    /**
+     * @param list<string> $patterns
+     */
     #[DataProvider('allowedPatternsProvider')]
     public function testAllowedPatternsWithOrWithoutDelimiters(array $patterns, string $filename, bool $expectedSuccess): void
     {
@@ -21,6 +24,9 @@ class FilenameAnalyzerTest extends TestCase
         $this->assertSame($expectedSuccess, $output->isSuccessful());
     }
 
+    /**
+     * @return iterable<string, array{list<string>, string, bool}>
+     */
     public static function allowedPatternsProvider(): iterable
     {
         yield 'undelimited pattern, matching' => [['^PHOTO_.*'], 'PHOTO_001.jpg', true];

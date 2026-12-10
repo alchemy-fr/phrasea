@@ -15,6 +15,10 @@ final readonly class BuilderFormHandler
     /**
      * Only the fields of the form are kept: a user cannot write an attribute the form does not offer.
      * Hidden fields always get their default value.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
      */
     public function prepare(FormDefinition $definition, array $data): array
     {
@@ -39,6 +43,8 @@ final readonly class BuilderFormHandler
     }
 
     /**
+     * @param array<string, mixed> $data
+     *
      * @return array<string, string[]> the messages by field key
      */
     public function validate(FormDefinition $definition, array $data): array

@@ -24,10 +24,16 @@ final readonly class IndexAssetsTask implements OperationTaskInterface
         return self::NAME;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function validate(array $payload): void
     {
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function handle(array $payload, RunContext $context): void
     {
         $assetId = $payload['assetId'] ?? null;

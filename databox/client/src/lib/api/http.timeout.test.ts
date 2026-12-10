@@ -50,6 +50,24 @@ describe('timeouts', () => {
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps the instance timeout when the request sets none', async () => {
+        vi.useFakeTimers();
+        try {
+            fetchMock.mockImplementation(() => new Promise(() => {}));
+            const settled = vi.fn();
+            void api.get('/assets').then(settled, settled);
+
+            await vi.advanceTimersByTimeAsync(11_000);
+            expect(settled).not.toHaveBeenCalled();
+
+            await vi.advanceTimersByTimeAsync(50_000);
+            expect(settled).toHaveBeenCalledTimes(1);
+            expect(isTimeoutError(settled.mock.calls[0][0])).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('does not replay a gateway timeout', async () => {
         respondWith(504);
 

@@ -181,12 +181,15 @@ class Publication implements AclObjectInterface, \Stringable
     #[Groups([self::GROUP_INDEX, self::GROUP_READ, self::GROUP_WRITE])]
     private ?string $description = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     #[Groups([self::GROUP_INDEX, self::GROUP_READ, self::GROUP_WRITE])]
     private ?array $translations = null;
 
     /**
-     * @var Asset[]|Collection
+     * @var Collection<int, Asset>
      */
     #[Groups([self::GROUP_READ])]
     #[MaxDepth(1)]
@@ -237,7 +240,7 @@ class Publication implements AclObjectInterface, \Stringable
     private ?Publication $parent = null;
 
     /**
-     * @var Publication[]|Collection
+     * @var Collection<int, Publication>
      */
     #[ORM\JoinTable(name: 'publication_children')]
     #[ORM\JoinColumn(name: 'parent_id', referencedColumnName: 'id')]
@@ -255,10 +258,10 @@ class Publication implements AclObjectInterface, \Stringable
     private ?array $visibleChildren = null;
 
     /**
-     * @var PublicationShare[]|Collection
+     * @var Collection<int, PublicationShare>
      */
     #[ORM\OneToMany(targetEntity: PublicationShare::class, mappedBy: 'publication', cascade: ['remove'])]
-    private Collection $shares;
+    private Collection $shares; // @phpstan-ignore property.onlyWritten (read by Doctrine, to cascade the removal of the publication to its shares)
 
     #[ORM\Embedded(class: PublicationConfig::class)]
     #[Groups([self::GROUP_INDEX, self::GROUP_ADMIN_READ, self::GROUP_WRITE])]
@@ -306,7 +309,7 @@ class Publication implements AclObjectInterface, \Stringable
     }
 
     /**
-     * @return Asset[]
+     * @return Collection<int, Asset>
      */
     public function getAssets(): Collection
     {
@@ -402,6 +405,9 @@ class Publication implements AclObjectInterface, \Stringable
         return $this->config->getSecurityMethod() ?? $this->profile?->getConfig()->getSecurityMethod();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[Groups([self::GROUP_ADMIN_READ])]
     public function getSecurityOptions(): array
     {
@@ -473,7 +479,7 @@ class Publication implements AclObjectInterface, \Stringable
 
     public function __toString(): string
     {
-        return $this->title ?? $this->getId() ?? '';
+        return $this->title ?? $this->getId();
     }
 
     public function getSecurityContainer(): self
@@ -516,7 +522,7 @@ class Publication implements AclObjectInterface, \Stringable
     }
 
     /**
-     * @return Publication[]
+     * @return Collection<int, Publication>
      */
     public function getChildren(): Collection
     {
@@ -797,7 +803,7 @@ class Publication implements AclObjectInterface, \Stringable
     }
 
     #[Assert\Callback]
-    public function validateNoParentRecursion(ExecutionContextInterface $context, $payload): void
+    public function validateNoParentRecursion(ExecutionContextInterface $context, mixed $payload): void
     {
         if ($this->hasRecursiveParent()) {
             $context
@@ -822,11 +828,17 @@ class Publication implements AclObjectInterface, \Stringable
         return false;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getTranslations(): ?array
     {
         return $this->translations;
     }
 
+    /**
+     * @param array<string, mixed>|null $translations
+     */
     public function setTranslations(?array $translations): void
     {
         $this->translations = $translations;

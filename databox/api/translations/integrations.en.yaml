@@ -1,4 +1,6 @@
 # Integration descriptions, keyed by the integration name (IntegrationInterface::getDescription())
+'ai.brand_compliance':
+    description: 'Checks the assets against the rules of a brand (logo, colors, tone, legal mentions, channel specifications) with a large language model (OpenAI, Anthropic Claude, Ollama, Mistral, Gemini…): computes a compliance score and a verdict, shown in a report and optionally written in attributes. The image of the asset, the images of the reference assets and the chosen attribute values are sent to the chosen provider.'
 'ai.describer':
     description: 'Describes the assets with a large language model (OpenAI, Anthropic Claude, Ollama, Mistral, Gemini…): fills the attributes having an AI prompt. The image and the context values of the asset are sent to the chosen provider.'
 'aws.rekognition':
@@ -11,6 +13,8 @@
     description: 'Computes a compact blurred placeholder displayed while the images load.'
 'core.asset_import':
     description: 'Exposes a webhook receiving JSON or NDJSON import instructions: the assets are created and their files downloaded from URLs.'
+'core.content_check':
+    description: 'Checks the content of the incoming source files (type detected from the content, allowed types, forbidden formats) and quarantines the refused ones; the integrations that need it never process a refused file.'
 'core.face_recognition':
     description: 'Detects the faces in images and groups them by person, with a self-hosted recognition service.'
 'core.file_analyzer':

@@ -47,7 +47,8 @@ enum ConfigWidget: string
     /**
      * @template T of NodeDefinition
      *
-     * @param T $node
+     * @param T                    $node
+     * @param array<string, mixed> $options
      *
      * @return T
      */

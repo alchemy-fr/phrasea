@@ -22,9 +22,11 @@ class IntegrationOwnerProviderTest extends TestCase
     {
         $provider = $this->createProvider(['username' => 'alice', 'enabled' => true]);
 
+        $first = $provider->getOwner(self::OWNER_ID);
+        $second = $provider->getOwner(self::OWNER_ID);
         $expected = ['username' => 'alice', 'roles' => ['databox'], 'groups' => ['group-1']];
-        $this->assertSame($expected, $provider->getOwner(self::OWNER_ID));
-        $this->assertSame($expected, $provider->getOwner(self::OWNER_ID));
+        $this->assertSame($expected, $first);
+        $this->assertSame($expected, $second);
         $this->assertSame(1, $this->userCalls);
 
         $provider->getOwner('other-owner');
@@ -45,6 +47,9 @@ class IntegrationOwnerProviderTest extends TestCase
         }
     }
 
+    /**
+     * @param array<string, mixed> $owner
+     */
     private function createProvider(array $owner): IntegrationOwnerProvider
     {
         $repository = $this->createStub(UserRepositoryInterface::class);

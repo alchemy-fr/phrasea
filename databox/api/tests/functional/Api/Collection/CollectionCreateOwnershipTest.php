@@ -84,6 +84,11 @@ class CollectionCreateOwnershipTest extends AbstractDataboxTestCase
         return $workspace;
     }
 
+    /**
+     * @param array<string, mixed> $json
+     *
+     * @return array<string, mixed>
+     */
     private function send(Client $client, string $method, string $uri, string $userId, array $json): array
     {
         return $client->request($method, $uri, [

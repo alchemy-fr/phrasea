@@ -10,6 +10,9 @@ use PHPUnit\Framework\TestCase;
 
 final class ExportPathTemplateTest extends TestCase
 {
+    /**
+     * @return array<string, array{string}>
+     */
     public static function invalidTemplates(): array
     {
         return [
@@ -32,6 +35,67 @@ final class ExportPathTemplateTest extends TestCase
         $this->assertNull(ExportPathTemplate::validate(ExportPathTemplate::DEFAULT));
         $this->assertNull(ExportPathTemplate::validate('exports/{workspace}/{date}/{title}-{rendition}.{ext}'));
         $this->assertNull(ExportPathTemplate::validate('{originalName}'));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function invalidArchiveTemplates(): array
+    {
+        return [
+            'absolute' => ['/etc/{title}'],
+            'parent directory' => ['{title}/../../x'],
+            'backslash' => ['..\\x'],
+            'current directory' => ['a/./b'],
+            'too deep' => [implode('/', array_fill(0, 11, 'a')).'.{ext}'],
+            'unknown variable' => ['{unknown}'],
+        ];
+    }
+
+    #[DataProvider('invalidArchiveTemplates')]
+    public function testInvalidArchiveTemplates(string $template): void
+    {
+        $this->assertNotNull(ExportPathTemplate::validateArchive($template));
+    }
+
+    public function testValidArchiveTemplates(): void
+    {
+        $this->assertNull(ExportPathTemplate::validateArchive(ExportPathTemplate::ARCHIVE_DEFAULT));
+        $this->assertNull(ExportPathTemplate::validateArchive('{rendition}/{assetId}.{ext}'));
+        $this->assertNull(ExportPathTemplate::validateArchive(implode('/', array_fill(0, 9, 'a')).'/{title}.{ext}'));
+        // Remote export templates keep accepting a leading slash
+        $this->assertNull(ExportPathTemplate::validate('/{title}'));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unsafeOriginalNames(): array
+    {
+        return [
+            'parent directories' => ['../../evil.sh'],
+            'parent directory' => ['..'],
+            'backslashes' => ['a\\..\\b'],
+            'drive' => ['C:\\x'],
+            'nul byte' => ["x\u{0000}y"],
+        ];
+    }
+
+    #[DataProvider('unsafeOriginalNames')]
+    public function testValuesNeverEscapeTheirSegment(string $originalName): void
+    {
+        $path = ExportPathTemplate::render('{rendition}/{originalName}', [
+            'rendition' => 'main',
+            'originalName' => $originalName,
+        ]);
+
+        $segments = explode('/', $path);
+        $this->assertSame('main', $segments[0]);
+        // ".." is dropped, the other names stay in their own segment
+        $this->assertLessThanOrEqual(2, count($segments), $path);
+        $this->assertNotContains('..', $segments);
+        $this->assertStringNotContainsString('\\', $path);
+        $this->assertStringNotContainsString("\0", $path);
     }
 
     public function testRender(): void

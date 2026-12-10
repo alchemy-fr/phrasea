@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Api\Social;
 
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
+use ApiPlatform\Test\Client;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetAttachment;
 use App\Entity\Core\RenditionDefinition;
@@ -57,6 +58,9 @@ final class SharePasswordTest extends AbstractDataboxTestCase
         self::getEntityManager()->clear();
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function createProtectedShare(array $options = []): Share
     {
         return $this->createShare(self::USER, [$this->asset], $options + ['password' => self::PASSWORD]);
@@ -85,7 +89,7 @@ final class SharePasswordTest extends AbstractDataboxTestCase
             .(null !== $access ? '&access='.rawurlencode($access) : '');
     }
 
-    private function unlock($client, Share $share, string $password = self::PASSWORD): string
+    private function unlock(Client $client, Share $share, string $password = self::PASSWORD): string
     {
         $response = $client->request('POST', self::unlockUri($share), ['json' => ['password' => $password]]);
         $this->assertResponseIsSuccessful();
@@ -93,7 +97,7 @@ final class SharePasswordTest extends AbstractDataboxTestCase
         return $response->toArray()['access'];
     }
 
-    private function assertPasswordRequired($client, string $uri): void
+    private function assertPasswordRequired(Client $client, string $uri): void
     {
         $response = $client->request('GET', $uri);
         $this->assertResponseStatusCodeSame(403);
@@ -364,6 +368,9 @@ final class SharePasswordTest extends AbstractDataboxTestCase
         yield 'without password' => [['password' => null], null];
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[DataProvider('unavailableUnlockProvider')]
     public function testUnlockingAnUnavailableShareIsNotFound(array $options, ?string $token): void
     {

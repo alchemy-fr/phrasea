@@ -32,6 +32,10 @@ final class KeycloakGroupsTest extends AbstractDataboxTestCase
         parent::tearDown();
     }
 
+    /**
+     * @param array<string, mixed>|null $json
+     * @param array<string, string>     $headers
+     */
     private function send(string $method, string $path, string $jwt, ?array $json = null, array $headers = []): ResponseInterface
     {
         return static::createClient()->request($method, $path, [
@@ -55,7 +59,7 @@ final class KeycloakGroupsTest extends AbstractDataboxTestCase
     }
 
     /**
-     * @return list<array{string, string, array|null}>
+     * @return list<array{string, string, array<string, mixed>|null}>
      */
     private static function everyRoute(): array
     {
@@ -72,6 +76,9 @@ final class KeycloakGroupsTest extends AbstractDataboxTestCase
         ];
     }
 
+    /**
+     * @param array<string, string> $headers
+     */
     private function assertEveryRouteDenied(string $jwt, array $headers = []): void
     {
         foreach (self::everyRoute() as [$method, $path, $json]) {

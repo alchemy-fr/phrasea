@@ -10,6 +10,13 @@
 #   bin/test.sh release    standard + Doctrine migrations replay + indexer e2e
 #                          (needs the whole stack up: bin/setup.sh first)
 #
+# --skip-quick (or SKIP_QUICK_CHECKS=1), standard and release only: leave out
+# what the quick tier checks, for a commit that already went through it (the
+# Quick checks workflow). Each API then runs only its functional suite
+# (`composer phpunit:functional`, no lint and no unit suite), the configurator
+# (whose whole `composer test` is its `test:quick`) and the PHP libs are
+# skipped. Quick + standard --skip-quick = standard.
+#
 # Cypress is not part of this script: see bin/dev/test-cypress.sh.
 # The three tiers are documented in doc/tech/Development/ci.md.
 
@@ -19,11 +26,28 @@ load-env
 
 . bin/vars.sh
 
-TIER="${1:-standard}"
-case "${TIER}" in
-  quick|standard|release) ;;
-  *) echo "Usage: bin/test.sh [quick|standard|release]" >&2; exit 2 ;;
-esac
+usage() {
+  echo "Usage: bin/test.sh [quick|standard|release] [--skip-quick]" >&2
+  exit 2
+}
+
+TIER=
+SKIP_QUICK_CHECKS="${SKIP_QUICK_CHECKS:-0}"
+for arg in "$@"; do
+  case "${arg}" in
+    quick|standard|release)
+      [ -z "${TIER}" ] || usage
+      TIER="${arg}"
+      ;;
+    --skip-quick) SKIP_QUICK_CHECKS=1 ;;
+    *) usage ;;
+  esac
+done
+TIER="${TIER:-standard}"
+if [ "${TIER}" = quick ] && [ "${SKIP_QUICK_CHECKS}" = 1 ]; then
+  echo "--skip-quick only applies to the standard and release tiers" >&2
+  exit 2
+fi
 
 set -ex
 
@@ -86,6 +110,13 @@ tier_standard() {
   setup_elasticsearch_users
   setup_minio_users
 
+  if [ "${SKIP_QUICK_CHECKS}" = 1 ]; then
+    for s in ${SF_SERVICES}; do
+      APP_ENV=test docker compose run --rm -T ${s} su app -c "composer install --no-interaction && composer phpunit:functional"
+    done
+    return
+  fi
+
   for s in ${SF_SERVICES}; do
     APP_ENV=test docker compose run --rm -T ${s} su app -c "composer install --no-interaction && composer test"
   done
@@ -102,7 +133,7 @@ tier_release() {
   set +e
   bin/dev/test-migrations.sh || status=1
   # The indexer logs in through Keycloak.
-  if [ "${CONFIGURATOR_CONFIGURE_KEYCLOAK}" != "false" ]; then
+  if is_configurator_enabled keycloak; then
     bin/dev/test-indexer-e2e.sh --timeout 300 || status=1
   fi
   set -e

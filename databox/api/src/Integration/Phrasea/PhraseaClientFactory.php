@@ -37,7 +37,7 @@ final readonly class PhraseaClientFactory
     }
 
     /**
-     * @return \Closure(string $refreshToken): array
+     * @return \Closure(string $refreshToken): array<string, mixed>
      */
     public function createTokenRenewer(string $baseUrl, string $clientId): \Closure
     {

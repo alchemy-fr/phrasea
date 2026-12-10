@@ -11,15 +11,10 @@ use Alchemy\Workflow\State\WorkflowState as ModelWorkflowState;
 use Alchemy\Workflow\WorkflowOrchestrator;
 use App\Entity\Core\Asset;
 use App\Entity\Core\File;
-use App\Entity\Integration\WorkspaceIntegration;
 use App\Entity\Workflow\WorkflowState;
 use App\Integration\Core\FileAnalyzer\FileAnalyzerIntegration;
-use App\Integration\IntegrationManager;
-use App\Integration\WorkflowHelper;
 use App\Repository\Core\AssetRepository;
 use App\Repository\Core\FileRepository;
-use App\Service\Workflow\Event\AssetIngestWorkflowEvent;
-use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -39,13 +34,12 @@ final readonly class FileAnalysisUnblocker
     final public const int DEFAULT_LIMIT = 500;
 
     public function __construct(
-        private EntityManagerInterface $em,
         private FileRepository $fileRepository,
         private AssetRepository $assetRepository,
         private StateRepositoryInterface $stateRepository,
         private WorkflowRepositoryInterface $workflowRepository,
         private WorkflowOrchestrator $workflowOrchestrator,
-        private IntegrationManager $integrationManager,
+        private IngestWorkflowLocator $ingestWorkflowLocator,
         private LoggerInterface $logger,
     ) {
     }
@@ -87,11 +81,11 @@ final readonly class FileAnalysisUnblocker
 
     private function unblockAsset(File $file, Asset $asset, \DateTimeImmutable $before, bool $dryRun): FileAnalysisUnblockResult
     {
-        $workflow = $this->findLatestIngestWorkflow($asset);
+        $workflow = $this->ingestWorkflowLocator->findLatestIngestWorkflow($asset);
 
         if (null === $workflow) {
             if (!$dryRun) {
-                $this->dispatchIngest($asset);
+                $this->ingestWorkflowLocator->dispatchIngest($asset);
             }
 
             return $this->result($file, $asset, FileAnalysisUnblockAction::IngestDispatched, 'no ingest workflow found for the asset');
@@ -107,7 +101,7 @@ final readonly class FileAnalysisUnblocker
             return $this->result($file, $asset, FileAnalysisUnblockAction::Skipped, 'ingest workflow was cancelled', $workflowId);
         }
 
-        $analyzerJobIds = $this->getAnalyzerJobIds($asset);
+        $analyzerJobIds = $this->ingestWorkflowLocator->getIntegrationJobIds($asset, FileAnalyzerIntegration::getName());
         $jobsToRerun = [];
         $analyzerTriggered = false;
         $analyzerInProgress = false;
@@ -168,7 +162,7 @@ final readonly class FileAnalysisUnblocker
                 // Stale run that will never reach the analyzer: close it before starting over.
                 $this->workflowOrchestrator->cancelWorkflow($workflowId);
             }
-            $this->dispatchIngest($asset);
+            $this->ingestWorkflowLocator->dispatchIngest($asset);
         }
 
         $reason = ModelWorkflowState::STATUS_STARTED === $workflow->getStatus()
@@ -178,43 +172,9 @@ final readonly class FileAnalysisUnblocker
         return $this->result($file, $asset, FileAnalysisUnblockAction::IngestDispatched, $reason, $workflowId);
     }
 
-    private function findLatestIngestWorkflow(Asset $asset): ?WorkflowState
-    {
-        return $this->em->createQueryBuilder()
-            ->select('w')
-            ->from(WorkflowState::class, 'w')
-            ->andWhere('w.asset = :asset')
-            ->andWhere('w.name = :name')
-            ->setParameter('asset', $asset->getId())
-            ->setParameter('name', AssetIngestWorkflowEvent::getWorkflowName($asset->getWorkspaceId()))
-            ->orderBy('w.startedAt', 'DESC')
-            ->setMaxResults(1)
-            ->getQuery()
-            ->getOneOrNullResult();
-    }
-
-    /**
-     * @return string[] IDs of the analyzer jobs of the workspace ingest workflow
-     */
-    private function getAnalyzerJobIds(Asset $asset): array
-    {
-        $workspaceIntegrations = $this->em->getRepository(WorkspaceIntegration::class)->findBy([
-            'workspace' => $asset->getWorkspaceId(),
-            'integration' => FileAnalyzerIntegration::getName(),
-            'enabled' => true,
-        ]);
-
-        return array_map(
-            fn (WorkspaceIntegration $workspaceIntegration): string => WorkflowHelper::getJobIdPrefix(
-                $this->integrationManager->getIntegrationConfiguration($workspaceIntegration)
-            ),
-            $workspaceIntegrations
-        );
-    }
-
     private function hasFailedJob(WorkflowState $workflow): bool
     {
-        $definition = $this->workflowRepository->loadWorkflowByName($workflow->getName());
+        $definition = $this->workflowRepository->loadWorkflowByName($workflow->getName(), $workflow->getWorkflowState()->getEvent());
         if (null === $definition) {
             return false;
         }
@@ -230,16 +190,6 @@ final readonly class FileAnalysisUnblocker
         }
 
         return false;
-    }
-
-    private function dispatchIngest(Asset $asset): void
-    {
-        $this->workflowOrchestrator->dispatchEvent(
-            AssetIngestWorkflowEvent::createEvent($asset->getId(), $asset->getWorkspaceId()),
-            [
-                WorkflowState::INITIATOR_ID => $asset->getOwnerId(),
-            ]
-        );
     }
 
     private function result(File $file, Asset $asset, FileAnalysisUnblockAction $action, string $reason, ?string $workflowId = null): FileAnalysisUnblockResult

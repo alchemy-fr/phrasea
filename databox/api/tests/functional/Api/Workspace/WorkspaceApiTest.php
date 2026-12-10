@@ -114,6 +114,7 @@ final class WorkspaceApiTest extends AbstractDataboxTestCase
     {
         $this->markTestIncomplete('BUG: WorkspaceExtension only joins ACEs having the VIEW bit whereas WorkspaceVoter READ_NO_TERMS accepts VIEW or OWNER: a workspace readable through an OWNER-only ACE is missing from GET /workspaces');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $ws = $this->createWs('owner-ace-ws');
         // OWNER without the VIEW bit: the voter grants READ (VIEW or OWNER)…
         $this->grantUser(self::USER, $ws, PermissionInterface::OWNER);
@@ -267,6 +268,9 @@ final class WorkspaceApiTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(400);
     }
 
+    /**
+     * @return array<string, array{string, string|null, int}>
+     */
     public static function getItemAccessProvider(): array
     {
         return [
@@ -406,6 +410,9 @@ final class WorkspaceApiTest extends AbstractDataboxTestCase
         }
     }
 
+    /**
+     * @return array<string, array{string, string|null, array<string, bool>}>
+     */
     public static function capabilitiesProvider(): array
     {
         $all = ['createAsset' => true, 'createCollection' => true, 'edit' => true, 'delete' => true, 'editPermissions' => true];
@@ -431,6 +438,9 @@ final class WorkspaceApiTest extends AbstractDataboxTestCase
         ];
     }
 
+    /**
+     * @param array<string, bool> $expected
+     */
     #[DataProvider('capabilitiesProvider')]
     public function testCapabilities(string $case, ?string $userId, array $expected): void
     {

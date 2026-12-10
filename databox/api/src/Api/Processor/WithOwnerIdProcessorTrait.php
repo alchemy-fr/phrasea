@@ -5,15 +5,11 @@ declare(strict_types=1);
 namespace App\Api\Processor;
 
 use Alchemy\AuthBundle\Security\JwtUser;
-use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use App\Api\Model\Input\AbstractOwnerIdInput;
 use App\Entity\WithOwnerIdInterface;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
-/**
- * @extends SecurityAwareTrait
- */
 trait WithOwnerIdProcessorTrait
 {
     /**

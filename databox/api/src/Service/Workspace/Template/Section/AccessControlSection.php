@@ -38,6 +38,9 @@ final class AccessControlSection extends AbstractTemplateSection
         return 'AccessControl';
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array
     {
         if (!$options->withAccessControl) {
@@ -76,6 +79,9 @@ final class AccessControlSection extends AbstractTemplateSection
         return $o;
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     public function import(array $data, TemplateImportContext $context): void
     {
         foreach ($data as $item) {

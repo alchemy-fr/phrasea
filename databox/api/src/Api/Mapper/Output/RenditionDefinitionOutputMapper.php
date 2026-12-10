@@ -8,6 +8,7 @@ use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use App\Api\Model\Output\RenditionDefinitionOutput;
 use App\Api\Traits\UserLocaleTrait;
 use App\Entity\Core\RenditionDefinition;
+use App\Security\Voter\AbstractVoter;
 use App\Security\Voter\RenditionDefinitionVoter;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
@@ -53,6 +54,10 @@ class RenditionDefinitionOutputMapper implements OutputMapperInterface
             $output->buildFirst = $data->isBuildFirst();
             $output->definition = $data->getDefinition();
             $output->priority = $data->getPriority();
+            $output->enabled = $data->isEnabled();
+            if ($this->isGranted(AbstractVoter::EDIT, $data)) {
+                $output->lastErrors = $data->getLastErrors();
+            }
         }
 
         return $output;

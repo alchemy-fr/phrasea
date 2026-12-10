@@ -19,7 +19,7 @@ class AttributeEntityTest extends AbstractSearchTestCase
     {
         $em = self::getEntityManager();
 
-        $workspace = $this->getOrCreateDefaultWorkspace(['no_flush']);
+        $workspace = $this->getOrCreateDefaultWorkspace();
         $em->persist($workspace);
 
         $list = new EntityList();
@@ -658,7 +658,8 @@ class AttributeEntityTest extends AbstractSearchTestCase
     }
 
     /**
-     * @param string[] $definitionIds the definitions to compare, the other ones (the asset name) being ignored
+     * @param list<array<string, mixed>> $expected
+     * @param string[]                   $definitionIds the definitions to compare, the other ones (the asset name) being ignored
      */
     private function assertSuggestions(array $expected, array $definitionIds, ElasticSearchClient $esClient, string $assetId): void
     {
@@ -682,6 +683,8 @@ class AttributeEntityTest extends AbstractSearchTestCase
      * (enabled: fr, en, de; fallback: en) plus the untranslated one.
      *
      * @param array<string, string> $translations
+     *
+     * @return list<array{definitionId: string, entityId: string, locale: string, value: string}>
      */
     private function entitySuggestions(string $definitionId, string $entityId, string $value, array $translations = []): array
     {
@@ -697,7 +700,7 @@ class AttributeEntityTest extends AbstractSearchTestCase
     {
         $em = self::getEntityManager();
 
-        $workspace = $this->getOrCreateDefaultWorkspace(['no_flush']);
+        $workspace = $this->getOrCreateDefaultWorkspace();
         $em->persist($workspace);
 
         $list = new EntityList();

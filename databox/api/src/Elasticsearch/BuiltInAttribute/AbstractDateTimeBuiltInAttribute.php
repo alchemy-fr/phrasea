@@ -13,13 +13,13 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 abstract class AbstractDateTimeBuiltInAttribute extends AbstractBuiltInAttribute
 {
     #[\Override]
-    protected function resolveLabel($value): string
+    protected function resolveLabel(mixed $value): string
     {
         return $this->resolveKey($value);
     }
 
     #[\Override]
-    protected function resolveKey($value): string
+    protected function resolveKey(mixed $value): string
     {
         if ($value instanceof \DateTimeInterface) {
             return $value->format(\DateTimeInterface::ATOM);

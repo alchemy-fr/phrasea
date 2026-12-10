@@ -102,6 +102,9 @@ class CommitTest extends AbstractUploaderTestCase
         $this->assertStringContainsString('Too many files', $response->getContent(false));
     }
 
+    /**
+     * @return array{0: string, 1: string} the IDs of the commit and of its asset
+     */
     private function createCommit(): array
     {
         $target = $this->getOrCreateDefaultTarget();

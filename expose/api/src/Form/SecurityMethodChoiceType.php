@@ -11,6 +11,9 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 
 class SecurityMethodChoiceType extends AbstractType
 {
+    /**
+     * @var list<string>
+     */
     private array $choices = [
         Publication::SECURITY_METHOD_PASSWORD,
         Publication::SECURITY_METHOD_AUTHENTICATION,

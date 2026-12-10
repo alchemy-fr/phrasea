@@ -15,7 +15,7 @@ class DownloadRequestVoter extends AbstractVoter
 {
     final public const string LIST_DOWNLOAD_REQUESTS = 'download_request:list';
 
-    protected function supports($attribute, $subject): bool
+    protected function supports(string $attribute, mixed $subject): bool
     {
         return $subject instanceof DownloadRequest
             || self::LIST_DOWNLOAD_REQUESTS === $attribute;

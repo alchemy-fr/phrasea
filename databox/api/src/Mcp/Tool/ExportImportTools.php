@@ -22,6 +22,12 @@ final readonly class ExportImportTools
     ) {
     }
 
+    /**
+     * @param array<int, string> $assetIds
+     * @param array<int, string> $renditionDefinitionIds
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_asset_export',
         description: 'Export renditions of assets as an archive to download. The archive is built in the background: the result is the export, pending; call get_asset_export with its ID until it is ready, then give its "downloadUrl" to the user. '.self::EXPORT_STATUS.'.',
@@ -34,14 +40,20 @@ final readonly class ExportImportTools
         array $renditionDefinitionIds,
         #[Schema(description: 'Export the whole files, ignoring the regions of interest of the assets')]
         bool $ignoreRoi = false,
+        #[Schema(description: 'Path of the files in the archive, "/" creating directories, e.g. "{rendition}/{title}.{ext}", in place of the one of the workspace of each asset (default "{title}-{rendition}.{ext}"). Variables: {assetId}, {title}, {rendition}, {ext}, {originalName}, {workspace}, {collection}, {date}')]
+        ?string $fileNameTemplate = null,
     ): array {
-        return $this->client->post('/asset-exports', [
+        return $this->client->post('/asset-exports', ApiClient::withoutNulls([
             'assets' => array_values($assetIds),
             'renditions' => array_values($renditionDefinitionIds),
             'ignoreRoi' => $ignoreRoi,
-        ]);
+            'fileNameTemplate' => $fileNameTemplate,
+        ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_asset_export',
         description: 'Get an export of the current user, to follow it: '.self::EXPORT_STATUS.'.',

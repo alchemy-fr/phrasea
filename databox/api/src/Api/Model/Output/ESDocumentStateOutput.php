@@ -8,6 +8,9 @@ use Symfony\Component\Serializer\Attribute\Groups;
 
 final readonly class ESDocumentStateOutput
 {
+    /**
+     * @param array<string, mixed> $data
+     */
     public function __construct(
         #[Groups(['_'])]
         private array $data,
@@ -16,6 +19,9 @@ final readonly class ESDocumentStateOutput
     ) {
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getData(): array
     {
         return $this->data;

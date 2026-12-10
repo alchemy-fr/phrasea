@@ -23,6 +23,9 @@ use Symfony\Component\Config\Definition\ScalarNode;
  */
 final readonly class ConfigSchemaDumper
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function dump(NodeInterface $root): array
     {
         if ($root instanceof ArrayNode && !$root instanceof PrototypedArrayNode) {
@@ -35,6 +38,9 @@ final readonly class ConfigSchemaDumper
         return $this->dumpNode($root);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function dumpNode(NodeInterface $node): array
     {
         $schema = $this->dumpType($node);
@@ -76,6 +82,9 @@ final readonly class ConfigSchemaDumper
         return $schema;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function dumpType(NodeInterface $node): array
     {
         if ($node instanceof PrototypedArrayNode) {
@@ -141,6 +150,9 @@ final readonly class ConfigSchemaDumper
         return ['type' => 'any'];
     }
 
+    /**
+     * @return array<string, array<string, mixed>>
+     */
     private function dumpChildren(ArrayNode $node): array
     {
         $properties = [];

@@ -20,9 +20,8 @@ export type JobNodeData = {
     isDependency: boolean;
 };
 
-export type StageNodeData = {
-    stage: number;
-};
+/** Header of a column: a stage, or the jobs missing from the definition */
+export type StageNodeData = {stage: number} | {missing: true};
 
 export const jobNodeType = 'job';
 export const stageNodeType = 'stage';
@@ -41,7 +40,8 @@ export function jobPosition(stageIndex: number, jobIndex: number) {
 
 /**
  * Nodes and edges of a workflow run: a node per job, an edge from each job to
- * the jobs that need it. The edges of the selected job are highlighted.
+ * the jobs that need it. The edges of the selected job are highlighted. The
+ * jobs missing from the definition of the run get a last column, unlinked.
  */
 export function buildWorkflowGraph(
     workflow: WorkflowDetail,
@@ -59,34 +59,51 @@ export function buildWorkflowGraph(
     const nodes: Node<JobNodeData | StageNodeData>[] = [];
     const edges: Edge[] = [];
 
-    workflow.stages.forEach((stage, stageIndex) => {
-        const {x} = jobPosition(stageIndex, 0);
+    const pushColumnHeader = (
+        id: string,
+        columnIndex: number,
+        data: StageNodeData
+    ) => {
         nodes.push({
-            id: `stage-${stageIndex}`,
+            id,
             type: stageNodeType,
-            position: {x, y: 0},
-            data: {stage: stage.stage ?? stageIndex + 1},
+            position: {x: jobPosition(columnIndex, 0).x, y: 0},
+            data,
             style: {width: graphLayout.nodeWidth},
             selectable: false,
             draggable: false,
             focusable: false,
             connectable: false,
         });
+    };
+    const pushJob = (
+        job: WorkflowJob,
+        columnIndex: number,
+        jobIndex: number,
+        isDependency: boolean
+    ) => {
+        nodes.push({
+            id: job.jobId,
+            type: jobNodeType,
+            position: jobPosition(columnIndex, jobIndex),
+            data: {job, isDependency},
+            style: {
+                width: graphLayout.nodeWidth,
+                height: graphLayout.nodeHeight,
+            },
+            selected: job.jobId === selectedJobId,
+            draggable: false,
+            connectable: false,
+        });
+    };
+
+    workflow.stages.forEach((stage, stageIndex) => {
+        pushColumnHeader(`stage-${stageIndex}`, stageIndex, {
+            stage: stage.stage ?? stageIndex + 1,
+        });
 
         stage.jobs.forEach((job, jobIndex) => {
-            nodes.push({
-                id: job.jobId,
-                type: jobNodeType,
-                position: jobPosition(stageIndex, jobIndex),
-                data: {job, isDependency: dependencies.has(job.jobId)},
-                style: {
-                    width: graphLayout.nodeWidth,
-                    height: graphLayout.nodeHeight,
-                },
-                selected: job.jobId === selectedJobId,
-                draggable: false,
-                connectable: false,
-            });
+            pushJob(job, stageIndex, jobIndex, dependencies.has(job.jobId));
 
             job.needs?.forEach(need => {
                 if (!jobIds.has(need)) {
@@ -110,6 +127,15 @@ export function buildWorkflowGraph(
         });
     });
 
+    const missingJobs = workflow.missingJobs ?? [];
+    if (missingJobs.length > 0) {
+        const columnIndex = workflow.stages.length;
+        pushColumnHeader('stage-missing', columnIndex, {missing: true});
+        missingJobs.forEach((job, jobIndex) =>
+            pushJob(job, columnIndex, jobIndex, false)
+        );
+    }
+
     return {nodes, edges};
 }
 
@@ -127,5 +153,5 @@ export function findJob(
         }
     }
 
-    return undefined;
+    return workflow.missingJobs?.find(j => j.jobId === jobId);
 }

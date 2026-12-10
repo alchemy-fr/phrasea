@@ -19,6 +19,9 @@ class UserPreference extends AbstractUuidEntity
     #[ORM\Column(type: Types::STRING, length: 36, unique: true, nullable: false)]
     private ?string $userId = null;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private array $data = [];
 
@@ -32,11 +35,17 @@ class UserPreference extends AbstractUuidEntity
         $this->userId = $userId;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getData(): array
     {
         return $this->data;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function setData(array $data): void
     {
         $this->data = $data;

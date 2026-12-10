@@ -19,6 +19,9 @@ use App\Service\Discussion\MessageAttachmentManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<ThreadMessageInput, Message>
+ */
 class PostMessageProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;

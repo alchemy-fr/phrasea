@@ -14,6 +14,9 @@ use App\Tests\Functional\AbstractDataboxTestCase;
 
 class WorkflowStateTest extends AbstractDataboxTestCase
 {
+    /**
+     * @return array<string, string>
+     */
     private function headers(string $userId): array
     {
         return [
@@ -26,7 +29,7 @@ class WorkflowStateTest extends AbstractDataboxTestCase
         /** @var StateRepositoryInterface $stateRepository */
         $stateRepository = self::getContainer()->get(StateRepositoryInterface::class);
         $event = 'asset-ingest' === $rootName
-            ? AssetIngestWorkflowEvent::createEvent($asset->getId(), $asset->getWorkspaceId())
+            ? AssetIngestWorkflowEvent::createEvent($asset)
             : AttributeUpdateWorkflowEvent::createEvent([], $asset->getId(), $asset->getWorkspaceId());
 
         $state = new ModelWorkflowState(

@@ -18,6 +18,9 @@ class ProfileOutput extends AbstractUuidOutput
     use UpdatedAtDTOTrait;
     use CapabilitiesDTOTrait;
 
+    /**
+     * @var array<string, bool>
+     */
     #[ApiProperty(jsonSchemaContext: [
         'type' => 'object',
         'properties' => [
@@ -35,6 +38,9 @@ class ProfileOutput extends AbstractUuidOutput
     #[Groups([Profile::GROUP_READ])]
     public ?array $items = null;
 
+    /**
+     * @phpstan-var array<string, mixed>|null
+     */
     #[Groups([Profile::GROUP_READ])]
     public ?array $data = null;
 

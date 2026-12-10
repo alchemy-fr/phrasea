@@ -68,6 +68,8 @@ final class ClientThemeNormalizer
     private const array FONT_KEYS = ['family', 'src', 'weight', 'style'];
 
     /**
+     * @return array<string, mixed>
+     *
      * @throws InvalidClientThemeException
      */
     public function normalize(mixed $input): array
@@ -260,6 +262,8 @@ final class ClientThemeNormalizer
 
     /**
      * @param list<array{propertyPath: string, message: string}> $violations
+     *
+     * @return array<string, string> the colors by token
      */
     private function normalizeColors(mixed $input, string $path, array &$violations): array
     {

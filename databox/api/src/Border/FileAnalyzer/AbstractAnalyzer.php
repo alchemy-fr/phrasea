@@ -9,6 +9,9 @@ use Symfony\Component\Config\Definition\Builder\NodeBuilder;
 
 abstract readonly class AbstractAnalyzer implements AnalyzerInterface
 {
+    /**
+     * @param array<string, mixed> $config
+     */
     public function validateConfiguration(array $config): void
     {
     }

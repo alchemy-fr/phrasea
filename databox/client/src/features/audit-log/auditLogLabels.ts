@@ -15,6 +15,8 @@ export const AUDIT_LOG_ACTIONS: Record<string, string> = {
     object_restored: 'Restored from the trash',
     collection_moved: 'Collection moved',
     asset_quarantine_bypassed: 'Quarantine bypassed',
+    asset_quarantine_analysis_rerun: 'Quarantine analysis rerun',
+    asset_detected_type_accepted: 'Detected type accepted',
     basket_archived: 'Basket archived',
     basket_unarchived: 'Basket unarchived',
     basket_assets_added: 'Assets added to a basket',

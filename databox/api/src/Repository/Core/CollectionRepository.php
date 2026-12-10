@@ -14,6 +14,9 @@ use Doctrine\ORM\Query\Expr;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
+/**
+ * @extends ServiceEntityRepository<Collection>
+ */
 class CollectionRepository extends ServiceEntityRepository
 {
     public function __construct(
@@ -23,6 +26,8 @@ class CollectionRepository extends ServiceEntityRepository
     }
 
     /**
+     * @param string[] $ids
+     *
      * @return Collection[]
      */
     public function findByIds(array $ids): array
@@ -39,6 +44,8 @@ class CollectionRepository extends ServiceEntityRepository
      * Loads the collections with their ancestors and workspaces, so that walking up their
      * hierarchy (voters, absolute paths) does not lazy-load one parent at a time: one query
      * for the collections, one per level of depth, and one for the workspaces.
+     *
+     * @param array<mixed> $ids
      *
      * @return array<string, Collection> indexed by ID, the unknown IDs left out
      */
@@ -150,6 +157,9 @@ class CollectionRepository extends ServiceEntityRepository
      * Unordered: see CollectionSorter.
      *
      * @param string[] $allowedWorkspaces
+     * @param string[] $groups
+     *
+     * @return list<Collection>
      */
     public function getRootCollections(array $allowedWorkspaces, ?string $userId, array $groups): array
     {

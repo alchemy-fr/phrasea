@@ -18,6 +18,9 @@ class SavedSearchOutput extends AbstractUuidOutput
     use UpdatedAtDTOTrait;
     use CapabilitiesDTOTrait;
 
+    /**
+     * @var array<string, bool>
+     */
     #[ApiProperty(jsonSchemaContext: [
         'type' => 'object',
         'properties' => [
@@ -43,6 +46,9 @@ class SavedSearchOutput extends AbstractUuidOutput
     #[Groups([SavedSearch::GROUP_READ])]
     public ?UserOutput $owner = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[Groups([SavedSearch::GROUP_LIST, SavedSearch::GROUP_READ])]
     public ?array $data = null;
 }

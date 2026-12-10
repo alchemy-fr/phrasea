@@ -65,7 +65,10 @@ class JobStateCrudController extends AbstractAdminCrudController
         ;
     }
 
-    #[AdminRoute(path: 'job-state/retry')]
+    /**
+     * @param AdminContext<JobState> $context
+     */
+    #[AdminRoute(path: '/retry')]
     public function retryJob(AdminContext $context): RedirectResponse
     {
         /** @var JobState $jobState */
@@ -75,7 +78,10 @@ class JobStateCrudController extends AbstractAdminCrudController
         return $this->returnToReferer($context);
     }
 
-    #[AdminRoute(path: 'job-state/cancel')]
+    /**
+     * @param AdminContext<JobState> $context
+     */
+    #[AdminRoute(path: '/cancel')]
     public function cancelJob(AdminContext $context): RedirectResponse
     {
         /** @var JobState $jobState */
@@ -85,7 +91,10 @@ class JobStateCrudController extends AbstractAdminCrudController
         return $this->returnToReferer($context);
     }
 
-    #[AdminRoute(path: 'job-state/rerun')]
+    /**
+     * @param AdminContext<JobState> $context
+     */
+    #[AdminRoute(path: '/rerun')]
     public function rerunJob(AdminContext $context): RedirectResponse
     {
         /** @var JobState $jobState */
@@ -158,6 +167,9 @@ class JobStateCrudController extends AbstractAdminCrudController
             ->hideOnIndex();
     }
 
+    /**
+     * @return array<string, int>
+     */
     private function getStatusChoices(): array
     {
         return array_flip(array_map(strtoupper(...), ModelJobState::STATUS_LABELS));

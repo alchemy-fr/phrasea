@@ -14,7 +14,7 @@ class MemoryWorkflowRepository implements WorkflowRepositoryInterface
     {
     }
 
-    public function loadWorkflowByName(string $name): ?Workflow
+    public function loadWorkflowByName(string $name, ?WorkflowEvent $event = null): ?Workflow
     {
         return $this->workflows->getByName($name);
     }

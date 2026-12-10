@@ -21,6 +21,7 @@ use App\Api\Processor\CreateAssetProcessor;
 use App\Api\Processor\DeleteAssetsByAssetIdProcessor;
 use App\Api\Provider\AssetBySlugProvider;
 use App\Entity\Traits\ClientAnnotationsTrait;
+use App\Entity\Traits\WaveformTrait;
 use App\Repository\AssetRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -323,6 +324,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 class Asset implements MediaInterface, \Stringable
 {
     use ClientAnnotationsTrait;
+    use WaveformTrait;
 
     final public const string GET_ASSET_ROUTE_NAME = 'get_asset';
     final public const string GET_WEBVTT_ROUTE_NAME = 'asset_webvtt';
@@ -330,9 +332,6 @@ class Asset implements MediaInterface, \Stringable
     final public const string GROUP_WRITE = 'asset:w';
     final public const string GROUP_ADMIN_READ = 'admin:'.self::GROUP_READ;
 
-    /**
-     * @var Uuid
-     */
     #[ApiProperty(identifier: true)]
     #[Groups(['_', self::GROUP_READ, Publication::GROUP_READ])]
     #[ORM\Id]
@@ -365,6 +364,9 @@ class Asset implements MediaInterface, \Stringable
     #[Groups([self::GROUP_READ, Publication::GROUP_READ, self::GROUP_WRITE])]
     private ?string $description = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     #[Groups([self::GROUP_READ, Publication::GROUP_READ, self::GROUP_WRITE])]
     private ?array $translations = null;
@@ -399,14 +401,11 @@ class Asset implements MediaInterface, \Stringable
     private ?Publication $publication = null;
 
     /**
-     * @var SubDefinition[]|Collection
-     */
-    /**
-     * @var SubDefinition[]|Collection
+     * @var Collection<int, SubDefinition>
      */
     #[Groups([self::GROUP_READ, Publication::GROUP_READ])]
     #[ORM\OneToMany(mappedBy: 'asset', targetEntity: SubDefinition::class, cascade: ['remove'])]
-    private ?Collection $subDefinitions = null;
+    private Collection $subDefinitions;
 
     /**
      * Location latitude.
@@ -422,6 +421,11 @@ class Asset implements MediaInterface, \Stringable
     #[Groups([self::GROUP_READ, Publication::GROUP_READ, self::GROUP_WRITE])]
     private ?float $lng = null;
 
+    /**
+     * The subtitle tracks, by ID.
+     *
+     * @var array<string, array<string, mixed>>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     #[Groups([Asset::GROUP_ADMIN_READ, self::GROUP_WRITE])]
     #[Assert\All([
@@ -450,6 +454,9 @@ class Asset implements MediaInterface, \Stringable
     ])]
     private ?array $webVTT = null;
 
+    /**
+     * @var list<array{locale: string, label: string, url: string, id: string, kind: string}>|null
+     */
     #[ApiProperty(writable: false)]
     #[Groups([self::GROUP_READ, Publication::GROUP_READ])]
     private ?array $webVTTLinks = null;
@@ -492,6 +499,19 @@ class Asset implements MediaInterface, \Stringable
 
     #[ApiProperty(writable: false)]
     #[Groups([self::GROUP_READ, Publication::GROUP_READ, Publication::GROUP_INDEX])]
+    private ?int $previewSize = null;
+
+    /**
+     * The waveform of the preview, when it is an audio file (see WaveformTrait).
+     *
+     * @var array{duration: int|float, peaks: list<int|float>}|null
+     */
+    #[ApiProperty(writable: false)]
+    #[Groups([self::GROUP_READ, Publication::GROUP_READ])]
+    private ?array $previewWaveform = null;
+
+    #[ApiProperty(writable: false)]
+    #[Groups([self::GROUP_READ, Publication::GROUP_READ, Publication::GROUP_INDEX])]
     private ?string $posterUrl = null;
 
     #[ApiProperty(writable: false)]
@@ -505,7 +525,7 @@ class Asset implements MediaInterface, \Stringable
         $this->id = Uuid::uuid4();
     }
 
-    public function getId()
+    public function getId(): string
     {
         return $this->id->__toString();
     }
@@ -555,7 +575,7 @@ class Asset implements MediaInterface, \Stringable
         return (int) $this->size;
     }
 
-    public function setSize($size): void
+    public function setSize(int $size): void
     {
         $this->size = (string) $size;
     }
@@ -645,6 +665,32 @@ class Asset implements MediaInterface, \Stringable
         $this->previewType = $previewType;
     }
 
+    public function getPreviewSize(): ?int
+    {
+        return $this->previewSize;
+    }
+
+    public function setPreviewSize(?int $previewSize): void
+    {
+        $this->previewSize = $previewSize;
+    }
+
+    /**
+     * @return array{duration: int|float, peaks: list<int|float>}|null
+     */
+    public function getPreviewWaveform(): ?array
+    {
+        return $this->previewWaveform;
+    }
+
+    /**
+     * @param array{duration: int|float, peaks: list<int|float>}|null $previewWaveform
+     */
+    public function setPreviewWaveform(?array $previewWaveform): void
+    {
+        $this->previewWaveform = $previewWaveform;
+    }
+
     public function getPosterUrl(): ?string
     {
         return $this->posterUrl;
@@ -666,7 +712,7 @@ class Asset implements MediaInterface, \Stringable
     }
 
     /**
-     * @return SubDefinition[]|Collection
+     * @return Collection<int, SubDefinition>
      */
     public function getSubDefinitions(): Collection
     {
@@ -769,6 +815,9 @@ class Asset implements MediaInterface, \Stringable
         return $this->lat ? sprintf('[%.4f, %.4f]', $this->lat, $this->lng) : null;
     }
 
+    /**
+     * @return list<array<string, mixed>>|null
+     */
     public function getWebVTT(): ?array
     {
         if (null === $this->webVTT) {
@@ -778,11 +827,17 @@ class Asset implements MediaInterface, \Stringable
         return array_values($this->webVTT);
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getWebVTTById(string $id): ?array
     {
         return $this->webVTT[$id] ?? null;
     }
 
+    /**
+     * @param array<array<string, mixed>>|null $webVTT
+     */
     public function setWebVTT(?array $webVTT): void
     {
         $newValues = array_map(function (array $wv): array {
@@ -799,11 +854,17 @@ class Asset implements MediaInterface, \Stringable
         }
     }
 
+    /**
+     * @return list<array{locale: string, label: string, url: string, id: string, kind: string}>|null
+     */
     public function getWebVTTLinks(): ?array
     {
         return $this->webVTTLinks;
     }
 
+    /**
+     * @param list<array{locale: string, label: string, url: string, id: string, kind: string}>|null $webVTTLinks
+     */
     public function setWebVTTLinks(?array $webVTTLinks): void
     {
         $this->webVTTLinks = $webVTTLinks;
@@ -844,11 +905,17 @@ class Asset implements MediaInterface, \Stringable
         $this->slug = $slug;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getTranslations(): ?array
     {
         return $this->translations;
     }
 
+    /**
+     * @param array<string, mixed>|null $translations
+     */
     public function setTranslations(?array $translations): void
     {
         $this->translations = $translations;

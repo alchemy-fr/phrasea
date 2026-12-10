@@ -35,16 +35,25 @@ final class FastAnonymousContextBuilder implements AnonymousContextBuilderInterf
     ) {
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getBaseContext(int $referenceType = UrlGeneratorInterface::ABS_PATH): array
     {
         return $this->decorated->getBaseContext($referenceType);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getEntrypointContext(int $referenceType = UrlGeneratorInterface::ABS_PATH): array
     {
         return $this->decorated->getEntrypointContext($referenceType);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getResourceContext(string $resourceClass, int $referenceType = UrlGeneratorInterface::ABS_PATH): array
     {
         return $this->decorated->getResourceContext($resourceClass, $referenceType);
@@ -55,6 +64,9 @@ final class FastAnonymousContextBuilder implements AnonymousContextBuilderInterf
         return $this->decorated->getResourceContextUri($resourceClass, $referenceType);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getAnonymousResourceContext(object $object, array $context = [], int $referenceType = UrlGeneratorInterface::ABS_PATH): array
     {
         $resourceType = $this->getResourceType($object);
@@ -87,6 +99,9 @@ final class FastAnonymousContextBuilder implements AnonymousContextBuilderInterf
         return null !== $source ? $this->resourceMetadataFactory->create($this->getObjectClass($source))[0]->getShortName() : null;
     }
 
+    /**
+     * @param array<string, mixed> $context
+     */
     private function getType(object $object, array $context): string
     {
         $types = $context['types'] ?? null;

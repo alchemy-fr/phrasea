@@ -63,7 +63,10 @@ class AssetCrudController extends AbstractAclAdminCrudController
         ;
     }
 
-    #[AdminRoute(path: '/asset/{id}/trigger-ingest', name: 'triggerIngest')]
+    /**
+     * @param AdminContext<Asset> $context
+     */
+    #[AdminRoute(path: '/{id}/trigger-ingest', name: 'triggerIngest')]
     public function triggerIngest(AdminContext $context): Response
     {
         /** @var Asset $asset */
@@ -75,7 +78,7 @@ class AssetCrudController extends AbstractAclAdminCrudController
         }
 
         $this->workflowOrchestrator->dispatchEvent(
-            AssetIngestWorkflowEvent::createEvent($asset->getId(), $asset->getWorkspaceId()), [
+            AssetIngestWorkflowEvent::createEvent($asset), [
                 WorkflowState::INITIATOR_ID => $user->getId(),
             ]);
 

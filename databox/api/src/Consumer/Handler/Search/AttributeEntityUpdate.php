@@ -9,6 +9,9 @@ use Alchemy\MessengerBundle\Attribute\MessengerMessage;
 #[MessengerMessage('p1')]
 final readonly class AttributeEntityUpdate
 {
+    /**
+     * @param string[] $locales
+     */
     public function __construct(
         private string $id,
         private array $locales,
@@ -20,6 +23,9 @@ final readonly class AttributeEntityUpdate
         return $this->id;
     }
 
+    /**
+     * @return string[]
+     */
     public function getLocales(): array
     {
         return $this->locales;

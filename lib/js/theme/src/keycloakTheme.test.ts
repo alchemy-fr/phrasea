@@ -1,4 +1,5 @@
 // @vitest-environment node
+import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {
     compileKeycloakThemeCss,
@@ -7,8 +8,31 @@ import {
     SYSTEM_FONT_STACK,
 } from './keycloakTheme';
 import {baseThemeColors} from './customTheme';
+import {presetCssVars} from './presetCss';
 
 const FONT_SRC = 'data:font/woff2;base64,AAAA';
+
+const themesCss = readFileSync(
+    new URL('../styles/themes.css', import.meta.url),
+    'utf8'
+);
+
+const ORGANISATION = {
+    databox: {
+        theme: {name: 'Acme', colors: {primary: '#ff6600'}, radius: 1},
+    },
+};
+
+const FORCED_ROOT = ':root,:root.pf-v5-theme-dark{';
+
+function forcedBlock(css: string): string {
+    return (
+        css
+            .split('\n')
+            .find(line => line.startsWith(FORCED_ROOT) && line.endsWith('}')) ??
+        ''
+    );
+}
 
 function rootBlock(css: string): string {
     return css.match(/^:root\{color-scheme:light;[^}]*\}/m)?.[0] ?? '';
@@ -263,6 +287,112 @@ describe('compileKeycloakThemeCss', () => {
     });
 });
 
+describe('compileKeycloakThemeCss with the choices of the clients', () => {
+    it('applies a preset read in styles/themes.css', () => {
+        const css = compileKeycloakThemeCss(ORGANISATION, {
+            shared: {theme: 'sunset'},
+            themesCss,
+        });
+        const light = rootBlock(css);
+        const dark = darkBlock(css);
+        const presetLight = presetCssVars(themesCss, 'sunset', 'light')!;
+        const presetDark = presetCssVars(themesCss, 'sunset', 'dark')!;
+        expect(light).toContain(`--primary:${presetLight['--primary']};`);
+        expect(light).toContain(`--background:${presetLight['--background']};`);
+        expect(light).toContain(`--radius:${presetLight['--radius']};`);
+        expect(light).toContain(`--tracking:${presetLight['--tracking']};`);
+        expect(light).toContain(
+            "--font-sans:var(--font-nunito), 'Trebuchet MS', 'Segoe UI', Tahoma, sans-serif;"
+        );
+        expect(light).toContain("--font-nunito:'Nunito'");
+        expect(light).not.toContain('#ff6600');
+        expect(dark).toContain(`--primary:${presetDark['--primary']};`);
+        expect(dark).not.toContain('--radius');
+        expect(css.split('\n')[0]).toBe(
+            '@import url("https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&display=swap");'
+        );
+    });
+
+    it('needs the stylesheet of the presets to apply one', () => {
+        const css = compileKeycloakThemeCss(ORGANISATION, {
+            shared: {theme: 'sunset'},
+        });
+        expect(rootBlock(css)).toContain('--primary:#ff6600;');
+        expect(css).not.toContain('@import');
+    });
+
+    it('applies the base palette chosen over the organisation theme', () => {
+        const css = compileKeycloakThemeCss(ORGANISATION, {
+            shared: {theme: 'default'},
+            themesCss,
+        });
+        const light = rootBlock(css);
+        expect(light).toContain(`--primary:${baseThemeColors.light.primary};`);
+        expect(light).toContain('--radius:0.5rem');
+        expect(light).toContain(`--font-sans:${SYSTEM_FONT_STACK}`);
+    });
+
+    it('applies the organisation theme chosen, else the base palette', () => {
+        const css = compileKeycloakThemeCss(ORGANISATION, {
+            shared: {theme: 'custom'},
+            themesCss,
+        });
+        expect(rootBlock(css)).toContain('--primary:#ff6600;');
+        expect(rootBlock(css)).toContain('--radius:1rem');
+
+        expect(
+            rootBlock(
+                compileKeycloakThemeCss(
+                    {},
+                    {shared: {theme: 'custom'}, themesCss}
+                )
+            )
+        ).toContain(`--primary:${baseThemeColors.light.primary};`);
+    });
+
+    it('forces the dark appearance chosen', () => {
+        const css = compileKeycloakThemeCss(
+            {},
+            {shared: {theme: 'ocean', appearance: 'dark'}, themesCss}
+        );
+        const forced = forcedBlock(css);
+        expect(forced).toContain('color-scheme:dark;');
+        expect(forced).toContain(
+            `--primary:${presetCssVars(themesCss, 'ocean', 'dark')!['--primary']};`
+        );
+        expect(forced).toContain('--radius:0.75rem');
+        expect(forced).toContain("--font-inter:'Inter'");
+        expect(css).not.toContain('prefers-color-scheme');
+        expect(rootBlock(css)).toBe('');
+    });
+
+    it('forces the light appearance chosen', () => {
+        const css = compileKeycloakThemeCss(
+            {},
+            {shared: {appearance: 'light'}}
+        );
+        const forced = forcedBlock(css);
+        expect(forced).toContain('color-scheme:light;');
+        expect(forced).toContain(`--primary:${baseThemeColors.light.primary};`);
+        expect(forced).toContain('--font-size:14px');
+        expect(css).not.toContain('prefers-color-scheme');
+    });
+
+    it('follows the system appearance chosen', () => {
+        const css = compileKeycloakThemeCss(
+            {},
+            {shared: {appearance: 'system'}}
+        );
+        expect(forcedBlock(css)).toBe('');
+        expect(rootBlock(css)).toContain(
+            `--primary:${baseThemeColors.light.primary};`
+        );
+        expect(darkBlock(css)).toContain(
+            `--primary:${baseThemeColors.dark.primary};`
+        );
+    });
+});
+
 describe('cssUrl', () => {
     it('escapes what would end the string', () => {
         expect(cssUrl('a"b\\c\nd')).toBe('url("a\\"b\\\\c\\a d")');
@@ -270,14 +400,18 @@ describe('cssUrl', () => {
 });
 
 describe('keycloakThemeResponse', () => {
-    it('serves the stylesheet with a short cache', async () => {
-        const response = keycloakThemeResponse({});
+    it('serves the stylesheet of the user, checked again on each page', async () => {
+        const response = keycloakThemeResponse(
+            {},
+            {shared: {appearance: 'dark'}}
+        );
         expect(response.headers.get('Content-Type')).toBe(
             'text/css; charset=utf-8'
         );
-        expect(response.headers.get('Cache-Control')).toBe(
-            'public, max-age=300'
-        );
-        expect(await response.text()).toContain('.login-pf body');
+        expect(response.headers.get('Cache-Control')).toBe('private, no-cache');
+        expect(response.headers.get('Vary')).toBe('Cookie');
+        const css = await response.text();
+        expect(css).toContain('.login-pf body');
+        expect(forcedBlock(css)).toContain('color-scheme:dark;');
     });
 });

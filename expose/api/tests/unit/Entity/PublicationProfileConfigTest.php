@@ -18,6 +18,11 @@ class PublicationProfileConfigTest extends TestCase
 {
     use PublicationConfiguratorTrait;
 
+    /**
+     * @param array<string, mixed> $publicationOptions
+     * @param array<string, mixed> $profileOptions
+     * @param array<string, mixed> $expectations       the expected value of each property path of the publication
+     */
     #[DataProvider('publicationAndProfilesProvider')]
     public function testPublicationConfig(array $publicationOptions, array $profileOptions, array $expectations): void
     {
@@ -38,6 +43,9 @@ class PublicationProfileConfigTest extends TestCase
         }
     }
 
+    /**
+     * @return list<array{0: array<string, mixed>, 1: array<string, mixed>, 2: array<string, mixed>}>
+     */
     public static function publicationAndProfilesProvider(): array
     {
         return [

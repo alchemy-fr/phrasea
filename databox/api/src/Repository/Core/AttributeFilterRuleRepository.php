@@ -9,6 +9,9 @@ use App\Entity\Core\AttributeFilterRuleTarget;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
+/**
+ * @extends ServiceEntityRepository<AttributeFilterRule>
+ */
 class AttributeFilterRuleRepository extends ServiceEntityRepository
 {
     public function __construct(
@@ -20,6 +23,8 @@ class AttributeFilterRuleRepository extends ServiceEntityRepository
     /**
      * Returns the rules applying to the given user: rules targeting the user,
      * one of its groups, or nobody in particular (a rule without target applies to everyone).
+     *
+     * @param string[] $groupIds
      *
      * @return AttributeFilterRule[]
      */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use Alchemy\CoreBundle\Util\PasswordUtil;
 use App\Model\LayoutOptions;
 use App\Model\MapOptions;
 use Doctrine\DBAL\Types\Types;
@@ -15,7 +16,7 @@ use Symfony\Component\Validator\Constraints as Assert;
  * Configuration of a publication or a profile.
  */
 #[ORM\Embeddable]
-class PublicationConfig implements MergeableValueObjectInterface
+class PublicationConfig
 {
     final public const string SECURITY_METHOD_PASSWORD = 'password';
     final public const string SECURITY_METHOD_AUTHENTICATION = 'authentication';
@@ -89,20 +90,22 @@ class PublicationConfig implements MergeableValueObjectInterface
      * {"password":"$3cr3t!"}.
      * It is stored hashed and never output: a write without a password keeps
      * the current one.
+     *
+     * @var array<string, mixed>
      */
     #[ORM\Column(type: Types::JSON)]
     #[Groups([PublicationProfile::GROUP_READ, Publication::GROUP_ADMIN_READ, Publication::GROUP_WRITE, PublicationProfile::GROUP_WRITE])]
     private array $securityOptions = [];
 
     /**
-     * @var MapOptions|array|null
+     * @var MapOptions|array<string, mixed>|null
      */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     #[Groups([PublicationProfile::GROUP_READ, Publication::GROUP_ADMIN_READ, Publication::GROUP_WRITE, PublicationProfile::GROUP_WRITE])]
     private $mapOptions;
 
     /**
-     * @var LayoutOptions|array|null
+     * @var LayoutOptions|array<string, mixed>|null
      */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     #[Groups([PublicationProfile::GROUP_READ, Publication::GROUP_ADMIN_READ, Publication::GROUP_WRITE, PublicationProfile::GROUP_WRITE])]
@@ -125,37 +128,6 @@ class PublicationConfig implements MergeableValueObjectInterface
             'Password' => self::SECURITY_METHOD_PASSWORD,
             'Authentication' => self::SECURITY_METHOD_AUTHENTICATION,
         ];
-    }
-
-    public function mergeWith(MergeableValueObjectInterface $object): MergeableValueObjectInterface
-    {
-        $clone = clone $this;
-
-        foreach ([
-            'beginsAt',
-            'css',
-            'downloadTerms',
-            'downloadEnabled',
-            'downloadViaEmail',
-            'enabled',
-            'expiresAt',
-            'layout',
-            'publiclyListed',
-            'securityMethod',
-            'securityOptions',
-            'mapOptions',
-            'layoutOptions',
-            'terms',
-            'theme',
-        ] as $property) {
-            if ($clone->{$property} instanceof MergeableValueObjectInterface) {
-                $clone->{$property} = $clone->{$property}->mergeWith($object->{$property});
-            } else {
-                $clone->{$property} = $object->{$property};
-            }
-        }
-
-        return $clone;
     }
 
     public function getCss(): ?string
@@ -203,6 +175,8 @@ class PublicationConfig implements MergeableValueObjectInterface
 
     /**
      * The security options, without the password hash.
+     *
+     * @return array<string, mixed>
      */
     public function getSecurityOptions(): array
     {
@@ -212,6 +186,9 @@ class PublicationConfig implements MergeableValueObjectInterface
         return $options;
     }
 
+    /**
+     * @param array<string, mixed> $securityOptions
+     */
     public function setSecurityOptions(array $securityOptions): void
     {
         $password = $securityOptions[self::PASSWORD_OPTION] ?? null;
@@ -224,7 +201,7 @@ class PublicationConfig implements MergeableValueObjectInterface
         }
 
         if (is_string($password) && '' !== $password) {
-            $this->securityOptions[self::PASSWORD_OPTION] = password_hash($password, PASSWORD_DEFAULT);
+            $this->securityOptions[self::PASSWORD_OPTION] = PasswordUtil::hash($password);
         }
     }
 
@@ -305,7 +282,7 @@ class PublicationConfig implements MergeableValueObjectInterface
         }
 
         $this->setSecurityMethod(self::SECURITY_METHOD_PASSWORD);
-        $this->securityOptions[self::PASSWORD_OPTION] = password_hash($password, PASSWORD_DEFAULT);
+        $this->securityOptions[self::PASSWORD_OPTION] = PasswordUtil::hash($password);
     }
 
     public function getEnabled(): ?bool
@@ -347,7 +324,10 @@ class PublicationConfig implements MergeableValueObjectInterface
         return $this->mapOptions;
     }
 
-    public function setMapOptions($mapOptions): void
+    /**
+     * @param MapOptions|array<string, mixed>|null $mapOptions
+     */
+    public function setMapOptions(MapOptions|array|null $mapOptions): void
     {
         $this->mapOptions = $mapOptions;
     }
@@ -361,7 +341,10 @@ class PublicationConfig implements MergeableValueObjectInterface
         return $this->layoutOptions;
     }
 
-    public function setLayoutOptions($layoutOptions): void
+    /**
+     * @param LayoutOptions|array<string, mixed>|null $layoutOptions
+     */
+    public function setLayoutOptions(LayoutOptions|array|null $layoutOptions): void
     {
         $this->layoutOptions = $layoutOptions;
     }

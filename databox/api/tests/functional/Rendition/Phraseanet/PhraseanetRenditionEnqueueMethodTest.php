@@ -33,6 +33,9 @@ class PhraseanetRenditionEnqueueMethodTest extends ApiTestCase
 
     protected static ?bool $alwaysBootKernel = true;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[\Override]
     protected static function bootKernel(array $options = []): KernelInterface
     {
@@ -107,16 +110,9 @@ class PhraseanetRenditionEnqueueMethodTest extends ApiTestCase
         $json = json_decode($response->getContent(), true);
         $assetId = $json['id'];
 
-        // The ingest starts with the source import, skipped: nothing to import.
-        $importEnvelope = $heavyTransport->get()[0];
-        self::assertEquals('import_source', $importEnvelope->getMessage()->getJobId());
-        $this->consumeEvent($importEnvelope, 'heavy');
-
-        // Then the check of the source content
-        $sent = $inMemoryTransport->getSent();
-        $checkEnvelope = end($sent);
-        self::assertEquals('check_content', $checkEnvelope->getMessage()->getJobId());
-        $this->consumeEvent($checkEnvelope, $queueName);
+        // The workspace has no Content Check integration: the ingest starts with the Phraseanet job,
+        // an uploaded source having nothing to import.
+        self::assertCount(0, $heavyTransport->get());
 
         $sent = $inMemoryTransport->getSent();
         $envelope = end($sent);

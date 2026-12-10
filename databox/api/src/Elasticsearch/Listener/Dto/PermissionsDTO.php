@@ -6,11 +6,17 @@ namespace App\Elasticsearch\Listener\Dto;
 
 final class PermissionsDTO
 {
+    /** @var string[] */
     public array $users = [];
+    /** @var string[] */
     public array $groups = [];
+    /** @var string[] */
     public array $deleteUsers = [];
+    /** @var string[] */
     public array $deleteGroups = [];
+    /** @var string[] */
     public array $quarantineUsers = [];
+    /** @var string[] */
     public array $quarantineGroups = [];
 
     public function mergeWith(self $with, bool $onlyView = true): self

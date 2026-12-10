@@ -30,6 +30,12 @@ final class AssetDataTemplateSearch extends AbstractSearch
     ) {
     }
 
+    /**
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $filters
+     *
+     * @return Pagerfanta<AssetDataTemplate>
+     */
     public function search(
         ?string $userId,
         array $groupIds,
@@ -96,7 +102,7 @@ final class AssetDataTemplateSearch extends AbstractSearch
             'name.raw' => 'asc',
         ]);
 
-        /** @var FantaPaginatorAdapter $adapter */
+        /** @var FantaPaginatorAdapter<AssetDataTemplate> $adapter */
         $adapter = $this->finder->findPaginated($query)->getAdapter();
         $result = new Pagerfanta(new FilteredPager(fn (AssetDataTemplate $template): bool => $this->security->isGranted(AbstractVoter::READ, $template), $adapter));
         self::applyPagination($result, $filters, $maxLimit);
@@ -136,6 +142,10 @@ final class AssetDataTemplateSearch extends AbstractSearch
         }
     }
 
+    /**
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $filters
+     */
     private function createTemplateACLBoolQuery(array $filters, ?string $userId, array $groupIds, ?Collection $collection): Query\BoolQuery
     {
         $workspaceId = self::firstScalar($filters['workspace'] ?? null) ?? $collection?->getWorkspaceId();

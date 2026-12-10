@@ -17,6 +17,7 @@ use App\Tests\Functional\DataboxTestTrait;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use FOS\ElasticaBundle\Persister\Event\PostInsertObjectsEvent;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -44,6 +45,9 @@ class PopulateLockTest extends KernelTestCase
 
     private bool $aliased = false;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[\Override]
     protected static function bootKernel(array $options = []): KernelInterface
     {
@@ -159,31 +163,43 @@ class PopulateLockTest extends KernelTestCase
         $this->assertSame(['lockReleased' => false, 'passesClosed' => 0], $manager->forceRelease(self::INDEX));
     }
 
-    public function testLocksAreScopedByTheIndexPrefix(): void
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function provideOtherDeployments(): iterable
+    {
+        yield 'another stack' => ['other_stack_', 'test', 'es_populate_other_stack_'.self::INDEX.'_test'];
+        // e.g. the test suite and the stack it runs next to
+        yield 'another environment' => ['', 'prod', 'es_populate_'.self::INDEX.'_prod'];
+    }
+
+    #[DataProvider('provideOtherDeployments')]
+    public function testLocksAreScopedByTheIndexPrefixAndTheEnvironment(string $indexPrefix, string $environment, string $expectedLockName): void
     {
         $container = static::getContainer();
         /** @var LockFactory $lockFactory */
         $lockFactory = $container->get('lock.populate.factory');
         /** @var PopulateLockManager $manager */
         $manager = $container->get(PopulateLockManager::class);
-        // another stack sharing the same Redis server
-        $otherStack = new PopulateLockManager(
+        // another deployment sharing the same Redis server
+        $other = new PopulateLockManager(
             (new \ReflectionProperty(PopulateLockManager::class, 'redisDsn'))->getValue($manager),
             $this->em,
-            'other_stack_',
+            $indexPrefix,
+            $environment,
         );
 
-        $this->assertSame('es_populate_other_stack_'.self::INDEX, $otherStack->getLockName(self::INDEX));
-        $this->assertNotSame($manager->getLockName(self::INDEX), $otherStack->getLockName(self::INDEX));
+        $this->assertSame($expectedLockName, $other->getLockName(self::INDEX));
+        $this->assertNotSame($manager->getLockName(self::INDEX), $other->getLockName(self::INDEX));
 
         $lock = $lockFactory->createLock($manager->getLockName(self::INDEX), 600);
         $this->assertTrue($lock->acquire());
 
         try {
             $this->assertTrue($manager->isLocked(self::INDEX));
-            $this->assertFalse($otherStack->isLocked(self::INDEX), 'the other stack can populate the same logical index');
-            $this->assertFalse($otherStack->forceRelease(self::INDEX)['lockReleased']);
-            $this->assertTrue($manager->isLocked(self::INDEX), 'the other stack cannot release this lock');
+            $this->assertFalse($other->isLocked(self::INDEX), 'the other deployment can populate the same logical index');
+            $this->assertFalse($other->forceRelease(self::INDEX)['lockReleased']);
+            $this->assertTrue($manager->isLocked(self::INDEX), 'the other deployment cannot release this lock');
         } finally {
             $lock->release();
         }

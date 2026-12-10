@@ -68,7 +68,7 @@ final readonly class WorkspaceFactory
     private function getDefaults(Workspace $workspace): WorkspaceDefaults
     {
         if (!$this->defaults->contains($workspace)) {
-            throw new \LogicException(sprintf('Workspace "%s" was not created through %s.', $workspace->getName() ?? '?', self::class));
+            throw new \LogicException(sprintf('Workspace "%s" was not created through %s.', $workspace->getName(), self::class));
         }
 
         return $this->defaults[$workspace];

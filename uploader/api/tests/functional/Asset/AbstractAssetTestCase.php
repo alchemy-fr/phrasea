@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Asset;
 
 use App\Entity\Asset;
+use App\Entity\AssetRepository;
 use App\Entity\Commit;
 use App\Storage\AssetManager;
 use App\Tests\Functional\AbstractUploaderTestCase;
@@ -12,7 +13,7 @@ use App\Tests\Functional\AbstractUploaderTestCase;
 abstract class AbstractAssetTestCase extends AbstractUploaderTestCase
 {
     final public const string SAMPLE_FILE = __DIR__.'/../../fixtures/32x32.jpg';
-    protected $assetId;
+    protected string $assetId;
 
     protected function commitAsset(string $token = 'secret_token'): void
     {
@@ -28,9 +29,9 @@ abstract class AbstractAssetTestCase extends AbstractUploaderTestCase
         $em = self::getEntityManager();
         $em->persist($commit);
         $em->flush();
-        $em
-            ->getRepository(Asset::class)
-            ->attachCommit([$this->assetId], $commit->getId());
+        /** @var AssetRepository $repository */
+        $repository = $em->getRepository(Asset::class);
+        $repository->attachCommit([$this->assetId], $commit->getId());
 
         $asset = $em->find(Asset::class, $this->assetId);
         $em->refresh($asset);

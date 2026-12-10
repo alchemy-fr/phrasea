@@ -26,13 +26,9 @@ class TermsConfig implements MergeableValueObjectInterface
     private ?string $url = null;
 
     /**
-     * @template T of MergeableValueObjectInterface
-     *
-     * @param T $object
-     *
-     * @return T
+     * @param static $object
      */
-    public function mergeWith(MergeableValueObjectInterface $object): MergeableValueObjectInterface
+    public function mergeWith(MergeableValueObjectInterface $object): static
     {
         return match ($object->getEnabled()) {
             true => $object,

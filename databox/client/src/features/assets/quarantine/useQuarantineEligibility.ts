@@ -16,6 +16,7 @@ const eligibilityKeys: QuarantineBatchEligibility[] = [
     'delete',
     'mergeAsVersion',
     'mergeDiscard',
+    'rerunAnalysis',
 ];
 
 export type QuarantineEligibilityCounts = Record<

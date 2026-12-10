@@ -11,16 +11,16 @@ use App\Security\Voter\PublicationVoter;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
+/**
+ * @extends AbstractRouterNormalizer<Publication>
+ */
 class PublicationNormalizer extends AbstractRouterNormalizer
 {
     public function __construct(private readonly Security $security)
     {
     }
 
-    /**
-     * @param Publication $object
-     */
-    public function normalize($object, array &$context = []): void
+    public function normalize(object $object, array &$context = []): void
     {
         $context['enable_max_depth'] = true;
         if (in_array(Publication::GROUP_READ, $context['groups'])) {
@@ -67,7 +67,7 @@ class PublicationNormalizer extends AbstractRouterNormalizer
         ]);
     }
 
-    public function support($object): bool
+    public function support(mixed $object): bool
     {
         return $object instanceof Publication;
     }

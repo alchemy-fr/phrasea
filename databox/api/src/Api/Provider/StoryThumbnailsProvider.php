@@ -17,6 +17,9 @@ use App\Service\Asset\FileUrlResolver;
 use App\Service\Asset\StoryRenditionPreference;
 use App\Service\Storage\RenditionManager;
 
+/**
+ * @implements ProviderInterface<StoryThumbnailsOutput>
+ */
 class StoryThumbnailsProvider implements ProviderInterface
 {
     use SecurityAwareTrait;

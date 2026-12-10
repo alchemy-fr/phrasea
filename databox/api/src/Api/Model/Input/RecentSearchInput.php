@@ -19,12 +19,16 @@ class RecentSearchInput
 
     /**
      * The AQL conditions: {id, query, inversed?, disabled?}.
+     *
+     * @var array<mixed>
      */
     #[Assert\Count(max: self::MAX_CONDITIONS)]
     public array $conditions = [];
 
     /**
      * The sort: {a, w, g}.
+     *
+     * @var array<mixed>
      */
     #[Assert\Count(max: self::MAX_SORT_BY)]
     #[Assert\All([new Assert\Type('array')])]

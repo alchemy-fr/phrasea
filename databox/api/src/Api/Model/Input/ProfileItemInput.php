@@ -19,7 +19,7 @@ final class ProfileItemInput
     /**
      * Grid placement: ['region' => ..., 'anchor' => ..., 'order' => ...].
      *
-     * @var array{region: string, anchor: string, order?: int}|null
+     * @var array{region?: string, anchor?: string, order?: int}|null
      */
     public ?array $placement = null;
     public ?string $variant = null;

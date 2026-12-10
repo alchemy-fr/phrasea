@@ -45,6 +45,8 @@ const {api} = vi.hoisted(() => ({
         getAttributeEntity: vi.fn(),
         loadAttributeEntity: vi.fn(),
         putAttributeEntity: vi.fn(),
+        getAttributesOfDefinition: vi.fn(),
+        getAssetsByIds: vi.fn(),
     },
 }));
 
@@ -61,6 +63,7 @@ vi.mock('@/lib/api/assets', async importOriginal => {
         ...actual,
         patchAssetAttribute: api.patchAssetAttribute,
         deleteAssetAttribute: api.deleteAssetAttribute,
+        getAssetsByIds: api.getAssetsByIds,
     };
 });
 vi.mock('@/lib/api/metadata', async importOriginal => {
@@ -72,6 +75,7 @@ vi.mock('@/lib/api/metadata', async importOriginal => {
         getAttributeEntity: api.getAttributeEntity,
         loadAttributeEntity: api.loadAttributeEntity,
         putAttributeEntity: api.putAttributeEntity,
+        getAttributesOfDefinition: api.getAttributesOfDefinition,
     };
 });
 
@@ -121,6 +125,61 @@ const asset = {
     ],
 } as unknown as Asset;
 
+// Faces named by a user: the reference faces of a person
+function referencesOf(entityId: string) {
+    const face = (id: string, assetValue: unknown, x = 0.2) => ({
+        id,
+        definition: {id: 'def-1', slug: 'persons'},
+        value: {id: entityId, value: entityId, status: 0},
+        origin: 'human',
+        asset: assetValue,
+        assetAnnotations: [{type: 'face', x, y: 0.2, w: 0.2, h: 0.3}],
+    });
+
+    return {
+        attributes: {
+            items: [
+                face(`${entityId}-ref-1`, `/assets/${entityId}-asset-1`),
+                face(`${entityId}-ref-2`, {id: `${entityId}-asset-2`}),
+                // Without a box: not a face to show
+                {
+                    ...face(`${entityId}-ref-3`, `/assets/${entityId}-asset-1`),
+                    assetAnnotations: [],
+                },
+                // On an asset the user cannot read
+                face(`${entityId}-ref-4`, `/assets/${entityId}-hidden`),
+            ],
+        },
+        assets: [
+            {
+                id: `${entityId}-asset-2`,
+                name: `${entityId} portrait`,
+                preview: {file: {url: 'https://cdn.test/2.jpg'}},
+            },
+            {
+                id: `${entityId}-asset-1`,
+                name: `${entityId} at sea`,
+                preview: {file: {url: 'https://cdn.test/1.jpg'}},
+            },
+        ],
+    };
+}
+
+function mockReferences(...entityIds: string[]) {
+    const references = Object.fromEntries(
+        entityIds.map(id => [id, referencesOf(id)])
+    );
+    api.getAttributesOfDefinition.mockImplementation(
+        async ({value}: {value: string}) =>
+            references[value]?.attributes ?? {items: []}
+    );
+    api.getAssetsByIds.mockImplementation(async (ids: string[]) =>
+        Object.values(references)
+            .flatMap(r => r.assets)
+            .filter(a => ids.includes(a.id))
+    );
+}
+
 function renderPanel(props: Partial<{asset: Asset}> = {}) {
     const i18n = createI18n('en');
     const queryClient = new QueryClient({
@@ -155,6 +214,8 @@ describe('FaceRecognitionPanel', () => {
         vi.clearAllMocks();
         realtime.handlers = {};
         detection.pending = false;
+        api.getAttributesOfDefinition.mockResolvedValue({items: []});
+        api.getAssetsByIds.mockResolvedValue([]);
         api.runIntegrationAction.mockImplementation(
             async (_integrationId: string, action: string) =>
                 action === 'status'
@@ -309,5 +370,123 @@ describe('FaceRecognitionPanel', () => {
             expect(screen.queryByTestId('faces-detect-pending')).toBeNull()
         );
         expect(detectButton().disabled).toBe(false);
+    });
+
+    it('shows the reference faces of the person proposed for a recognized face', async () => {
+        mockReferences('alice');
+        renderPanel();
+
+        const cards = await screen.findAllByTestId('face-card');
+        const strip = await within(cards[1]).findByTestId('face-references');
+        expect(within(cards[1]).getByText('Compare with')).toBeTruthy();
+
+        const references = within(strip).getAllByTestId('face-reference');
+        expect(references).toHaveLength(2);
+        expect(references.map(r => r.getAttribute('aria-label'))).toEqual([
+            'alice at sea',
+            'alice portrait',
+        ]);
+        expect(references[0].getAttribute('href')).toMatch(
+            /^\/assets\/alice-asset-1\//
+        );
+        expect(
+            references.every(r => r.querySelector('[data-testid=face-crop]'))
+        ).toBe(true);
+
+        expect(api.getAttributesOfDefinition).toHaveBeenCalledWith(
+            {
+                definition: 'def-1',
+                value: 'alice',
+                origin: 'human',
+                limit: 3,
+            },
+            expect.anything()
+        );
+        expect(api.getAssetsByIds).toHaveBeenCalledWith(
+            ['alice-asset-1', 'alice-asset-2', 'alice-hidden'],
+            {},
+            expect.anything()
+        );
+
+        // Neither on the unknown face
+        expect(within(cards[0]).queryByTestId('face-references')).toBeNull();
+        expect(within(cards[0]).queryByText('Compare with')).toBeNull();
+    });
+
+    it('shows no reference face for a face named by a user', async () => {
+        mockReferences('alice');
+        renderPanel({
+            asset: {
+                ...asset,
+                attributes: asset.attributes.map(a =>
+                    a.id === 'attr-2' ? {...a, origin: 'human'} : a
+                ),
+            } as Asset,
+        });
+
+        const cards = await screen.findAllByTestId('face-card');
+        expect(within(cards[1]).getByText('Named')).toBeTruthy();
+        expect(screen.queryByTestId('face-references')).toBeNull();
+        expect(screen.queryByText('Compare with')).toBeNull();
+        expect(api.getAttributesOfDefinition).not.toHaveBeenCalled();
+    });
+
+    it('tells when the proposed person has no reference face to show', async () => {
+        renderPanel();
+
+        const cards = await screen.findAllByTestId('face-card');
+        expect(
+            await within(cards[1]).findByText('No reference face available')
+        ).toBeTruthy();
+        expect(screen.queryByTestId('face-references')).toBeNull();
+    });
+
+    it('shows the reference faces of each person of the picker', async () => {
+        mockReferences('bob');
+        api.getAttributeEntities.mockResolvedValue({
+            items: [
+                {id: 'bob', value: 'Bob', status: 0},
+                {id: 'dave', value: 'Dave', status: 0},
+            ],
+        });
+        renderPanel();
+
+        const cards = await screen.findAllByTestId('face-card');
+        const trigger = within(cards[0]).getByRole('combobox');
+        fireEvent.click(trigger);
+
+        const bob = (await screen.findByText('Bob')).closest(
+            '[cmdk-item]'
+        ) as HTMLElement;
+        await waitFor(() =>
+            expect(within(bob).getAllByTestId('face-reference')).toHaveLength(2)
+        );
+        // Not links: clicking anywhere on the option picks the person
+        expect(bob.querySelector('a')).toBeNull();
+        expect(api.getAttributesOfDefinition).toHaveBeenCalledWith(
+            expect.objectContaining({
+                definition: 'def-1',
+                value: 'bob',
+                origin: 'human',
+            }),
+            expect.anything()
+        );
+
+        const dave = screen
+            .getByText('Dave')
+            .closest('[cmdk-item]') as HTMLElement;
+        await waitFor(() =>
+            expect(api.getAttributesOfDefinition).toHaveBeenCalledWith(
+                expect.objectContaining({value: 'dave'}),
+                expect.anything()
+            )
+        );
+        expect(within(dave).queryByTestId('face-reference')).toBeNull();
+        expect(
+            within(dave).queryByText('No reference face available')
+        ).toBeNull();
+        expect(
+            trigger.querySelector('[data-testid=face-references]')
+        ).toBeNull();
     });
 });

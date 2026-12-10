@@ -13,7 +13,10 @@ use Symfony\Contracts\Cache\TagAwareCacheInterface;
 #[Exclude]
 class TagAwareQueryResultCache implements CacheItemPoolInterface
 {
-    public function __construct(private readonly TagAwareCacheInterface $cache, private readonly array $tags)
+    /**
+     * @param string[] $tags
+     */
+    public function __construct(private readonly TagAwareCacheInterface&CacheItemPoolInterface $cache, private readonly array $tags)
     {
     }
 
@@ -33,6 +36,11 @@ class TagAwareQueryResultCache implements CacheItemPoolInterface
         return $item;
     }
 
+    /**
+     * @param string[] $keys
+     *
+     * @return iterable<string, CacheItemInterface>
+     */
     public function getItems(array $keys = []): \Traversable|array
     {
         return $this->cache->getItems($keys);

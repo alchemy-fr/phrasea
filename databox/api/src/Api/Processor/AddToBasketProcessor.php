@@ -6,7 +6,6 @@ namespace App\Api\Processor;
 
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use Alchemy\CoreBundle\Util\DoctrineUtil;
-use ApiPlatform\Metadata\IriConverterInterface;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Api\Mapper\Input\BasketAssetInputMapper;
@@ -18,11 +17,15 @@ use App\Entity\Basket\Basket;
 use App\Entity\Basket\BasketAsset;
 use App\Entity\Core\Asset;
 use App\Repository\Basket\BasketRepository;
+use App\Repository\Core\AssetRepository;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<AddToBasketInput, Basket>
+ */
 class AddToBasketProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
@@ -30,7 +33,6 @@ class AddToBasketProcessor implements ProcessorInterface
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly BasketRepository $basketRepository,
-        private readonly IriConverterInterface $iriConverter,
         private readonly MessageBusInterface $bus,
         private readonly AssetAttributeFilterChecker $attributeFilterChecker,
     ) {
@@ -70,8 +72,9 @@ class AddToBasketProcessor implements ProcessorInterface
             return $input->id;
         }, $data->assets);
 
-        $assets = $this->em->getRepository(Asset::class)
-            ->findByIds($ids);
+        /** @var AssetRepository $assetRepository */
+        $assetRepository = $this->em->getRepository(Asset::class);
+        $assets = $assetRepository->findByIds($ids);
         $this->attributeFilterChecker->preloadForCurrentUser($assets);
 
         foreach ($assets as $asset) {

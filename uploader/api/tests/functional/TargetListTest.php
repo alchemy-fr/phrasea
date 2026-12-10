@@ -62,11 +62,17 @@ class TargetListTest extends AbstractUploaderTestCase
         $this->assertCount(38, $this->listNames('/targets'));
     }
 
+    /**
+     * @return list<string>
+     */
     private function listNames(string $url, string $userUid = KeycloakClientTestMock::ADMIN_UID): array
     {
         return array_column($this->list($url, $userUid)['member'], 'name');
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function list(string $url, string $userUid): array
     {
         $response = $this->request(KeycloakClientTestMock::getJwtFor($userUid), 'GET', $url);

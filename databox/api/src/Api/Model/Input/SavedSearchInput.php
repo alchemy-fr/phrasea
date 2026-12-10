@@ -14,5 +14,8 @@ class SavedSearchInput extends AbstractOwnerIdInput
     #[Assert\Choice(callback: [SavedSearchPrivacyEnum::class, 'values'])]
     public ?int $privacy = null;
 
+    /**
+     * @var array<string, mixed>|null
+     */
     public ?array $data = null;
 }

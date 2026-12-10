@@ -41,6 +41,9 @@ final class DocumentTextAnalyzerParityTest extends KernelTestCase
         $this->assertSame($expected, $terms, $value);
     }
 
+    /**
+     * @return iterable<string, array{0: string, 1: string}>
+     */
     public static function getAnalyzedValues(): iterable
     {
         foreach ([

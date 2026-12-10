@@ -58,7 +58,7 @@ final readonly class AssetImportProgress
     }
 
     /**
-     * @param self::CREATED|self::SKIPPED|self::FAILED $counter
+     * @param string $counter one of self::CREATED, self::SKIPPED or self::FAILED, checked since it is a column name of the query
      */
     public function increment(string $importId, string $counter): void
     {

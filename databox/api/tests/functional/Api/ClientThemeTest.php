@@ -183,6 +183,9 @@ class ClientThemeTest extends AbstractDataboxTestCase
         self::assertSame('null', $response->getContent());
     }
 
+    /**
+     * @param array<string, mixed> $theme
+     */
     #[DataProvider('invalidThemeProvider')]
     public function testRejectsInvalidThemes(array $theme, string $propertyPath): void
     {
@@ -206,6 +209,8 @@ class ClientThemeTest extends AbstractDataboxTestCase
     /**
      * The rules themselves are covered case by case by ClientThemeNormalizerTest:
      * this only checks how a rejection surfaces through the API.
+     *
+     * @return iterable<string, array{array<string, mixed>, string}>
      */
     public static function invalidThemeProvider(): iterable
     {
@@ -287,6 +292,9 @@ class ClientThemeTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(401);
     }
 
+    /**
+     * @return array<string, string>
+     */
     private function adminHeaders(): array
     {
         return [

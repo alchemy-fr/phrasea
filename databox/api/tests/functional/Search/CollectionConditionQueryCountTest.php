@@ -8,6 +8,7 @@ use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use ApiPlatform\Test\Client;
 use App\Elasticsearch\AQL\AQLToESQuery;
 use App\Tests\Functional\AbstractSearchTestCase;
+use Doctrine\Bundle\DoctrineBundle\DataCollector\DoctrineDataCollector;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
@@ -86,7 +87,10 @@ class CollectionConditionQueryCountTest extends AbstractSearchTestCase
         $this->search($client, $collectionIds);
         $this->assertResponseIsSuccessful();
 
-        return $client->getProfile()->getCollector('db')->getQueryCount();
+        /** @var DoctrineDataCollector $collector */
+        $collector = $client->getProfile()->getCollector('db');
+
+        return $collector->getQueryCount();
     }
 
     /**

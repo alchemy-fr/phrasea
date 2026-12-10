@@ -19,7 +19,7 @@ describe('Search', () => {
 
     before(() => {
         login();
-        seedWorkspace({assets: 4}).then(c => {
+        seedWorkspace({assets: 4, renditions: false}).then(c => {
             ctx = c;
         });
     });

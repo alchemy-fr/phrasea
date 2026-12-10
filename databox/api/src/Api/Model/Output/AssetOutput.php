@@ -15,9 +15,11 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\AssetAttachment;
 use App\Entity\Core\AssetRendition;
 use App\Entity\Core\AssetStatusEnum;
+use App\Entity\Core\Attribute;
 use App\Entity\Core\Collection;
 use App\Entity\Core\File;
 use App\Entity\Core\Share;
+use App\Entity\Core\Workspace;
 use App\Entity\Discussion\Thread;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\MaxDepth;
@@ -34,6 +36,9 @@ class AssetOutput extends AbstractUuidOutput
     #[\Override]
     protected string $id;
 
+    /**
+     * @var array<string, bool>
+     */
     #[ApiProperty(jsonSchemaContext: [
         'type' => 'object',
         'properties' => [
@@ -47,6 +52,8 @@ class AssetOutput extends AbstractUuidOutput
 
     /**
      * @var AttributeOutput[]
+     *
+     * @phpstan-var Attribute[]|null
      */
     #[Groups([Asset::GROUP_LIST, Share::GROUP_PUBLIC_READ])]
     protected ?array $attributes = null;
@@ -83,6 +90,9 @@ class AssetOutput extends AbstractUuidOutput
     #[Groups([Asset::GROUP_LIST, WebhookSerializationInterface::DEFAULT_GROUP])]
     public bool $deleted;
 
+    /**
+     * @phpstan-var Workspace|null
+     */
     #[Groups([Asset::GROUP_LIST, WebhookSerializationInterface::DEFAULT_GROUP])]
     private $workspace;
 
@@ -92,14 +102,22 @@ class AssetOutput extends AbstractUuidOutput
     #[Groups([Asset::GROUP_LIST])]
     public ?UserOutput $owner = null;
 
+    /**
+     * @phpstan-var Collection|null
+     */
     #[Groups([Asset::GROUP_LIST])]
     public $referenceCollection;
 
+    /**
+     * @phpstan-var list<Collection>
+     */
     #[Groups([Asset::GROUP_LIST])]
     private array $collections;
 
     /**
      * @var FileOutput|null
+     *
+     * @phpstan-var File|null
      */
     #[Groups([
         Asset::GROUP_LIST,
@@ -110,18 +128,24 @@ class AssetOutput extends AbstractUuidOutput
 
     /**
      * @var AssetRenditionOutput|null
+     *
+     * @phpstan-var AssetRendition|null
      */
     #[Groups([Asset::GROUP_LIST, Share::GROUP_PUBLIC_READ])]
     private ?AssetRendition $main = null;
 
     /**
      * @var AssetRenditionOutput|null
+     *
+     * @phpstan-var AssetRendition|null
      */
     #[Groups([Asset::GROUP_LIST, Share::GROUP_PUBLIC_READ])]
     private ?AssetRendition $preview = null;
 
     /**
      * @var AssetRenditionOutput|null
+     *
+     * @phpstan-var AssetRendition|null
      */
     #[Groups([Asset::GROUP_LIST, Share::GROUP_READ, Share::GROUP_PUBLIC_READ, ResolveEntitiesOutput::GROUP_READ])]
     private ?AssetRendition $thumbnail = null;
@@ -131,6 +155,8 @@ class AssetOutput extends AbstractUuidOutput
 
     /**
      * @var AssetRenditionOutput|null
+     *
+     * @phpstan-var AssetRendition|null
      */
     #[Groups([Asset::GROUP_LIST, Share::GROUP_PUBLIC_READ])]
     private ?AssetRendition $animatedThumbnail = null;
@@ -141,6 +167,9 @@ class AssetOutput extends AbstractUuidOutput
     #[Groups(['dates'])]
     public \DateTimeImmutable $attributesEditedAt;
 
+    /**
+     * @var array<int, string>|null
+     */
     #[Groups([Asset::GROUP_READ])]
     public ?array $topicSubscriptions = null;
 
@@ -230,31 +259,49 @@ class AssetOutput extends AbstractUuidOutput
         $this->privacy = $privacy;
     }
 
+    /**
+     * @phpstan-return list<Collection>
+     */
     public function getCollections(): array
     {
         return $this->collections;
     }
 
+    /**
+     * @phpstan-param list<Collection> $collections
+     */
     public function setCollections(array $collections): void
     {
         $this->collections = $collections;
     }
 
+    /**
+     * @phpstan-return Workspace|null
+     */
     public function getWorkspace()
     {
         return $this->workspace;
     }
 
+    /**
+     * @phpstan-param Workspace|null $workspace
+     */
     public function setWorkspace($workspace): void
     {
         $this->workspace = $workspace;
     }
 
+    /**
+     * @phpstan-return Attribute[]|null
+     */
     public function getAttributes(): ?array
     {
         return $this->attributes;
     }
 
+    /**
+     * @phpstan-param Attribute[]|null $attributes
+     */
     public function setAttributes(?array $attributes): void
     {
         $this->attributes = $attributes;

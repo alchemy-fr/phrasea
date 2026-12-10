@@ -12,6 +12,9 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
+/**
+ * @extends AbstractRouterNormalizer<Asset>
+ */
 class AssetNormalizer extends AbstractRouterNormalizer implements ResetInterface
 {
     /**
@@ -34,10 +37,7 @@ class AssetNormalizer extends AbstractRouterNormalizer implements ResetInterface
         $this->readDetailsToken = null;
     }
 
-    /**
-     * @param Asset $object
-     */
-    public function normalize($object, array &$context = []): void
+    public function normalize(object $object, array &$context = []): void
     {
         $publication = $object->getPublication();
         if (in_array(Asset::GROUP_READ, $context['groups'] ?? [])) {
@@ -77,6 +77,8 @@ class AssetNormalizer extends AbstractRouterNormalizer implements ResetInterface
         if (null !== $previewObject) {
             $object->setPreviewUrl($this->generateAssetUrl($previewObject));
             $object->setPreviewType($previewObject->getMimeType());
+            $object->setPreviewSize($previewObject->getSize());
+            $object->setPreviewWaveform($previewObject->getWaveform());
         }
         if (null !== $poster) {
             $object->setPosterUrl($this->generateAssetUrl($poster));
@@ -109,7 +111,7 @@ class AssetNormalizer extends AbstractRouterNormalizer implements ResetInterface
         }
     }
 
-    public function support($object): bool
+    public function support(mixed $object): bool
     {
         return $object instanceof Asset;
     }

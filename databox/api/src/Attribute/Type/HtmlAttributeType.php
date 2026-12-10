@@ -26,7 +26,7 @@ class HtmlAttributeType extends CodeAttributeType
     }
 
     #[\Override]
-    public function denormalizeValue($value): mixed
+    public function denormalizeValue(?string $value): mixed
     {
         return $this->purify($value);
     }

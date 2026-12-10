@@ -27,22 +27,35 @@ Messenger (`Alchemy\Workflow\Message\JobConsumer`) and pushes their updates (Pus
 
 ## Shipped definitions
 
-| File                          | Name (`name:`)           | Event                    | Root jobs                                                                                                                            |
-| ----------------------------- | ------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `asset-ingest.yaml`           | `asset-ingest`           | `asset_ingest`           | `import_source` (download of a source referenced by URL, `queue: heavy`), then `check_content` (content check of the source file)    |
-| `attributes-update.yaml`      | `attributes-update`      | `attributes_update`      | none: only the jobs of the integrations                                                                                              |
-| `incoming-uploader-file.yaml` | `incoming-uploader-file` | `incoming_uploader_file` | `border` (fetches the file from the Uploader, `queue: heavy`), then `uploader_ack` and `assign_file_to_asset`                        |
+| File                          | Name (`name:`)           | Event                    | Root jobs                                                                                                                                    |
+| ----------------------------- | ------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `asset-ingest.yaml`           | `asset-ingest`           | `asset_ingest`           | none in the file: the jobs of the integrations (the content check is the [Content Check integration](./integration/01_integrations.md#content-check-integration-corecontent_check)), preceded by `import_source` (download of a source referenced by URL, `queue: heavy`) added in PHP when `importSource` is true, see below |
+| `attributes-update.yaml`      | `attributes-update`      | `attributes_update`      | none: only the jobs of the integrations                                                                                                      |
+| `incoming-uploader-file.yaml` | `incoming-uploader-file` | `incoming_uploader_file` | `border` (fetches the file from the Uploader, `queue: heavy`), then `uploader_ack` and `assign_file_to_asset`                                |
 
 Event inputs:
 
-| Event                    | Inputs                                                                                                                   |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `asset_ingest`           | `assetId`, `workspaceId` (required)                                                                                      |
-| `attributes_update`      | `attributes` (array of attribute definition IDs), `assetId`, `workspaceId` (required, typed)                             |
-| `incoming_uploader_file` | `baseUrl`, `assetId` (Uploader asset), `userId`, `token` (required), `workspaceId`, `collectionId`, `storyCollectionId` |
+| Event                    | Inputs                                                                                                                      |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `asset_ingest`           | `assetId`, `workspaceId` (required), `importSource` (`bool`: the source file was to be imported when the run was triggered) |
+| `attributes_update`      | `attributes` (array of attribute definition IDs), `assetId`, `workspaceId` (required, typed)                                |
+| `incoming_uploader_file` | `baseUrl`, `assetId` (Uploader asset), `userId`, `token` (required), `workspaceId`, `collectionId`, `storyCollectionId`     |
 
 A missing required input, or an input of another type than its `type`, makes the dispatch
 fail (`Alchemy\Workflow\Validator\EventValidator`).
+
+`import_source` is not written in `asset-ingest.yaml`: it is built by
+`ImportSourceFileAction::createJob()` (`if` = `ImportSourceFileAction::evaluateIf`,
+`continue-on-skip`, `queue: heavy`) and only part of the `asset-ingest` runs whose source file
+was to be imported (`File::isImportPending()`) when they were triggered.
+`AssetIngestWorkflowEvent::createEvent()` freezes it in the `importSource` input, and
+`IntegrationWorkflowRepository` prepends the job to the definition of the run when the input
+is `true`, every integration job without needs (the Content Check job, in a workspace whose
+integrations need it) then needing it. Otherwise, including for an event without the input
+(triggered before it existed), the run has no import job. The definition is built from the
+event of the run, never from the current source, since it is reloaded at each step (after the
+import, the source is no longer pending). A run that has the job still skips it when there is nothing left to import by the
+time it runs (e.g. a rerun): the integrations still run.
 
 ### Jobs of the integrations
 
@@ -65,8 +78,11 @@ fail (`Alchemy\Workflow\Validator\EventValidator`).
 - the **needs** of a workspace integration (other integrations that must run before it) are
   turned into job needs; an integration implementing
   `App\Integration\FilterNeedIntegrationInterface` may keep only some jobs of the needed one;
-- a job without needs gets every root job of the definition as needs: in `asset-ingest`, no
-  integration runs before `import_source` and `check_content`;
+- a job without needs gets every job of the definition (the file, plus `import_source` when
+  the run has it) as needs: in `asset-ingest`, no integration runs before `import_source` when
+  the run has it. The `asset-ingest` file has no job of its own: an integration runs after the
+  content check only when it needs the Content Check integration of the workspace (see
+  [Refused source files](#refused-source-files));
 - the jobs of a disabled integration are marked disabled (**Integration is disabled**),
   and so are the jobs needing a disabled job (**Dependency is disabled**,
   `Alchemy\Workflow\Normalizer\DisabledNeedNormalizer`). A disabled job is never triggered
@@ -80,30 +96,33 @@ See [Integrations](./integration/01_integrations.md) for the integrations themse
 ## Definition format
 
 ```yaml
-name: asset-ingest          # unique: runs reload their definition by this name
+name: incoming-uploader-file    # unique: runs reload their definition by this name
 
 on:
-    asset_ingest:
+    incoming_uploader_file:
         inputs:
+            baseUrl:
+                required: true
             assetId:
                 required: true
             workspaceId:
-                required: true
+                required: false
 
 jobs:
-    import_source:
-        name: Import source file
-        if: App\Service\Workflow\Action\ImportSourceFileAction::evaluateIf
-        continue-on-skip: true
+    border:
         queue: heavy
         steps:
-            -   uses: App\Service\Workflow\Action\ImportSourceFileAction
+            -   id: accept_file
+                uses: App\Service\Workflow\Action\AcceptFileAction
+        outputs:
+            assetId: ${{ steps.accept_file.outputs.assetId }}
 
-    check_content:
-        name: Check source file content
-        needs: [import_source]
+    assign_file_to_asset:
+        needs: [ border ]
         steps:
-            -   uses: App\Service\Workflow\Action\CheckFileContentAction
+            -   uses: App\Service\Workflow\Action\AssignSourceFileToAssetAction
+        with:
+            assetId: ${{ jobs.border.outputs.assetId }}
 ```
 
 | Key                      | Effect                                                                                                                                                                                                                                       |
@@ -204,7 +223,8 @@ run cancelled.
 A skipped job carries its reason (`skipReason`), shown in the job panel:
 
 - the `if` returned false: the reason set by the action, or `Condition not met: {if}`;
-- `No source file import pending` (`import_source`), `Asset has no source file`,
+- `No source file import pending` (`import_source`, in a run whose source was to be imported
+  but no longer is when the job runs), `Asset has no source file`,
   `Source file has a private path and cannot be fetched`, `Asset is not a story` (rendition
   generated from a story), and the reasons of each integration action (`getSkipReason()` of
   `App\Integration\AbstractIntegrationAction`);
@@ -222,10 +242,15 @@ the errors of the job and is logged as an error.
 
 ### Refused source files
 
-`import_source` fails when the downloaded file is refused (the asset goes to quarantine) or no
-longer exists; `check_content` fails when the content of the source does not match an allowed
-type (unless an admin bypassed the analysis). Every integration job needs them: a refused file
-is never processed. See [Quarantine](./quarantine.md).
+`import_source` (when the run has it) fails when the downloaded file is refused (the asset goes
+to quarantine) or no longer exists; the job of the
+[Content Check integration](./integration/01_integrations.md#content-check-integration-corecontent_check)
+fails when the content of the source does not match an allowed type (unless an admin bypassed
+the analysis). Every integration job needs `import_source` when the run has it, directly or
+through its needs; only the integrations that need the Content Check integration wait for the
+check: those never process a refused file. A workspace created from the administration gets the
+Content Check integration, needed by its default integrations; an integration added afterwards
+must declare it in its needs. See [Quarantine](./quarantine.md).
 
 ## Run numbering
 
@@ -268,7 +293,11 @@ administration offers **Cancel Workflow** on a started run and **Cancel job** on
 
 The dump is computed from the current definition of the run name
 (`App\Api\Serializer\Normalizer\WorkflowStateDumpNormalizer`): the jobs of an integration added
-since the run started show as not started, those of a removed integration disappear.
+since the run started show as not started. The jobs having a state in the run but no longer
+part of its definition (a removed integration, the `import_source` job written in the YAML of
+5.0) are dumped apart in `missingJobs` (same fields as a job, plus `missing: true`, the key being
+omitted when there is none): the client shows them in a **Missing jobs** column, without
+**Rerun**.
 
 Triggering, rerunning and cancelling are written to the [audit log](./audit-log.md) on the
 asset (**Workflow triggered**, **Workflow job rerun**, **Workflow cancelled**).

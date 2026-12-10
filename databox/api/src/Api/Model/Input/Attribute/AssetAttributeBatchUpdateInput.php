@@ -27,6 +27,8 @@ class AssetAttributeBatchUpdateInput
 
     /**
      * Assets the whole batch applies to, on top of the ones of each action.
+     *
+     * @return string[]|null
      */
     protected function getBatchAssetIds(): ?array
     {
@@ -50,9 +52,7 @@ class AssetAttributeBatchUpdateInput
 
         $add($this->getBatchAssetIds());
         foreach ($this->actions ?? [] as $action) {
-            if ($action instanceof AttributeActionInput) {
-                $add($action->assets);
-            }
+            $add($action->assets);
         }
 
         if (count($assetIndex) > InputLimits::MAX_IDS) {

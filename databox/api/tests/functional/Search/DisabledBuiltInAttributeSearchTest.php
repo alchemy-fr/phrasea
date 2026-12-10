@@ -135,6 +135,9 @@ class DisabledBuiltInAttributeSearchTest extends AbstractSearchTestCase
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $query
+     */
     private function assertSearchRefused(string $userId, array $query, string $detail): void
     {
         $response = $this->search($userId, $query);
@@ -156,6 +159,9 @@ class DisabledBuiltInAttributeSearchTest extends AbstractSearchTestCase
         return array_column($this->getDataFromResponse($response, 200)['member'], 'id');
     }
 
+    /**
+     * @param array<string, mixed> $query
+     */
     private function search(string $userId, array $query): ResponseInterface
     {
         self::getEntityManager()->clear();

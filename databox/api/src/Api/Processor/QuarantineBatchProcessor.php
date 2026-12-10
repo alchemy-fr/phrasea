@@ -24,6 +24,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * asset is checked again (its state may have changed since the selection):
  * a no longer eligible asset is skipped, and an asset failing does not stop
  * the others.
+ *
+ * @implements ProcessorInterface<QuarantineBatchInput, QuarantineBatchOutput>
  */
 final readonly class QuarantineBatchProcessor implements ProcessorInterface
 {
@@ -81,6 +83,13 @@ final readonly class QuarantineBatchProcessor implements ProcessorInterface
 
                 if (QuarantineBatchActionEnum::Bypass === $action) {
                     $this->quarantineResolver->bypass($asset);
+                } elseif (QuarantineBatchActionEnum::RerunAnalysis === $action) {
+                    $reason = $this->quarantineResolver->rerunAnalysis($asset);
+                    if (null !== $reason) {
+                        $results[$id] = ['id' => $id, 'status' => QuarantineBatchOutput::STATUS_SKIPPED, 'reason' => $reason];
+
+                        continue;
+                    }
                 } elseif ($target instanceof Asset) {
                     $this->quarantineResolver->addAsVersion($asset, $target);
                 } else {

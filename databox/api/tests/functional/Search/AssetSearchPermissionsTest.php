@@ -306,6 +306,12 @@ class AssetSearchPermissionsTest extends AbstractSearchTestCase
         $this->assertEquals('Foo', $data[0]['name']);
     }
 
+    /**
+     * @param array<string, list<string>> $assets
+     * @param list<string>                $include
+     * @param list<string>                $exclude
+     * @param list<string>                $expectedResults
+     */
     #[DataProvider('getAssetTagsDataSet')]
     public function testSearchAssetsWithAttributeFilterRuleOnTags(
         array $assets,
@@ -380,6 +386,9 @@ class AssetSearchPermissionsTest extends AbstractSearchTestCase
         }
     }
 
+    /**
+     * @return list<array{0: array<string, list<string>>, 1: list<string>, 2: list<string>, 3: list<string>}>
+     */
     public static function getAssetTagsDataSet(): array
     {
         return [
@@ -397,6 +406,9 @@ class AssetSearchPermissionsTest extends AbstractSearchTestCase
         ];
     }
 
+    /**
+     * @param list<string> $expectedResults
+     */
     #[DataProvider('getAttributeConditionsDataSet')]
     public function testSearchAssetsWithAttributeFilterRuleOnAttribute(
         string $condition,
@@ -456,6 +468,9 @@ class AssetSearchPermissionsTest extends AbstractSearchTestCase
         $this->assertSame($expectedResults, $names);
     }
 
+    /**
+     * @return array<string, array{0: string, 1: list<string>}>
+     */
     public static function getAttributeConditionsDataSet(): array
     {
         return [
@@ -467,6 +482,9 @@ class AssetSearchPermissionsTest extends AbstractSearchTestCase
         ];
     }
 
+    /**
+     * @param list<string> $userIds
+     */
     #[DataProvider('getTargetingDataSet')]
     public function testAttributeFilterRuleTargeting(array $userIds, bool $applies): void
     {
@@ -522,6 +540,9 @@ class AssetSearchPermissionsTest extends AbstractSearchTestCase
         $this->assertSame($applies ? ['Press'] : ['Internal', 'Press'], $names);
     }
 
+    /**
+     * @return array<string, array{0: list<string>, 1: bool}>
+     */
     public static function getTargetingDataSet(): array
     {
         return [

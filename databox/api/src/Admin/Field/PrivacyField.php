@@ -15,6 +15,9 @@ final readonly class PrivacyField
     {
     }
 
+    /**
+     * @return array<string, int>
+     */
     private function getChoices(): array
     {
         $choices = [];

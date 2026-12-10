@@ -81,9 +81,6 @@ class PublicationProfile implements AclObjectInterface, \Stringable
     final public const string GROUP_ADMIN_READ = 'admin:'.self::GROUP_READ;
     final public const string GROUP_INDEX = self::GROUP_PREFIX.'i';
 
-    /**
-     * @var Uuid
-     */
     #[ApiProperty(identifier: true)]
     #[Groups([self::GROUP_INDEX, Publication::GROUP_READ])]
     #[ORM\Id]
@@ -109,10 +106,10 @@ class PublicationProfile implements AclObjectInterface, \Stringable
     private \DateTimeImmutable $createdAt;
 
     /**
-     * @var Publication[]|Collection
+     * @var Collection<int, Publication>
      */
     #[ORM\OneToMany(mappedBy: 'profile', targetEntity: Publication::class)]
-    private ?Collection $publications = null;
+    private Collection $publications;
 
     public function __construct()
     {
@@ -173,9 +170,9 @@ class PublicationProfile implements AclObjectInterface, \Stringable
     }
 
     /**
-     * @return Publication[]
+     * @return Collection<int, Publication>
      */
-    public function getPublications(): ?Collection
+    public function getPublications(): Collection
     {
         return $this->publications;
     }

@@ -22,6 +22,9 @@ class DownloadHandlerTest extends ApiTestCase
         $handler(new Download($url, 'a_user_id', 'c705d014-5e18-4711-bad6-5e9e27e10099', 'en'));
     }
 
+    /**
+     * @return list<array{0: string}>
+     */
     public static function privateUrlProvider(): array
     {
         return [

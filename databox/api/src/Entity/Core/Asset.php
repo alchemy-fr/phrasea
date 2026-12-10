@@ -47,6 +47,7 @@ use App\Api\Model\Output\QuarantineBatchOutput;
 use App\Api\Model\Output\QuarantineBatchPrepareOutput;
 use App\Api\Model\Output\ResolveEntitiesOutput;
 use App\Api\Model\Output\StoryThumbnailsOutput;
+use App\Api\Processor\AcceptDetectedTypeProcessor;
 use App\Api\Processor\AddAsAssetVersionProcessor;
 use App\Api\Processor\AddAssetsToCollectionProcessor;
 use App\Api\Processor\AssetAttributeBatchUpdateProcessor;
@@ -66,6 +67,7 @@ use App\Api\Processor\PrepareDeleteAssetProcessor;
 use App\Api\Processor\QuarantineBatchPrepareProcessor;
 use App\Api\Processor\QuarantineBatchProcessor;
 use App\Api\Processor\RemoveAssetFromCollectionProcessor;
+use App\Api\Processor\RerunQuarantineAnalysisProcessor;
 use App\Api\Processor\ResolveEntitiesProcessor;
 use App\Api\Processor\SetAssetPositionProcessor;
 use App\Api\Processor\SetStoryCoverProcessor;
@@ -298,6 +300,22 @@ use Symfony\Component\Validator\Constraints as Assert;
             processor: BypassQuarantineProcessor::class,
         ),
         new Post(
+            uriTemplate: '/assets/{id}/quarantine-rerun-analysis',
+            description: 'Check and analyze again the source file of a quarantined asset, which stays quarantined until the analysis accepts it',
+            input: false,
+            name: 'quarantine_rerun_analysis',
+            processor: RerunQuarantineAnalysisProcessor::class,
+            throwOnNotFound: true,
+        ),
+        new Post(
+            uriTemplate: '/assets/{id}/quarantine-accept-detected-type',
+            description: 'Give the source file refused by the content check the MIME type detected from its content (and the extension of this type to its name), then check it again',
+            input: false,
+            name: 'quarantine_accept_detected_type',
+            processor: AcceptDetectedTypeProcessor::class,
+            throwOnNotFound: true,
+        ),
+        new Post(
             uriTemplate: '/assets/{id}/add-as-version',
             input: AssetAddAsVersionInput::class,
             name: 'add_as_version',
@@ -389,6 +407,12 @@ use Symfony\Component\Validator\Constraints as Assert;
                 'page' => new QueryParameter(
                     schema: ['type' => 'integer'],
                     castToArray: false,
+                ),
+                AssetCollectionProvider::PROFILE_PARAMETER => new QueryParameter(
+                    schema: ['type' => 'boolean'],
+                    description: 'Debug: Elasticsearch profiles the query, returned in "debug:es" (technical users only)',
+                    castToArray: false,
+                    castToNativeType: true,
                 ),
             ]
         ),
@@ -585,6 +609,9 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
      */
     public ?string $name = null;
 
+    /**
+     * @var DoctrineCollection<int, CollectionAsset>|null
+     */
     #[ORM\OneToMany(mappedBy: 'asset', targetEntity: CollectionAsset::class, cascade: ['remove'])]
     #[ORM\JoinColumn(nullable: true)]
     private ?DoctrineCollection $collections = null;
@@ -600,11 +627,14 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
     private ?Collection $referenceCollection = null;
 
     /**
-     * @var Attribute[]
+     * @var DoctrineCollection<int, Attribute>|null
      */
     #[ORM\OneToMany(mappedBy: 'asset', targetEntity: Attribute::class, cascade: ['persist', 'remove'])]
     private ?DoctrineCollection $attributes = null;
 
+    /**
+     * @var DoctrineCollection<int, AssetAttachment>|null
+     */
     #[ORM\OneToMany(mappedBy: 'asset', targetEntity: AssetAttachment::class, cascade: ['remove'])]
     private ?DoctrineCollection $attachments = null;
 
@@ -614,12 +644,21 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
 
     private bool $noFileVersion = false;
 
+    /**
+     * @var DoctrineCollection<int, AssetRendition>|null
+     */
     #[ORM\OneToMany(mappedBy: 'asset', targetEntity: AssetRendition::class, cascade: ['remove'])]
     private ?DoctrineCollection $renditions = null;
 
+    /**
+     * @var DoctrineCollection<int, AssetFileVersion>|null
+     */
     #[ORM\OneToMany(mappedBy: 'asset', targetEntity: AssetFileVersion::class, cascade: ['remove'])]
     private ?DoctrineCollection $fileVersions = null;
 
+    /**
+     * @var array<array<mixed>>|null
+     */
     private ?array $highlights = null;
 
     /**
@@ -635,6 +674,8 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
     /**
      * Region of interest: time ranges and/or crop of the source file (see MediaClip),
      * applied to the display, the exports and the publications. Removed when the source changes.
+     *
+     * @var array<string, mixed>|null
      */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $roi = null;
@@ -677,11 +718,17 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
         $this->workspace = $workspace;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getRoi(): ?array
     {
         return $this->roi;
     }
 
+    /**
+     * @param array<string, mixed>|null $roi
+     */
     public function setRoi(?array $roi): void
     {
         $this->roi = empty($roi) ? null : $roi;
@@ -730,13 +777,16 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
     }
 
     /**
-     * @return CollectionAsset[]
+     * @return DoctrineCollection<int, CollectionAsset>
      */
     public function getCollections(): DoctrineCollection
     {
         return $this->collections;
     }
 
+    /**
+     * @param array<string, mixed>|null $extraMetadata
+     */
     public function addToCollection(
         Collection $collection,
         bool $checkUnique = false,
@@ -830,7 +880,7 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
     }
 
     /**
-     * @return Attribute[]
+     * @return DoctrineCollection<int, Attribute>
      */
     public function getAttributes(): DoctrineCollection
     {
@@ -838,19 +888,33 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
     }
 
     /**
-     * @return AssetRendition[]
+     * @return DoctrineCollection<int, AssetRendition>
      */
     public function getRenditions(): DoctrineCollection
     {
         return $this->renditions;
     }
 
+    /**
+     * @return DoctrineCollection<int, AssetFileVersion>
+     */
+    public function getFileVersions(): DoctrineCollection
+    {
+        return $this->fileVersions;
+    }
+
+    /**
+     * @param array<array<mixed>> $highlights
+     */
     public function setElasticHighlights(array $highlights): void
     {
         $this->highlights = $highlights;
     }
 
-    public function getElasticHighlights()
+    /**
+     * @return array<array<mixed>>|null
+     */
+    public function getElasticHighlights(): ?array
     {
         return $this->highlights;
     }
@@ -876,16 +940,10 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
     #[Groups(['dates'])]
     public function getEditedAt(): ?\DateTimeImmutable
     {
-        $date = max(
+        return max(
             $this->attributesEditedAt,
             $this->updatedAt,
         );
-
-        if (!$date instanceof \DateTimeImmutable) {
-            return \DateTimeImmutable::createFromMutable($date);
-        }
-
-        return $date;
     }
 
     public function getAttributesEditedAt(): ?\DateTimeImmutable
@@ -1009,6 +1067,9 @@ class Asset extends AbstractUuidEntity implements AuditableInterface, Followable
             || $this->workspace->isDeleted();
     }
 
+    /**
+     * @return DoctrineCollection<int, AssetAttachment>|null
+     */
     public function getAttachments(): ?DoctrineCollection
     {
         return $this->attachments;

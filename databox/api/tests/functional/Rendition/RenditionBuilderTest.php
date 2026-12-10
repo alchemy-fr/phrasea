@@ -13,6 +13,7 @@ use App\Entity\Core\FileAnalysisStateEnum;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Service\Asset\Exception\FileNotProcessableException;
+use App\Service\Asset\RenditionBuild\Exception\RenditionBuildException;
 use App\Service\Asset\RenditionBuilder;
 use App\Service\Storage\RenditionManager;
 use App\Tests\Functional\AbstractDataboxTestCase;
@@ -31,6 +32,62 @@ image:
         -
             module: void
 YAML;
+
+    private const string THUMBNAIL_BUILD = <<<'YAML'
+image:
+    transformations:
+        -
+            module: imagine
+            options:
+                filters:
+                    thumbnail:
+                        size: [100, 100]
+YAML;
+
+    public function testTheBuiltFileStaysOnTheLocalDiskUntilTheCallbackReturns(): void
+    {
+        [$workspace] = $this->createWorkspaceWithDefaults('built-file-callback');
+        $definition = $this->createRenditionDefinition($workspace, $this->createRenditionPolicy($workspace, 'thumb'), 'thumb', [
+            'buildMode' => RenditionDefinition::BUILD_MODE_CUSTOM,
+            'definition' => self::THUMBNAIL_BUILD,
+        ]);
+        $asset = $this->createAssetWithStoredSource($workspace, (string) file_get_contents(__DIR__.'/../../fixtures/files/alchemy.png'));
+
+        $given = null;
+        $localPath = null;
+        self::getService(RenditionBuilder::class)->buildRendition($definition, $asset, withRenditionFile: function (File $file) use (&$given, &$localPath): void {
+            $given = $file;
+            $localPath = $file->localTmpPath;
+            $this->assertNotNull($localPath);
+            $this->assertFileExists($localPath, 'Readable without downloading it');
+        });
+
+        $rendition = self::getService(RenditionManager::class)->getAssetRenditionByDefinition($asset, $definition);
+        $this->assertSame($rendition?->getFile()?->getId(), $given?->getId());
+        $this->assertNotSame($asset->getSource()->getId(), $given->getId());
+        $this->assertFileDoesNotExist($localPath, 'Cleaned up after the callback');
+        $this->assertTrue(self::getService(FileStorageManager::class)->has($given->getPath()), 'Stored before');
+    }
+
+    public function testThePickedSourceIsGivenToTheCallback(): void
+    {
+        [$workspace, $defaults] = $this->createWorkspaceWithDefaults('picked-file-callback');
+        $source = $this->createUrlFile($workspace);
+        $asset = $this->createAsset(['workspace' => $workspace]);
+        $asset->setSource($source);
+        self::getEntityManager()->flush();
+
+        $given = [];
+        $collect = static function (File $file) use (&$given): void {
+            $given[] = $file->getId();
+        };
+        $builder = self::getService(RenditionBuilder::class);
+        $builder->buildRendition($defaults->renditionDefinitions['source'], $asset, withRenditionFile: $collect);
+        // Given on every run, whether it builds again or not
+        $builder->buildRendition($defaults->renditionDefinitions['source'], $asset, withRenditionFile: $collect);
+
+        $this->assertSame([$source->getId(), $source->getId()], $given);
+    }
 
     public function testPickSourceRenditionIsCreatedWhenMissing(): void
     {
@@ -105,6 +162,24 @@ YAML;
         $this->assertSame($asset->getSource()->getId(), $rendition?->getFile()?->getId());
     }
 
+    public function testDisabledDefinitionIsSkipped(): void
+    {
+        [$workspace] = $this->createWorkspaceWithDefaults('disabled-build');
+        $definition = $this->createVoidDefinition($workspace);
+        $definition->setEnabled(false);
+        $asset = $this->createAssetWithStoredSource($workspace);
+        self::getEntityManager()->flush();
+
+        try {
+            self::getService(RenditionBuilder::class)->buildRendition($definition, $asset);
+            $this->fail('The build of a disabled definition must be skipped');
+        } catch (RenditionBuildException $e) {
+            $this->assertTrue($e->shouldSkipJob());
+        }
+
+        $this->assertNull(self::getService(RenditionManager::class)->getAssetRenditionByDefinition($asset, $definition));
+    }
+
     public function testDynamicRenditionOfARejectedSourceIsNotBuilt(): void
     {
         [$workspace] = $this->createWorkspaceWithDefaults('rejected-dynamic-build');
@@ -149,11 +224,11 @@ YAML;
         return $rendition;
     }
 
-    private function createAssetWithStoredSource(Workspace $workspace): Asset
+    private function createAssetWithStoredSource(Workspace $workspace, string $png = self::PNG): Asset
     {
         $em = self::getEntityManager();
         $path = sprintf('test/%s.png', uniqid());
-        self::getService(FileStorageManager::class)->store($path, self::PNG);
+        self::getService(FileStorageManager::class)->store($path, $png);
 
         $file = new File();
         $file->setWorkspace($workspace);
@@ -162,7 +237,7 @@ YAML;
         $file->setType('image/png');
         $file->setOriginalName('pixel.png');
         $file->setExtension('png');
-        $file->setSize(strlen(self::PNG));
+        $file->setSize(strlen($png));
         $em->persist($file);
 
         $asset = $this->createAsset(['workspace' => $workspace, 'no_flush' => true]);

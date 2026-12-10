@@ -20,6 +20,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /**
  * The values a user may pick for an entity field of the target's form.
  * Only the lists the form offers can be read through it.
+ *
+ * @implements ProviderInterface<JsonResponse>
  */
 final readonly class FormFieldOptionsProvider implements ProviderInterface
 {

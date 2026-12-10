@@ -9,6 +9,9 @@ enum AutomationTriggerEnum: string
     case Manual = 'manual';
     case Schedule = 'schedule';
 
+    /**
+     * @return array<string, self>
+     */
     public static function getChoices(): array
     {
         return [

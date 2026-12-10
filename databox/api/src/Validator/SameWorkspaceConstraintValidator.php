@@ -7,7 +7,6 @@ namespace App\Validator;
 use App\Entity\Core\Workspace;
 use Symfony\Component\PropertyAccess\Exception\NoSuchPropertyException;
 use Symfony\Component\PropertyAccess\Exception\UnexpectedTypeException;
-use Symfony\Component\PropertyAccess\PropertyAccess;
 use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
@@ -21,7 +20,7 @@ class SameWorkspaceConstraintValidator extends ConstraintValidator
     /**
      * @param SameWorkspaceConstraint $constraint
      */
-    public function validate($value, Constraint $constraint): void
+    public function validate(mixed $value, Constraint $constraint): void
     {
         $workspaceId = null;
         foreach ($constraint->properties as $propertyPath) {
@@ -48,14 +47,17 @@ class SameWorkspaceConstraintValidator extends ConstraintValidator
         }
     }
 
-    private function getItems($value, string $propertyPath): iterable
+    /**
+     * @return iterable<mixed>
+     */
+    private function getItems(mixed $value, string $propertyPath): iterable
     {
         $parts = explode('.', $propertyPath);
 
         $pointer = $value;
         while ($p = array_shift($parts)) {
             try {
-                $pointer = $this->getPropertyAccessor()->getValue($pointer, $p);
+                $pointer = $this->propertyAccessor->getValue($pointer, $p);
             } catch (NoSuchPropertyException|UnexpectedTypeException) {
                 return;
             }
@@ -81,14 +83,5 @@ class SameWorkspaceConstraintValidator extends ConstraintValidator
         }
 
         yield $pointer;
-    }
-
-    private function getPropertyAccessor(): PropertyAccessorInterface
-    {
-        if (null === $this->propertyAccessor) {
-            $this->propertyAccessor = PropertyAccess::createPropertyAccessor();
-        }
-
-        return $this->propertyAccessor;
     }
 }

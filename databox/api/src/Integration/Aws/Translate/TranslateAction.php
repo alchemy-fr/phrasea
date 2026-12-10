@@ -159,7 +159,7 @@ class TranslateAction extends AbstractIntegrationAction implements IfActionInter
                 $i = new AttributeActionInput();
                 $i->definitionId = $toTranslate['definitionId'];
                 $i->action = $toTranslate['action'];
-                $i->origin = Attribute::ORIGIN_MACHINE;
+                $i->origin = Attribute::ORIGIN_LABELS[Attribute::ORIGIN_MACHINE];
                 $i->originVendor = AwsTranslateIntegration::getName();
                 $i->value = $translatedText;
                 $i->locale = $destinationLanguage;

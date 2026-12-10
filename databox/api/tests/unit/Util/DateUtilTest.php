@@ -10,17 +10,17 @@ use PHPUnit\Framework\TestCase;
 
 class DateUtilTest extends TestCase
 {
-    public function testNormalizeDateWithNull()
+    public function testNormalizeDateWithNull(): void
     {
         $this->assertNull(DateUtil::normalizeDate(null));
     }
 
-    public function testNormalizeDateWithEmptyString()
+    public function testNormalizeDateWithEmptyString(): void
     {
         $this->assertNull(DateUtil::normalizeDate(''));
     }
 
-    public function testNormalizeDateWithDateTime()
+    public function testNormalizeDateWithDateTime(): void
     {
         $dt = new \DateTime('2024-01-01 12:00:00');
         $result = DateUtil::normalizeDate($dt);
@@ -28,7 +28,7 @@ class DateUtilTest extends TestCase
         $this->assertEquals($dt->format(\DateTimeInterface::ATOM), $result->format(\DateTimeInterface::ATOM));
     }
 
-    public function testNormalizeDateWithTimestamp()
+    public function testNormalizeDateWithTimestamp(): void
     {
         $timestamp = 1704067200; // 2024-01-01T00:00:00+00:00
         $result = DateUtil::normalizeDate($timestamp);
@@ -36,28 +36,28 @@ class DateUtilTest extends TestCase
         $this->assertSame((string) $timestamp, $result->format('U'));
     }
 
-    public function testNormalizeDateWithDateString()
+    public function testNormalizeDateWithDateString(): void
     {
         $result = DateUtil::normalizeDate('2024-01-02');
         $this->assertInstanceOf(\DateTimeImmutable::class, $result);
         $this->assertEquals('2024-01-02T00:00:00+00:00', $result->format('Y-m-d\TH:i:sP'));
     }
 
-    public function testNormalizeDateWithDateTimeString()
+    public function testNormalizeDateWithDateTimeString(): void
     {
         $result = DateUtil::normalizeDate('2024-01-02T13:45');
         $this->assertInstanceOf(\DateTimeImmutable::class, $result);
         $this->assertEquals('2024-01-02T13:45:00+00:00', $result->format('Y-m-d\TH:i:sP'));
     }
 
-    public function testNormalizeDateWithFullDateTimeString()
+    public function testNormalizeDateWithFullDateTimeString(): void
     {
         $result = DateUtil::normalizeDate('2024-01-02 13:45:59');
         $this->assertInstanceOf(\DateTimeImmutable::class, $result);
         $this->assertEquals('2024-01-02T13:45:59+00:00', $result->format('Y-m-d\TH:i:sP'));
     }
 
-    public function testNormalizeDateWithFractionalSeconds()
+    public function testNormalizeDateWithFractionalSeconds(): void
     {
         $result = DateUtil::normalizeDate('2026-04-26T00:00:00.000Z');
         $this->assertInstanceOf(\DateTimeImmutable::class, $result);
@@ -111,7 +111,7 @@ class DateUtilTest extends TestCase
         $this->assertNull(DateUtil::normalizeDate('0000-01-01'));
     }
 
-    public function testNormalizeDateWithInvalidString()
+    public function testNormalizeDateWithInvalidString(): void
     {
         $this->assertNull(DateUtil::normalizeDate('not-a-date'));
         $this->assertNull(DateUtil::normalizeDate('0000-00-00T00:00:00+00:00'));
@@ -120,7 +120,7 @@ class DateUtilTest extends TestCase
         $this->assertNull(DateUtil::normalizeDate('0000-00-00T00:00:00.000Z'));
     }
 
-    public function testNormalizeDateWithUnsupportedType()
+    public function testNormalizeDateWithUnsupportedType(): void
     {
         $this->assertNull(DateUtil::normalizeDate([]));
         $this->assertNull(DateUtil::normalizeDate(new \stdClass()));

@@ -66,6 +66,9 @@ class ValidAttributeConstraintValidatorTest extends ConstraintValidatorTestCase
         $this->assertNoViolation();
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
     public static function getValidValues(): array
     {
         return [
@@ -90,6 +93,9 @@ class ValidAttributeConstraintValidatorTest extends ConstraintValidatorTestCase
             ->assertRaised();
     }
 
+    /**
+     * @return array<string, array{string, string, string}>
+     */
     public static function getInvalidValues(): array
     {
         return [

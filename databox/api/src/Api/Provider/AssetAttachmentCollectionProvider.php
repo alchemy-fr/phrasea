@@ -12,6 +12,9 @@ use App\Entity\Core\AssetAttachment;
  */
 final class AssetAttachmentCollectionProvider extends AbstractAssetFilteredCollectionProvider
 {
+    /**
+     * @return list<AssetAttachment>
+     */
     protected function provideCollection(Operation $operation, array $uriVariables = [], array $context = []): array
     {
         $asset = $this->getAsset($operation);

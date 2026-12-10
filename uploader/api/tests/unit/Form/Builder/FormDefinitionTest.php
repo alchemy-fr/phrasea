@@ -41,6 +41,9 @@ class FormDefinitionTest extends TestCase
         $this->assertNull($definition->getField('unknown'));
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     #[DataProvider('invalidDefinitions')]
     public function testInvalidDefinitions(array $data, string $path): void
     {
@@ -52,6 +55,9 @@ class FormDefinitionTest extends TestCase
         }
     }
 
+    /**
+     * @return array<string, array{0: array<string, mixed>, 1: string}>
+     */
     public static function invalidDefinitions(): array
     {
         $def = static fn (array ...$fields): array => ['version' => 1, 'workspaceId' => 'ws', 'fields' => $fields];

@@ -20,6 +20,9 @@ use Doctrine\Persistence\ObjectManager;
 #[AsDoctrineListener(Events::prePersist)]
 class AssetListener
 {
+    /**
+     * @var array<string, int> the last position given, by publication ID
+     */
     private array $positionCache = [];
 
     public function __construct(private readonly PostFlushStack $postFlushStack)

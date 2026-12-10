@@ -10,6 +10,9 @@ enum LogLevelEnum: int
     case Error = 3;
     case Critical = 4;
 
+    /**
+     * @return list<string>
+     */
     public static function getNames(): array
     {
         return array_map(fn (LogLevelEnum $level): string => strtolower($level->name), self::cases());

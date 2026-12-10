@@ -8,6 +8,7 @@ use Alchemy\RenditionFactory\DTO\FamilyEnum;
 use Alchemy\RenditionFactory\DTO\InputFileInterface;
 use Alchemy\RenditionFactory\DTO\OutputFileInterface;
 use Alchemy\RenditionFactory\Transformer\Documentation;
+use Alchemy\RenditionFactory\Transformer\FamilyAwareModuleInterface;
 use Alchemy\RenditionFactory\Transformer\TransformerConfigHelper;
 use Alchemy\RenditionFactory\Transformer\TransformerModuleInterface;
 use Alchemy\RenditionFactory\Transformer\Video\Format\AacFormat;
@@ -38,7 +39,7 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
 #[AsTaggedItem(index: self::NAME)]
-final readonly class FFMpegTransformerModule implements TransformerModuleInterface
+final readonly class FFMpegTransformerModule implements TransformerModuleInterface, FamilyAwareModuleInterface
 {
     public const string NAME = 'ffmpeg';
 
@@ -53,6 +54,16 @@ final readonly class FFMpegTransformerModule implements TransformerModuleInterfa
     public static function getName(): string
     {
         return self::NAME;
+    }
+
+    public static function getSupportedInputFamilies(): ?array
+    {
+        return [FamilyEnum::Video, FamilyEnum::Audio];
+    }
+
+    public function getOutputFamily(array $options, FamilyEnum $inputFamily): ?FamilyEnum
+    {
+        return ModuleCommonArgs::getOutputFamily($this->formats, self::getSupportedOutputFormats(), $options);
     }
 
     private static function getSupportedOutputFormats(): array
@@ -395,6 +406,6 @@ final readonly class FFMpegTransformerModule implements TransformerModuleInterfa
             return $audioTransformer->doAudio($options, $inputFile, $context, $commonArgs);
         }
 
-        throw new \InvalidArgumentException(sprintf('Invalid format %s, only video or audio format supported', $commonArgs->getOutputFormat()->getFormat()));
+        throw new \InvalidArgumentException(sprintf('Module "%s" cannot take a file of family "%s" as input, only video or audio', self::getName(), $inputFile->getFamily()->value));
     }
 }

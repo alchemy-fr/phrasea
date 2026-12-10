@@ -12,6 +12,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The voter only lets a file not committed yet be deleted.
+ *
+ * @implements ProcessorInterface<Asset, null>
  */
 final readonly class DeleteAssetProcessor implements ProcessorInterface
 {

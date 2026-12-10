@@ -123,6 +123,9 @@ class ClientThemeAction extends AbstractController
         return $em;
     }
 
+    /**
+     * @param array<string, mixed>|null $theme
+     */
     private function createResponse(?array $theme): Response
     {
         // The constructor turns null into an empty object: set the data

@@ -24,6 +24,9 @@ class DocumentToPdfTest extends TestCase
 {
     use DocumentToPdfTestTrait;
 
+    /**
+     * @return iterable<string, array{string, DocumentFormat}>
+     */
     public static function getSupportedDocuments(): iterable
     {
         yield 'docx' => ['docx', DocumentFormat::Docx];
@@ -38,6 +41,9 @@ class DocumentToPdfTest extends TestCase
         $this->assertSame($expected, (new DocumentFormatDetector())->detect($this->createDocument($kind)));
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
     public static function getUnsupportedDocuments(): iterable
     {
         yield 'html' => ['html', 'text/html'];

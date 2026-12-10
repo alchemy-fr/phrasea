@@ -38,7 +38,7 @@ class DateTimeAttributeType extends AbstractAttributeType
     }
 
     #[\Override]
-    public function getGroupValueLabel($value): ?string
+    public function getGroupValueLabel(mixed $value): ?string
     {
         if ($value instanceof \DateTimeInterface) {
             return $value->format(\DateTimeInterface::ATOM);
@@ -58,6 +58,9 @@ class DateTimeAttributeType extends AbstractAttributeType
         return 'date';
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     #[\Override]
     public function getElasticSearchMapping(string $locale): ?array
     {
@@ -133,6 +136,9 @@ class DateTimeAttributeType extends AbstractAttributeType
         return '';
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function validate(mixed $value): ?array
     {
         if (null === DateUtil::normalizeDate($value)) {

@@ -29,12 +29,17 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  *         InputMapperProcessor::ENTITY_SECURITY => 'is_granted("CREATE", object)',
  *         InputMapperProcessor::ENTITY_SECURITY_POST_VALIDATION => '...',
  *     ]
+ *
+ * @implements ProcessorInterface<mixed, object|null>
  */
 final readonly class InputMapperProcessor implements ProcessorInterface
 {
     public const string ENTITY_SECURITY = 'entity_security';
     public const string ENTITY_SECURITY_POST_VALIDATION = 'entity_security_post_validation';
 
+    /**
+     * @param ProcessorInterface<mixed, mixed> $persistProcessor
+     */
     public function __construct(
         #[AutowireLocator(InputMapperInterface::TAG)]
         private ContainerInterface $mappers,
@@ -78,6 +83,9 @@ final readonly class InputMapperProcessor implements ProcessorInterface
         return $this->persistProcessor->process($entity, $operation, $uriVariables, $context);
     }
 
+    /**
+     * @param array<string, mixed> $context
+     */
     private function checkSecurity(string $key, object $entity, Operation $operation, array $context): void
     {
         $expression = $operation->getExtraProperties()[$key] ?? null;

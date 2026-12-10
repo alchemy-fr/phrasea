@@ -83,6 +83,9 @@ class StoryTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(404);
     }
 
+    /**
+     * @return array{string, string}
+     */
     private function createStory(Client $client): array
     {
         $response = $client->request('POST', '/assets', [

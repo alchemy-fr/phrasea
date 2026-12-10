@@ -14,7 +14,8 @@ readonly class AssetNormalizer implements EntityNormalizerInterface
     }
 
     /**
-     * @param Asset $object
+     * @param Asset                $object
+     * @param array<string, mixed> $context
      */
     public function normalize($object, array &$context = []): void
     {
@@ -24,7 +25,7 @@ readonly class AssetNormalizer implements EntityNormalizerInterface
         ]));
     }
 
-    public function support($object): bool
+    public function support(object $object): bool
     {
         return $object instanceof Asset;
     }

@@ -101,7 +101,7 @@ final class AttributeEntityCollectionProvider extends AbstractCollectionProvider
      * Counts, per entity of the page, the attribute values referencing it (in the definitions bound to its list
      * that the user may read), on the assets the user can read, minus those an asset policy hides from them.
      *
-     * @param iterable<AttributeEntity> $entities
+     * @param iterable<object> $entities
      */
     private function assignUsage(iterable $entities): void
     {

@@ -78,6 +78,9 @@ final readonly class AttributeDefinitionTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_attribute_definition',
         description: 'Get an attribute definition.',
@@ -90,6 +93,17 @@ final readonly class AttributeDefinitionTools
         return $this->client->get('/attribute-definitions/'.rawurlencode($id));
     }
 
+    /**
+     * @param array<string, string>|null                $initialValues
+     * @param array<string, string>|null                $fallback
+     * @param array<int, string>|null                   $readFromMetadata
+     * @param array<int, string>|null                   $writeMetadata
+     * @param array<int, string>|null                   $writeMetadataRenditionIds
+     * @param array<string, mixed>|null                 $labels
+     * @param array<string, array<string, string>>|null $translations
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_attribute_definition',
         description: 'Create an attribute definition (a metadata field) in a workspace. With a "key" already used in the workspace, the existing definition is updated instead. An "entity" definition needs an entity list.',
@@ -188,6 +202,17 @@ final readonly class AttributeDefinitionTools
         ]));
     }
 
+    /**
+     * @param array<string, string>|null                $initialValues
+     * @param array<string, string>|null                $fallback
+     * @param array<int, string>|null                   $readFromMetadata
+     * @param array<int, string>|null                   $writeMetadata
+     * @param array<int, string>|null                   $writeMetadataRenditionIds
+     * @param array<string, mixed>|null                 $labels
+     * @param array<string, array<string, string>>|null $translations
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_attribute_definition',
         description: 'Update an attribute definition. Only the given fields are changed. Changing the type converts the existing values, or is refused when they cannot be.',
@@ -271,6 +296,8 @@ final readonly class AttributeDefinitionTools
     }
 
     /**
+     * @param array<int, string> $ids
+     *
      * @return array{sorted: list<string>}
      */
     #[McpTool(
@@ -325,6 +352,11 @@ final readonly class AttributeDefinitionTools
         ]);
     }
 
+    /**
+     * @param array<string, mixed>|null $labels
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_attribute_policy',
         description: 'Create an attribute policy in a workspace. With a "key" already used in the workspace, the existing policy is updated instead.',
@@ -353,6 +385,11 @@ final readonly class AttributeDefinitionTools
         ]));
     }
 
+    /**
+     * @param array<string, mixed>|null $labels
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_attribute_policy',
         description: 'Update an attribute policy. Only the given fields are changed.',
@@ -393,7 +430,7 @@ final readonly class AttributeDefinitionTools
     }
 
     /**
-     * @param list<string>|null $ids
+     * @param array<int, string>|null $ids
      *
      * @return list<string>|null
      */

@@ -17,6 +17,9 @@ final readonly class IndexAllAssetsHandler extends AbstractBatchHandler
         parent::doHandle($message);
     }
 
+    /**
+     * @return iterable<array{id: mixed}>
+     */
     protected function getIterator(object $message): iterable
     {
         $queryBuilder = $this->em
@@ -34,6 +37,9 @@ final readonly class IndexAllAssetsHandler extends AbstractBatchHandler
             ->toIterable();
     }
 
+    /**
+     * @param list<string> $stack
+     */
     protected function flushIndexStack(array $stack): void
     {
         $this->searchIndexer->scheduleObjectsIndex(Asset::class, $stack, Operation::Upsert);

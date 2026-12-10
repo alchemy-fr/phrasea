@@ -16,6 +16,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 /**
  * Creating upload links needs the `upload_link` permission; their creator manages them, the admins manage
  * every link. Their creator can always disable them, even without the permission any more.
+ *
+ * @extends Voter<string, UploadLink|null>
  */
 class UploadLinkVoter extends Voter
 {

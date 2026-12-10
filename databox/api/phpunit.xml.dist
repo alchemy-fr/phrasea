@@ -9,6 +9,13 @@
         <env name="APP_ENV" value="test" force="true"/>
         <server name="APP_ENV" value="test" force="true"/>
         <server name="SHELL_VERBOSITY" value="-1"/>
+        <!-- As in CI, whatever the stack passes: the tests needing a role set it themselves -->
+        <env name="API_ASSET_OWNER_PROPERTY_REQUIRED_ROLE" value="" force="true"/>
+        <server name="API_ASSET_OWNER_PROPERTY_REQUIRED_ROLE" value="" force="true"/>
+        <env name="API_COLLECTION_OWNER_PROPERTY_REQUIRED_ROLE" value="" force="true"/>
+        <server name="API_COLLECTION_OWNER_PROPERTY_REQUIRED_ROLE" value="" force="true"/>
+        <!-- Cheap password hashes (bcrypt cost 4) for the shares, see PasswordUtil -->
+        <env name="PASSWORD_HASH_COST" value="4" force="true"/>
     </php>
     <!--
         Two suites, selected with the testsuite option (unit or functional):

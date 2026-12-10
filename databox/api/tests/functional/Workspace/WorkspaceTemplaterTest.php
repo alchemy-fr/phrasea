@@ -32,6 +32,7 @@ use App\Entity\Integration\WorkspaceIntegration;
 use App\Entity\Integration\WorkspaceSecret;
 use App\Entity\Template\AssetDataTemplate;
 use App\Entity\Template\TemplateAttribute;
+use App\Integration\Core\ContentCheck\ContentCheckIntegration;
 use App\Model\AssetTypeEnum;
 use App\Service\Workspace\Template\Section\AccessControlSection;
 use App\Service\Workspace\Template\WorkspaceTemplateOptions;
@@ -39,10 +40,13 @@ use App\Service\Workspace\TermsManager;
 use App\Service\Workspace\WorkspaceDuplicateManager;
 use App\Service\Workspace\WorkspaceTemplater;
 use App\Tests\Functional\AbstractDataboxTestCase;
+use App\Tests\Functional\Api\Rendition\RenditionTestTrait;
 use Ramsey\Uuid\Uuid;
 
 class WorkspaceTemplaterTest extends AbstractDataboxTestCase
 {
+    use RenditionTestTrait;
+
     /**
      * Workspace-scoped entities that are content or runtime state, not configuration.
      */
@@ -278,6 +282,40 @@ class WorkspaceTemplaterTest extends AbstractDataboxTestCase
         $this->assertSame(['main'], $ad->getWriteMetadataRenditions()->map(fn (RenditionDefinition $rd) => $rd->getName())->getValues());
     }
 
+    public function testATemplateWithoutContentCheckWaitsForTheOneOfTheWorkspace(): void
+    {
+        $integrations = [
+            ['id' => 'read', 'name' => null, 'integration' => 'core.read_metadata', 'public' => false, 'enabled' => true, 'if' => null, 'config' => [], 'needs' => []],
+            ['id' => 'renditions', 'name' => null, 'integration' => 'core.rendition', 'public' => true, 'enabled' => true, 'if' => null, 'config' => [], 'needs' => ['read']],
+        ];
+        $em = self::getEntityManager();
+
+        // Created by WorkspaceCreator: the template replaces the needs of its integrations
+        [$created, $defaults] = $this->createWorkspaceWithDefaults('ws-created', 'custom_owner');
+        $this->getTemplater()->importToWorkspace($created, ['WorkspaceIntegration' => $integrations]);
+        $em->flush();
+        $contentCheckId = $defaults->integrations['contentCheck']->getId();
+        $this->assertContains($contentCheckId, $this->getNeedIds($defaults->integrations['readMetadata']));
+        $this->assertContains($contentCheckId, $this->getNeedIds($defaults->integrations['rendition']));
+
+        // Imported from scratch: the Content Check is created
+        $imported = $this->getTemplater()->import(['WorkspaceIntegration' => $integrations], 'Imported', 'imported', 'custom_owner');
+        $em->clear();
+        $contentChecks = $em->getRepository(WorkspaceIntegration::class)->findBy(['workspace' => $imported->getId(), 'integration' => ContentCheckIntegration::NAME]);
+        $this->assertCount(1, $contentChecks);
+        foreach ($em->getRepository(WorkspaceIntegration::class)->findBy(['workspace' => $imported->getId(), 'integration' => ['core.read_metadata', 'core.rendition']]) as $integration) {
+            $this->assertContains($contentChecks[0]->getId(), $this->getNeedIds($integration));
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getNeedIds(WorkspaceIntegration $integration): array
+    {
+        return $integration->getNeeds()->map(static fn (WorkspaceIntegration $need): string => $need->getId())->getValues();
+    }
+
     public function testImportRefusesAFilterRuleOnTags(): void
     {
         $target = $this->createEmptyWorkspace('Copy', 'copy');
@@ -347,6 +385,10 @@ class WorkspaceTemplaterTest extends AbstractDataboxTestCase
 
     /**
      * Replaces the UUIDs by a placeholder: the ids of the copies differ, the rest must be identical.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
      */
     private function normalize(array $data): array
     {
@@ -455,6 +497,13 @@ class WorkspaceTemplaterTest extends AbstractDataboxTestCase
         $secret->setPlainValue('s3cr3t');
         $em->persist($secret);
 
+        $contentCheck = new WorkspaceIntegration();
+        $contentCheck->setWorkspace($workspace);
+        $contentCheck->setIntegration(ContentCheckIntegration::NAME);
+        $contentCheck->setOwnerId('custom_owner');
+        $contentCheck->setPublic(false);
+        $em->persist($contentCheck);
+
         $integration = new WorkspaceIntegration();
         $integration->setWorkspace($workspace);
         $integration->setName('renditions');
@@ -463,6 +512,7 @@ class WorkspaceTemplaterTest extends AbstractDataboxTestCase
         $integration->setConfig(['renditions' => [$rendition->getId()]]);
         $integration->setIf('asset.source');
         $integration->setPublic(true);
+        $integration->addNeed($contentCheck);
         $em->persist($integration);
 
         $dependent = new WorkspaceIntegration();

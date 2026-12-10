@@ -173,6 +173,7 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
     private const string CONFIG_ASSET_DEFAULT_STATUS = 'assetDefaultStatus';
     private const string CONFIG_FILE_ANALYSIS_REQUIRED = 'fileAnalysisRequired';
     private const string CONFIG_ATTACH_TERMS_TO_EXPORTS = 'attachTermsToExports';
+    private const string CONFIG_EXPORT_FILE_NAME_TEMPLATE = 'exportFileNameTemplate';
 
     final public const string TR_FIELD_NAME = 'name';
 
@@ -192,9 +193,15 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
     #[ORM\Column(type: Types::BOOLEAN, nullable: false)]
     private bool $public = false;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private array $config = [];
 
+    /**
+     * @var list<string>
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     #[Assert\All([
         new Assert\NotBlank(),
@@ -205,35 +212,38 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
     ])]
     private array $enabledLocales = ['en'];
 
+    /**
+     * @var list<string>|null
+     */
     #[ORM\Column(type: Types::JSON, nullable: false)]
     private ?array $localeFallbacks = ['en'];
 
     /**
-     * @var DoctrineCollection<Collection>
+     * @var DoctrineCollection<int, Collection>|null
      */
     #[ORM\OneToMany(mappedBy: 'workspace', targetEntity: Collection::class)]
     protected ?DoctrineCollection $collections = null;
 
     /**
-     * @var DoctrineCollection<RenditionPolicy>
+     * @var DoctrineCollection<int, RenditionPolicy>|null
      */
     #[ORM\OneToMany(mappedBy: 'workspace', targetEntity: RenditionPolicy::class)]
     protected ?DoctrineCollection $renditionPolicies = null;
 
     /**
-     * @var DoctrineCollection<RenditionDefinition>
+     * @var DoctrineCollection<int, RenditionDefinition>|null
      */
     #[ORM\OneToMany(mappedBy: 'workspace', targetEntity: RenditionDefinition::class)]
     protected ?DoctrineCollection $renditionDefinitions = null;
 
     /**
-     * @var AttributeDefinition[]
+     * @var DoctrineCollection<int, AttributeDefinition>|null
      */
     #[ORM\OneToMany(mappedBy: 'workspace', targetEntity: AttributeDefinition::class)]
     protected ?DoctrineCollection $attributeDefinitions = null;
 
     /**
-     * @var File[]
+     * @var DoctrineCollection<int, File>|null
      */
     #[ORM\OneToMany(mappedBy: 'workspace', targetEntity: File::class)]
     protected ?DoctrineCollection $files = null;
@@ -262,6 +272,9 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
         $this->name = $name;
     }
 
+    /**
+     * @return DoctrineCollection<int, Collection>
+     */
     public function getCollections(): DoctrineCollection
     {
         return $this->collections;
@@ -278,11 +291,17 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
         return $this->getOwnerId() ?? '';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getConfig(): array
     {
         return $this->config;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function setConfig(array $config): void
     {
         $this->config = $config;
@@ -350,6 +369,25 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
         $this->config[self::CONFIG_ATTACH_TERMS_TO_EXPORTS] = true;
     }
 
+    /**
+     * The path of the rendition files in the export archives (see ExportPathTemplate), null for the default one.
+     */
+    public function getExportFileNameTemplate(): ?string
+    {
+        return $this->config[self::CONFIG_EXPORT_FILE_NAME_TEMPLATE] ?? null;
+    }
+
+    public function setExportFileNameTemplate(?string $template): void
+    {
+        if (null === $template || '' === trim($template)) {
+            unset($this->config[self::CONFIG_EXPORT_FILE_NAME_TEMPLATE]);
+
+            return;
+        }
+
+        $this->config[self::CONFIG_EXPORT_FILE_NAME_TEMPLATE] = trim($template);
+    }
+
     public function getLogo(): ?ImageSet
     {
         return $this->logo;
@@ -360,11 +398,17 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
         $this->logo = $logo;
     }
 
+    /**
+     * @return list<string>
+     */
     public function getEnabledLocales(): array
     {
         return $this->enabledLocales;
     }
 
+    /**
+     * @param array<string> $enabledLocales
+     */
     public function setEnabledLocales(array $enabledLocales): void
     {
         $this->enabledLocales = array_values($enabledLocales);
@@ -380,14 +424,20 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
         $this->slug = $slug;
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function getLocaleFallbacks(): ?array
     {
         return $this->localeFallbacks;
     }
 
+    /**
+     * @param array<string>|null $localeFallbacks
+     */
     public function setLocaleFallbacks(?array $localeFallbacks): void
     {
-        $this->localeFallbacks = array_values($localeFallbacks);
+        $this->localeFallbacks = null !== $localeFallbacks ? array_values($localeFallbacks) : null;
     }
 
     public function isPublic(): bool

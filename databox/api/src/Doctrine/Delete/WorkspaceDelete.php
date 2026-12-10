@@ -243,6 +243,9 @@ final readonly class WorkspaceDelete
         }
     }
 
+    /**
+     * @param class-string $entityClass
+     */
     private function deleteDependencies(string $entityClass, string $workspaceId): void
     {
         $p = explode('\\', $entityClass);

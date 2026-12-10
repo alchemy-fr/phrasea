@@ -8,6 +8,7 @@ use ApiPlatform\Validator\ValidatorInterface;
 use App\Entity\Asset;
 use App\Entity\Publication;
 use App\Entity\SubDefinition;
+use App\Repository\SubDefinitionRepository;
 use App\Security\Voter\PublicationVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -24,6 +25,9 @@ class AssetManager
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function createAsset(
         Publication $publication,
         string $path,
@@ -88,6 +92,9 @@ class AssetManager
         if (isset($options['clientAnnotations'])) {
             $asset->setClientAnnotations($options['clientAnnotations']);
         }
+        if (isset($options['waveform'])) {
+            $asset->setWaveform(self::decodeWaveform($options['waveform']));
+        }
 
         // Built from raw request data by custom controllers, which API Platform does not validate.
         $this->validator->validate($asset);
@@ -119,6 +126,9 @@ class AssetManager
         $this->em->flush();
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     public function createSubDefinition(
         Asset $asset,
         string $name,
@@ -127,10 +137,9 @@ class AssetManager
         int $size,
         array $options = [],
     ): SubDefinition {
-        $existingSubDef = $this
-            ->em
-            ->getRepository(SubDefinition::class)
-            ->findSubDefinitionByType($asset, $name);
+        /** @var SubDefinitionRepository $subDefinitionRepository */
+        $subDefinitionRepository = $this->em->getRepository(SubDefinition::class);
+        $existingSubDef = $subDefinitionRepository->findSubDefinitionByType($asset, $name);
 
         if ($existingSubDef instanceof SubDefinition) {
             throw new BadRequestHttpException(sprintf('Sub definition named "%s" already exists for this asset', $name));
@@ -145,6 +154,9 @@ class AssetManager
 
         if (isset($options['clientAnnotations'])) {
             $subDefinition->setClientAnnotations($options['clientAnnotations']);
+        }
+        if (isset($options['waveform'])) {
+            $subDefinition->setWaveform(self::decodeWaveform($options['waveform']));
         }
 
         if ($options['use_as_preview'] ?? false) {
@@ -163,6 +175,28 @@ class AssetManager
         $this->em->flush();
 
         return $subDefinition;
+    }
+
+    /**
+     * The waveform of an audio file, as sent with it: decoded by the JSON requests, a JSON string
+     * in a multipart form. Its content is checked by the validation of the entity.
+     *
+     * @return array<mixed>
+     */
+    private static function decodeWaveform(mixed $waveform): array
+    {
+        if (is_string($waveform)) {
+            try {
+                $waveform = json_decode($waveform, true, 4, JSON_THROW_ON_ERROR);
+            } catch (\JsonException $e) {
+                throw new BadRequestHttpException(sprintf('Invalid "waveform": %s', $e->getMessage()), $e);
+            }
+        }
+        if (!is_array($waveform)) {
+            throw new BadRequestHttpException('Invalid "waveform": an object with "duration" and "peaks" is expected');
+        }
+
+        return $waveform;
     }
 
     public function getPublicationWithEditGrant(string $id): Publication

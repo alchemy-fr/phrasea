@@ -14,14 +14,15 @@ use App\Repository\Core\AssetRepository;
 use App\Repository\Core\ShareRepository;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\Voter\AbstractVoter;
-use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @implements ProcessorInterface<PrepareDeleteAssetsInput, PrepareDeleteAssetsOutput>
+ */
 class PrepareDeleteAssetProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
 
     public function __construct(
-        private readonly EntityManagerInterface $em,
         private readonly AssetRepository $assetRepository,
         private readonly ShareRepository $shareRepository,
         private readonly AssetAttributeFilterChecker $attributeFilterChecker,

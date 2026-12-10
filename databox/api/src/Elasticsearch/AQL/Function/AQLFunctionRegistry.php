@@ -6,6 +6,9 @@ namespace App\Elasticsearch\AQL\Function;
 
 final class AQLFunctionRegistry
 {
+    /**
+     * @var array<string, AQLFunctionInterface>
+     */
     private array $functions = [];
 
     public function __construct()

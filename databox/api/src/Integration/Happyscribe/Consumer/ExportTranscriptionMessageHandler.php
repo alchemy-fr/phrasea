@@ -36,7 +36,7 @@ final readonly class ExportTranscriptionMessageHandler
     {
         $integrationId = $message->getIntegrationId();
 
-        $integration = $this->integrationManager->loadIntegration($integrationId) ?? throw new \InvalidArgumentException('Integration not found: '.$integrationId);
+        $integration = $this->integrationManager->loadIntegration($integrationId);
 
         $integrationConfig = $this->integrationManager->getIntegrationConfiguration($integration);
 
@@ -91,7 +91,7 @@ final readonly class ExportTranscriptionMessageHandler
 
         $i = new AttributeActionInput();
         $i->definitionId = $attrDef->getId();
-        $i->origin = Attribute::ORIGIN_MACHINE;
+        $i->origin = Attribute::ORIGIN_LABELS[Attribute::ORIGIN_MACHINE];
         $i->originVendor = HappyscribeIntegration::getName();
         $i->value = $transcriptionContent;
 

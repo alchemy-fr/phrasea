@@ -12,7 +12,6 @@ use ApiPlatform\State\ProcessorInterface;
 use App\Api\Model\Input\ExportEntitiesInput;
 use App\Attribute\AttributeInterface;
 use App\Entity\Core\EntityList;
-use App\Repository\Core\AttributeEntityRepository;
 use App\Security\Voter\EntityListVoter;
 use App\Service\Asset\Attribute\AttributeEntity\Exporter\AttributeEntityExporterInterface;
 use App\Util\ContentDispositionUtil;
@@ -25,13 +24,18 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Contracts\Service\ServiceProviderInterface;
 
+/**
+ * @implements ProcessorInterface<ExportEntitiesInput, Response>
+ */
 class ExportEntitiesProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
 
+    /**
+     * @param ServiceProviderInterface<AttributeEntityExporterInterface> $exporters
+     */
     public function __construct(
         private readonly EntityManagerInterface $em,
-        private readonly AttributeEntityRepository $attributeEntityRepository,
         #[AutowireLocator(AttributeEntityExporterInterface::TAG)]
         private readonly ServiceProviderInterface $exporters,
     ) {

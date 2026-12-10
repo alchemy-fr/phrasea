@@ -248,7 +248,7 @@ function toKyOptions(
         }
     });
 
-    return {
+    const options: Options = {
         method,
         searchParams: params ? buildSearchParams(params) : undefined,
         signal,
@@ -260,6 +260,12 @@ function toKyOptions(
         context: {anonymous, asRealUser} satisfies Context,
         ...(isAbsolute(url) ? {prefix: ''} : {}),
     };
+
+    // ky merges a key set to `undefined` as an override: `timeout: undefined`
+    // would replace the instance timeout with ky's 10 s default
+    return Object.fromEntries(
+        Object.entries(options).filter(([, v]) => v !== undefined)
+    ) as Options;
 }
 
 async function request<T>(

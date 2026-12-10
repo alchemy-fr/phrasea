@@ -55,6 +55,9 @@ final readonly class ImageColorspaceAnalyzer extends AbstractAnalyzer
         // @formatter:on
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function validateConfiguration(array $config): void
     {
         $allowedSpaces = array_map(fn ($s) => strtolower((string) $s), $config['allowed_colorspaces'] ?? []);
@@ -76,6 +79,9 @@ final readonly class ImageColorspaceAnalyzer extends AbstractAnalyzer
         }
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function analyzeFile(File $file, ?string $path, array $config): AnalysisOutput
     {
         $output = new AnalysisOutput();
@@ -123,6 +129,9 @@ final readonly class ImageColorspaceAnalyzer extends AbstractAnalyzer
         return $output;
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function requiresFileContent(File $file, array $config): bool
     {
         return str_starts_with((string) $file->getType(), 'image/');

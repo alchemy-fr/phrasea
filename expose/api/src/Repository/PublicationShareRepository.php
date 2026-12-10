@@ -41,7 +41,7 @@ class PublicationShareRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return PublicationShare[]
+     * @return list<PublicationShare>
      */
     public function findByPublication(Publication $publication): array
     {

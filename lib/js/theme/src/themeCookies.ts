@@ -56,15 +56,35 @@ export function readThemeCookies(
     return cookies;
 }
 
+function setCookie(attributes: string[]): void {
+    if (location.protocol === 'https:') {
+        attributes.push('secure');
+    }
+    document.cookie = attributes.join('; ');
+}
+
+/**
+ * Expires the cookie of the current host only (no `domain`), leaving the one
+ * of the parent domain, if any.
+ */
+function dropHostCookie(name: string): void {
+    setCookie([`${name}=`, 'path=/', 'max-age=0']);
+}
+
 /**
  * Sets a shared choice for a year. Without `domain` the cookie is limited to
- * the current host: the choice is then not shared with the other apps.
+ * the current host: the choice is then not shared with the other apps. With
+ * it, a cookie of the same name limited to the host is expired: the browser
+ * sends both, and the page would read the host one as the shared choice.
  */
 export function writeThemeCookie(
     name: string,
     value: string,
     domain?: string
 ): void {
+    if (domain) {
+        dropHostCookie(name);
+    }
     const attributes = [
         `${name}=${encodeURIComponent(value)}`,
         'path=/',
@@ -74,8 +94,16 @@ export function writeThemeCookie(
     if (domain) {
         attributes.push(`domain=${domain}`);
     }
-    if (location.protocol === 'https:') {
-        attributes.push('secure');
-    }
-    document.cookie = attributes.join('; ');
+    setCookie(attributes);
+}
+
+/**
+ * Expires the choices limited to the current host, written while the apps
+ * shared no parent domain: `document.cookie` does not tell them apart from
+ * the shared ones, so they would hide those, and the shared ones would never
+ * be written when equal.
+ */
+export function dropHostThemeCookies(): void {
+    dropHostCookie(APPEARANCE_COOKIE);
+    dropHostCookie(THEME_COOKIE);
 }

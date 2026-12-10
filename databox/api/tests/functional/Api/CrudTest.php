@@ -6,12 +6,19 @@ namespace App\Tests\Functional\Api;
 
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use App\Attribute\Type\TextAttributeType;
+use App\Entity\Core\AttributePolicy;
+use App\Entity\Core\Workspace;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 final class CrudTest extends AbstractDataboxTestCase
 {
+    /**
+     * @param array<string, mixed>|null $data
+     * @param array<string, mixed>      $expectations
+     * @param array<string, mixed>      $options
+     */
     #[DataProvider('getCases')]
     public function testCrud(
         string $method,
@@ -29,6 +36,11 @@ final class CrudTest extends AbstractDataboxTestCase
         $this->testCase($method, $uri, $userId, $data, $expectations, $options);
     }
 
+    /**
+     * @param array<string, mixed>|null $data
+     * @param array<string, mixed>      $expectations
+     * @param array<string, mixed>      $options
+     */
     private function testCase(
         string $method,
         string $uri,
@@ -56,7 +68,6 @@ final class CrudTest extends AbstractDataboxTestCase
         $defaultOptions = [];
 
         if (null !== $userId) {
-            $defaultOptions['headers'] ??= [];
             $defaultOptions['headers']['Authorization'] = 'Bearer '.KeycloakClientTestMock::getJwtFor($userId);
         }
 
@@ -78,6 +89,9 @@ final class CrudTest extends AbstractDataboxTestCase
         return $response;
     }
 
+    /**
+     * @param array{workspace: Workspace, attributePolicy: AttributePolicy, lastId: mixed} $context
+     */
     private function replacePlaceholders(mixed $input, array $context): mixed
     {
         if (!empty($input) && is_string($input)) {
@@ -99,6 +113,9 @@ final class CrudTest extends AbstractDataboxTestCase
         return $input;
     }
 
+    /**
+     * @return list<array{0: string, 1: string, 2: string|null, 3: array<string, mixed>, 4?: array<string, mixed>, 5?: array<string, mixed>}>
+     */
     public static function getCases(): array
     {
         $createAttributePolicy = ['POST', '/attribute-policies', KeycloakClientTestMock::ADMIN_UID, [

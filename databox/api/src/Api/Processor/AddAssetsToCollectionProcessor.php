@@ -9,6 +9,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Api\Model\Input\AddAssetsToCollectionInput;
 use App\Entity\Core\Asset;
+use App\Repository\Core\AssetRepository;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\Voter\AbstractVoter;
 use App\Security\Voter\CollectionVoter;
@@ -18,6 +19,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
+/**
+ * @implements ProcessorInterface<AddAssetsToCollectionInput, Response>
+ */
 class AddAssetsToCollectionProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
@@ -38,7 +42,9 @@ class AddAssetsToCollectionProcessor implements ProcessorInterface
         $collection = $this->destinationResolver->resolve($data->destination);
         $this->denyAccessUnlessGranted(CollectionVoter::ASSET_CREATE, $collection);
 
-        $assets = $this->em->getRepository(Asset::class)->findByIds($data->ids);
+        /** @var AssetRepository $assetRepository */
+        $assetRepository = $this->em->getRepository(Asset::class);
+        $assets = $assetRepository->findByIds($data->ids);
         $this->attributeFilterChecker->preloadForCurrentUser($assets);
 
         foreach ($assets as $asset) {

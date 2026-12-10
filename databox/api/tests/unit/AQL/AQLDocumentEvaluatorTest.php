@@ -35,6 +35,7 @@ use App\Elasticsearch\BuiltInAttribute\CollectionBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\CreatedAtBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\DeletedBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\DirectCollectionBuiltInAttribute;
+use App\Elasticsearch\BuiltInAttribute\FileIdBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\FileNameBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\IdBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\OwnerBuiltInAttribute;
@@ -70,12 +71,18 @@ class AQLDocumentEvaluatorTest extends TestCase
 
     private AttributeTypeRegistry $typeRegistry;
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[DataProvider('getCases')]
     public function testEvaluate(string $condition, bool $expected, array $options = []): void
     {
         $this->assertSame($expected, $this->evaluate($condition, self::getDocument(), $options), $condition);
     }
 
+    /**
+     * @return iterable<int, array{string, bool}>
+     */
     public static function getCases(): iterable
     {
         // keyword
@@ -184,6 +191,10 @@ class AQLDocumentEvaluatorTest extends TestCase
         yield ['@filename MATCHES "resume"', false];
         yield ['@filename MATCHES "résumé 2024"', true];
         yield ['@filename STARTS WITH "Résumé"', true];
+        yield ['@fileId = "f1a5e7a5-0000-4000-8000-000000000002"', true];
+        yield ['@fileId = "f1a5e7a5-0000-4000-8000-000000000003"', false];
+        yield ['@fileId IN ("f1a5e7a5-0000-4000-8000-000000000003", "f1a5e7a5-0000-4000-8000-000000000001")', true];
+        yield ['NOT (@fileId = "f1a5e7a5-0000-4000-8000-000000000001")', false];
         yield ['@deleted = false', true];
         yield ['@deleted = true', false];
         yield ['@assetStatus = 0', true];
@@ -279,6 +290,9 @@ class AQLDocumentEvaluatorTest extends TestCase
         $this->evaluate($condition, self::getDocument());
     }
 
+    /**
+     * @return iterable<int, array{0: string, 1: string, 2?: class-string<\Throwable>}>
+     */
     public static function getRefusedCases(): iterable
     {
         yield ['unknown_field = "press"', 'Field "unknown_field" not found'];
@@ -348,6 +362,10 @@ class AQLDocumentEvaluatorTest extends TestCase
 
     /**
      * The conditions are trusted, as those of the attribute filter rules, unless the options say otherwise.
+     *
+     * @param array<string, mixed>            $document
+     * @param array<string, mixed>            $options
+     * @param list<array<string, mixed>>|null $fieldClusters
      */
     private function evaluate(string $condition, array $document, array $options = [], ?array $fieldClusters = null): bool
     {
@@ -360,6 +378,9 @@ class AQLDocumentEvaluatorTest extends TestCase
         ]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private static function getDocument(): array
     {
         return [
@@ -372,6 +393,7 @@ class AQLDocumentEvaluatorTest extends TestCase
             'collectionDeleted' => false,
             'status' => 0,
             'fileName' => 'Résumé final-2024.pdf',
+            'fileIds' => ['f1a5e7a5-0000-4000-8000-000000000001', 'f1a5e7a5-0000-4000-8000-000000000002'],
             'attrs' => [[
                 '_' => [
                     'category_keyword_s' => 'press',
@@ -397,6 +419,9 @@ class AQLDocumentEvaluatorTest extends TestCase
         ];
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     private function getFieldClusters(): array
     {
         $registry = $this->createTypeRegistry();
@@ -479,6 +504,7 @@ class AQLDocumentEvaluatorTest extends TestCase
             PrivacyBuiltInAttribute::getKey() => fn () => new PrivacyBuiltInAttribute($translator),
             IdBuiltInAttribute::getKey() => fn () => new IdBuiltInAttribute(),
             FileNameBuiltInAttribute::getKey() => fn () => new FileNameBuiltInAttribute(),
+            FileIdBuiltInAttribute::getKey() => fn () => new FileIdBuiltInAttribute(),
             AssetStatusBuiltInAttribute::getKey() => fn () => new AssetStatusBuiltInAttribute($translator),
             DeletedBuiltInAttribute::getKey() => fn () => new DeletedBuiltInAttribute(),
             CreatedAtBuiltInAttribute::getKey() => fn () => new CreatedAtBuiltInAttribute(),
@@ -528,6 +554,8 @@ class AQLDocumentEvaluatorTest extends TestCase
     }
 
     /**
+     * @param list<string> $ids
+     *
      * @return array<string, Collection>
      */
     private function findCollectionStubs(array $ids): array

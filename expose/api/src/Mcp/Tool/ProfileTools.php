@@ -40,6 +40,9 @@ final readonly class ProfileTools
         ]));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'get_profile',
         description: 'Get a publication profile with its settings.',
@@ -52,6 +55,11 @@ final readonly class ProfileTools
         return $this->client->get('/publication-profiles/'.rawurlencode($id));
     }
 
+    /**
+     * @param array<string, mixed>|null $config
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'create_profile',
         description: 'Create a publication profile.',
@@ -68,6 +76,11 @@ final readonly class ProfileTools
         ]));
     }
 
+    /**
+     * @param array<string, mixed>|null $config
+     *
+     * @return array<string, mixed>
+     */
     #[McpTool(
         name: 'update_profile',
         description: 'Update a publication profile. Only the given fields are changed; "config" keys are merged into the current settings. Changes apply to every publication using the profile.',

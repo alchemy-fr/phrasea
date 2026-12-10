@@ -6,6 +6,8 @@ namespace App\Entity\Core;
 
 use Alchemy\CoreBundle\Entity\AbstractUuidEntity;
 use Alchemy\CoreBundle\Entity\Traits\CreatedAtTrait;
+use Alchemy\ESBundle\Indexer\ESIndexableDeleteDependencyInterface;
+use Alchemy\ESBundle\Indexer\ESIndexableDependencyInterface;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
@@ -41,7 +43,7 @@ use Symfony\Component\Serializer\Attribute\Groups;
 )]
 #[ORM\Table]
 #[ORM\Entity]
-class AssetFileVersion extends AbstractUuidEntity
+class AssetFileVersion extends AbstractUuidEntity implements ESIndexableDependencyInterface, ESIndexableDeleteDependencyInterface
 {
     use CreatedAtTrait;
     final public const string GROUP_READ = 'afv:read';
@@ -60,6 +62,9 @@ class AssetFileVersion extends AbstractUuidEntity
     #[Groups([AssetFileVersion::GROUP_LIST])]
     private ?File $file = null;
 
+    /**
+     * @var array<string, mixed>
+     */
     #[ORM\Column(type: Types::JSON)]
     private array $context = [];
 
@@ -99,13 +104,26 @@ class AssetFileVersion extends AbstractUuidEntity
         $this->file = $file;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getContext(): array
     {
         return $this->context;
     }
 
+    /**
+     * @param array<string, mixed> $context
+     */
     public function setContext(array $context): void
     {
         $this->context = $context;
+    }
+
+    public function getIndexableDeleteDependencies(): array
+    {
+        return [
+            $this->asset,
+        ];
     }
 }

@@ -55,6 +55,9 @@ final class GeoPointAttributeType extends AbstractAttributeType
         return parent::normalizeValue($value);
     }
 
+    /**
+     * @return list<string>|null
+     */
     public function validate(mixed $value): ?array
     {
         if ($value instanceof GeoPoint) {

@@ -10,9 +10,6 @@ use Alchemy\NotifierBundle\Manager\SubscriptionManager;
 use App\Api\Model\Output\AssetOutput;
 use App\Api\Model\Output\ResolveEntitiesOutput;
 use App\Api\Provider\ShareReadProvider;
-use App\Attribute\AttributeTypeRegistry;
-use App\Elasticsearch\BuiltInAttribute\BuiltInAttributeRegistry;
-use App\Elasticsearch\Mapping\FieldNameResolver;
 use App\Entity\Basket\BasketAsset;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetAttachment;
@@ -48,9 +45,6 @@ class AssetOutputMapper implements OutputMapperInterface
         private readonly EntityManagerInterface $em,
         private readonly AttributesResolver $attributesResolver,
         private readonly AssetNameResolver $assetNameResolver,
-        private readonly FieldNameResolver $fieldNameResolver,
-        private readonly BuiltInAttributeRegistry $builtInAttributeRegistry,
-        private readonly AttributeTypeRegistry $attributeTypeRegistry,
         private readonly DiscussionManager $discussionManager,
         private readonly SubscriptionManager $subscriptionManager,
         #[Autowire(env: 'API_ASSET_OWNER_PROPERTY_REQUIRED_ROLE')]
@@ -147,12 +141,12 @@ class AssetOutputMapper implements OutputMapperInterface
             $output->setPrivacy($data->getPrivacy());
             $output->setWorkspace($data->getWorkspace());
 
-            $renditions = $this->em
-                ->getRepository(AssetRendition::class)
-                ->getCachedAssetRenditions($data->getId(), [
-                    AssetRenditionRepository::OPT_USED_AS => true,
-                    AssetRenditionRepository::OPT_EXCLUDE_DEFINITIONS => $this->assetPolicyManager->getPolicyApplicationFilter($data)->getFilteredRenditions(),
-                ]);
+            /** @var AssetRenditionRepository $renditionRepository */
+            $renditionRepository = $this->em->getRepository(AssetRendition::class);
+            $renditions = $renditionRepository->getCachedAssetRenditions($data->getId(), [
+                AssetRenditionRepository::OPT_USED_AS => true,
+                AssetRenditionRepository::OPT_EXCLUDE_DEFINITIONS => $this->assetPolicyManager->getPolicyApplicationFilter($data)->getFilteredRenditions(),
+            ]);
 
             // A share link is opened with its token by viewers who may not read the asset
             $sharedPublicly = $this->hasGroup(Share::GROUP_PUBLIC_READ, $context);

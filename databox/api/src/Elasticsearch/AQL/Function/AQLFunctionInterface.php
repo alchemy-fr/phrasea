@@ -6,6 +6,9 @@ namespace App\Elasticsearch\AQL\Function;
 
 interface AQLFunctionInterface
 {
+    /**
+     * @param list<mixed> $arguments
+     */
     public function resolve(array $arguments): mixed;
 
     /**
@@ -21,5 +24,8 @@ interface AQLFunctionInterface
 
     public static function getName(): string;
 
+    /**
+     * @return list<Argument>
+     */
     public static function getArguments(): array;
 }

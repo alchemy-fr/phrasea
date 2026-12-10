@@ -18,6 +18,11 @@ final class ExportPathTemplate
 {
     final public const string DEFAULT = '{collection}/{assetId}-{rendition}.{ext}';
 
+    /**
+     * The path of a rendition file in an export archive, relative to its "content" directory.
+     */
+    final public const string ARCHIVE_DEFAULT = '{title}-{rendition}.{ext}';
+
     final public const array VARIABLES = [
         'assetId',
         'title',
@@ -40,6 +45,8 @@ final class ExportPathTemplate
     ];
 
     private const int MAX_LENGTH = 1000;
+
+    private const int ARCHIVE_MAX_SEGMENTS = 10;
 
     /**
      * @param string[] $variables the variables the template may use
@@ -65,6 +72,33 @@ final class ExportPathTemplate
         $unknown = array_diff($matches[1], $variables);
         if (!empty($unknown)) {
             return sprintf('Unknown variable "{%s}". Available variables: %s.', reset($unknown), implode(', ', array_map(fn (string $v): string => '{'.$v.'}', $variables)));
+        }
+
+        return null;
+    }
+
+    /**
+     * Validates the template of the files of an export archive: on top of validate(), the
+     * path is relative and its depth bounded, since anyone exporting may set it.
+     *
+     * @return string|null the error, if any
+     */
+    public static function validateArchive(string $template): ?string
+    {
+        if (null !== $error = self::validate($template)) {
+            return $error;
+        }
+        if (str_starts_with(ltrim($template), '/')) {
+            return 'The path cannot start with "/".';
+        }
+        $segments = explode('/', $template);
+        foreach ($segments as $segment) {
+            if ('.' === trim($segment)) {
+                return 'The path cannot contain "." segments.';
+            }
+        }
+        if (count($segments) > self::ARCHIVE_MAX_SEGMENTS) {
+            return sprintf('The path cannot have more than %d segments.', self::ARCHIVE_MAX_SEGMENTS);
         }
 
         return null;

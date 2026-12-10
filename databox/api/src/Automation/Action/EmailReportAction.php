@@ -40,6 +40,11 @@ final class EmailReportAction extends AbstractAutomationAction
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     public function validateConfig(array $config): array
     {
         $users = self::getIdList($config, 'users');
@@ -105,6 +110,9 @@ final class EmailReportAction extends AbstractAutomationAction
         }
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     public function finish(AutomationActionState $state, array $config, AutomationRunContext $context): void
     {
         $total = $state->data['total'] ?? 0;
@@ -134,6 +142,11 @@ final class EmailReportAction extends AbstractAutomationAction
 
     /**
      * The parameters of the notification templates.
+     *
+     * @param list<array<string, mixed>> $assets the "id", "title", "workspace" and "createdAt" of the reported assets
+     * @param array<string, mixed>       $config
+     *
+     * @return array<string, mixed>
      */
     public static function buildParams(array $assets, int $total, array $config, AutomationRunContext $context): array
     {
@@ -152,6 +165,8 @@ final class EmailReportAction extends AbstractAutomationAction
     }
 
     /**
+     * @param array<string, mixed> $config
+     *
      * @return string[]
      */
     private function getEmails(array $config): array

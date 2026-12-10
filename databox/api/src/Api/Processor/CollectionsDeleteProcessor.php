@@ -12,19 +12,20 @@ use App\Api\Model\Input\CollectionsDeleteInput;
 use App\Consumer\Handler\Collection\CollectionsMoveToTrash;
 use App\Consumer\Handler\Collection\DeleteCollection;
 use App\Entity\Core\Collection;
-use App\Repository\Core\AssetRepository;
 use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<CollectionsDeleteInput, Response>
+ */
 class CollectionsDeleteProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
 
     public function __construct(
         private readonly EntityManagerInterface $em,
-        private readonly AssetRepository $assetRepository,
         private readonly MessageBusInterface $bus,
     ) {
     }

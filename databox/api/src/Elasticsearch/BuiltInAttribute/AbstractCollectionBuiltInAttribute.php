@@ -53,6 +53,11 @@ abstract class AbstractCollectionBuiltInAttribute extends AbstractBuiltInAttribu
         return array_last($parts);
     }
 
+    /**
+     * @param array<array<string, mixed>> $buckets
+     *
+     * @return array<array<string, mixed>|null>
+     */
     #[\Override]
     public function normalizeBuckets(array $buckets): array
     {
@@ -97,7 +102,7 @@ abstract class AbstractCollectionBuiltInAttribute extends AbstractBuiltInAttribu
      * @param CollectionAsset $item
      */
     #[\Override]
-    protected function resolveCollectionItem($item): Collection
+    protected function resolveCollectionItem(mixed $item): Collection
     {
         return $item->getCollection();
     }
@@ -106,7 +111,7 @@ abstract class AbstractCollectionBuiltInAttribute extends AbstractBuiltInAttribu
      * @param Collection $value
      */
     #[\Override]
-    public function resolveLabel($value): string
+    public function resolveLabel(mixed $value): string
     {
         return $value->getName();
     }
@@ -115,7 +120,7 @@ abstract class AbstractCollectionBuiltInAttribute extends AbstractBuiltInAttribu
      * @param Collection $value
      */
     #[\Override]
-    protected function resolveKey($value): string
+    protected function resolveKey(mixed $value): string
     {
         return $value->getId();
     }
@@ -133,7 +138,7 @@ abstract class AbstractCollectionBuiltInAttribute extends AbstractBuiltInAttribu
         return true;
     }
 
-    protected function resolveItem($value)
+    protected function resolveItem(mixed $value)
     {
         return $value;
     }
@@ -143,12 +148,21 @@ abstract class AbstractCollectionBuiltInAttribute extends AbstractBuiltInAttribu
         return 'collections';
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     #[\Override]
     public function normalizeValueForSearch(mixed $value, array $options = []): mixed
     {
         return $this->normalizeValuesForSearch([$value], $options)[0];
     }
 
+    /**
+     * @param array<mixed>         $values
+     * @param array<string, mixed> $options
+     *
+     * @return array<mixed>
+     */
     #[\Override]
     public function normalizeValuesForSearch(array $values, array $options = []): array
     {
@@ -176,6 +190,9 @@ abstract class AbstractCollectionBuiltInAttribute extends AbstractBuiltInAttribu
         }, $values);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function resolveCollectionPath(?Collection $collection, array $options): string
     {
         // Attribute filter rules are written by an administrator and apply whatever the collections their

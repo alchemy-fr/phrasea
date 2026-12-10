@@ -153,6 +153,7 @@ XML),
             'binary' => file_put_contents($path, "\x00\x01\x02\x03".random_bytes(4096)),
             'zip' => $this->writeZip($path),
             'empty' => touch($path),
+            default => throw new \LogicException(sprintf('Unknown document kind "%s"', $kind)),
         };
 
         return $path;
@@ -218,11 +219,17 @@ SH;
         );
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function convert(string $path, string $declaredType, array $options = []): OutputFileInterface
     {
         return $this->creator->createRendition($path, $declaredType, $this->parse($options));
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function parse(array $options): BuildConfig
     {
         $options = json_encode((object) $options, JSON_THROW_ON_ERROR);

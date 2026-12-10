@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Elasticsearch;
 
 use Alchemy\CoreBundle\Util\DoctrineUtil;
-use App\Attribute\AttributeInterface;
 use App\Attribute\Type\AttributeTypeInterface;
 use App\Attribute\Type\GeoPointAttributeType;
 use App\Elasticsearch\AQL\AQLToESQuery;
@@ -18,6 +17,7 @@ use App\Elasticsearch\BuiltInAttribute\CustomFilterQueryBuiltInAttributeInterfac
 use App\Elasticsearch\BuiltInAttribute\CustomSortBuiltInAttributeInterface;
 use App\Elasticsearch\BuiltInAttribute\DeletedBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\DirectCollectionBuiltInAttribute;
+use App\Elasticsearch\BuiltInAttribute\FileIdBuiltInAttribute;
 use App\Elasticsearch\Geo\GeoCluster;
 use App\Elasticsearch\Geo\GeoClusterResult;
 use App\Entity\Core\Asset;
@@ -122,6 +122,8 @@ class AssetSearch extends AbstractSearch
         private readonly BuiltInAttributeRegistry $builtInAttributeRegistry,
         private readonly AssetSimilarityScorer $assetSimilarityScorer,
         private readonly AssetAttributeFilterChecker $attributeFilterChecker,
+        private readonly EsRequestRecorder $esRequestRecorder,
+        private readonly AssetHighlight $assetHighlight,
     ) {
     }
 
@@ -140,13 +142,20 @@ class AssetSearch extends AbstractSearch
     }
 
     /**
-     * Returns the results, the facets, the ES query, the search time and, for a `@similar`
+     * Returns the results, the facets, the ES query, the search timings and, for a `@similar`
      * search, the similarity score of each asset of the page by asset ID (null otherwise).
+     *
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     * @param bool                 $profile  whether Elasticsearch profiles the query, returned in the timings
+     *
+     * @return array{0: Pagerfanta<Asset>, 1: array<string, mixed>, 2: array<string, mixed>, 3: SearchTimings, 4: array<string, float>|null}
      */
     public function search(
         ?string $userId,
         array $groupIds,
         array $options = [],
+        bool $profile = false,
     ): array {
         [$query, $maxLimit, $options] = $this->buildQuery($userId, $groupIds, $options);
         [$limit, $page] = self::resolvePagination($options, $maxLimit);
@@ -158,24 +167,19 @@ class AssetSearch extends AbstractSearch
 
         $this->applySort($query, $options);
 
-        $query->setHighlight([
-            'pre_tags' => ['[hl]'],
-            'post_tags' => ['[/hl]'],
-            'fields' => [
-                'name' => [
-                    'fragment_size' => 255,
-                    'number_of_fragments' => 1,
-                ],
-                AttributeInterface::ATTRIBUTES_FIELD.'.*' => [
-                    'number_of_fragments' => 20,
-                ],
-            ],
-        ]);
+        $highlight = $this->assetHighlight->create($query->getQuery()->toArray());
+        if (null !== $highlight) {
+            $query->setHighlight($highlight);
+        }
 
         $this->facetHandler->addBuiltInFacets($query);
         $this->attributeSearch->buildFacets($query, $userId, $groupIds, $options);
 
-        /** @var FantaPaginatorAdapter $adapter */
+        if ($profile) {
+            $query->setParam('profile', true);
+        }
+
+        /** @var FantaPaginatorAdapter<Asset> $adapter */
         $adapter = $this->finder->findPaginated($query)->getAdapter();
         // Without a locale, the query applied the attribute filter rules of the user as AssetVoter::READ does
         $rulesApplied = null === ($options['locale'] ?? null);
@@ -191,10 +195,8 @@ class AssetSearch extends AbstractSearch
             $result->setAllowOutOfRangePages(true);
             $result->setCurrentPage($page);
         }
-        $start = microtime(true);
         // Force query to ensure adapter will run it just once.
-        $this->executeSearch($result->getCurrentPageResults(...));
-        $searchTime = microtime(true) - $start;
+        [, $timings] = $this->esRequestRecorder->record(fn () => $this->executeSearch($result->getCurrentPageResults(...)));
 
         $facets = $adapter->getAggregations();
         $facets = $this->facetHandler->normalizeBuckets($facets);
@@ -213,7 +215,7 @@ class AssetSearch extends AbstractSearch
             ));
         }
 
-        return [$result, $facets, $esQuery, $searchTime, $scores];
+        return [$result, $facets, $esQuery, $timings, $scores];
     }
 
     /**
@@ -222,6 +224,9 @@ class AssetSearch extends AbstractSearch
      *
      * Only the Elasticsearch ACL applies: the caller still has to check READ on each asset.
      * The sort options are ignored.
+     *
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
      *
      * @return \Generator<int, string[]> batches of asset IDs
      */
@@ -319,9 +324,11 @@ class AssetSearch extends AbstractSearch
     /**
      * Clusters the geolocated assets matching the search on a tile grid.
      *
+     * @param string[]                                                         $groupIds
      * @param string                                                           $field     the geo point attribute key (e.g. "location_geo-point_s")
      * @param int                                                              $precision the tile zoom level (0-29)
      * @param array{top: float, left: float, bottom: float, right: float}|null $bounds    the area to cluster, the whole world when null
+     * @param array<string, mixed>                                             $options
      */
     public function geoClusters(
         ?string $userId,
@@ -394,6 +401,8 @@ class AssetSearch extends AbstractSearch
     }
 
     /**
+     * @param array{top_left: array{lat: float, lon: float}, bottom_right: array{lat: float, lon: float}} $bounds
+     *
      * @return array{top: float, left: float, bottom: float, right: float}
      */
     private static function normalizeGeoBounds(array $bounds): array
@@ -409,7 +418,10 @@ class AssetSearch extends AbstractSearch
     /**
      * The filtered query shared by the asset searches: ACL, conditions and full-text query.
      *
-     * @return array{Query, int, array} the query, the maximum page size and the resolved options
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     *
+     * @return array{Query, int, array<string, mixed>} the query, the maximum page size and the resolved options
      */
     private function buildQuery(
         ?string $userId,
@@ -521,6 +533,18 @@ class AssetSearch extends AbstractSearch
         if (!empty($parsed['should'])) {
             $multiMatch = $this->attributeSearch->buildAttributeQuery(
                 $this->attributeSearch->buildSearchableAttributeDefinitionsGroups($userId, $groupIds), $parsed['should'], $options);
+            if (Uuid::isValid($parsed['should'])) {
+                // A bare UUID also finds the asset having this ID or using this file
+                $id = strtolower($parsed['should']);
+                $uuidQuery = new Query\BoolQuery()
+                    ->addShould(new Query\Ids([$id]))
+                    ->addShould(new Query\Terms(FileIdBuiltInAttribute::getName(), [$id]))
+                    ->setMinimumShouldMatch(1);
+                if (null !== $multiMatch) {
+                    $uuidQuery->addShould($multiMatch);
+                }
+                $multiMatch = $uuidQuery;
+            }
             $filterQuery->addMust($multiMatch);
         }
         foreach ($parsed['must'] as $must) {
@@ -543,6 +567,9 @@ class AssetSearch extends AbstractSearch
      * caller filters on them itself, "not deleted" and "accepted" status.
      * When the caller does filter on them, the deleted and quarantined assets stay restricted
      * to the users the AssetVoter lets read them: the caller's conditions cannot widen that.
+     *
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
      *
      * @return Query\AbstractQuery[]
      *
@@ -608,6 +635,10 @@ class AssetSearch extends AbstractSearch
         return $paths;
     }
 
+    /**
+     * @param string[]             $groupIds
+     * @param array<string, mixed> $options
+     */
     private function buildAttributeFilterQuery(?string $userId, array $groupIds, array $options): ?Query\BoolQuery
     {
         return $this->buildRuleSetQuery($this->attributeFilterManager->getUserRules($userId, $groupIds), $options);
@@ -615,6 +646,7 @@ class AssetSearch extends AbstractSearch
 
     /**
      * @param array<string, string[]> $ruleSet AQL conditions indexed by workspace ID
+     * @param array<string, mixed>    $options
      */
     private function buildRuleSetQuery(array $ruleSet, array $options): ?Query\BoolQuery
     {
@@ -672,6 +704,10 @@ class AssetSearch extends AbstractSearch
     /**
      * Applies a saved search as the base of the search: the request refines it but cannot widen it.
      * Only the query, conditions and sort of its data are used.
+     *
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>
      */
     private function applySavedSearch(array $options): array
     {
@@ -721,6 +757,8 @@ class AssetSearch extends AbstractSearch
     /**
      * Grouping exposes the value of the first asset of each group: only a built-in attribute enabled
      * for the user or an attribute the user may read can group the results.
+     *
+     * @param array<string, mixed> $options
      */
     private function isGroupableField(string $field, array $options): bool
     {
@@ -738,6 +776,9 @@ class AssetSearch extends AbstractSearch
             || $this->attributeSearch->isReadableAttributeKey($options['userId'] ?? null, $options['groupIds'] ?? [], $field);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function applySort(Query $query, array $options): void
     {
         // A saved search must stay usable once a field it sorts on is gone: its invalid fields are skipped
@@ -855,6 +896,8 @@ class AssetSearch extends AbstractSearch
     /**
      * @param string[]|null                       $workspaceIds null for every workspace
      * @param list<array{w: string, p: string[]}> $hiddenScopes
+     *
+     * @return array<string, mixed>|null
      */
     private static function createRestrictedSort(string $fieldName, AttributeTypeInterface $type, string $way, ?array $workspaceIds, array $hiddenScopes): ?array
     {

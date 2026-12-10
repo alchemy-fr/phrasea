@@ -8,11 +8,15 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\Entity\Asset;
 use App\Entity\Publication;
+use App\Repository\AssetRepository;
 use App\Security\Voter\PublicationVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+/**
+ * @implements ProviderInterface<Asset>
+ */
 final readonly class AssetBySlugProvider implements ProviderInterface
 {
     public function __construct(
@@ -32,10 +36,9 @@ final readonly class AssetBySlugProvider implements ProviderInterface
             throw new NotFoundHttpException();
         }
 
-        /** @var Asset|null $asset */
-        $asset = $this->em
-            ->getRepository(Asset::class)
-            ->findBySlug($publication, (string) $uriVariables['assetSlug']);
+        /** @var AssetRepository $assetRepository */
+        $assetRepository = $this->em->getRepository(Asset::class);
+        $asset = $assetRepository->findBySlug($publication, (string) $uriVariables['assetSlug']);
 
         if (!$asset instanceof Asset) {
             throw new NotFoundHttpException();

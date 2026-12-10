@@ -23,7 +23,6 @@ final readonly class AssetDataTemplatePostTransformListener implements EventSubs
 
     public function hydrateDocument(PostTransformEvent $event): void
     {
-        /** @var AssetDataTemplate $assetDataTemplate */
         if (!($assetDataTemplate = $event->getObject()) instanceof AssetDataTemplate) {
             return;
         }

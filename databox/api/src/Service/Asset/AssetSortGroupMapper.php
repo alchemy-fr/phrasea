@@ -59,7 +59,7 @@ final class AssetSortGroupMapper
         }
     }
 
-    private function getGroupValue($groupBy, Asset $object, $indexValue): GroupValue
+    private function getGroupValue(string $groupBy, Asset $object, mixed $indexValue): GroupValue
     {
         $builtInAttribute = $this->builtInAttributeRegistry->getBuiltInAttribute($groupBy);
 

@@ -213,6 +213,9 @@ fos_elastica:
                 docUniqueId:
                     type: keyword
                     property_path: getSourceDocUniqueId
+                fileIds:
+                    type: keyword
+                    property_path: false
                 microseconds:
                     type: integer
                 sequence:

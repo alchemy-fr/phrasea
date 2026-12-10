@@ -110,6 +110,10 @@ class AttributeFilterRule extends AbstractUuidEntity implements AuditableInterfa
         $this->targets->add($target);
     }
 
+    /**
+     * @param list<string> $userIds
+     * @param list<string> $groupIds
+     */
     public function setTargets(array $userIds, array $groupIds): void
     {
         foreach ($this->targets as $target) {
@@ -143,6 +147,9 @@ class AttributeFilterRule extends AbstractUuidEntity implements AuditableInterfa
         return $this->getTargetIds(AttributeFilterRuleTarget::TYPE_GROUP);
     }
 
+    /**
+     * @return list<string>
+     */
     private function getTargetIds(int $userType): array
     {
         return $this->targets

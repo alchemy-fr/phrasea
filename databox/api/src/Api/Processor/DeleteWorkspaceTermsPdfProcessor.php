@@ -10,6 +10,9 @@ use App\Entity\Core\Workspace;
 use App\Service\Workspace\TermsManager;
 use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @implements ProcessorInterface<Workspace, null>
+ */
 final readonly class DeleteWorkspaceTermsPdfProcessor implements ProcessorInterface
 {
     public function __construct(

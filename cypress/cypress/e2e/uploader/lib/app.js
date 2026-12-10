@@ -1,7 +1,8 @@
 /**
  * UI helpers for the Next.js Uploader client.
  */
-import {adminPassword, adminUsername, keycloakUrl, uploaderUrl} from '../../lib/urls';
+import {adminPassword, adminUsername, keycloakUrl, uploaderClientId, uploaderUrl} from '../../lib/urls';
+import {validateStoredSession} from '../../lib/session';
 
 export function loginThroughKeycloak(username = adminUsername, password = adminPassword) {
     cy.origin(keycloakUrl, {args: {username, password}}, ({username, password}) => {
@@ -14,7 +15,8 @@ export function loginThroughKeycloak(username = adminUsername, password = adminP
 /**
  * Logs in once per user and caches the session (localStorage of the app +
  * Keycloak cookies) across specs. The private screens send an anonymous user
- * straight to Keycloak.
+ * straight to Keycloak. A restored session is checked without loading the
+ * app: the test loads it right after.
  */
 export function login(username = adminUsername, password = adminPassword) {
     cy.session(
@@ -26,10 +28,7 @@ export function login(username = adminUsername, password = adminPassword) {
         },
         {
             cacheAcrossSpecs: true,
-            validate: () => {
-                cy.visit(uploaderUrl);
-                cy.getBySel('user-menu', {timeout: 30000}).should('exist');
-            },
+            validate: () => validateStoredSession(uploaderUrl, 'upl.auth', uploaderClientId),
         }
     );
 }

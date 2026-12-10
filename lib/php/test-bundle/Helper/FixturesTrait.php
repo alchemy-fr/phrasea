@@ -45,7 +45,7 @@ trait FixturesTrait
                 if (file_exists($dbFilledPath)) {
                     copy($dbFilledPath, $dbPath);
                 } else {
-                    static::populateDatabase();
+                    static::populateFixtures();
                     copy($dbPath, $dbFilledPath);
                 }
                 $container->get('doctrine')->getConnection()->executeQuery('PRAGMA foreign_keys = ON');
@@ -55,10 +55,21 @@ trait FixturesTrait
                 }
             }
         } elseif (self::$withFixtures) {
-            static::populateDatabase();
+            static::populateFixtures();
         }
 
         return static::$kernel;
+    }
+
+    /**
+     * Loads the fixtures, then resets the services as at the end of a request: what they kept
+     * while the fixtures were flushed (request caches filled before every row was inserted) must
+     * not leak into the test, which a database copied from a former load never sees.
+     */
+    private static function populateFixtures(): void
+    {
+        static::populateDatabase();
+        static::$kernel->getContainer()->get('services_resetter')->reset();
     }
 
     /**

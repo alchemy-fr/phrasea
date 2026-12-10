@@ -53,6 +53,11 @@ final class AttributeEntityImageTest extends AbstractDataboxTestCase
         return '/attribute-entities/'.$this->entity->getId().'/image';
     }
 
+    /**
+     * @param array<string, mixed>|null $multipart
+     *
+     * @return array<string, mixed>
+     */
     private function uploadImage(?string $userId, ?array $multipart = null): array
     {
         return $this->api('POST', $this->imageUri(), $userId, [
@@ -356,6 +361,9 @@ final class AttributeEntityImageTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(404);
     }
 
+    /**
+     * @return array<string, array{string|null, int}>
+     */
     public static function accessProvider(): array
     {
         return [

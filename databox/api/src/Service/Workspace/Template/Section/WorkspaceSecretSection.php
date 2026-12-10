@@ -22,6 +22,9 @@ final class WorkspaceSecretSection extends AbstractTemplateSection
         return 'WorkspaceSecret';
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array
     {
         return array_map(fn (WorkspaceSecret $item): array => [
@@ -30,6 +33,9 @@ final class WorkspaceSecretSection extends AbstractTemplateSection
         ], $this->findByWorkspace(WorkspaceSecret::class, $workspace, ['name' => 'ASC']));
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     public function import(array $data, TemplateImportContext $context): void
     {
         $ws = $context->workspace;

@@ -23,6 +23,9 @@ final class RenditionDefinitionSection extends AbstractTemplateSection
         return 'RenditionDefinition';
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array
     {
         $o = array_map(fn (RenditionDefinition $item): array => [
@@ -51,6 +54,9 @@ final class RenditionDefinitionSection extends AbstractTemplateSection
         return array_values($this->orderByParent($o));
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     public function import(array $data, TemplateImportContext $context): void
     {
         $ws = $context->workspace;
@@ -106,14 +112,27 @@ final class RenditionDefinitionSection extends AbstractTemplateSection
 
     /**
      * Orders the items so that a parent always comes before its children, keyed by id.
+     *
+     * @param array<array<string, mixed>>         $u
+     * @param array<string, array<string, mixed>> $o
+     *
+     * @return array<string, array<string, mixed>>
      */
     private function orderByParent(array $u, array $o = []): array
     {
         $end = true;
         $tu = array_filter(
             $u,
-            function ($x) use (&$o, &$end) {
-                return ($x['parent'] && !array_key_exists((string) $x['parent'], $o)) || ($end = is_null($o[$x['id']] = $x));
+            function (array $x) use (&$o, &$end): bool {
+                if ($x['parent'] && !array_key_exists((string) $x['parent'], $o)) {
+                    // Left for a next pass, once its parent is placed
+                    return true;
+                }
+
+                $o[$x['id']] = $x;
+                $end = false;
+
+                return false;
             }
         );
 

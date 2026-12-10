@@ -28,8 +28,9 @@ readonly class AssetManager
     }
 
     /**
-     * @param bool $sharedFile the file stays the source of another asset: its
-     *                         analysis and duplicate links are left untouched
+     * @param array<string, mixed>|null $formData
+     * @param bool                      $sharedFile the file stays the source of another asset: its
+     *                                              analysis and duplicate links are left untouched
      */
     public function assignNewAssetSourceFile(
         Asset $asset,
@@ -56,7 +57,7 @@ readonly class AssetManager
 
         $this->postFlushStack->addCallback(function () use ($asset) {
             $this->workflowOrchestrator->dispatchEvent(
-                AssetIngestWorkflowEvent::createEvent($asset->getId(), $asset->getWorkspaceId()),
+                AssetIngestWorkflowEvent::createEvent($asset),
                 [
                     WorkflowState::INITIATOR_ID => $asset->getOwnerId(),
                 ]

@@ -100,6 +100,10 @@ class ImpersonatorTest extends TestCase
         return new JwtUser('admin-jwt', self::ADMIN_ID, 'admin', [JwtUser::ROLE_IMPERSONATOR], ['admin-group'], ['openid']);
     }
 
+    /**
+     * @param array<string, mixed>|null $target
+     * @param list<string>              $targetRoles
+     */
     private function createImpersonator(
         ?array $target = ['username' => 'alice', 'enabled' => true],
         array $targetRoles = ['databox', 'tech'],

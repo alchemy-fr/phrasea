@@ -9,6 +9,9 @@ use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Core\AttributeEntity;
 use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @implements ProcessorInterface<AttributeEntity, null>
+ */
 final readonly class DeleteAttributeEntityImageProcessor implements ProcessorInterface
 {
     public function __construct(

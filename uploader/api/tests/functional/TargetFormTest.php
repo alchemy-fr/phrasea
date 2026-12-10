@@ -14,6 +14,9 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 
 class TargetFormTest extends AbstractUploaderTestCase
 {
+    /**
+     * @return array<string, mixed>
+     */
     public static function definition(): array
     {
         return [
@@ -147,6 +150,9 @@ class TargetFormTest extends AbstractUploaderTestCase
         $this->assertSame('form.workspaceId', $response->toArray(false)['violations'][0]['propertyPath']);
     }
 
+    /**
+     * @param array<string, mixed>|null $form
+     */
     private function putForm(?string $userId, string $targetId, ?array $form): ResponseInterface
     {
         return $this->request(

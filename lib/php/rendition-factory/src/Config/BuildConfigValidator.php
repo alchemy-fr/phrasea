@@ -5,6 +5,7 @@ namespace Alchemy\RenditionFactory\Config;
 use Alchemy\RenditionFactory\DTO\BuildConfig\BuildConfig;
 use Alchemy\RenditionFactory\DTO\BuildConfig\Transformation;
 use Alchemy\RenditionFactory\DTO\FamilyEnum;
+use Alchemy\RenditionFactory\Transformer\FamilyAwareModuleInterface;
 use Alchemy\RenditionFactory\Transformer\GeneratorModuleInterface;
 use Alchemy\RenditionFactory\Transformer\TransformerModuleInterface;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -42,6 +43,7 @@ readonly class BuildConfigValidator
             foreach ($familyConfig->getTransformations() as $transformation) {
                 $this->validateTransformation($this->transformers, $transformation);
             }
+            $this->validateFamilyChain($family, $familyConfig->getEnabledTransformations());
         }
 
         if (null !== $generateConfig = $config->getGenerate()) {
@@ -76,6 +78,33 @@ readonly class BuildConfigValidator
         } catch (\Throwable $e) {
             $msg = sprintf("Error in module \"%s\"\n%s", $moduleName, $e->getMessage());
             throw new InvalidConfigurationException($msg);
+        }
+    }
+
+    /**
+     * Follows the family of the file along the chain, as long as each module tells it.
+     *
+     * @param array<int, Transformation> $transformations the enabled ones, indexed by their position in the definition
+     */
+    private function validateFamilyChain(FamilyEnum $family, array $transformations): void
+    {
+        $current = $family;
+        foreach ($transformations as $i => $transformation) {
+            $moduleName = $transformation->getModule();
+            $module = $this->transformers->get($moduleName);
+            if (!$module instanceof FamilyAwareModuleInterface) {
+                return;
+            }
+
+            $supportedFamilies = $module::getSupportedInputFamilies();
+            if (null !== $supportedFamilies && !in_array($current, $supportedFamilies, true)) {
+                throw new InvalidConfigurationException(sprintf('Module "%s" (step %d of "%s") cannot take a file of family "%s" as input; it accepts: %s', $moduleName, $i + 1, $family->value, $current->value, implode(', ', array_map(fn (FamilyEnum $f): string => $f->value, $supportedFamilies))));
+            }
+
+            $current = $module->getOutputFamily($transformation->getOptions(), $current);
+            if (null === $current) {
+                return;
+            }
         }
     }
 

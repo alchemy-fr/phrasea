@@ -22,7 +22,9 @@ use App\Model\AssetTypeEnum;
 trait SocialTestTrait
 {
     /**
-     * @return array<string, array<string, string>>
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>
      */
     private static function auth(?string $userId, array $options = []): array
     {
@@ -40,7 +42,9 @@ trait SocialTestTrait
     /**
      * Same as auth(), for a JSON Merge Patch (PATCH) request.
      *
-     * @return array<string, array<string, string>>
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>
      */
     private static function patchOptions(?string $userId, array $options = []): array
     {
@@ -151,7 +155,8 @@ trait SocialTestTrait
     }
 
     /**
-     * @param Asset[] $assets
+     * @param Asset[]              $assets
+     * @param array<string, mixed> $options
      */
     private function createShare(string $ownerId, array $assets, array $options = []): Share
     {

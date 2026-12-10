@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Automation;
 
 use ApiPlatform\Validator\Exception\ValidationException;
 use App\Automation\Action\RemoteExportAction;
+use App\Automation\Export\ExportPathVariables;
 use App\Automation\Export\RemoteFilesystemFactory;
 use App\Service\Asset\Attribute\AssetNameResolver;
 use App\Service\Asset\FileFetcher;
@@ -20,19 +21,29 @@ use PHPUnit\Framework\TestCase;
  */
 final class RemoteExportActionTest extends TestCase
 {
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
     private function validate(array $config): array
     {
         $action = new RemoteExportAction(
             $this->createStub(EntityManagerInterface::class),
             new RemoteFilesystemFactory(),
             $this->createStub(FileFetcher::class),
-            new \ReflectionClass(AssetNameResolver::class)->newInstanceWithoutConstructor(),
+            new ExportPathVariables(new \ReflectionClass(AssetNameResolver::class)->newInstanceWithoutConstructor()),
             new TemporaryFiles(sys_get_temp_dir()),
         );
 
         return $action->validateConfig($config);
     }
 
+    /**
+     * @param array<string, mixed> $overrides
+     *
+     * @return array<string, mixed>
+     */
     private static function s3Config(array $overrides = []): array
     {
         return array_merge([
@@ -81,6 +92,9 @@ final class RemoteExportActionTest extends TestCase
         ]));
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
     public static function invalidConfigs(): array
     {
         return [
@@ -99,6 +113,9 @@ final class RemoteExportActionTest extends TestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     #[DataProvider('invalidConfigs')]
     public function testInvalidConfigs(array $config, string $path): void
     {

@@ -249,6 +249,7 @@ final class CollectionListTest extends AbstractSearchTestCase
     {
         $this->markTestIncomplete('BUG: CollectionSearch::applyFilters() (src/Elasticsearch/CollectionSearch.php:118) drops unknown parent IDs: the empty bool query matches everything and no pathDepth filter is applied, so "?parent=<unknown>" lists every collection of every depth');
 
+        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createTestWorkspace();
         $root = $this->createCollection(['workspace' => $workspace, 'name' => 'Root']);
         $this->createCollection(['workspace' => $workspace, 'name' => 'Child', 'parent' => $root]);
@@ -725,7 +726,8 @@ final class CollectionListTest extends AbstractSearchTestCase
     /**
      * Creates the same collections as roots (readable by USER through collection_access) and as children of a "Root".
      *
-     * @param array<array{0: string, 1: array<string, string>|null}> $cases name and name translations
+     * @param array<array{0: string, 1: array<string, string>|null}> $cases           name and name translations
+     * @param list<string>|null                                      $localeFallbacks
      *
      * @return Collection the "Root" collection
      */

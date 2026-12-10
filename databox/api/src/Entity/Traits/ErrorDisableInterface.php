@@ -10,10 +10,19 @@ interface ErrorDisableInterface
 {
     public function getId(): string;
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function getLastErrors(): array;
 
+    /**
+     * @param array<string, mixed> $error
+     */
     public function appendError(array $error): void;
 
+    /**
+     * @param list<array<string, mixed>> $lastErrors
+     */
     public function setLastErrors(array $lastErrors): void;
 
     public function getErrorCount(): int;

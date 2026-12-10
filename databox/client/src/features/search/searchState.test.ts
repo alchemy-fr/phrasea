@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {
     conditionQuery,
+    fileSearchState,
     paramsToSearchState,
     searchChecksum,
     searchStateToParams,
@@ -34,6 +35,20 @@ describe('similarity search', () => {
         expect(state).toEqual({
             query: '',
             conditions: [{id: '@similar', query: '@similar = "a\\"b"'}],
+            sortBy: [],
+        });
+        expect(paramsToSearchState(searchStateToParams(state))).toMatchObject(
+            state
+        );
+    });
+});
+
+describe('file search', () => {
+    it('searches the assets using the file, in the default order', () => {
+        const state = fileSearchState('f1');
+        expect(state).toEqual({
+            query: '',
+            conditions: [{id: '@fileId', query: '@fileId = "f1"'}],
             sortBy: [],
         });
         expect(paramsToSearchState(searchStateToParams(state))).toMatchObject(

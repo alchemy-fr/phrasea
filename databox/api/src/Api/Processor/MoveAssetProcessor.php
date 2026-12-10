@@ -13,6 +13,7 @@ use App\Consumer\Handler\Asset\AssetMove;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Entity\Core\Workspace;
+use App\Repository\Core\AssetRepository;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\Voter\AbstractVoter;
 use App\Security\Voter\CollectionVoter;
@@ -21,6 +22,9 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<MoveAssetInput, Response>
+ */
 class MoveAssetProcessor implements ProcessorInterface
 {
     use SecurityAwareTrait;
@@ -38,8 +42,9 @@ class MoveAssetProcessor implements ProcessorInterface
      */
     public function process($data, Operation $operation, array $uriVariables = [], array $context = []): Response
     {
-        $assets = $this->em->getRepository(Asset::class)
-            ->findByIds($data->ids);
+        /** @var AssetRepository $assetRepository */
+        $assetRepository = $this->em->getRepository(Asset::class);
+        $assets = $assetRepository->findByIds($data->ids);
         $this->attributeFilterChecker->preloadForCurrentUser($assets);
 
         $dest = $this->iriConverter->getResourceFromIri($data->destination);

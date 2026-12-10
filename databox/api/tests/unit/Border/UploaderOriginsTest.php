@@ -19,6 +19,9 @@ class UploaderOriginsTest extends TestCase
         $this->assertSame($isFile, $origins->isUploaderFile($url));
     }
 
+    /**
+     * @return iterable<string, array{string, bool, bool}>
+     */
     public static function getUrls(): iterable
     {
         yield 'API' => ['https://api-uploader.phrasea.local/commits/42', true, true];

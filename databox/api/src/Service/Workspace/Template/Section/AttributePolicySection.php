@@ -18,6 +18,9 @@ final class AttributePolicySection extends AbstractTemplateSection
         return 'AttributePolicy';
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function export(Workspace $workspace, WorkspaceTemplateOptions $options): array
     {
         return array_map(fn (AttributePolicy $item): array => [
@@ -30,6 +33,9 @@ final class AttributePolicySection extends AbstractTemplateSection
         ], $this->findByWorkspace(AttributePolicy::class, $workspace));
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     public function import(array $data, TemplateImportContext $context): void
     {
         $ws = $context->workspace;

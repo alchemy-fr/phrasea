@@ -124,7 +124,7 @@ final class PopulatePageTracker
     public static function getMemoryLimit(): ?int
     {
         $limit = ini_get('memory_limit');
-        if (false === $limit || '' === $limit) {
+        if ('' === $limit) {
             return null;
         }
 

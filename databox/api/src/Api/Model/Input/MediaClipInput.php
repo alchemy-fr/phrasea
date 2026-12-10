@@ -30,6 +30,9 @@ class MediaClipInput
     #[Assert\Valid]
     public ?ClipCropInput $crop = null;
 
+    /**
+     * @return array{timeRanges?: list<array{s: float|null, e: float|null}>, crop?: array{x: float|null, y: float|null, w: float|null, h: float|null}}
+     */
     public function toArray(): array
     {
         $ranges = array_map(static fn (ClipTimeRangeInput $range): array => $range->toArray(), $this->timeRanges ?? []);

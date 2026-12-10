@@ -39,11 +39,21 @@ final readonly class AQLToESQuery
     ) {
     }
 
+    /**
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $data
+     * @param array<string, mixed>        $options
+     */
     public function createQuery(array $fieldClusters, array $data, array $options): Query\AbstractQuery
     {
         return $this->visitNode($fieldClusters, $data, $options);
     }
 
+    /**
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $data
+     * @param array<string, mixed>        $options
+     */
     private function visitNode(array $fieldClusters, array $data, array $options): Query\AbstractQuery
     {
         return match ($data['type']) {
@@ -53,6 +63,11 @@ final readonly class AQLToESQuery
         };
     }
 
+    /**
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $data
+     * @param array<string, mixed>        $options
+     */
     private function visitExpression(array $fieldClusters, array $data, array $options): Query\AbstractQuery
     {
         $boolQuery = new Query\BoolQuery();
@@ -69,6 +84,11 @@ final readonly class AQLToESQuery
         return $boolQuery;
     }
 
+    /**
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $data
+     * @param array<string, mixed>        $options
+     */
     private function visitCriteria(array $fieldClusters, array $data, array $options): Query\AbstractQuery
     {
         $queries = [];
@@ -121,6 +141,11 @@ final readonly class AQLToESQuery
         return $query;
     }
 
+    /**
+     * @param array<string, mixed> $field
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $options
+     */
     private function createCriteria(array $field, array $data, array $options): Query\AbstractQuery
     {
         $criteria = $this->resolver->resolveCriteria($field, $data, $options);
@@ -184,10 +209,14 @@ final readonly class AQLToESQuery
                 $this->yieldShouldQuery($fieldRaw, $field['locales'], fn (string $fn) => $this->createWildcardQuery($fn, '*'.$this->escapeWildcard((string) $value), $caseInsensitive)),
                 ConditionOperatorEnum::NOT_ENDS_WITH === $operator
             ),
-            default => throw new BadRequestHttpException(sprintf('Operator "%s" not implemented', $operator->value)),
         };
     }
 
+    /**
+     * @param array<mixed> $values
+     *
+     * @return array<string, mixed>
+     */
     private function createRangeParams(array $values, AttributeTypeInterface $attributeType): array
     {
         $range = [
@@ -202,6 +231,9 @@ final readonly class AQLToESQuery
         return $range;
     }
 
+    /**
+     * @return array{lat: int|float, lon: int|float}
+     */
     private function createPoint(int|float $lat, int|float $lon): array
     {
         return [
@@ -210,6 +242,9 @@ final readonly class AQLToESQuery
         ];
     }
 
+    /**
+     * @param string[] $locales
+     */
     private function yieldShouldQuery(string $fieldName, array $locales, \Closure $createQuery): Query\AbstractQuery
     {
         if (!str_contains($fieldName, '*')) {
@@ -264,6 +299,10 @@ final readonly class AQLToESQuery
             ->setFieldOperator($fieldName, Query\MatchQuery::OPERATOR_AND);
     }
 
+    /**
+     * @param string[]     $locales
+     * @param array<mixed> $values
+     */
     private function createHasAllOfQuery(string $fieldName, array $locales, array $values): Query\BoolQuery
     {
         $boolQuery = new Query\BoolQuery();
@@ -319,6 +358,11 @@ final readonly class AQLToESQuery
         return $not;
     }
 
+    /**
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $data
+     * @param array<string, mixed>        $options
+     */
     private function visitCriteriaWithScripting(array $fieldClusters, array $data, array $options): Query\AbstractQuery
     {
         $params = new ScriptParams();
@@ -369,6 +413,9 @@ final readonly class AQLToESQuery
     }
 
     /**
+     * @param array<array<string, mixed>> $fieldClusters
+     * @param array<string, mixed>        $options
+     *
      * @return ClusterGroup[] the script expression, per group of fields it reads
      */
     private function expressionToScript(mixed $node, array $fieldClusters, array $options, ScriptParams $params): array

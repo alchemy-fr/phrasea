@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Api\Extension;
 
-use Alchemy\AclBundle\Mapping\ObjectMapping;
 use Alchemy\AuthBundle\Security\JwtUser;
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use Alchemy\CoreBundle\Util\UuidUtil;
@@ -30,7 +29,6 @@ final class RenditionDefinitionExtension implements QueryCollectionExtensionInte
     private const int MAX_ASSET_IDS = 100;
 
     public function __construct(
-        private readonly ObjectMapping $objectMapping,
         private readonly RenditionDefinitionRepository $renditionDefinitionRepository,
         private readonly AssetPolicyManager $assetPolicyManager,
         private readonly AssetRepository $assetRepository,

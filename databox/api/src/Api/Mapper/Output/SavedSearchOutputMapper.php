@@ -11,7 +11,6 @@ use App\Entity\SavedSearch\SavedSearch;
 use App\Security\Voter\AbstractVoter;
 use App\Security\Voter\SavedSearchAutomationVoter;
 use App\Security\Voter\SavedSearchVoter;
-use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
 #[AsTaggedItem(index: SavedSearchOutput::class)]
@@ -23,7 +22,6 @@ class SavedSearchOutputMapper implements OutputMapperInterface
     use GroupsHelperTrait;
 
     public function __construct(
-        private readonly EntityManagerInterface $em,
     ) {
     }
 

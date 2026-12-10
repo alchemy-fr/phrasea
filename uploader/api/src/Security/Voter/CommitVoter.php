@@ -14,6 +14,9 @@ use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
+/**
+ * @extends Voter<string, Commit>
+ */
 class CommitVoter extends Voter
 {
     use ScopeVoterTrait;
@@ -24,14 +27,13 @@ class CommitVoter extends Voter
     {
     }
 
-    protected function supports($attribute, $subject): bool
+    protected function supports(string $attribute, mixed $subject): bool
     {
         return $subject instanceof Commit;
     }
 
     /**
-     * @param AssetToken $token
-     * @param Commit     $subject
+     * @param Commit $subject
      */
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
     {

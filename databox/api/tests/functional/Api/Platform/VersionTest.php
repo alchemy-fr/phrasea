@@ -7,8 +7,8 @@ namespace App\Tests\Functional\Api\Platform;
 use App\Tests\Functional\AbstractDataboxTestCase;
 
 /**
- * GET /_health/version: public, the version of the image (PHRASEA_VERSION),
- * also served as the version of the OpenAPI documentation.
+ * GET /_health/version: public, the application and the version of the image
+ * (PHRASEA_VERSION), also served as the version of the OpenAPI documentation.
  */
 final class VersionTest extends AbstractDataboxTestCase
 {
@@ -20,7 +20,8 @@ final class VersionTest extends AbstractDataboxTestCase
         $this->assertStringContainsString('no-store', $response->getHeaders()['cache-control'][0]);
 
         $data = $response->toArray();
-        $this->assertSame(['version', 'commit'], array_keys($data));
+        $this->assertSame(['app', 'version', 'commit'], array_keys($data));
+        $this->assertSame('databox', $data['app']);
         // Read at runtime from the environment of the image, "dev" without it
         $version = getenv('PHRASEA_VERSION');
         $this->assertSame(false !== $version ? $version : 'dev', $data['version']);

@@ -19,8 +19,14 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+/**
+ * @implements ProcessorInterface<mixed, SubDefinition>
+ */
 final readonly class CreateSubDefinitionProcessor implements ProcessorInterface
 {
+    /**
+     * @param ProcessorInterface<SubDefinition, SubDefinition> $persistProcessor
+     */
     public function __construct(
         private AssetManager $assetManager,
         private UploadRequestResolver $uploadRequestResolver,

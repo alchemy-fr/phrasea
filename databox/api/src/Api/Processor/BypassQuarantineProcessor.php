@@ -15,6 +15,8 @@ use App\Service\Asset\QuarantineResolver;
  * Accepts a quarantined asset despite its failed file analysis: the asset
  * status is switched to Accepted and its source file analysis is marked as
  * bypassed (the analyzer results are kept for reference).
+ *
+ * @implements ProcessorInterface<Asset, Asset>
  */
 final class BypassQuarantineProcessor implements ProcessorInterface
 {

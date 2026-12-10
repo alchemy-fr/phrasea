@@ -6,10 +6,15 @@ namespace App\Repository\Core;
 
 use App\Entity\Core\Asset;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\AbstractQuery;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
+use Ramsey\Uuid\Doctrine\UuidType;
 
+/**
+ * @extends ServiceEntityRepository<Asset>
+ */
 class AssetRepository extends ServiceEntityRepository
 {
     public function __construct(
@@ -49,7 +54,9 @@ class AssetRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return Asset[]
+     * @param string[] $keys
+     *
+     * @return iterable<Asset>
      */
     public function findByKeys(array $keys, string $workspaceId): iterable
     {
@@ -63,6 +70,8 @@ class AssetRepository extends ServiceEntityRepository
     }
 
     /**
+     * @param string[] $ids
+     *
      * @return Asset[]
      */
     public function findByIds(array $ids): array
@@ -109,6 +118,48 @@ class AssetRepository extends ServiceEntityRepository
         foreach ($result as $row) {
             yield $row['assetId'];
         }
+    }
+
+    /**
+     * Maintenance pass over every asset of a workspace, regardless of any user right
+     * (like iterateIdsByWorkspace): the next asset in id order, created before the pass started.
+     */
+    public function findNextIdByWorkspace(string $workspaceId, ?string $afterId, \DateTimeImmutable $createdBefore): ?string
+    {
+        $queryBuilder = $this->createQueryBuilder('a')
+            ->select('a.id')
+            ->andWhere('a.workspace = :ws')
+            ->andWhere('a.createdAt <= :createdBefore')
+            ->setParameter('ws', $workspaceId)
+            ->setParameter('createdBefore', $createdBefore, Types::DATETIME_IMMUTABLE)
+            ->addOrderBy('a.id', 'ASC')
+            ->setMaxResults(1);
+
+        if (null !== $afterId) {
+            $queryBuilder
+                ->andWhere('a.id > :after')
+                ->setParameter('after', $afterId, UuidType::NAME);
+        }
+
+        $id = $queryBuilder->getQuery()->getOneOrNullResult(AbstractQuery::HYDRATE_SINGLE_SCALAR);
+
+        return null !== $id ? (string) $id : null;
+    }
+
+    /**
+     * Maintenance pass over every asset of a workspace, regardless of any user right
+     * (like iterateIdsByWorkspace): the assets created before the pass started.
+     */
+    public function countByWorkspace(string $workspaceId, \DateTimeImmutable $createdBefore): int
+    {
+        return (int) $this->createQueryBuilder('a')
+            ->select('COUNT(a.id)')
+            ->andWhere('a.workspace = :ws')
+            ->andWhere('a.createdAt <= :createdBefore')
+            ->setParameter('ws', $workspaceId)
+            ->setParameter('createdBefore', $createdBefore, Types::DATETIME_IMMUTABLE)
+            ->getQuery()
+            ->getSingleScalarResult();
     }
 
     public function getESQueryBuilder(string $alias = 't'): QueryBuilder

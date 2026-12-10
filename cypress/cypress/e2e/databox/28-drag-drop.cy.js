@@ -67,7 +67,7 @@ describe('Drag & drop', () => {
 
     before(() => {
         login();
-        seedWorkspace({assets: 3})
+        seedWorkspace({assets: 3, renditions: false, tags: false, waitIndexed: false})
             .then(c => {
                 ctx = c;
 

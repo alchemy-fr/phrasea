@@ -60,6 +60,24 @@ class ZipUtilTest extends TestCase
         $this->assertSame('A', $this->readEntry($archive, 'content/a.txt'));
     }
 
+    public function testSymbolicLinksAreSkipped(): void
+    {
+        mkdir($this->workDir.'/outside');
+        file_put_contents($this->workDir.'/outside/secret.txt', 'S');
+        file_put_contents($this->workDir.'/src/a.txt', 'A');
+        symlink($this->workDir.'/outside/secret.txt', $this->workDir.'/src/link.txt');
+        symlink($this->workDir.'/outside', $this->workDir.'/src/sub/linked-dir');
+
+        $archive = $this->workDir.'/out.zip';
+        ZipUtil::zipDirectory($this->workDir.'/src', $archive);
+
+        $this->assertSame([
+            'a.txt',
+            'sub/',
+            'sub/deep/',
+        ], $this->listEntries($archive));
+    }
+
     public function testExistingArchiveIsOverwritten(): void
     {
         file_put_contents($this->workDir.'/src/a.txt', 'A');

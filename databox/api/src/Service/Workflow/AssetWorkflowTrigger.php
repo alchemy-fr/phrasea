@@ -25,7 +25,7 @@ final readonly class AssetWorkflowTrigger
     public function trigger(Asset $asset, string $initiatorId): void
     {
         $this->workflowOrchestrator->dispatchEvent(
-            AssetIngestWorkflowEvent::createEvent($asset->getId(), $asset->getWorkspaceId()),
+            AssetIngestWorkflowEvent::createEvent($asset),
             [
                 WorkflowState::INITIATOR_ID => $initiatorId,
             ]
