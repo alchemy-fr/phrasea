@@ -192,7 +192,8 @@ export function cspReportFromEnv(env: Env): CspOptions['report'] {
  * files (`CONFIGURATOR_S3_ENDPOINT`, its virtual-hosted buckets unless
  * `CONFIGURATOR_S3_USE_PATH_STYLE_ENDPOINT`, `CLOUD_FRONT_URL`), Matomo, and
  * `CSP_EXTRA_SOURCES` (space separated) for whatever else serves files to the
- * pages (another CDN, an external logo…).
+ * pages (another CDN, an external logo, the fonts or stylesheet of a custom
+ * CSS…).
  */
 export function stackCspSources(env: Env): CspSources {
     const keycloak = originOf(env.KEYCLOAK_URL);
@@ -210,6 +211,8 @@ export function stackCspSources(env: Env): CspSources {
         connectSrc: [keycloak, matomo, ...files, extra],
         imgSrc: [matomo, ...files, extra],
         mediaSrc: [...files, extra],
+        fontSrc: [...files, extra],
+        styleSrc: [extra],
         frameSrc: [keycloak],
         formAction: [keycloak],
     };

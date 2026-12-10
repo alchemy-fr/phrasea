@@ -24,6 +24,8 @@ export function contentSecuritySources(
 
     return mergeCspSources(stackCspSources(env), {
         connectSrc: [api],
+        // The custom stylesheet of a publication (PublicationCss)
+        styleSrc: [api],
         imgSrc: [api],
         mediaSrc: [api],
         frameSrc: [originOf(env.DASHBOARD_CLIENT_URL)],

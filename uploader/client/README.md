@@ -78,7 +78,7 @@ header. The other sources come from the environment
 (`src/lib/security/csp.ts`): the API, the dashboard (services menu), Keycloak, the buckets
 (`CONFIGURATOR_S3_ENDPOINT`, `CLOUD_FRONT_URL`), Matomo and
 `CSP_EXTRA_SOURCES` (space separated, for any other host serving files to the
-pages). Styles stay allowed inline.
+pages, fonts and stylesheets included). Styles stay allowed inline.
 
 The policy is only reported (`Content-Security-Policy-Report-Only`) unless
 `CSP_REPORT_ONLY` is false. The violations show in the browser
