@@ -130,6 +130,24 @@ final class RemoteInboxTest extends AbstractDataboxTestCase
         $this->assertStringEndsWith('/workspaces/'.$this->workspace->getId().'/manage/imports', $info[2]['value']);
     }
 
+    public function testAPollWaitingInTheQueueIsNotQueuedAgain(): void
+    {
+        $integration = $this->createInbox();
+        $dispatcher = self::getService(DispatchDueRemoteInboxesHandler::class);
+        $poller = self::getService(RemoteInboxPoller::class);
+
+        $dispatcher(new DispatchDueRemoteInboxes());
+        $dispatcher(new DispatchDueRemoteInboxes());
+        $messages = $this->getQueuedMessagesOfClass($this->p2Queue, PollRemoteInbox::class);
+        $this->assertCount(1, $messages);
+        $this->assertTrue($poller->isPollQueued($integration, new \DateTimeImmutable()));
+        // A message lost on the way does not stop the polls for good
+        $this->assertFalse($poller->isPollQueued($integration, new \DateTimeImmutable('+2 hours')));
+
+        self::getService(PollRemoteInboxHandler::class)($messages[0]);
+        $this->assertFalse($poller->isPollQueued($integration, new \DateTimeImmutable()));
+    }
+
     public function testAFileWhoseSizeChangedWaitsForTheNextPoll(): void
     {
         $integration = $this->createInbox();
@@ -250,6 +268,68 @@ final class RemoteInboxTest extends AbstractDataboxTestCase
         $this->assertSame(1, $import->getFailed());
     }
 
+    public function testTheFilesOfAManifestStillBeingWrittenWaitForIt(): void
+    {
+        $integration = $this->createInbox([
+            'mapping' => [
+                ['field' => 'Reference', 'target' => 'externalId'],
+            ],
+        ]);
+        $this->deliver('in/batch/a.png', self::png());
+        $this->deliver('in/other.png', self::png());
+        $this->deliver('in/batch/manifest.csv', "file;Reference\na.png;REF-A", age: 10);
+
+        $this->assertSame(1, $this->poll($integration)['taken']);
+        $this->assertSame([
+            'in/batch/a.png' => RemoteInboxFile::STATUS_PENDING,
+            'in/batch/manifest.csv' => RemoteInboxFile::STATUS_PENDING,
+            'in/other.png' => RemoteInboxFile::STATUS_PROCESSING,
+        ], $this->getTrackedFiles($integration));
+
+        $this->assertSame(1, $this->poll($integration, now: '+5 minutes')['taken']);
+        $import = self::getEntityManager()->getRepository(AssetImport::class)->findOneBy([
+            'integration' => $integration->getId(),
+            'originalName' => 'batch/manifest.csv',
+        ]);
+        $this->assertInstanceOf(AssetImport::class, $import);
+
+        $this->consumeImportMessages();
+        $this->assertSame('REF-A', $this->findInboxAsset('batch/a.png')->getExternalId());
+    }
+
+    public function testAFileOfAManifestExcludedByTheFiltersIsRefusedAtOnce(): void
+    {
+        $integration = $this->createInbox(['exclude' => ['\.tif$']]);
+        $this->deliver('in/manifest.ndjson', '{"file": "a.png"}'."\n".'{"file": "b.tif"}');
+        $this->deliver('in/a.png', self::png());
+        $this->deliver('in/b.tif', 'TIFF');
+
+        $this->assertSame(1, $this->poll($integration)['taken']);
+
+        $failed = 'failed/'.date('Y-m-d').'/';
+        $this->assertRemoteFiles(['in/a.png', 'in/manifest.ndjson', $failed.'b.tif', $failed.'b.tif.error.txt']);
+        $this->assertStringContainsString('"exclude"', $this->readRemote($failed.'b.tif.error.txt'));
+        $this->assertSame([
+            'in/a.png' => RemoteInboxFile::STATUS_PROCESSING,
+            'in/b.tif' => RemoteInboxFile::STATUS_FAILED,
+            'in/manifest.ndjson' => RemoteInboxFile::STATUS_PROCESSING,
+        ], $this->getTrackedFiles($integration));
+    }
+
+    public function testAnEntryOpensASingleConnectionToTheServer(): void
+    {
+        $integration = $this->createInbox();
+        $this->deliver('in/a.png', self::png());
+        $this->deliver('in/b.png', self::png());
+        $this->assertSame(2, $this->poll($integration)['taken']);
+
+        LocalRemoteFilesystemFactory::$connections = 0;
+        $this->consumeImportMessages();
+
+        $this->assertSame(2, LocalRemoteFilesystemFactory::$connections);
+        $this->assertFalse($this->remoteExists('in/a.png'));
+    }
+
     public function testAKeptFileIsTakenAgainOnlyOnceModified(): void
     {
         $integration = $this->createInbox(['onSuccess' => 'keep']);
@@ -336,6 +416,57 @@ final class RemoteInboxTest extends AbstractDataboxTestCase
         $this->assertSame(['in/b.png' => RemoteInboxFile::STATUS_FAILED], $this->getTrackedFiles($integration));
         // Kept in place, unchanged: not taken again
         $this->assertSame(0, $this->poll($integration)['taken']);
+    }
+
+    public function testAFileWhoseSidecarCannotBeReadIsRefusedAlone(): void
+    {
+        $integration = $this->createInbox();
+        $this->deliver('in/a.png', self::png());
+        $this->deliver('in/a.png.json', '{"externalId": "EXT-A"}');
+        chmod($this->remoteDir.'/in/a.png.json', 0o000);
+        $this->deliver('in/b.png', self::png());
+
+        $this->assertSame(1, $this->poll($integration)['taken']);
+
+        $failed = 'failed/'.date('Y-m-d').'/';
+        $this->assertRemoteFiles(['in/b.png', $failed.'a.png', $failed.'a.png.error.txt', $failed.'a.png.json']);
+        $this->assertStringContainsString('a.png.json', $this->readRemote($failed.'a.png.error.txt'));
+    }
+
+    public function testTheSidecarsOfAManifestFollowIt(): void
+    {
+        $integration = $this->createInbox();
+        $manifest = '{"file": "a.png"}';
+        $this->deliver('in/manifest.ndjson', $manifest);
+        $this->deliver('in/manifest.ndjson.sha256', hash('sha256', $manifest));
+        $this->deliver('in/a.png', self::png());
+
+        $this->assertSame(1, $this->poll($integration)['taken']);
+        $this->consumeImportMessages();
+        self::getService(FinalizeRemoteInboxImportHandler::class)(new FinalizeRemoteInboxImport($this->findInboxImport($integration)->getId()));
+
+        $processed = 'processed/'.date('Y-m-d').'/';
+        $this->assertRemoteFiles([
+            $processed.'a.png',
+            $processed.'manifest.ndjson',
+            $processed.'manifest.ndjson.sha256',
+        ]);
+        $this->assertSame(0, $this->poll($integration)['taken']);
+    }
+
+    public function testTheSidecarsAreReadWhateverTheCaseOfTheirExtension(): void
+    {
+        $integration = $this->createInbox(['checksum' => ['required' => true]]);
+        $this->deliver('in/a.png', self::png());
+        $this->deliver('in/a.png.SHA256', hash('sha256', self::png()));
+        $this->deliver('in/a.png.Json', '{"externalId": "EXT-A"}');
+
+        $this->assertSame(1, $this->poll($integration)['taken']);
+        $this->consumeImportMessages();
+
+        $asset = $this->findInboxAsset('a.png');
+        $this->assertSame('EXT-A', $asset->getExternalId());
+        $this->assertSame('sha256:'.hash('sha256', self::png()), $asset->getSource()->getExpectedChecksum());
     }
 
     public function testATransferCutByTheServerIsRetriedByMessenger(): void

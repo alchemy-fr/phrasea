@@ -32,10 +32,12 @@ final readonly class PollRemoteInboxHandler
     public function __invoke(PollRemoteInbox $message): void
     {
         $integration = $this->em->find(WorkspaceIntegration::class, $message->integrationId);
-        if (!$integration instanceof WorkspaceIntegration
-            || RemoteInboxIntegration::NAME !== $integration->getIntegration()
-            || !$integration->isEnabled()
-        ) {
+        if (!$integration instanceof WorkspaceIntegration || RemoteInboxIntegration::NAME !== $integration->getIntegration()) {
+            return;
+        }
+
+        $this->poller->clearPollQueued($integration);
+        if (!$integration->isEnabled()) {
             return;
         }
 

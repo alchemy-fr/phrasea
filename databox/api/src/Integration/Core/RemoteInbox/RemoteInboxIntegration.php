@@ -46,6 +46,7 @@ class RemoteInboxIntegration extends AbstractIntegration implements UserActionsI
     public const string ACTION_RETRY_FAILED = 'retry-failed';
 
     public const string DATA_LAST_POLLED_AT = 'lastPolledAt';
+    public const string DATA_POLL_QUEUED_AT = 'pollQueuedAt';
 
     public const string DEFAULT_MANIFEST_PATTERN = '^(.*/)?manifest[^/]*\.(csv|ndjson|jsonl|json)$';
 
@@ -102,12 +103,12 @@ class RemoteInboxIntegration extends AbstractIntegration implements UserActionsI
                 ->info('Seconds a file must stay unmodified to be taken (a file whose size changed since the previous poll waits as well)')
             ->end()
             ->arrayNode('include')
-                ->info('Only the files whose path (relative to the incoming directory) matches one of these regular expressions are taken')
+                ->info('Only the files whose path (relative to the incoming directory) matches one of these regular expressions are taken: another file listed by a manifest is refused')
                 ->example('\.(jpe?g|tiff?|mp4)$')
                 ->scalarPrototype()->end()
             ->end()
             ->arrayNode('exclude')
-                ->info('The files whose path matches one of these regular expressions are never taken')
+                ->info('The files whose path matches one of these regular expressions are never taken: when listed by a manifest, they are refused')
                 ->example('^drafts/')
                 ->scalarPrototype()->end()
             ->end()

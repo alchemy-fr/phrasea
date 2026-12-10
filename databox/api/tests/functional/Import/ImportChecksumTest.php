@@ -55,6 +55,17 @@ final class ImportChecksumTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(400);
     }
 
+    public function testAChecksumOfAFileWhichIsNotImportedIsRefused(): void
+    {
+        [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+
+        $this->jsonRequest('POST', '/assets', self::EDITOR, [
+            'workspace' => '/workspaces/'.$ws->getId(),
+            'sourceFile' => ['importFile' => false] + self::sourceFile(hash('sha256', self::content())),
+        ]);
+        $this->assertResponseStatusCodeSame(400);
+    }
+
     public function testAMatchingFileIsImported(): void
     {
         $file = $this->createAssetSource(hash('sha256', self::content()));

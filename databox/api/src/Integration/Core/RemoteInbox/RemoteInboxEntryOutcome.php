@@ -13,6 +13,7 @@ use App\Model\AssetImportStatusEnum;
 use App\Repository\Integration\RemoteInboxFileRepository;
 use App\Service\Import\Profile\ImportProfileProvider;
 use Doctrine\ORM\EntityManagerInterface;
+use League\Flysystem\FilesystemOperator;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -33,15 +34,20 @@ final readonly class RemoteInboxEntryOutcome
 
     /**
      * The asset of the file is created, or already exists.
+     *
+     * @param FilesystemOperator|null $filesystem the server of the import, when already open
      */
-    public function succeed(string $importId, string $remotePath): void
+    public function succeed(string $importId, string $remotePath, ?FilesystemOperator $filesystem = null): void
     {
-        $this->settle($importId, $remotePath, null);
+        $this->settle($importId, $remotePath, null, $filesystem);
     }
 
-    public function fail(string $importId, string $remotePath, string $error): void
+    /**
+     * @param FilesystemOperator|null $filesystem the server of the import, when already open
+     */
+    public function fail(string $importId, string $remotePath, string $error, ?FilesystemOperator $filesystem = null): void
     {
-        $this->settle($importId, $remotePath, $error);
+        $this->settle($importId, $remotePath, $error, $filesystem);
     }
 
     /**
@@ -78,8 +84,8 @@ final readonly class RemoteInboxEntryOutcome
             try {
                 $filesystem ??= $this->connector->createFilesystem($config);
                 if (null === $error) {
-                    $left = $layout->settleSuccess($filesystem, $row->getPath(), [], $now);
-                } elseif (null !== $movedTo = $layout->settleFailure($filesystem, $row->getPath(), [], $error, $now)) {
+                    $left = $layout->settleSuccess($filesystem, $row->getPath(), $row->getSidecars(), $now);
+                } elseif (null !== $movedTo = $layout->settleFailure($filesystem, $row->getPath(), $row->getSidecars(), $error, $now)) {
                     $filesystem->write($movedTo.RemoteInboxLayout::MANIFEST_ERRORS_SUFFIX, $this->getErrorsCsv($importId));
                 }
             } catch (\Throwable $e) {
@@ -92,7 +98,7 @@ final readonly class RemoteInboxEntryOutcome
         $this->em->flush();
     }
 
-    private function settle(string $importId, string $remotePath, ?string $error): void
+    private function settle(string $importId, string $remotePath, ?string $error, ?FilesystemOperator $filesystem): void
     {
         [$import, $config] = $this->load($importId);
         if (null === $import) {
@@ -111,7 +117,7 @@ final readonly class RemoteInboxEntryOutcome
         $left = false;
         $movedTo = null;
         try {
-            $filesystem = $this->connector->createFilesystem($config);
+            $filesystem ??= $this->connector->createFilesystem($config);
             if (null === $error) {
                 $left = $layout->settleSuccess($filesystem, $remotePath, $row->getSidecars(), $now);
             } else {

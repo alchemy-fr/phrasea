@@ -21,6 +21,7 @@ use League\Flysystem\DirectoryAttributes;
 use League\Flysystem\FileAttributes;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\FilesystemOperator;
+use League\Flysystem\UnableToReadFile;
 use Psr\Log\LoggerInterface;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\Lock\LockFactory;
@@ -34,6 +35,7 @@ use Symfony\Component\Lock\LockFactory;
  *
  * A manifest groups the files it lists into one import, once all of them are there (or once
  * its timeout is over: the missing ones then fail); the other files are imported together.
+ * The files below the directory of a manifest still being written wait for it.
  * The fields of an entry come from, by increasing priority: the path patterns, the manifest
  * row, the sidecar files. The entries are then mapped by the import profile of the
  * integration when the import is dispatched (see ImportEntryMapper).
@@ -54,6 +56,11 @@ final readonly class RemoteInboxPoller
     private const int MANIFEST_MAX_SIZE = 20 * 1024 * 1024;
 
     private const int LOCK_TTL = 1800;
+
+    /**
+     * A queued poll not handled after this delay is deemed lost: another one may be queued.
+     */
+    private const string QUEUED_POLL_EXPIRY = '-1 hour';
 
     public function __construct(
         private EntityManagerInterface $em,
@@ -108,7 +115,7 @@ final readonly class RemoteInboxPoller
                 throw $e;
             } finally {
                 if ($this->em->isOpen()) {
-                    $this->storeLastPolledAt($integration, $now);
+                    $this->storeDate($integration, RemoteInboxIntegration::DATA_LAST_POLLED_AT, $now);
                 }
             }
 
@@ -120,14 +127,30 @@ final readonly class RemoteInboxPoller
 
     public function getLastPolledAt(WorkspaceIntegration $integration): ?\DateTimeImmutable
     {
-        $value = $this->findLastPolledAt($integration)?->getValue();
-        if (!is_string($value)) {
-            return null;
+        return $this->getDate($integration, RemoteInboxIntegration::DATA_LAST_POLLED_AT);
+    }
+
+    /**
+     * A scheduled poll is waiting in the queue.
+     */
+    public function isPollQueued(WorkspaceIntegration $integration, \DateTimeImmutable $now): bool
+    {
+        $queuedAt = $this->getDate($integration, RemoteInboxIntegration::DATA_POLL_QUEUED_AT);
+
+        return null !== $queuedAt && $queuedAt > $now->modify(self::QUEUED_POLL_EXPIRY);
+    }
+
+    public function markPollQueued(WorkspaceIntegration $integration, \DateTimeImmutable $now): void
+    {
+        $this->storeDate($integration, RemoteInboxIntegration::DATA_POLL_QUEUED_AT, $now);
+    }
+
+    public function clearPollQueued(WorkspaceIntegration $integration): void
+    {
+        if (null !== $data = $this->findData($integration, RemoteInboxIntegration::DATA_POLL_QUEUED_AT)) {
+            $this->em->remove($data);
+            $this->em->flush();
         }
-
-        $date = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $value);
-
-        return false !== $date ? $date : null;
     }
 
     private function poll(IntegrationConfig $config, FilesystemOperator $filesystem, RemoteInboxLayout $layout, \DateTimeImmutable $now): int
@@ -146,6 +169,7 @@ final readonly class RemoteInboxPoller
 
         $manifests = [];
         $dataFiles = [];
+        $filtered = [];
         $sidecarsOf = [];
         foreach ($listing as $path => $_) {
             $relative = $layout->toRelative($path);
@@ -161,6 +185,8 @@ final readonly class RemoteInboxPoller
             }
             if ((!empty($include) && !PathPatternMatcher::matchesAny($include, $relative))
                 || PathPatternMatcher::matchesAny($exclude, $relative)) {
+                $filtered[$path] = true;
+
                 continue;
             }
             $dataFiles[] = $path;
@@ -228,11 +254,25 @@ final readonly class RemoteInboxPoller
 
         $groups = [];
         $reserved = [];
+        // A manifest still being written cannot be read yet, and may list any file below its
+        // directory: they wait for it
+        foreach ($manifests as $manifestPath) {
+            if (isset($candidates[$manifestPath]) || RemoteInboxFile::STATUS_PENDING !== $rows[$manifestPath]->getStatus()) {
+                continue;
+            }
+            $dir = dirname($manifestPath);
+            $prefix = '.' === $dir ? '' : $dir.'/';
+            foreach ($dataFiles as $path) {
+                if (str_starts_with($path, $prefix)) {
+                    $reserved[$path] = true;
+                }
+            }
+        }
         foreach ($manifests as $manifestPath) {
             if (!isset($candidates[$manifestPath])) {
                 continue;
             }
-            $group = $this->readManifest($config, $filesystem, $layout, $manifestPath, $listing, $candidates, $rows, $reserved, $now);
+            $group = $this->readManifest($config, $filesystem, $layout, $manifestPath, $listing, $candidates, $filtered, $rows, $sidecarsOf[$manifestPath] ?? [], $reserved, $now);
             if (null !== $group) {
                 $groups[] = $group;
             }
@@ -251,7 +291,7 @@ final readonly class RemoteInboxPoller
         $pathPatterns = array_values(array_map('strval', $config['pathPatterns'] ?? []));
         $taken = 0;
         foreach ($groups as $group) {
-            $taken += $this->createImport($config, $filesystem, $layout, $group, $rows, $candidates, $sidecarsOf, $pathPatterns, $now);
+            $taken += $this->createImport($config, $filesystem, $layout, $group, $listing, $rows, $candidates, $filtered, $sidecarsOf, $pathPatterns, $now);
         }
 
         $this->em->flush();
@@ -262,7 +302,9 @@ final readonly class RemoteInboxPoller
     /**
      * @param array<string, array{int|null, int|null}> $listing
      * @param array<string, true>                      $candidates
+     * @param array<string, true>                      $filtered   the files excluded by the include and exclude filters
      * @param array<string, RemoteInboxFile>           $rows
+     * @param list<string>                             $sidecars   the sidecars of the manifest
      * @param array<string, true>                      $reserved   the files listed by a manifest, never taken alone
      *
      * @return array{manifest: string, entries: list<array{path: string|null, fields: array<string, mixed>}>}|null null while the manifest waits for its files
@@ -274,7 +316,9 @@ final readonly class RemoteInboxPoller
         string $manifestPath,
         array $listing,
         array $candidates,
+        array $filtered,
         array $rows,
+        array $sidecars,
         array &$reserved,
         \DateTimeImmutable $now,
     ): ?array {
@@ -285,12 +329,13 @@ final readonly class RemoteInboxPoller
             }
             $manifestRows = ManifestReader::read($filesystem->read($manifestPath), $manifestPath, $config['manifest']['csvDelimiter'] ?? null);
         } catch (\InvalidArgumentException $e) {
-            $this->failNow($filesystem, $layout, $row, [], $e->getMessage(), $now);
+            $this->failNow($filesystem, $layout, $row, $sidecars, $e->getMessage(), $now);
 
             return null;
         }
 
         $fileField = (string) ($config['manifest']['fileField'] ?? 'file');
+        $stableDelay = (int) ($config['stableDelay'] ?? 60);
         $dir = dirname($manifestPath);
         $dir = '.' === $dir ? '' : $dir;
 
@@ -302,7 +347,13 @@ final readonly class RemoteInboxPoller
             if (is_string($file) && '' !== trim($file)) {
                 $path = RemoteInboxLayout::normalizeDir(('' !== $dir ? $dir.'/' : '').$file);
                 $reserved[$path] = true;
-                if (!isset($candidates[$path])) {
+                if (isset($filtered[$path])) {
+                    // Refused once the manifest is taken, but not while still being written
+                    $lastModified = $listing[$path][1];
+                    if (null === $lastModified || $lastModified > $now->getTimestamp() - $stableDelay) {
+                        $ready = false;
+                    }
+                } elseif (!isset($candidates[$path])) {
                     $ready = false;
                 }
             }
@@ -322,8 +373,10 @@ final readonly class RemoteInboxPoller
 
     /**
      * @param array{manifest: string|null, entries: list<array{path: string|null, fields: array<string, mixed>}>} $group
+     * @param array<string, array{int|null, int|null}>                                                            $listing
      * @param array<string, RemoteInboxFile>                                                                      $rows
      * @param array<string, true>                                                                                 $candidates
+     * @param array<string, true>                                                                                 $filtered
      * @param array<string, list<string>>                                                                         $sidecarsOf
      * @param list<string>                                                                                        $pathPatterns
      *
@@ -334,8 +387,10 @@ final readonly class RemoteInboxPoller
         FilesystemOperator $filesystem,
         RemoteInboxLayout $layout,
         array $group,
+        array $listing,
         array $rows,
         array $candidates,
+        array $filtered,
         array $sidecarsOf,
         array $pathPatterns,
         \DateTimeImmutable $now,
@@ -353,10 +408,27 @@ final readonly class RemoteInboxPoller
             }
 
             $sidecars = $sidecarsOf[$path] ?? [];
+            if (isset($filtered[$path])) {
+                // Never taken alone: it would stay in the incoming directory
+                $row = $rows[$path] ?? null;
+                if (null === $row) {
+                    $row = new RemoteInboxFile($config->getWorkspaceIntegration(), $path);
+                    $row->setObservation(...$listing[$path]);
+                    $this->em->persist($row);
+                }
+                $this->failNow($filesystem, $layout, $row, $sidecars, 'Excluded by the "include" and "exclude" filters of the integration', $now);
+
+                continue;
+            }
+
             $row = isset($candidates[$path]) ? ($rows[$path] ?? null) : null;
             try {
                 $entry = $this->buildEntry($filesystem, $layout, $path, $fields, $sidecars, $pathPatterns);
-            } catch (\InvalidArgumentException $e) {
+            } catch (\InvalidArgumentException|UnableToReadFile $e) {
+                // A sidecar which cannot be read refuses its file, unless the server itself fails
+                if (null !== RemoteInboxConnector::getServerError($e)) {
+                    throw $e;
+                }
                 if (null !== $row) {
                     $this->failNow($filesystem, $layout, $row, $sidecars, $e->getMessage(), $now);
                 }
@@ -372,6 +444,7 @@ final readonly class RemoteInboxPoller
         }
 
         $manifestRow = null !== $group['manifest'] ? $rows[$group['manifest']] : null;
+        $manifestRow?->setSidecars($sidecarsOf[$group['manifest']] ?? []);
         if (empty($lines)) {
             if (null !== $manifestRow) {
                 $this->settleManifestNow($filesystem, $layout, $manifestRow, $now);
@@ -425,16 +498,19 @@ final readonly class RemoteInboxPoller
      *
      * @return array<string, mixed>
      *
-     * @throws \InvalidArgumentException when a sidecar cannot be read
+     * @throws \InvalidArgumentException when a sidecar is invalid
+     * @throws UnableToReadFile          when a sidecar cannot be read
      */
     private function buildEntry(FilesystemOperator $filesystem, RemoteInboxLayout $layout, string $path, array $fields, array $sidecars, array $pathPatterns): array
     {
         $entry = array_merge(PathPatternMatcher::extract($pathPatterns, $layout->toRelative($path)), $fields);
 
         foreach (SidecarReader::getExtensions() as $extension) {
-            $sidecar = $path.'.'.$extension;
-            if (in_array($sidecar, $sidecars, true)) {
-                $entry = array_merge($entry, SidecarReader::read($extension, $filesystem->read($sidecar)));
+            foreach ($sidecars as $sidecar) {
+                // Told apart case-insensitively, as getSidecarMain() does
+                if ('.'.$extension === strtolower(substr($sidecar, strlen($path)))) {
+                    $entry = array_merge($entry, SidecarReader::read($extension, $filesystem->read($sidecar)));
+                }
             }
         }
 
@@ -533,7 +609,7 @@ final readonly class RemoteInboxPoller
         $row->setManifest(true);
         $row->setStatus(RemoteInboxFile::STATUS_DONE);
         try {
-            if ($layout->settleSuccess($filesystem, $row->getPath(), [], $now)) {
+            if ($layout->settleSuccess($filesystem, $row->getPath(), $row->getSidecars(), $now)) {
                 $this->em->remove($row);
             }
         } catch (FilesystemException $e) {
@@ -616,26 +692,38 @@ final readonly class RemoteInboxPoller
         $row->setError(null);
     }
 
-    private function storeLastPolledAt(WorkspaceIntegration $integration, \DateTimeImmutable $now): void
+    private function getDate(WorkspaceIntegration $integration, string $name): ?\DateTimeImmutable
     {
-        $data = $this->findLastPolledAt($integration);
+        $value = $this->findData($integration, $name)?->getValue();
+        if (!is_string($value)) {
+            return null;
+        }
+
+        $date = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $value);
+
+        return false !== $date ? $date : null;
+    }
+
+    private function storeDate(WorkspaceIntegration $integration, string $name, \DateTimeImmutable $date): void
+    {
+        $data = $this->findData($integration, $name);
         if (null === $data) {
             $data = new IntegrationData();
             $data->setIntegration($integration);
-            $data->setName(RemoteInboxIntegration::DATA_LAST_POLLED_AT);
+            $data->setName($name);
         }
-        $data->setValue($now->format(\DateTimeInterface::ATOM));
+        $data->setValue($date->format(\DateTimeInterface::ATOM));
 
         $this->em->persist($data);
         $this->em->flush();
     }
 
-    private function findLastPolledAt(WorkspaceIntegration $integration): ?IntegrationData
+    private function findData(WorkspaceIntegration $integration, string $name): ?IntegrationData
     {
         return $this->integrationDataManager->findOneBy([
             'integration' => $integration->getId(),
             'object' => null,
-            'name' => RemoteInboxIntegration::DATA_LAST_POLLED_AT,
+            'name' => $name,
         ]);
     }
 }
