@@ -189,13 +189,12 @@ describe('Entity hierarchy administration', () => {
 
     it('imports a tabulated hierarchy', () => {
         visitTree();
-        // The menu of the list, not the ones of its values
-        cy.get('[aria-label=More]').not('[data-testid=entity-actions]').click();
+        cy.getBySel('entity-list-menu').click();
         cy.getBySel('entity-hierarchy-import').click();
 
         cy.getBySel('form-dialog').within(() => {
             cy.contains('Import the hierarchy of "Places"').should('be.visible');
-            cy.get('[aria-label="Tabulated text"]').click();
+            cy.get('[role=radio][aria-label="Tabulated text"]').click();
             cy.contains('button', 'Continue').click();
         });
         // The dialog of the format may still be closing

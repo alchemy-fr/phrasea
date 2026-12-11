@@ -803,6 +803,7 @@ export function EntityGrid({
                             variant="ghost"
                             size="icon-sm"
                             aria-label={t('common.more', 'More')}
+                            data-testid="entity-list-menu"
                         >
                             <MoreVerticalIcon />
                         </Button>
