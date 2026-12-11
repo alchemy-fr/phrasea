@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import {toast} from 'sonner';
 import type {AttributeEntity, EntityList, Workspace} from '@/types/api';
-import {AttributeEntityStatus} from '@/types/api';
+import {AttributeEntityStatus, EntityName} from '@/types/api';
 import {
     type AttributeEntitySortField,
     clearEntityList,
@@ -55,6 +55,9 @@ import {useDebouncedValue} from '@alchemy/ui/hooks/useDebouncedValue';
 import {useRoutePath} from '@/lib/navigation/routePath';
 import {toastError} from '@alchemy/ui/utils/errors';
 import {cn} from '@alchemy/ui/utils/cn';
+import {iri} from '@/lib/utils/iri';
+import {useResizablePanel} from '@/hooks/useResizablePanel';
+import {ResizeHandle} from '@/components/ui/resize-handle';
 import {
     checkUploadFile,
     describeUploadRejection,
@@ -68,14 +71,31 @@ import {EntityFormDialog} from './EntityFormDialog';
 import {ExploreEntityListButton} from '@/features/entities/explore/ExploreEntityListButton';
 import {EntityAssetsPreviewDialog} from './EntityAssetsPreviewDialog';
 import {
+    EntityColumnsMenu,
+    isEntityColumnVisible,
+    useHiddenEntityColumns,
+} from './EntityColumnsMenu';
+import {EntityTree, hierarchyQueryKey} from './hierarchy/EntityTree';
+import {ImportEntityHierarchyDialog} from './hierarchy/ImportEntityHierarchyDialog';
+import {
+    ExportHierarchyDialog,
+    ImportHierarchyFormatDialog,
+} from './hierarchy/HierarchyFormatDialogs';
+import {
     ExportEntitiesDialog,
     ImportEntitiesDialog,
+    ImportThesaurusDialog,
+    THESAURUS_FORMAT,
     MergeEntitiesDialog,
 } from './dialogs';
 import {
     type EntityStatusFilter,
+    entityGridQueryKey,
+    isChildrenGridQueryKey,
+    entityTotalQueryKey,
     pendingCountQueryKey,
     useEntityGridQuery,
+    useEntityTotal,
     usePendingCount,
 } from './useEntityGridQuery';
 
@@ -108,7 +128,11 @@ async function inBatches<T>(
 /**
  * The values of an entity list as a spreadsheet: inline edition, moderation
  * (status chips, approve / reject, one by one or the selection), server-side
- * sort and filters, infinite loading.
+ * sort and filters, infinite loading. A hierarchy is shown as an explorer:
+ * the tree (organized by drag & drop) in a resizable pane on the left, the
+ * table of the children of the selected node on the right. Both share the
+ * menu of a value. A search hides the tree and looks through every level; an
+ * arrow on each result goes back to the tree, on the level holding it.
  *
  * The value edited in the full form is in the URL (`useRoutePath`):
  * `:entityId` or `new`.
@@ -133,8 +157,27 @@ export function EntityGrid({
         [workspace.enabledLocales]
     );
 
+    // A hierarchy is shown as an explorer, the table filtered on the node
+    // selected in the tree; a list not flagged as a hierarchy only has the
+    // table, of every value
+    const isHierarchy = !!list.isHierarchy;
+    // The node of the tree whose children are listed, null for the top level
+    const [treeSelection, setTreeSelection] = useState<AttributeEntity | null>(
+        null
+    );
+    const treePanel = useResizablePanel('entity-tree');
+    // Where the "+" of the tree creates the new value, null at the top level
+    const [newParent, setNewParent] = useState<AttributeEntity | null>(null);
+    // Nodes to open, once a search result is shown in the tree
+    const [treeReveal, setTreeReveal] = useState<{openIds: string[]} | null>(
+        null
+    );
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebouncedValue(search.trim(), 250);
+    // Cleared at once, without waiting for the debounce
+    const activeSearch = search.trim() ? debouncedSearch : '';
+    // The table lists the matches of every level, instead of the tree
+    const searching = isHierarchy && activeSearch !== '';
     const [statusFilter, setStatusFilter] =
         useState<EntityStatusFilter>(initialStatusFilter);
     const [sorting, setSorting] = useState<SortingState>([
@@ -143,6 +186,7 @@ export function EntityGrid({
     const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
     const debouncedColumnFilters = useDebouncedValue(columnFilters, 250);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const hiddenColumns = useHiddenEntityColumns(list.id);
     const [drafts, setDrafts] = useState<AttributeEntity[]>([]);
     const draftSeq = useRef(0);
     const [requestFocus, setRequestFocus] = useState<
@@ -161,6 +205,15 @@ export function EntityGrid({
         return typeof v === 'string' && v.trim() ? v.trim() : undefined;
     };
     const sortId = sorting[0]?.id as AttributeEntitySortField | undefined;
+    const gridParent =
+        isHierarchy && !searching ? (treeSelection?.id ?? null) : undefined;
+    const valueFilter = activeSearch ? undefined : columnFilter('value');
+    const noteFilter = columnFilter('note');
+    const filtered =
+        activeSearch !== '' ||
+        statusFilter !== 'all' ||
+        !!valueFilter ||
+        !!noteFilter;
     const grid = useEntityGridQuery({
         listId: list.id,
         sort: {
@@ -168,17 +221,42 @@ export function EntityGrid({
             desc: sorting[0]?.desc ?? false,
         },
         filters: {
-            search: debouncedSearch,
+            search: activeSearch,
             status: statusFilter,
-            value: debouncedSearch ? undefined : columnFilter('value'),
-            note: columnFilter('note'),
+            value: valueFilter,
+            note: noteFilter,
+            parent: gridParent,
         },
     });
+    // Without filter, the table counts every value itself
+    const unfilteredTotal = useEntityTotal(list.id, gridParent, filtered);
     const pending = usePendingCount(list.id);
-    const refreshPending = () =>
+    /**
+     * After a change, the tree is refreshed: the table applies most changes
+     * to its rows itself, and is reloaded only with `reloadTable`.
+     */
+    const dataChanged = (reloadTable = false) => {
         void queryClient.invalidateQueries({
             queryKey: pendingCountQueryKey(list.id),
         });
+        void queryClient.invalidateQueries({
+            queryKey: entityTotalQueryKey(list.id),
+        });
+        if (isHierarchy) {
+            void queryClient.invalidateQueries({
+                queryKey: hierarchyQueryKey(list.id),
+            });
+            // The children of the other nodes, reloaded once selected
+            void queryClient.invalidateQueries({
+                queryKey: entityGridQueryKey(list.id),
+                predicate: q => isChildrenGridQueryKey(q.queryKey),
+                refetchType: 'none',
+            });
+        }
+        if (reloadTable) {
+            void grid.refetch();
+        }
+    };
     const data = useMemo(
         () => [...drafts, ...grid.items],
         [drafts, grid.items]
@@ -237,14 +315,23 @@ export function EntityGrid({
                 const saved = await postAttributeEntity(list.id, {
                     value: v,
                     status: AttributeEntityStatus.Approved,
-                });
+                    // In the explorer, under the selected node
+                    ...(treeSelection && !searching
+                        ? {
+                              parent: iri(
+                                  EntityName.AttributeEntity,
+                                  treeSelection.id
+                              ),
+                          }
+                        : {}),
+                } as Partial<AttributeEntity>);
                 discardDraft(row.id);
                 grid.insertEntity(saved);
                 setRequestFocus({
                     rowIndex: drafts.filter(d => d.id !== row.id).length,
                     columnId: 'value',
                 });
-                refreshPending();
+                dataChanged();
             } catch (e) {
                 toastError(e);
             }
@@ -265,9 +352,7 @@ export function EntityGrid({
         try {
             const saved = await putAttributeEntity(row.id, patch);
             grid.replaceEntity(saved);
-            if ('status' in patch) {
-                refreshPending();
-            }
+            dataChanged();
         } catch (e) {
             grid.patchEntity(row.id, previous);
             toastError(e);
@@ -313,7 +398,7 @@ export function EntityGrid({
                       })
             );
         }
-        refreshPending();
+        dataChanged();
         setRowSelection({});
     };
 
@@ -332,6 +417,9 @@ export function EntityGrid({
                     .map(e => e.id);
                 grid.removeEntities(deleted);
                 setRowSelection({});
+                if (treeSelection && deleted.includes(treeSelection.id)) {
+                    setTreeSelection(null);
+                }
                 if (editingId && deleted.includes(editingId)) {
                     navigate([], {replace: true});
                 }
@@ -348,13 +436,36 @@ export function EntityGrid({
                         })
                     );
                 }
-                refreshPending();
+                dataChanged();
             },
         });
 
-    const reload = () => {
-        void grid.refetch();
-        refreshPending();
+    const reload = () => dataChanged(true);
+
+    /** Leaves the search for the tree, on the level holding the entity */
+    const revealInTree = (entity: AttributeEntity) => {
+        const parentId = entity.parentId ?? null;
+        // The path leaves the placeholders out
+        const named = entity.path?.find(p => p.id === parentId);
+        setTreeSelection(
+            parentId
+                ? ({
+                      id: parentId,
+                      value: named?.value ?? '',
+                      translations: named?.translations ?? {},
+                      placeholder: !named,
+                      // Its own ancestors: those of the entity above it
+                      path: named
+                          ? entity.path!.slice(0, entity.path!.indexOf(named))
+                          : (entity.path ?? []),
+                  } as unknown as AttributeEntity)
+                : null
+        );
+        setTreeReveal({
+            openIds: (entity.ancestorIds ?? []).filter(id => id !== parentId),
+        });
+        setSearch('');
+        setRowSelection({[entity.id]: true});
     };
 
     const openMerge = (entities: AttributeEntity[]) =>
@@ -362,6 +473,10 @@ export function EntityGrid({
             entities,
             onMerged: () => {
                 setRowSelection({});
+                // It may be gone in the merge
+                if (entities.some(e => e.id === treeSelection?.id)) {
+                    setTreeSelection(null);
+                }
                 reload();
             },
         });
@@ -386,6 +501,7 @@ export function EntityGrid({
             grid.replaceEntity(
                 await uploadAttributeEntityImage(entity.id, file)
             );
+            dataChanged();
         } catch (e: any) {
             toast.error(
                 t(
@@ -410,6 +526,7 @@ export function EntityGrid({
         try {
             await deleteAttributeEntityImage(entity.id);
             grid.patchEntity(entity.id, {image: null, thumbnail: null});
+            dataChanged();
         } catch (e) {
             toastError(e);
         }
@@ -442,6 +559,7 @@ export function EntityGrid({
         uploadImage: (_e: AttributeEntity, _f: File) => {},
         removeImage: (_e: AttributeEntity) => {},
         pickImage: (_e: AttributeEntity) => {},
+        reveal: (_e: AttributeEntity) => {},
     });
     actions.current = {
         setStatus: (es, status) => void setStatus(es, status),
@@ -450,6 +568,7 @@ export function EntityGrid({
         uploadImage: (e, f) => void uploadImage(e, f),
         removeImage: e => void removeImage(e),
         pickImage,
+        reveal: revealInTree,
     };
     const menuActions = useMemo<EntityMenuActions>(
         () => ({
@@ -478,9 +597,48 @@ export function EntityGrid({
                 t,
                 onUploadImage: (e, f) => actions.current.uploadImage(e, f),
                 uploadingImageIds,
-            }),
-        [menuActions, list, locales, t, uploadingImageIds]
+                onReveal: searching
+                    ? e => actions.current.reveal(e)
+                    : undefined,
+            }).filter(c => isEntityColumnVisible(c.id!, hiddenColumns.hidden)),
+        [
+            menuActions,
+            list,
+            locales,
+            t,
+            uploadingImageIds,
+            searching,
+            hiddenColumns.hidden,
+        ]
     );
+
+    // The unfiltered count, then those left by the filters and the checked ones
+    const totalCount = filtered ? unfilteredTotal.data : grid.total;
+    const countDetails = [
+        filtered && grid.total !== undefined
+            ? activeSearch
+                ? t('entity.count_found', '{{count}} found', {
+                      count: grid.total,
+                  })
+                : t('entity.count_filtered', '{{count}} filtered', {
+                      count: grid.total,
+                  })
+            : null,
+        selected.length > 0
+            ? t('entity.count_selected', '{{count}} selected', {
+                  count: selected.length,
+              })
+            : null,
+    ].filter(Boolean);
+    const valueCount =
+        grid.total === undefined || totalCount === undefined
+            ? null
+            : countDetails.length > 0
+              ? t('entity.count_details', '{{count}} values ({{details}})', {
+                    count: totalCount,
+                    details: countDetails.join(', '),
+                })
+              : t('entity.count', '{{count}} values', {count: totalCount});
 
     const chips: {id: EntityStatusFilter; label: string}[] = [
         {id: 'all', label: t('entity.filter.all', 'All')},
@@ -497,6 +655,17 @@ export function EntityGrid({
                 </Button>
                 <h3 className="text-sm font-semibold">{list.name}</h3>
                 <ExploreEntityListButton listId={list.id} />
+                {/* A hierarchy creates from the "+" of the tree, under a node */}
+                {isHierarchy ? null : (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate(['new'])}
+                        data-testid="entity-create"
+                    >
+                        <PlusIcon /> {t('entity.create', 'New value')}
+                    </Button>
+                )}
                 <FilterInput
                     value={search}
                     onValueChange={setSearch}
@@ -536,14 +705,6 @@ export function EntityGrid({
                         </Button>
                     ))}
                 </div>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => navigate(['new'])}
-                    data-testid="entity-create"
-                >
-                    <PlusIcon /> {t('entity.create', 'New value')}
-                </Button>
                 <Button
                     size="sm"
                     variant="ghost"
@@ -613,43 +774,110 @@ export function EntityGrid({
                     </>
                 ) : null}
                 <span className="ml-auto text-xs text-muted-foreground">
-                    {grid.total !== undefined
-                        ? t('entity.count', '{{count}} values', {
-                              count: grid.total,
-                          })
-                        : null}
+                    {/* A hierarchy counts the values of the selected node, above its table */}
+                    {isHierarchy ? null : valueCount}
                 </span>
+                <EntityColumnsMenu
+                    list={list}
+                    withPath={searching}
+                    locales={locales}
+                    hidden={hiddenColumns.hidden}
+                    onToggle={(option, visible) => {
+                        hiddenColumns.toggle(option, visible);
+                        if (!visible) {
+                            // No filter nor sort left on a hidden column
+                            setColumnFilters(fs =>
+                                fs.filter(f => f.id !== option)
+                            );
+                            setSorting(s =>
+                                s[0]?.id === option
+                                    ? [{id: 'value', desc: false}]
+                                    : s
+                            );
+                        }
+                    }}
+                />
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button
                             variant="ghost"
                             size="icon-sm"
                             aria-label={t('common.more', 'More')}
+                            data-testid="entity-list-menu"
                         >
                             <MoreVerticalIcon />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                            onSelect={() =>
-                                openModal(ExportEntitiesDialog, {
-                                    list,
-                                    locales,
-                                })
-                            }
-                        >
-                            <DownloadIcon /> {t('entity.export', 'Export…')}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            onSelect={() =>
-                                openModal(ImportEntitiesDialog, {
-                                    list,
-                                    onImported: reload,
-                                })
-                            }
-                        >
-                            <UploadIcon /> {t('entity.import', 'Import…')}
-                        </DropdownMenuItem>
+                        {isHierarchy ? (
+                            <>
+                                <DropdownMenuItem
+                                    onSelect={() =>
+                                        openModal(ExportHierarchyDialog, {list})
+                                    }
+                                    data-testid="entity-hierarchy-export"
+                                >
+                                    <DownloadIcon />{' '}
+                                    {t(
+                                        'entity_hierarchy.export',
+                                        'Export the hierarchy…'
+                                    )}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onSelect={() =>
+                                        openModal(ImportHierarchyFormatDialog, {
+                                            list,
+                                            onChoose: format =>
+                                                format === THESAURUS_FORMAT
+                                                    ? openModal(
+                                                          ImportThesaurusDialog,
+                                                          {
+                                                              list,
+                                                              onImported:
+                                                                  reload,
+                                                          }
+                                                      )
+                                                    : openModal(
+                                                          ImportEntityHierarchyDialog,
+                                                          {list}
+                                                      ),
+                                        })
+                                    }
+                                    data-testid="entity-hierarchy-import"
+                                >
+                                    <UploadIcon />{' '}
+                                    {t(
+                                        'entity_hierarchy.import',
+                                        'Import the hierarchy…'
+                                    )}
+                                </DropdownMenuItem>
+                            </>
+                        ) : (
+                            <>
+                                <DropdownMenuItem
+                                    onSelect={() =>
+                                        openModal(ExportEntitiesDialog, {
+                                            list,
+                                            locales,
+                                        })
+                                    }
+                                >
+                                    <DownloadIcon />{' '}
+                                    {t('entity.export', 'Export…')}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onSelect={() =>
+                                        openModal(ImportEntitiesDialog, {
+                                            list,
+                                            onImported: reload,
+                                        })
+                                    }
+                                >
+                                    <UploadIcon />{' '}
+                                    {t('entity.import', 'Import…')}
+                                </DropdownMenuItem>
+                            </>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                             variant="destructive"
@@ -665,6 +893,7 @@ export function EntityGrid({
                                     onConfirm: async () => {
                                         await clearEntityList(list.id);
                                         setRowSelection({});
+                                        setTreeSelection(null);
                                         reload();
                                     },
                                 })
@@ -675,48 +904,144 @@ export function EntityGrid({
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
-            <DataTable<AttributeEntity>
-                data={data}
-                columns={columns}
-                getRowId={e => e.id}
-                sorting={sorting}
-                onSortingChange={setSorting}
-                columnFilters={columnFilters}
-                onColumnFiltersChange={setColumnFilters}
-                rowSelection={rowSelection}
-                onRowSelectionChange={setRowSelection}
-                onCellCommit={commitCell}
-                renderEditor={p => <EntityCellEditor {...p} />}
-                rowClassName={e =>
-                    cn(
-                        e.status === AttributeEntityStatus.Pending &&
-                            !isDraft(e) &&
-                            'bg-warning/10',
-                        e.status === AttributeEntityStatus.Rejected &&
-                            'opacity-60',
-                        // Its context menu is open
-                        'data-[state=open]:bg-accent'
-                    )
-                }
-                rowWrapper={(entity, rowElement) => (
-                    <EntityRowContextMenu
-                        entity={entity}
-                        list={list}
-                        actions={menuActions}
-                        getTargets={menuTargets}
+            <div className="flex min-h-0 flex-1">
+                {isHierarchy ? (
+                    // Hidden while searching, keeping its open nodes
+                    <div
+                        style={{width: treePanel.width}}
+                        className={cn(
+                            'flex min-w-0 shrink-0 flex-col pr-2',
+                            searching && 'hidden'
+                        )}
                     >
-                        {rowElement}
-                    </EntityRowContextMenu>
-                )}
-                loading={grid.isLoading}
-                loadingMore={grid.isFetchingNextPage}
-                hasMore={grid.hasNextPage}
-                onReachEnd={() => void grid.fetchNextPage()}
-                emptyLabel={t('entity.empty', 'No value')}
-                requestFocus={requestFocus}
-                data-testid="entity-grid"
-                className="min-h-0 flex-1"
-            />
+                        <EntityTree
+                            list={list}
+                            className="min-h-0 flex-1"
+                            selectedId={treeSelection?.id ?? null}
+                            reveal={treeReveal}
+                            onSelect={e => {
+                                setTreeSelection(e);
+                                setTreeReveal(null);
+                                setRowSelection({});
+                            }}
+                            onOpen={e => navigate([e.id])}
+                            onAdd={parent => {
+                                setNewParent(parent);
+                                navigate(['new']);
+                            }}
+                            wrapRow={(entity, row) => (
+                                <EntityRowContextMenu
+                                    entity={entity}
+                                    list={list}
+                                    actions={menuActions}
+                                    getTargets={e => [e]}
+                                >
+                                    {row}
+                                </EntityRowContextMenu>
+                            )}
+                        />
+                    </div>
+                ) : null}
+                {isHierarchy && !searching ? (
+                    <ResizeHandle
+                        panel={treePanel}
+                        data-testid="entity-tree-resize"
+                    />
+                ) : null}
+                <div
+                    className={cn(
+                        'flex min-w-0 flex-1 flex-col gap-1',
+                        isHierarchy && !searching && 'pl-2'
+                    )}
+                >
+                    {isHierarchy ? (
+                        <p className="flex gap-2 text-xs text-muted-foreground">
+                            <span
+                                className="truncate"
+                                data-testid="entity-table-parent"
+                            >
+                                {searching
+                                    ? t(
+                                          'entity_hierarchy.search_all_levels',
+                                          'Search results, all levels'
+                                      )
+                                    : treeSelection
+                                      ? t(
+                                            'entity_hierarchy.children_of',
+                                            'Children of "{{name}}"',
+                                            {
+                                                name: [
+                                                    ...(
+                                                        treeSelection.path ?? []
+                                                    ).map(p => p.value),
+                                                    treeSelection.placeholder
+                                                        ? t(
+                                                              'entity_hierarchy.placeholder',
+                                                              'empty level'
+                                                          )
+                                                        : treeSelection.value,
+                                                ].join(' / '),
+                                            }
+                                        )
+                                      : t(
+                                            'entity_hierarchy.root_children',
+                                            'Top level'
+                                        )}
+                            </span>
+                            {valueCount ? (
+                                <span
+                                    className="shrink-0"
+                                    data-testid="entity-count"
+                                >
+                                    · {valueCount}
+                                </span>
+                            ) : null}
+                        </p>
+                    ) : null}
+                    <DataTable<AttributeEntity>
+                        data={data}
+                        columns={columns}
+                        getRowId={e => e.id}
+                        sorting={sorting}
+                        onSortingChange={setSorting}
+                        columnFilters={columnFilters}
+                        onColumnFiltersChange={setColumnFilters}
+                        rowSelection={rowSelection}
+                        onRowSelectionChange={setRowSelection}
+                        onCellCommit={commitCell}
+                        renderEditor={p => <EntityCellEditor {...p} />}
+                        rowClassName={e =>
+                            cn(
+                                e.status === AttributeEntityStatus.Pending &&
+                                    !isDraft(e) &&
+                                    'bg-warning/10',
+                                e.status === AttributeEntityStatus.Rejected &&
+                                    'opacity-60',
+                                // Its context menu is open
+                                'data-[state=open]:bg-accent'
+                            )
+                        }
+                        rowWrapper={(entity, rowElement) => (
+                            <EntityRowContextMenu
+                                entity={entity}
+                                list={list}
+                                actions={menuActions}
+                                getTargets={menuTargets}
+                            >
+                                {rowElement}
+                            </EntityRowContextMenu>
+                        )}
+                        loading={grid.isLoading}
+                        loadingMore={grid.isFetchingNextPage}
+                        hasMore={grid.hasNextPage}
+                        onReachEnd={() => void grid.fetchNextPage()}
+                        emptyLabel={t('entity.empty', 'No value')}
+                        requestFocus={requestFocus}
+                        data-testid="entity-grid"
+                        className="min-h-0 flex-1"
+                    />
+                </div>
+            </div>
             <input
                 ref={imageInput}
                 type="file"
@@ -741,13 +1066,18 @@ export function EntityGrid({
                 notFound={single.isError}
                 list={list}
                 locales={locales}
+                parent={isHierarchy ? newParent : undefined}
                 onSaved={saved => {
                     if (editing) {
                         grid.replaceEntity(saved);
+                        dataChanged();
+                    } else if (isHierarchy) {
+                        // Under any node: the table and the tree reload
+                        dataChanged(true);
                     } else {
                         grid.insertEntity(saved);
+                        dataChanged();
                     }
-                    refreshPending();
                     navigate([]);
                 }}
             />

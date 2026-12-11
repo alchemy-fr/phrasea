@@ -105,6 +105,36 @@ final class AttributeEntitySearchTest extends AbstractSearchTestCase
         $this->assertArrayNotHasKey('next', $last['view']);
     }
 
+    public function testQueryInTheOrderOfTheHierarchy(): void
+    {
+        $this->setUpScene();
+        $tree = $this->createEntityList(['name' => 'Tree', 'isHierarchy' => true]);
+        $node = function (string $value, ?AttributeEntity $parent, int $position) use ($tree): AttributeEntity {
+            $entity = $this->createEntity($tree, $value, ['no_flush' => true]);
+            $entity->setParent($parent);
+            $entity->setHierarchyDepth(null === $parent ? 0 : $parent->getHierarchyDepth() + 1);
+            $entity->setPosition($position);
+
+            return $entity;
+        };
+        // Neither the relevance nor the value order: each entity before its children, the siblings by position
+        $sky = $node('Blue sky', null, 0);
+        $node('Blue', null, 1);
+        $node('Baby blue', $sky, 1);
+        $navy = $node('Navy blue', $sky, 0);
+        $node('Blue whale', $navy, 0);
+        self::getEntityManager()->flush();
+        self::forceNewEntitiesToBeIndexed();
+        self::waitForESIndex('attribute_entity');
+
+        $query = ['query' => 'blu', 'list' => $tree->getId(), 'order' => ['hierarchy' => 'asc']];
+        $this->assertSame(['Blue sky', 'Navy blue', 'Blue whale', 'Baby blue', 'Blue'], $this->searchValues(self::OTHER, $query));
+
+        $page = $this->api('GET', '/attribute-entities', self::OTHER, options: ['query' => [...$query, 'limit' => 2, 'page' => 2]])->toArray();
+        $this->assertSame(['Blue whale', 'Baby blue'], array_column($page['member'], 'value'));
+        $this->assertSame(5, $page['totalItems']);
+    }
+
     public function testQueryIgnoresTheOrmOnlySorts(): void
     {
         $this->setUpScene();

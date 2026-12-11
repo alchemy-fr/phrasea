@@ -20,13 +20,19 @@ import {SearchMoreMenu} from './SearchMoreMenu';
 import {SortByButton} from './sort/SortByButton';
 import type {SearchSuggestion} from '@/types/api';
 import {useBrowserLocation} from '@/hooks/useBrowserLocation';
-import {useSearchSuggestions} from './suggest/useSearchSuggestions';
+import {
+    HierarchyLevel,
+    useSearchSuggestions,
+} from './suggest/useSearchSuggestions';
 import {
     findConditionId,
     findExactValue,
+    parseSearchInput,
     SuggestionItem,
     ValueSuggestion,
 } from './suggest/filterSuggestions';
+import type {AttributeEntity} from '@/types/api';
+import {entityLabel} from '@/features/attributes/types/registry';
 import {isUuid, resolveEntityId} from './resolvePastedId';
 import {useAssetOpener} from '@/features/assets/useAssetOpener';
 import {useAssetStore} from '@/features/assets/assetStore';
@@ -71,10 +77,39 @@ export function SearchBar() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [search.query]);
 
-    const {mode, items, valuePrefix} = useSearchSuggestions(value, {
+    // The levels opened in the hierarchy of the field being typed
+    const [browse, setBrowse] = useState<{
+        field: string;
+        levels: HierarchyLevel[];
+    }>();
+    const parsed = parseSearchInput(value);
+    const field = parsed.mode === 'field' ? parsed.field : undefined;
+    const levels =
+        field !== undefined && browse?.field === field ? browse.levels : [];
+
+    const {mode, hierarchy, items, valuePrefix} = useSearchSuggestions(value, {
         enabled: focused,
         facets,
+        levels,
     });
+    const openLevel = (entity: AttributeEntity) => {
+        if (field === undefined) {
+            return;
+        }
+        setBrowse({
+            field,
+            levels: [...levels, {id: entity.id, label: entityLabel(entity)}],
+        });
+        setActiveIndex(-1);
+        inputRef.current?.focus();
+    };
+    const goUp = () => {
+        if (field !== undefined) {
+            setBrowse({field, levels: levels.slice(0, -1)});
+        }
+        setActiveIndex(-1);
+        inputRef.current?.focus();
+    };
     const recent = useRecentSearches({
         enabled: menuUsed && isAuthenticated,
         filter: value,
@@ -228,8 +263,20 @@ export function SearchBar() {
                 setInput(item.text);
                 inputRef.current?.focus();
                 break;
+            case 'up':
+                goUp();
+                break;
             case 'value':
             case 'raw':
+                if (
+                    item.kind === 'value' &&
+                    item.hierarchy &&
+                    !item.hierarchy.selectable
+                ) {
+                    openLevel(item.hierarchy.entity);
+                    break;
+                }
+                setBrowse(undefined);
                 search.upsertCondition({
                     id: findConditionId(search.conditions, item.definition),
                     query: item.query,
@@ -320,6 +367,31 @@ export function SearchBar() {
 
                             return;
                         }
+                        if (hierarchy) {
+                            // Right: opens the level of the highlighted value;
+                            // left, before any value typed: the upper level
+                            const active = items[activeIndex];
+                            if (
+                                e.key === 'ArrowRight' &&
+                                active?.kind === 'value' &&
+                                active.hierarchy?.canOpen
+                            ) {
+                                e.preventDefault();
+                                openLevel(active.hierarchy.entity);
+
+                                return;
+                            }
+                            if (
+                                e.key === 'ArrowLeft' &&
+                                !valuePrefix &&
+                                levels.length > 0
+                            ) {
+                                e.preventDefault();
+                                goUp();
+
+                                return;
+                            }
+                        }
                         if (e.key === 'ArrowDown') {
                             e.preventDefault();
                             setActiveIndex(i =>
@@ -357,6 +429,7 @@ export function SearchBar() {
                         optionId={optionId}
                         onHover={setActiveIndex}
                         onSelect={applyMenuItem}
+                        onOpen={openLevel}
                         onRemoveRecent={item => {
                             setActiveIndex(-1);
                             recent.remove(item.id);
