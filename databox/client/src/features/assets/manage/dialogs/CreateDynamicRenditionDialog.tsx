@@ -20,6 +20,7 @@ import {
     cropRatios,
 } from '@/features/assets/crop/ratios';
 import {CropOverlay} from '@/features/assets/crop/CropOverlay';
+import {getSourceFile} from '@/features/assets/assetFiles';
 
 type Ratio = 'original' | CropRatioName | 'custom';
 const sourceFileKey = 'source';
@@ -46,18 +47,25 @@ export function CreateDynamicRenditionDialog({
     // The generated build definition only covers the "image" family
     const isImage = (file?: ApiFile): file is ApiFile =>
         !!file?.url && getFileKind(file.type) === FileKind.Image;
+    const sourceFile = getSourceFile(asset);
     const sources: {id: string; label: string; file: ApiFile}[] = [
-        ...(isImage(asset.source)
+        ...(isImage(sourceFile)
             ? [
                   {
                       id: sourceFileKey,
                       label: t('rendition.source_file', 'Source file'),
-                      file: asset.source,
+                      file: sourceFile,
                   },
               ]
             : []),
         ...renditions
-            .filter(r => r.ready && isImage(r.file))
+            // The rendition used as source is offered above, as the source file
+            .filter(
+                r =>
+                    r.ready &&
+                    isImage(r.file) &&
+                    !(sourceFile && r.id === asset.source?.id)
+            )
             .map(r => ({
                 id: r.id,
                 label: r.displayName ?? r.name,

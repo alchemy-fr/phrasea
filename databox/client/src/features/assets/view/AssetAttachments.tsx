@@ -105,10 +105,12 @@ export function AssetAttachments({asset}: {asset: Asset}) {
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                {att.attachment.source?.url ? (
+                                {att.attachment.source?.file?.url ? (
                                     <DropdownMenuItem asChild>
                                         <a
-                                            href={att.attachment.source.url}
+                                            href={
+                                                att.attachment.source.file.url
+                                            }
                                             download
                                             target="_blank"
                                             rel="noopener noreferrer"

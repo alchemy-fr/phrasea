@@ -5,6 +5,7 @@ import type {Asset} from '@/types/api';
 import {FileFamilyIcon} from '@alchemy/ui/ui/file-icon';
 import {cn} from '@alchemy/ui/utils/cn';
 import {useHoverPreview} from './useHoverPreview';
+import {getKnownFile} from '@/features/assets/assetFiles';
 
 /**
  * Marker of a single asset: its thumbnail, or a dot until the asset is loaded.
@@ -55,7 +56,7 @@ export function AssetPin({
                 ) : (
                     <span className="flex size-full items-center justify-center">
                         <FileFamilyIcon
-                            mimeType={asset.source?.type}
+                            mimeType={getKnownFile(asset)?.type}
                             className="size-6"
                         />
                     </span>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Api\File;
 
 use Alchemy\AclBundle\Security\PermissionInterface;
+use App\Entity\Core\AssetFileVersion;
 use App\Entity\Core\AssetRelationship;
 use App\Entity\Core\AttributeEntity;
 use App\Entity\Core\EntityList;
@@ -51,6 +52,70 @@ final class FileReadAccessTest extends AbstractDataboxTestCase
 
         $this->grantUserOnObject(self::OTHER, $policy, PermissionInterface::CHILD_VIEW);
         $this->assertFileStatus(200, $file, self::OTHER, withSubResources: true);
+    }
+
+    /**
+     * The description of a source file (current or kept as a version) is given to the readers
+     * of the asset, its content (URLs) to the readers of the rendition used as source only.
+     */
+    public function testTheContentOfASourceFileIsGivenToTheReadersOfTheSourceRendition(): void
+    {
+        $em = self::getEntityManager();
+        $workspace = $this->createOwnedWorkspace('custom_owner');
+        $this->addUserOnWorkspace(self::OWNER, $workspace->getId());
+        $this->addUserOnWorkspace(self::OTHER, $workspace->getId());
+
+        $source = $this->createFile($workspace, ['path' => 'https://example.com/original.jpg']);
+        $source->setAlternateUrls(['open' => 'https://example.com/hd/original.jpg']);
+        $asset = $this->createAsset(['ownerId' => self::OWNER, 'no_flush' => true]);
+        $asset->setPrivacy(WorkspaceItemPrivacyInterface::PUBLIC_IN_WORKSPACE);
+        $asset->setSource($source);
+        $previous = $this->createFile($workspace, ['path' => 'https://example.com/previous.jpg']);
+        $version = new AssetFileVersion();
+        $version->setAsset($asset);
+        $version->setFile($previous);
+        $em->persist($version);
+        $em->flush();
+
+        $policy = $this->createRenditionPolicy($workspace, 'Private', public: false);
+        $definition = $this->createRenditionDefinition($workspace, $policy, 'original', ['useAsSource' => true]);
+        $this->createAssetRendition($asset, $definition, $source);
+
+        $versionFileUrl = function (string $userId) use ($asset): ?string {
+            $members = $this->request('GET', '/asset-file-versions', $userId, null, [
+                'query' => ['assetId' => $asset->getId()],
+            ])->toArray()['member'];
+            $this->assertCount(1, $members);
+
+            return $members[0]['file']['url'] ?? null;
+        };
+
+        // The owner of the asset is no exception
+        foreach ([self::OWNER, self::OTHER] as $userId) {
+            $data = $this->request('GET', '/files/'.$source->getId(), $userId)->toArray();
+            $this->assertResponseIsSuccessful();
+            $this->assertSame('image/jpeg', $data['type']);
+            $this->assertArrayNotHasKey('url', $data);
+            $this->assertSame([], $data['alternateUrls'] ?? []);
+            $this->request('GET', '/files/'.$source->getId().'/metadata', $userId);
+            $this->assertResponseIsSuccessful();
+
+            $this->assertNull($versionFileUrl($userId));
+            $data = $this->request('GET', '/files/'.$previous->getId(), $userId)->toArray();
+            $this->assertResponseIsSuccessful();
+            $this->assertArrayNotHasKey('url', $data);
+        }
+
+        $this->grantUserOnObject(self::OTHER, $policy, PermissionInterface::CHILD_VIEW);
+        foreach ([self::OTHER, self::ADMIN] as $userId) {
+            $data = $this->request('GET', '/files/'.$source->getId(), $userId)->toArray();
+            $this->assertSame('https://example.com/original.jpg', $data['url'] ?? null, $userId);
+            $this->assertSame(['https://example.com/hd/original.jpg'], array_column($data['alternateUrls'], 'url'));
+
+            $this->assertSame('https://example.com/previous.jpg', $versionFileUrl($userId));
+            $data = $this->request('GET', '/files/'.$previous->getId(), $userId)->toArray();
+            $this->assertSame('https://example.com/previous.jpg', $data['url'] ?? null);
+        }
     }
 
     public function testTheImageOfAnEntityListValueIsReadByTheReadersOfTheValue(): void

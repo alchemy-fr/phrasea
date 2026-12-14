@@ -143,6 +143,7 @@ App\Entity\Core\RenditionDefinition:
     policy: '@t_rc_public'
     buildMode: 1
     useAsMain: true
+    useAsSource: true
   t_rd_main_watermarked (extends rendition_definition):
     name: main
     policy: '@t_rc_public'

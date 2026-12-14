@@ -81,6 +81,7 @@ trait RenditionTestTrait
         $definition->setSubstitutable($options['substitutable'] ?? true);
         $definition->setPriority($options['priority'] ?? 0);
         $definition->setUseAsMain($options['useAsMain'] ?? false);
+        $definition->setUseAsSource($options['useAsSource'] ?? false);
         if (isset($options['definition'])) {
             $definition->setDefinition($options['definition']);
         }

@@ -48,7 +48,9 @@ function asset(
             share: true,
             ...caps,
         },
-        source: source ? {url: `https://files/${id}`} : undefined,
+        source: source
+            ? {id: `r-${id}`, file: {id: `f-${id}`, url: `https://files/${id}`}}
+            : null,
     } as unknown as Asset;
 }
 

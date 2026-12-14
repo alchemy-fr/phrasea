@@ -6,10 +6,15 @@ namespace App\Tests\Functional\Api\Asset;
 
 use Alchemy\AclBundle\Security\PermissionInterface;
 use App\Entity\Core\Asset;
+use App\Entity\Core\AssetPolicy\AssetPolicy;
+use App\Entity\Core\AssetPolicy\AssetPolicyUser;
+use App\Entity\Core\AssetRendition;
 use App\Entity\Core\AssetStatusEnum;
 use App\Entity\Core\Collection;
+use App\Entity\Core\File;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Tests\Functional\AbstractDataboxTestCase;
+use App\Tests\Functional\Api\Rendition\RenditionTestTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -19,6 +24,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class AssetReadTest extends AbstractDataboxTestCase
 {
     use AssetApiTestTrait;
+    use RenditionTestTrait;
 
     public function testOwnerReadsHisSecretAsset(): void
     {
@@ -464,12 +470,100 @@ final class AssetReadTest extends AbstractDataboxTestCase
     }
 
     /**
-     * The original is only downloadable by the owner of the asset: the other readers, admins
-     * included, get its description without its URLs.
+     * "source" is the rendition used as source, read as any rendition: a public policy gives it
+     * to every reader of the asset.
      */
-    public function testSourceUrlsAreOnlyExposedToTheOwnerOfTheAsset(): void
+    public function testSourceIsTheRenditionUsedAsSource(): void
     {
-        $workspace = $this->createOwnedWorkspace();
+        [$asset, $rendition, $file] = $this->createAssetWithSourceRendition(public: true);
+
+        foreach ([self::OWNER, self::OTHER, self::ADMIN] as $userId) {
+            $source = $this->request('GET', '/assets/'.$asset->getId(), $userId)->toArray()['source'] ?? null;
+            $this->assertResponseIsSuccessful();
+            $this->assertIsArray($source, $userId);
+            $this->assertSame($rendition->getId(), $source['id']);
+            $this->assertSame($file->getId(), $source['file']['id']);
+            $this->assertSame('image/jpeg', $source['file']['type']);
+            $this->assertSame('https://example.com/original.jpg', $source['file']['url']);
+            $this->assertSame(['https://example.com/hd/original.jpg'], array_column($source['file']['alternateUrls'], 'url'));
+        }
+    }
+
+    /**
+     * No exception for the owner of the asset: the policy of the rendition decides.
+     */
+    public function testARestrictedSourceIsOnlyGivenToTheReadersOfItsPolicy(): void
+    {
+        [$asset, $rendition] = $this->createAssetWithSourceRendition(public: false);
+
+        foreach ([self::OWNER, self::OTHER] as $userId) {
+            $data = $this->request('GET', '/assets/'.$asset->getId(), $userId)->toArray();
+            $this->assertResponseIsSuccessful();
+            $this->assertArrayNotHasKey('source', $data, $userId);
+        }
+
+        $this->grantUserOnObject(self::OTHER, $rendition->getDefinition()->getPolicy(), PermissionInterface::CHILD_VIEW);
+        foreach ([self::OTHER, self::ADMIN] as $userId) {
+            $source = $this->request('GET', '/assets/'.$asset->getId(), $userId)->toArray()['source'] ?? null;
+            $this->assertSame($rendition->getId(), $source['id'] ?? null, $userId);
+            $this->assertSame('https://example.com/original.jpg', $source['file']['url']);
+        }
+
+        $this->assertArrayNotHasKey('source', $this->request('GET', '/assets/'.$asset->getId(), self::OWNER)->toArray());
+    }
+
+    public function testAnAssetWithoutRenditionUsedAsSourceHasNoSource(): void
+    {
+        $workspace = $this->createOwnedWorkspace('custom_owner');
+        $this->addUserOnWorkspace(self::OWNER, $workspace->getId());
+        $file = $this->createFile($workspace);
+        $asset = $this->createPrivacyAsset(WorkspaceItemPrivacyInterface::PUBLIC_IN_WORKSPACE, ['no_flush' => true]);
+        $asset->setSource($file);
+        self::getEntityManager()->flush();
+        $policy = $this->createRenditionPolicy($workspace, 'Open');
+        $this->createAssetRendition($asset, $this->createRenditionDefinition($workspace, $policy, 'original', ['useAsMain' => true]), $file);
+
+        foreach ([self::OWNER, self::ADMIN] as $userId) {
+            $data = $this->request('GET', '/assets/'.$asset->getId(), $userId)->toArray();
+            $this->assertResponseIsSuccessful();
+            $this->assertArrayNotHasKey('source', $data, $userId);
+            $this->assertSame($file->getId(), $data['main']['file']['id']);
+        }
+    }
+
+    public function testASourceHiddenByAnAssetPolicyIsNotGiven(): void
+    {
+        [$asset, $rendition] = $this->createAssetWithSourceRendition(public: true);
+
+        $policy = new AssetPolicy();
+        $policy->setWorkspace($asset->getWorkspace());
+        $policy->setOwnerId('custom_owner');
+        $policy->setName('Hide the source');
+        $policy->setActions([['action' => 'hide_rendition', 'definitionId' => $rendition->getDefinition()->getId()]]);
+        $policy->setConditions([]);
+        $policy->setEnabled(true);
+        $user = new AssetPolicyUser();
+        $user->setPolicy($policy);
+        $user->setUserType(AssetPolicyUser::TYPE_USER);
+        $user->setUserId(self::OTHER);
+        $policy->getUsers()->add($user);
+        self::getEntityManager()->persist($policy);
+        self::getEntityManager()->flush();
+
+        $this->assertArrayNotHasKey('source', $this->request('GET', '/assets/'.$asset->getId(), self::OTHER)->toArray());
+        $this->assertArrayHasKey('source', $this->request('GET', '/assets/'.$asset->getId(), self::OWNER)->toArray());
+    }
+
+    /**
+     * An asset of OWNER (not owning the workspace), readable by OTHER, whose source file has
+     * its rendition used as source.
+     *
+     * @return array{0: Asset, 1: AssetRendition, 2: File}
+     */
+    private function createAssetWithSourceRendition(bool $public): array
+    {
+        $workspace = $this->createOwnedWorkspace('custom_owner');
+        $this->addUserOnWorkspace(self::OWNER, $workspace->getId());
         $this->addUserOnWorkspace(self::OTHER, $workspace->getId());
         $file = $this->createFile($workspace, ['path' => 'https://example.com/original.jpg']);
         $file->setAlternateUrls(['open' => 'https://example.com/hd/original.jpg']);
@@ -477,18 +571,11 @@ final class AssetReadTest extends AbstractDataboxTestCase
         $asset->setSource($file);
         self::getEntityManager()->flush();
 
-        $source = $this->request('GET', '/assets/'.$asset->getId(), self::OWNER)->toArray()['source'];
-        $this->assertSame('https://example.com/original.jpg', $source['url']);
-        $this->assertSame(['https://example.com/hd/original.jpg'], array_column($source['alternateUrls'], 'url'));
+        $policy = $this->createRenditionPolicy($workspace, $public ? 'Open' : 'Closed', public: $public);
+        $definition = $this->createRenditionDefinition($workspace, $policy, 'original', ['useAsSource' => true]);
+        $rendition = $this->createAssetRendition($asset, $definition, $file);
 
-        foreach ([self::OTHER, self::ADMIN] as $userId) {
-            $source = $this->request('GET', '/assets/'.$asset->getId(), $userId)->toArray()['source'];
-            $this->assertResponseIsSuccessful();
-            $this->assertSame($file->getId(), $source['id']);
-            $this->assertSame('image/jpeg', $source['type']);
-            $this->assertArrayNotHasKey('url', $source);
-            $this->assertSame([], $source['alternateUrls'] ?? []);
-        }
+        return [$asset, $rendition, $file];
     }
 
     /**

@@ -14,6 +14,7 @@ import {
 } from '@/components/chips';
 import {formatDateTime, formatFileSize} from '@/lib/utils/format';
 import {routes} from '@/lib/routes';
+import {getSourceFile} from '@/features/assets/assetFiles';
 import {
     useCollectionStore,
     useWorkspace,
@@ -46,6 +47,7 @@ export function InfoRow({
 
 export function AssetInfoList({asset}: {asset: Asset}) {
     const {t, i18n} = useTranslation();
+    const sourceFile = getSourceFile(asset);
     // The workspace and collection embedded in the asset carry no
     // capabilities: rely on the tree's copies to land on the Edit tab.
     const canEditWorkspace = !!useWorkspace(asset.workspace.id)?.capabilities
@@ -115,21 +117,21 @@ export function AssetInfoList({asset}: {asset: Asset}) {
                     </Link>
                 </InfoRow>
             ) : null}
-            {asset.source ? (
+            {sourceFile ? (
                 <>
                     <InfoRow
                         label={t('asset.info.source_file', 'Source file')}
-                        copy={asset.source.url}
+                        copy={sourceFile.url}
                     >
                         <Link
-                            href={routes.fileManage(asset.source.id, 'info')}
+                            href={routes.fileManage(sourceFile.id, 'info')}
                             className="inline-flex items-center gap-1 text-primary hover:underline"
                         >
-                            {asset.source.fileName ?? asset.source.id}
+                            {sourceFile.fileName ?? sourceFile.id}
                         </Link>
-                        {asset.source.url ? (
+                        {sourceFile.url ? (
                             <a
-                                href={asset.source.url}
+                                href={sourceFile.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="ml-1 inline-flex text-muted-foreground hover:text-foreground"
@@ -139,8 +141,8 @@ export function AssetInfoList({asset}: {asset: Asset}) {
                         ) : null}
                     </InfoRow>
                     <InfoRow label={t('asset.info.file_type', 'Type')}>
-                        {asset.source.type} ·{' '}
-                        {formatFileSize(asset.source.size, true, i18n.language)}
+                        {sourceFile.type} ·{' '}
+                        {formatFileSize(sourceFile.size, true, i18n.language)}
                     </InfoRow>
                 </>
             ) : null}

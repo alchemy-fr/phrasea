@@ -39,6 +39,7 @@ import {useClipPlayback} from './useClipPlayback';
 import {ClipTimeline} from './ClipTimeline';
 import {useFrameRate} from './useFrameRate';
 import {AUDIO_FRAME_DURATION, frameIndex, snapToFrame} from './timeline';
+import {getKnownFile, getSourceFile} from '@/features/assets/assetFiles';
 
 type RatioChoice = 'free' | 'original' | CropRatioName;
 
@@ -47,16 +48,22 @@ const DEFAULT_RANGE_DURATION = 10;
 
 /**
  * The media the clip is drawn on: the preview when it is of the same kind as
- * the source (lighter), the source otherwise.
+ * the source (lighter), the source otherwise, else the main rendition when the
+ * source is not readable.
  */
 function getMediaFile(asset: Asset): ApiFile | undefined {
-    const sourceKind = getFileKind(asset.source?.type);
+    const sourceKind = getFileKind(getKnownFile(asset)?.type);
     const preview = asset.preview?.file;
     if (preview?.url && getFileKind(preview.type) === sourceKind) {
         return preview;
     }
 
-    return asset.source?.url ? asset.source : undefined;
+    const source = getSourceFile(asset);
+    if (source?.url) {
+        return source;
+    }
+
+    return asset.main?.file?.url ? asset.main.file : undefined;
 }
 
 export type ClipEditorDialogProps = ModalProps<boolean> & {
@@ -93,7 +100,7 @@ export function ClipEditorDialog({
     onSave,
 }: ClipEditorDialogProps) {
     const {t} = useTranslation();
-    const capabilities = getClipCapabilities(asset.source?.type);
+    const capabilities = getClipCapabilities(getKnownFile(asset)?.type);
     const media = getMediaFile(asset);
     const mediaKind = getFileKind(media?.type);
     const isVideo = mediaKind === FileKind.Video;

@@ -47,6 +47,7 @@ import {useModals} from '@alchemy/ui/modals/ModalProvider';
 import {effectiveClip, isClipApplicable} from '@/features/clip/clip';
 import {ClipBadge} from '@/features/clip/ClipBadge';
 import {BasketClipDialog} from '../clip/BasketClipDialog';
+import {getKnownFile} from '@/features/assets/assetFiles';
 
 /**
  * Full screen basket view: basket list on the left, ordered assets grid.
@@ -307,7 +308,9 @@ export function BasketViewRoute({basketId}: {basketId: string}) {
                                                       <>
                                                           {asset.basketItemId &&
                                                           isClipApplicable(
-                                                              asset.source?.type
+                                                              getKnownFile(
+                                                                  asset
+                                                              )?.type
                                                           ) ? (
                                                               <Tooltip
                                                                   content={t(

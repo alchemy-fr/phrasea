@@ -80,6 +80,9 @@ class RenditionDefinitionInputMapper extends AbstractInputMapper implements Inpu
         if (null !== $data->buildMode) {
             $object->setBuildMode($data->buildMode);
         }
+        if (null !== $data->useAsSource) {
+            $object->setUseAsSource($data->useAsSource);
+        }
         if (null !== $data->useAsMain) {
             $object->setUseAsMain($data->useAsMain);
         }

@@ -9,11 +9,13 @@ use App\Attribute\Type\TextAttributeType;
 use App\Entity\Basket\Basket;
 use App\Entity\Basket\BasketAsset;
 use App\Entity\Core\Asset;
+use App\Entity\Core\AssetRendition;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
 use App\Entity\Core\AttributePolicy;
 use App\Entity\Core\Collection;
 use App\Entity\Core\File;
+use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Service\Workspace\WorkspaceCreator;
 use App\Tests\Functional\AbstractSearchTestCase;
@@ -143,6 +145,17 @@ final class JsonLdSnapshotTest extends AbstractSearchTestCase
         $this->addAttribute($asset, $keywords, 'first', 0);
         $this->addAttribute($asset, $keywords, 'second', 1);
         $other = $this->createPinnedAsset('other', 'Other', $workspace, $root, $now - 1);
+        $em->flush();
+
+        // As PickSourceRenditionManager does when the source is set through the API
+        $sourceRendition = new AssetRendition();
+        $sourceRendition->setAsset($asset);
+        $sourceRendition->setDefinition($em->getRepository(RenditionDefinition::class)->findOneBy([
+            'workspace' => $workspace,
+            'key' => 'source',
+        ]));
+        $sourceRendition->setFile($file);
+        $em->persist($sourceRendition);
         $em->flush();
 
         $basket = new Basket(self::IDS['basket']);

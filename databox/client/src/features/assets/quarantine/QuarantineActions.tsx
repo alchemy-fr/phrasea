@@ -25,6 +25,7 @@ import {DeleteAssetsDialog} from '@/features/assets/actions/DeleteAssetsDialog';
 import {MergeDuplicatesDialog} from './MergeDuplicatesDialog';
 import {quarantineQueueKey, useQuarantineQueueStore} from './quarantineQueue';
 import {otherDetectedType} from './analysis';
+import {getSourceFile} from '@/features/assets/assetFiles';
 
 /**
  * The four ways out of quarantine: accept the file, merge it into an existing
@@ -55,7 +56,7 @@ export function QuarantineActions({
     const [bypassing, setBypassing] = useState(false);
     const [rerunning, setRerunning] = useState(false);
     const [acceptingType, setAcceptingType] = useState(false);
-    const detectedType = otherDetectedType(asset.source);
+    const detectedType = otherDetectedType(getSourceFile(asset));
 
     const resolved = () => {
         markResolved(asset.id);

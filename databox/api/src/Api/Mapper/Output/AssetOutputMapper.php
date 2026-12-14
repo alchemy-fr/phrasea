@@ -87,19 +87,6 @@ class AssetOutputMapper implements OutputMapperInterface
         $output->editedAt = $data->getEditedAt();
         $output->attributesEditedAt = $data->getAttributesEditedAt();
 
-        $source = $data->getSource();
-        $isOwner = $user instanceof JwtUser && $data->getOwnerId() === $user->getId();
-        if (null !== $source && (!$isOwner || $this->hasGroup([Share::GROUP_READ, Share::GROUP_PUBLIC_READ], $context))) {
-            // The original is only downloadable by the owner of the asset: the other readers get
-            // the renditions their policies (and the asset policies) allow. Neither does a share
-            // link deliver it, even to the owner: GET /shares/{id} is granted to the holders of
-            // the link token too. Keep the file description, drop its URLs.
-            $source = clone $source;
-            $source->setPathPublic(false);
-            $source->setAlternateUrls(null);
-        }
-        $output->setSource($source);
-
         // Full representation (list/read/share…) vs. the story-only context,
         // where an embedded story asset only exposes its name.
         $fullOutput = $this->hasGroup([

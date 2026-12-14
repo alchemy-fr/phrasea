@@ -64,19 +64,24 @@ function quarantined(i: number): Asset {
         'collections': [],
         'workspace': {id: 'ws', name: 'Workspace'},
         'source': {
-            id: `file-${i}`,
-            type: 'image/png',
-            accepted: false,
-            analysis: {
-                status: 'failed',
-                results: [
-                    {
-                        name: 'checksum',
-                        output: {
-                            messages: [[3, 'duplicate_checksum', {count: 1}]],
+            id: `rendition-${i}`,
+            file: {
+                id: `file-${i}`,
+                type: 'image/png',
+                accepted: false,
+                analysis: {
+                    status: 'failed',
+                    results: [
+                        {
+                            name: 'checksum',
+                            output: {
+                                messages: [
+                                    [3, 'duplicate_checksum', {count: 1}],
+                                ],
+                            },
                         },
-                    },
-                ],
+                    ],
+                },
             },
         },
     } as unknown as Asset;
@@ -201,15 +206,18 @@ describe('QuarantineScreen', () => {
         const refused = {
             ...quarantined(1),
             source: {
-                id: 'file-1',
-                type: 'image/jpeg',
-                detectedType: 'image/png',
-                contentRejected: true,
-                accepted: false,
-                analysis: {
-                    status: 'failed',
-                    message:
-                        'Declared type "image/jpeg", content is "image/png"',
+                id: 'rendition-1',
+                file: {
+                    id: 'file-1',
+                    type: 'image/jpeg',
+                    detectedType: 'image/png',
+                    contentRejected: true,
+                    accepted: false,
+                    analysis: {
+                        status: 'failed',
+                        message:
+                            'Declared type "image/jpeg", content is "image/png"',
+                    },
                 },
             },
         } as unknown as Asset;

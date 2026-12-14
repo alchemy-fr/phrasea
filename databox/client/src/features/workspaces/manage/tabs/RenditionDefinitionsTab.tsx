@@ -82,6 +82,7 @@ export function RenditionDefinitionsTab({workspace}: WorkspaceTabProps) {
             )}
             renderItemDetails={d =>
                 d.enabled === false ||
+                d.useAsSource ||
                 d.useAsMain ||
                 d.useAsPreview ||
                 d.useAsThumbnail ||
@@ -92,6 +93,9 @@ export function RenditionDefinitionsTab({workspace}: WorkspaceTabProps) {
                             <Badge variant="destructive">
                                 {t('common.disabled', 'disabled')}
                             </Badge>
+                        ) : null}
+                        {d.useAsSource ? (
+                            <Badge variant="secondary">source</Badge>
                         ) : null}
                         {d.useAsMain ? (
                             <Badge variant="secondary">main</Badge>
@@ -155,6 +159,7 @@ function DefinitionForm({
         definition: d?.definition ?? '',
         substitutable: d?.substitutable ?? true,
         writeMetadata: d?.writeMetadata ?? false,
+        useAsSource: d?.useAsSource ?? false,
         useAsMain: d?.useAsMain ?? false,
         useAsPreview: d?.useAsPreview ?? false,
         useAsThumbnail: d?.useAsThumbnail ?? false,
@@ -187,6 +192,7 @@ function DefinitionForm({
                 definition: form.definition,
                 substitutable: form.substitutable,
                 writeMetadata: form.writeMetadata,
+                useAsSource: form.useAsSource,
                 useAsMain: form.useAsMain,
                 useAsPreview: form.useAsPreview,
                 useAsThumbnail: form.useAsThumbnail,
@@ -314,6 +320,7 @@ function DefinitionForm({
                     [
                         'substitutable',
                         'writeMetadata',
+                        'useAsSource',
                         'useAsMain',
                         'useAsPreview',
                         'useAsThumbnail',
@@ -323,23 +330,35 @@ function DefinitionForm({
                     <LabeledControl
                         key={k}
                         label={
-                            k === 'useAsMain'
+                            k === 'useAsSource'
                                 ? t(
-                                      'rendition_def.useAsMain',
-                                      'Use as main (web display)'
+                                      'rendition_def.useAsSource',
+                                      'Use as source'
                                   )
-                                : t(
-                                      `rendition_def.${k}`,
-                                      k.replace(/([A-Z])/g, ' $1').toLowerCase()
-                                  )
+                                : k === 'useAsMain'
+                                  ? t(
+                                        'rendition_def.useAsMain',
+                                        'Use as main (web display)'
+                                    )
+                                  : t(
+                                        `rendition_def.${k}`,
+                                        k
+                                            .replace(/([A-Z])/g, ' $1')
+                                            .toLowerCase()
+                                    )
                         }
                         description={
-                            k === 'useAsMain'
+                            k === 'useAsSource'
                                 ? t(
-                                      'rendition_def.useAsMain_help',
-                                      'Displayed by the asset viewer: must be readable by a web browser (the Source rendition gives the file as is)'
+                                      'rendition_def.useAsSource_help',
+                                      'Given as the source of the assets: its policy decides who gets their source file. Only on a definition picking the source file, without parent'
                                   )
-                                : undefined
+                                : k === 'useAsMain'
+                                  ? t(
+                                        'rendition_def.useAsMain_help',
+                                        'Displayed by the asset viewer: must be readable by a web browser (a definition picking the source file gives it as is)'
+                                    )
+                                  : undefined
                         }
                     >
                         <Checkbox

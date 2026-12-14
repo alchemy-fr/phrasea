@@ -21,12 +21,14 @@ vi.mock('@/lib/config/ConfigProvider', () => ({
     }),
 }));
 
-function asset(owner: boolean): Asset {
+function asset(editable: boolean): Asset {
     return {
         id: 'a1',
+        capabilities: {edit: editable},
         source: {
-            id: 'f1',
-            url: owner ? 'https://files/source' : undefined,
+            id: 'rs',
+            name: 'source',
+            file: {id: 'f1', url: 'https://files/source'},
         },
     } as unknown as Asset;
 }
@@ -51,12 +53,13 @@ describe('OpenLocallyDialog', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         misc.getAssetRenditions.mockResolvedValue([
+            {id: 'rs', name: 'source', file: {url: 'https://files/source'}},
             {id: 'r1', name: 'preview', file: {url: 'https://files/r1'}},
             {id: 'r2', name: 'pending'},
         ]);
     });
 
-    it('offers the source to the owner, then the readable renditions', async () => {
+    it('offers the source to the editors, then the other readable renditions', async () => {
         await renderDialog(asset(true));
 
         const links = await screen.findAllByRole('link');
@@ -72,12 +75,17 @@ describe('OpenLocallyDialog', () => {
         );
     });
 
-    it('only offers the renditions to the other users', async () => {
+    it('only offers the renditions, read-only, to the other readers', async () => {
         await renderDialog(asset(false));
 
-        expect(
-            (await screen.findAllByRole('link')).map(l => l.textContent?.trim())
-        ).toEqual(['preview']);
+        const links = await screen.findAllByRole('link');
+        expect(links.map(l => l.textContent?.trim())).toEqual([
+            'source',
+            'preview',
+        ]);
+        expect(links[0].getAttribute('href')).toBe(
+            'phrasea://open?server=https%3A%2F%2Fapi.test&asset=a1&rendition=rs'
+        );
     });
 
     it('offers to install the app or download the file once launched', async () => {

@@ -123,6 +123,8 @@ class WorkspaceTemplaterTest extends AbstractDataboxTestCase
         $newGreen = $em->getRepository(AttributeEntity::class)->findOneBy(['list' => $newList, 'value' => 'Green']);
         $this->assertNotSame($refs['rendition']->getId(), $newRd->getId());
         $this->assertTrue($newRd->isBuildFirst());
+        $this->assertFalse($newRd->isUseAsSource());
+        $this->assertTrue($em->getRepository(RenditionDefinition::class)->findOneBy(['workspace' => $target, 'key' => 'source'])->isUseAsSource());
 
         /** @var AttributeDefinition $newAd */
         $newAd = $em->getRepository(AttributeDefinition::class)->findOneBy(['workspace' => $target, 'name' => 'Description']);
@@ -275,6 +277,7 @@ class WorkspaceTemplaterTest extends AbstractDataboxTestCase
         $this->assertSame('main', $thumbnail->getParent()->getName());
         $this->assertTrue($thumbnail->isBuildFirst(), 'a thumbnail of an older template is built first');
         $this->assertFalse($thumbnail->getParent()->isBuildFirst());
+        $this->assertFalse($thumbnail->getParent()->isUseAsSource(), 'no "useAsSource" in the older templates');
         /** @var AttributeDefinition $ad */
         $ad = $em->getRepository(AttributeDefinition::class)->findOneBy(['workspace' => $ws->getId(), 'name' => 'Color']);
         $this->assertSame('entity', $ad->getType());

@@ -17,6 +17,8 @@ final readonly class RenditionTools
     private const string DEFINITION = 'YAML build configuration, used with buildMode 2: one section per file family (image, video, audio, document…) listing "transformations" of modules with their options. Call get_rendition_build_reference first for the modules and options.';
 
     private const string ENABLED = 'Whether the rendition is built. A definition is disabled after repeated build errors; enabling it again clears them';
+    private const string USE_AS_SOURCE = 'Whether this rendition is given as the source of the assets (their "source"): its policy decides who gets their source file. Only on a definition with buildMode 1 and without parent';
+
     private const string BUILD_FIRST = 'Whether the workers build this rendition (and the ones it is built from) before the other renditions, e.g. the thumbnails';
 
     public function __construct(
@@ -111,6 +113,8 @@ final readonly class RenditionTools
         ?int $target = null,
         #[Schema(description: 'Higher first in the lists')]
         ?int $priority = null,
+        #[Schema(description: self::USE_AS_SOURCE)]
+        ?bool $useAsSource = null,
         #[Schema(description: 'Whether this rendition is the one displayed by the asset viewer, optimized for the web')]
         ?bool $useAsMain = null,
         #[Schema(description: 'Whether this rendition is used as preview')]
@@ -146,6 +150,7 @@ final readonly class RenditionTools
             'key' => $key,
             'target' => $target,
             'priority' => $priority,
+            'useAsSource' => $useAsSource,
             'useAsMain' => $useAsMain,
             'useAsPreview' => $useAsPreview,
             'useAsThumbnail' => $useAsThumbnail,
@@ -189,6 +194,8 @@ final readonly class RenditionTools
         ?int $target = null,
         #[Schema(description: 'Higher first in the lists')]
         ?int $priority = null,
+        #[Schema(description: self::USE_AS_SOURCE)]
+        ?bool $useAsSource = null,
         ?bool $useAsMain = null,
         ?bool $useAsPreview = null,
         ?bool $useAsThumbnail = null,
@@ -217,6 +224,7 @@ final readonly class RenditionTools
             'definition' => $definition,
             'target' => $target,
             'priority' => $priority,
+            'useAsSource' => $useAsSource,
             'useAsMain' => $useAsMain,
             'useAsPreview' => $useAsPreview,
             'useAsThumbnail' => $useAsThumbnail,

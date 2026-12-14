@@ -385,13 +385,28 @@ final class ShareApiTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(401);
     }
 
-    public function testShareNeverExposesTheSourceUrl(): void
+    /**
+     * The source of an asset is the rendition used as source: delivered by a share link as any
+     * shared rendition, never part of the share management view.
+     */
+    public function testShareDeliversTheSourceAsItsRendition(): void
     {
         $client = static::createClient();
         $this->setUpWorkspace();
-        $this->asset->setSource($this->createUrlFile($this->workspace, 'https://example.org/original.jpg'));
-        self::getEntityManager()->flush();
+        $file = $this->createUrlFile($this->workspace, 'https://example.org/original.jpg');
+        $this->asset->setSource($file);
+        $sourceDefinition = self::getEntityManager()->getRepository(RenditionDefinition::class)->findOneBy([
+            'workspace' => $this->workspace,
+            'key' => 'source',
+        ]);
+        $this->createRendition($this->asset, $sourceDefinition, $file);
         $share = $this->createShare(self::USER, [$this->asset]);
+
+        $response = $client->request('GET', '/shares/'.$share->getId().'/public?token='.$share->getToken());
+        $this->assertResponseIsSuccessful();
+        $source = $response->toArray()['assets'][0]['source'];
+        $this->assertSame($file->getId(), $source['file']['id']);
+        $this->assertSame('image/jpeg', $source['file']['type']);
 
         foreach ([
             ['/shares/'.$share->getId().'?token='.$share->getToken(), []],
@@ -399,9 +414,7 @@ final class ShareApiTest extends AbstractDataboxTestCase
         ] as [$url, $options]) {
             $response = $client->request('GET', $url, $options);
             $this->assertResponseIsSuccessful();
-            $source = $response->toArray()['assets'][0]['source'];
-            $this->assertSame('image/jpeg', $source['type'], 'The file description is kept');
-            $this->assertNull($source['url'] ?? null, 'The original is never delivered by a share');
+            $this->assertArrayNotHasKey('source', $response->toArray()['assets'][0]);
         }
     }
 

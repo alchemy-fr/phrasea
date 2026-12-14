@@ -48,6 +48,7 @@ import {useOptionalSelection} from '@/features/assets/list/SelectionProvider';
 import {usePinnedStoriesStore} from '@/features/stories/pinnedStoriesStore';
 import {EventCategory, track} from '@/lib/analytics/events';
 import {useSimilarSearch} from '@/features/search/useSimilarSearch';
+import {getKnownFile, getSourceFile} from '@/features/assets/assetFiles';
 
 export type AssetAction = {
     id: string;
@@ -164,6 +165,7 @@ export function useAssetActions(
             return [];
         }
         const single = assets.length === 1 ? assets[0] : undefined;
+        const singleSource = getSourceFile(single);
         const ids = assets.map(a => a.id);
         const complete = () => {
             onComplete?.();
@@ -273,7 +275,7 @@ export function useAssetActions(
             nav.push({
                 id: 'download',
                 bulk: true,
-                disabled: !assets.some(a => a.source),
+                disabled: !assets.some(a => getKnownFile(a)),
                 label: single
                     ? t('asset.actions.download', 'Download')
                     : t('asset.actions.export', 'Export'),
@@ -286,12 +288,12 @@ export function useAssetActions(
                 id: 'save-as',
                 label: t('asset.actions.save_as', 'Save as…'),
                 icon: <SaveIcon />,
-                disabled: !single?.source?.url,
+                disabled: !singleSource?.url,
                 run: () => {
-                    if (single?.source?.url) {
+                    if (single && singleSource?.url) {
                         openModal(SaveAsDialog, {
                             asset: single,
-                            file: single.source,
+                            file: singleSource,
                         });
                     }
                 },
@@ -311,8 +313,8 @@ export function useAssetActions(
                 },
             });
         }
-        if (single?.source?.alternateUrls?.length) {
-            single.source.alternateUrls.forEach((alt, i) => {
+        if (singleSource?.alternateUrls?.length) {
+            singleSource.alternateUrls.forEach((alt, i) => {
                 if (!isHttpUrl(alt.url)) {
                     return;
                 }
@@ -468,7 +470,7 @@ export function useAssetActions(
             if (
                 ctx.roi &&
                 single?.capabilities.edit &&
-                isClipApplicable(single.source?.type)
+                isClipApplicable(getKnownFile(single)?.type)
             ) {
                 manage.push({
                     id: 'roi',

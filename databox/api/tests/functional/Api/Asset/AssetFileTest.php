@@ -119,6 +119,7 @@ final class AssetFileTest extends AbstractDataboxTestCase
         $asset = $this->createAsset(['ownerId' => self::OWNER, 'name' => 'Holder', 'no_flush' => true]);
         $asset->setSource($file);
         self::getEntityManager()->flush();
+        $this->createSourceRendition($asset);
 
         $data = $this->request('GET', '/files/'.$file->getId(), self::OWNER)->toArray();
 
@@ -132,6 +133,11 @@ final class AssetFileTest extends AbstractDataboxTestCase
             'type' => 'source',
             'assetId' => $asset->getId(),
             'assetTitle' => 'Holder',
+        ], [
+            'type' => 'rendition',
+            'assetId' => $asset->getId(),
+            'assetTitle' => 'Holder',
+            'name' => 'Source',
         ]], $data['usages']);
         $this->assertArrayNotHasKey('metadata', $data);
 

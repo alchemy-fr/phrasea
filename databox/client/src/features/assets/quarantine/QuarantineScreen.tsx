@@ -54,6 +54,7 @@ import {usePageTrail} from '@/components/layout/layoutStore';
 import {cn} from '@alchemy/ui/utils/cn';
 import {useResizablePanel} from '@/hooks/useResizablePanel';
 import {ResizeHandle} from '@/components/ui/resize-handle';
+import {getSourceFile} from '@/features/assets/assetFiles';
 
 const pageSize = 30;
 
@@ -366,7 +367,8 @@ export function QuarantineScreen() {
                                         </span>
                                         <span className="min-w-0 flex-1">
                                             <span className="block truncate text-sm">
-                                                {a.name ?? a.source?.fileName}
+                                                {a.name ??
+                                                    getSourceFile(a)?.fileName}
                                             </span>
                                             <span className="block truncate text-xs text-muted-foreground">
                                                 {formatDateTime(
@@ -460,7 +462,7 @@ function QuarantineDetails({
     onResolved: () => void;
 }) {
     const {t, i18n} = useTranslation();
-    const source = asset.source;
+    const source = getSourceFile(asset);
     const detectedType = mismatchingDetectedType(source);
     const previewFile = asset.preview?.file?.url
         ? asset.preview.file

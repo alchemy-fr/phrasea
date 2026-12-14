@@ -50,6 +50,7 @@ final class WorkspaceCreatorTest extends AbstractDataboxTestCase
         $this->assertFalse($source->isSubstitutable());
         $this->assertTrue($source->isDownload());
         $this->assertFalse($source->isBuildFirst());
+        $this->assertTrue($source->isUseAsSource());
         $this->assertFalse($source->isUseAsMain());
         $this->assertFalse($source->isUseAsPreview());
         $this->assertFalse($source->isUseAsThumbnail());
@@ -63,6 +64,7 @@ final class WorkspaceCreatorTest extends AbstractDataboxTestCase
         $main = $defaults->renditionDefinitions['main'];
 
         $this->assertTrue($main->isUseAsMain());
+        $this->assertFalse($main->isUseAsSource());
         $this->assertNull($main->getParent());
         $this->assertSame(RenditionDefinition::BUILD_MODE_CUSTOM, $main->getBuildMode());
 

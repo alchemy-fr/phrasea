@@ -23,6 +23,7 @@ import {Alert, Badge} from '@alchemy/ui/ui/misc';
 import {runQuarantineBatch} from '@/lib/api/assets';
 import {useAssetStore} from '@/features/assets/assetStore';
 import {AssetThumb} from '@/features/assets/list/AssetThumb';
+import {getSourceFile} from '@/features/assets/assetFiles';
 import {quarantineQueueKey, useQuarantineQueueStore} from './quarantineQueue';
 
 type Row = {
@@ -92,7 +93,7 @@ export function quarantineReasonLabel(t: TFunction, reason?: string): string {
 }
 
 function assetLabel(asset: Asset | undefined, id: string): string {
-    return asset?.name ?? asset?.source?.fileName ?? id;
+    return asset?.name ?? getSourceFile(asset)?.fileName ?? id;
 }
 
 /**

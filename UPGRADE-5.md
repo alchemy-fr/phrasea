@@ -675,18 +675,29 @@ gets **401** where it used to get 403 (for instance on `GET /baskets`).
   `GET /s/{id}/r/{rendition}?asset={asset}` to
   `GET /s/{id}/a/{asset}/r/{rendition}`. Old URLs answer 404.
 - Only renditions of a public rendition policy are served; trashed or
-  quarantined assets are not delivered; the source file URL is no longer
-  exposed.
+  quarantined assets are not delivered; the source file is only delivered
+  through its rendition used as source (see below), under the same rule.
 - On a share, `ownerId` and `token` are no longer writable.
 
-### Source file URL restricted to the asset owner
+### Asset source served as a rendition
 
-`source.url` and `source.alternateUrls` of an asset (and of the assets embedded
-in other outputs, attachments included) are only returned to the owner of the
-asset; every other reader, admins included, gets the description of the file
-without its URLs. API clients that downloaded the original through them must
-go through the renditions (`GET /renditions?assetId=`) or the export
-(`POST /asset-exports`).
+`source` of an asset (and of the assets embedded in other outputs, attachments
+included) is no longer a file but a rendition, like `main` and `preview`: the
+file is under `source.file` (`source.url` → `source.file.url`, `source.type` →
+`source.file.type`, `source.id` → `source.file.id`…). It is the rendition whose
+definition is marked `useAsSource` (new field of the rendition definitions,
+"Use as source" in the workspace settings), and it is absent when the user
+cannot read that rendition, the owner of the asset included.
+
+`GET /files/{id}` and `GET /asset-file-versions` no longer return `url` and
+`alternateUrls` of a source file (current or previous) in the same case.
+
+The flag is set on the rendition definitions of key `source`. **In a workspace
+without such a definition, `source` is absent for everyone** (file panel,
+"Save as", quarantine…) until an admin checks "Use as source" on a definition
+picking the source file, without parent (usually `Main`). To restrict the
+access to the source files, put that definition in a non-public rendition
+policy.
 
 The export no longer includes the original of the attached assets, even for
 their owner: an attachment is exported through the first public rendition used

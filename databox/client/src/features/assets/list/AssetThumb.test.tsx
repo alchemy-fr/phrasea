@@ -157,7 +157,10 @@ describe('AssetThumb', () => {
                     id: 'r',
                     file: {id: 'f', url: 'http://x/a.mp3', type: 'audio/mp3'},
                 } as any,
-                source: {id: 's', type: 'audio/mp3', extension: 'mp3'} as any,
+                source: {
+                    id: 'rs',
+                    file: {id: 's', type: 'audio/mp3', extension: 'mp3'},
+                } as any,
             })
         );
         const player = screen.getByTestId('audio-player');
@@ -188,7 +191,10 @@ describe('AssetThumb', () => {
                         type: 'audio/mp3',
                     },
                 } as any,
-                source: {id: 's', type: 'audio/mp3', extension: 'mp3'} as any,
+                source: {
+                    id: 'rs',
+                    file: {id: 's', type: 'audio/mp3', extension: 'mp3'},
+                } as any,
             })
         );
 
@@ -220,7 +226,10 @@ describe('AssetThumb', () => {
                     id: 'r',
                     file: {id: 'f', url: 'http://x/a.mp3', type: 'audio/mp3'},
                 } as any,
-                source: {id: 's', type: 'audio/mp3', extension: 'mp3'} as any,
+                source: {
+                    id: 'rs',
+                    file: {id: 's', type: 'audio/mp3', extension: 'mp3'},
+                } as any,
             })
         );
 
@@ -247,7 +256,10 @@ describe('AssetThumb', () => {
                     id: 'r',
                     file: {id: 'f', url: 'http://x/a.mp3', type: 'audio/mp3'},
                 } as any,
-                source: {id: 's', type: 'audio/mp3', extension: 'mp3'} as any,
+                source: {
+                    id: 'rs',
+                    file: {id: 's', type: 'audio/mp3', extension: 'mp3'},
+                } as any,
             })
         );
 

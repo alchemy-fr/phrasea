@@ -14,6 +14,7 @@ import {useAssetStore} from '@/features/assets/assetStore';
 import {useConfig} from '@/lib/config/ConfigProvider';
 import {toDropzoneAccept} from '@alchemy/ui/utils/mime';
 import {AssetEvent, EventCategory, track} from '@/lib/analytics/events';
+import {getKnownFile} from '@/features/assets/assetFiles';
 
 export function ReplaceSourceDialog({
     open,
@@ -28,7 +29,7 @@ export function ReplaceSourceDialog({
     const [progress, setProgress] = useState<number>();
     const update = useAssetStore(s => s.update);
     // An asset created without any file gets its first source here
-    const adding = !asset.source;
+    const adding = !getKnownFile(asset);
 
     const submit = async () => {
         try {

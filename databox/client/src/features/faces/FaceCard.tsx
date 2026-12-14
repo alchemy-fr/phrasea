@@ -13,6 +13,7 @@ import {Button} from '@alchemy/ui/ui/button';
 import {Badge} from '@alchemy/ui/ui/misc';
 import {Tooltip} from '@alchemy/ui/ui/overlays';
 import {routes} from '@/lib/routes';
+import {getSourceFile} from '@/features/assets/assetFiles';
 import {cn} from '@alchemy/ui/utils/cn';
 import {FaceCrop} from './FaceCrop';
 import {FacePersonPicker, isUnknownPerson, useRun} from './FacePersonPicker';
@@ -130,7 +131,9 @@ export function FaceCard<F extends FaceCardFace>({
                         <Link
                             href={routes.assetView(asset.id)}
                             title={
-                                asset.name ?? asset.source?.fileName ?? asset.id
+                                asset.name ??
+                                getSourceFile(asset)?.fileName ??
+                                asset.id
                             }
                             aria-label={t('faces.open_asset', 'Open asset')}
                         >

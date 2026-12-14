@@ -323,7 +323,7 @@ final class RenditionManager
     }
 
     /**
-     * @param string $as main, preview, thumbnail, animatedThumbnail
+     * @param string $as source, main, preview, thumbnail, animatedThumbnail
      *
      * @return RenditionDefinition[] the highest priority first
      */

@@ -89,7 +89,7 @@ final readonly class AssetTools
      */
     #[McpTool(
         name: 'get_asset',
-        description: 'Get an asset with its attributes, collections and its main (web display), preview and thumbnail renditions.',
+        description: 'Get an asset with its attributes, collections and its source, main (web display), preview and thumbnail renditions. "source" is the rendition marked "use as source", whose "file" is the source file of the asset: it is absent when the user cannot read that rendition.',
         annotations: new ToolAnnotations(readOnlyHint: true),
     )]
     public function get(

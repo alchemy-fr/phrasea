@@ -16,6 +16,7 @@ import {StoryThumb} from '@/features/assets/list/StoryThumb';
 import {clipForFile, cropAspect, effectiveClip} from '@/features/clip/clip';
 import {ClipFrame} from '@/features/clip/ClipFrame';
 import {useClipPlayback} from '@/features/clip/useClipPlayback';
+import {getKnownFile, getSourceFile} from '@/features/assets/assetFiles';
 
 /**
  * Thumbnail of an asset (with animated preview on hover when available),
@@ -75,7 +76,7 @@ export function AssetThumb({
     const container = useRef<HTMLDivElement>(null);
     const thumb = asset.thumbnail?.file;
     const animated = asset.animatedThumbnail?.file;
-    const source = asset.source;
+    const source = getSourceFile(asset);
     const pending =
         !ignoreAnalysis &&
         (source?.analysisPending || source?.accepted === false);
@@ -259,7 +260,7 @@ export function AssetThumb({
                 )
             ) : (
                 <FileFamilyIcon
-                    mimeType={source?.type}
+                    mimeType={getKnownFile(asset)?.type}
                     className="size-1/3 opacity-60"
                 />
             )}
