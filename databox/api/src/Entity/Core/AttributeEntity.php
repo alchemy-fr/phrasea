@@ -21,6 +21,10 @@ use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
 use ApiPlatform\Metadata\QueryParameter;
 use App\Api\Filter\ExactSearchFilter;
+use App\Api\Filter\Hierarchy\EntityBranchFilter;
+use App\Api\Filter\Hierarchy\EntityDefinitionFilter;
+use App\Api\Filter\Hierarchy\EntityParentFilter;
+use App\Api\Filter\Hierarchy\EntityPlaceholderFilter;
 use App\Api\Filter\InIdsFilter;
 use App\Api\Filter\PartialSearchFilter;
 use App\Api\Filter\SortFilter;
@@ -162,26 +166,35 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
                     castToArray: false,
                 ),
                 'parent' => new QueryParameter(
+                    filter: new EntityParentFilter(),
                     schema: ['type' => 'string'],
                     description: 'Direct children of this entity (ID), ordered by position',
                     castToArray: false,
                 ),
                 'depth' => new QueryParameter(
+                    filter: ExactSearchFilter::class,
+                    property: 'hierarchyDepth',
                     schema: ['type' => 'integer'],
                     description: 'Entities at this depth of the list hierarchy (0: the entities without parent)',
+                    extraProperties: [ElasticsearchFilterInterface::ES_FIELD => 'depth'],
                     castToArray: false,
+                    castToNativeType: true,
                 ),
                 'branch' => new QueryParameter(
+                    filter: new EntityBranchFilter(),
                     schema: ['type' => 'string'],
                     description: 'Descendants of this entity (ID)',
                     castToArray: false,
                 ),
                 'placeholder' => new QueryParameter(
+                    filter: new EntityPlaceholderFilter(),
                     schema: ['type' => 'boolean'],
                     description: 'Hierarchy placeholders (empty levels) only (true) or excluded (false)',
                     castToArray: false,
+                    castToNativeType: true,
                 ),
                 'definition' => new QueryParameter(
+                    filter: EntityDefinitionFilter::class,
                     schema: ['type' => 'string'],
                     description: 'Entities accepted by this attribute definition (ID): its hierarchy depths when it is bound to them',
                     castToArray: false,

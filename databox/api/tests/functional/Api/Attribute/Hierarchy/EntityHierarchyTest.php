@@ -182,6 +182,28 @@ final class EntityHierarchyTest extends AbstractDataboxTestCase
         ]])));
     }
 
+    public function testPlaceholderAndDepthParameters(): void
+    {
+        $this->setUpScene();
+
+        $this->assertSame([$this->e['tours_none']->getId()], self::ids($this->api('GET', '/attribute-entities', self::USER, options: ['query' => [
+            'list' => $this->geo->getId(),
+            'placeholder' => 'true',
+        ]])));
+        $this->assertNotContains($this->e['tours_none']->getId(), self::ids($this->api('GET', '/attribute-entities', self::USER, options: ['query' => [
+            'list' => $this->geo->getId(),
+            'placeholder' => 'false',
+            'limit' => 100,
+        ]])));
+
+        $this->api('GET', '/attribute-entities', self::USER, options: ['query' => ['depth' => 'deep']]);
+        $this->assertResponseStatusCodeSame(422);
+        $this->api('GET', '/attribute-entities', self::USER, options: ['query' => ['placeholder' => 'maybe']]);
+        $this->assertResponseStatusCodeSame(422);
+        $this->api('GET', '/attribute-entities', self::USER, options: ['query' => ['branch' => 'not-an-id']]);
+        $this->assertResponseStatusCodeSame(400);
+    }
+
     public function testSubtreeDepthUpdateStopsOnACycle(): void
     {
         $this->setUpScene();
