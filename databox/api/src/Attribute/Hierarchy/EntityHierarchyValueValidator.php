@@ -39,7 +39,7 @@ final readonly class EntityHierarchyValueValidator
         $entity = $this->em->find(AttributeEntity::class, $value);
         if (!$entity instanceof AttributeEntity || $entity->getList() !== $list) {
             // Without depth bounds, the list of the entity is left to AttributeValidator, which checks it for every definition
-            return $definition->isHierarchical() ? [sprintf('The entity does not belong to the list of attribute "%s"', $definition->getName())] : null;
+            return $definition->hasHierarchyDepthBounds() ? [sprintf('The entity does not belong to the list of attribute "%s"', $definition->getName())] : null;
         }
         if ($entity->isPlaceholder()) {
             return ['A hierarchy placeholder cannot be selected'];

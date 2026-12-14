@@ -98,7 +98,7 @@ final class EntityListHierarchyFlagTest extends AbstractDataboxTestCase
 
         foreach ($this->defs as $definition) {
             $definition = $em->find(AttributeDefinition::class, $definition->getId());
-            $this->assertFalse($definition->isHierarchical());
+            $this->assertFalse($definition->hasHierarchyDepthBounds());
         }
 
         $this->assertSame(

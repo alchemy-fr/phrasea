@@ -15,7 +15,10 @@ import {assetStatusLabels} from '@/features/attributes/types/registry';
 import {idFromIri} from '@/lib/utils/iri';
 import {cn} from '@alchemy/ui/utils/cn';
 import {HierarchyEntitySelect} from '@/features/attributes/hierarchy/HierarchyEntitySelect';
-import {isHierarchyEntityField} from '@/features/attributes/hierarchy/hierarchyField';
+import {
+    hasHierarchyDepthBounds,
+    isHierarchyEntityField,
+} from '@/features/attributes/hierarchy/hierarchyField';
 import {ColorInput} from '@/components/ui/color-input';
 
 export type AttributeWidgetProps = {
@@ -209,9 +212,8 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                     ? idFromIri(definition.entityList)
                     : definition.entityList.id
                 : undefined;
-            const hierarchical =
-                definition.entityHierarchyDepthMin != null ||
-                definition.entityHierarchyDepthMax != null;
+            // Only the entities at the accepted levels are listed
+            const depthBound = hasHierarchyDepthBounds(definition);
             // "Accept new values from attribute fields": a typed value is added
             // to the list (under the level being browsed in a hierarchy)
             const allowNew =
@@ -228,7 +230,7 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                     <HierarchyEntitySelect
                         id={id}
                         listId={listId}
-                        definitionId={hierarchical ? definition.id : undefined}
+                        definitionId={depthBound ? definition.id : undefined}
                         depthMin={definition.entityHierarchyDepthMin}
                         depthMax={definition.entityHierarchyDepthMax}
                         freeValueDefinitionId={
@@ -245,7 +247,7 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                 <AttributeEntitySelect
                     id={id}
                     listId={listId}
-                    definitionId={hierarchical ? definition.id : undefined}
+                    definitionId={depthBound ? definition.id : undefined}
                     allowNewValues={allowNew}
                     disabled={disabled || readOnly}
                     value={entityValue}

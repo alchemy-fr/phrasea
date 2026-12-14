@@ -872,9 +872,10 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
     }
 
     /**
-     * Whether the attribute is bound to depths of its entity list hierarchy.
+     * Whether the attribute only accepts some depths of its entity list hierarchy. A definition without bounds
+     * may still reference a hierarchical list (EntityList::isHierarchy()): it then accepts every level.
      */
-    public function isHierarchical(): bool
+    public function hasHierarchyDepthBounds(): bool
     {
         return (null !== $this->getEntityHierarchyDepthMin() || null !== $this->getEntityHierarchyDepthMax()) && null !== $this->entityList;
     }

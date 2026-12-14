@@ -56,7 +56,7 @@ final class EntityDefinitionFilter implements FilterInterface, OpenApiParameterF
             ->andWhere(sprintf('%s.list = :%s', $alias, $listParameter))
             ->setParameter($listParameter, $definition->getEntityList()?->getId())
             ->andWhere(sprintf('%s.placeholder = false', $alias));
-        if (!$definition->isHierarchical()) {
+        if (!$definition->hasHierarchyDepthBounds()) {
             return;
         }
 
@@ -86,7 +86,7 @@ final class EntityDefinitionFilter implements FilterInterface, OpenApiParameterF
 
         $query->bool->addFilter(new Query\Term(['listId' => $definition->getEntityList()?->getId()]));
         EntityPlaceholderFilter::excludePlaceholders($query);
-        if (!$definition->isHierarchical()) {
+        if (!$definition->hasHierarchyDepthBounds()) {
             return;
         }
 

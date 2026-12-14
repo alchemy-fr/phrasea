@@ -436,31 +436,6 @@ class AttributeDefinitionRepository extends ServiceEntityRepository
     }
 
     /**
-     * Entity definitions bound to depths of their list hierarchy.
-     *
-     * @return AttributeDefinition[]
-     */
-    public function getHierarchicalDefinitions(string $workspaceId, ?string $entityListId = null): array
-    {
-        $qb = $this
-            ->createQueryBuilder('d')
-            ->andWhere('d.workspace = :workspace')
-            ->andWhere('d.type = :t')
-            ->andWhere('d.entityList IS NOT NULL')
-            ->setParameter('workspace', $workspaceId)
-            ->setParameter('t', EntityAttributeType::getName());
-        if (null !== $entityListId) {
-            $qb->andWhere('d.entityList = :listId')->setParameter('listId', $entityListId);
-        }
-
-        // The depth bounds are in the JSON options
-        return array_values(array_filter(
-            $qb->getQuery()->getResult(),
-            static fn (AttributeDefinition $d): bool => $d->isHierarchical(),
-        ));
-    }
-
-    /**
      * @param string[] $ids
      *
      * @return AttributeDefinition[]
