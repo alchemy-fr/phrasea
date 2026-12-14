@@ -60,9 +60,24 @@ final readonly class EntityHierarchyManager
 
     public function assertRemovable(AttributeEntity $entity): void
     {
-        if ($this->repository->count(['parent' => $entity->getId()]) > 0) {
+        if ($this->hasChildren($entity)) {
             throw new UnprocessableEntityHttpException(sprintf('Entity "%s" has children in the hierarchy: move or remove them first', $entity->getValue()));
         }
+    }
+
+    /**
+     * The children stay in the list of their parent: an entity that has some cannot leave it.
+     */
+    public function assertCanChangeList(AttributeEntity $entity): void
+    {
+        if ($this->hasChildren($entity)) {
+            throw new UnprocessableEntityHttpException(sprintf('Entity "%s" has children in the hierarchy of its list: move or remove them before changing its list', $entity->getValue()));
+        }
+    }
+
+    private function hasChildren(AttributeEntity $entity): bool
+    {
+        return $this->repository->count(['parent' => $entity->getId()]) > 0;
     }
 
     public function computeDepth(AttributeEntity $entity): int

@@ -8,6 +8,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Attribute\Hierarchy\EntityHierarchyManager;
 use App\Entity\Core\AttributeEntity;
+use App\Entity\Core\EntityList;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Exception\JsonException;
 use Symfony\Component\HttpFoundation\Request;
@@ -32,6 +33,10 @@ final readonly class AttributeEntityHierarchyProcessor implements ProcessorInter
     {
         $original = $this->em->getUnitOfWork()->getOriginalEntityData($data);
         $parentChanged = ($original['parent'] ?? null) !== $data->getParent();
+        $originalList = $original['list'] ?? null;
+        if ($originalList instanceof EntityList && $originalList->getId() !== $data->getListId()) {
+            $this->hierarchyManager->assertCanChangeList($data);
+        }
 
         $this->hierarchyManager->place($data, $parentChanged || $this->isPositionGiven($context));
 

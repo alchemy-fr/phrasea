@@ -131,6 +131,29 @@ final class EntityHierarchyTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(204);
     }
 
+    public function testEntityWithChildrenCannotChangeList(): void
+    {
+        $this->setUpScene();
+        $other = $this->createEntityList(['name' => 'Other', 'isHierarchy' => true]);
+
+        // Latium would leave Rome behind, under a parent of another list
+        $this->api('PATCH', '/attribute-entities/'.$this->e['latium']->getId(), self::USER, [
+            'list' => '/entity-lists/'.$other->getId(),
+            'parent' => null,
+        ]);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertSame($this->geo->getId(), $this->find($this->e['latium']->getId())->getListId());
+
+        $this->api('PATCH', '/attribute-entities/'.$this->e['rome']->getId(), self::USER, [
+            'list' => '/entity-lists/'.$other->getId(),
+            'parent' => null,
+        ]);
+        $this->assertResponseIsSuccessful();
+        $rome = $this->find($this->e['rome']->getId());
+        $this->assertSame($other->getId(), $rome->getListId());
+        $this->assertSame(0, $rome->getHierarchyDepth());
+    }
+
     public function testImpactOfAMove(): void
     {
         $this->setUpScene();
