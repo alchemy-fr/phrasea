@@ -250,6 +250,7 @@ export interface RenditionDefinition extends HydraObject, Entity {
     substitutable: boolean;
     writeMetadata: boolean;
     metadata?: Record<string, string> | null;
+    useAsSource?: boolean;
     useAsMain?: boolean;
     useAsPreview?: boolean;
     useAsThumbnail?: boolean;
@@ -587,7 +588,11 @@ export interface Asset
     collections?: Collection[];
     main: AssetRendition | null;
     preview: AssetRendition | null;
-    source?: ApiFile;
+    /**
+     * Rendition whose definition is "use as source", its file under `file`.
+     * Null when the asset has no file or when the user cannot read it.
+     */
+    source: AssetRendition | null;
     thumbnail: AssetRendition | null;
     animatedThumbnail: AssetRendition | null;
     createdAt: string;

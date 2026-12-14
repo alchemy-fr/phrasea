@@ -70,6 +70,9 @@ class RenditionDefinitionOutput extends AbstractUuidOutput
     public ?int $buildMode = null;
 
     #[Groups([RenditionDefinition::GROUP_LIST, RenditionDefinition::GROUP_READ])]
+    public ?bool $useAsSource = null;
+
+    #[Groups([RenditionDefinition::GROUP_LIST, RenditionDefinition::GROUP_READ])]
     public ?bool $useAsMain = null;
 
     #[Groups([RenditionDefinition::GROUP_LIST, RenditionDefinition::GROUP_READ])]

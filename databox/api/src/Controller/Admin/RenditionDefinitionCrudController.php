@@ -49,6 +49,7 @@ class RenditionDefinitionCrudController extends AbstractAdminCrudController
             ->add(TextFilter::new('name'))
             ->add(BooleanFilter::new('enabled'))
             ->add(BooleanFilter::new('substitutable'))
+            ->add(BooleanFilter::new('useAsSource'))
             ->add(BooleanFilter::new('useAsMain'))
             ->add(BooleanFilter::new('useAsPreview'))
             ->add(BooleanFilter::new('useAsThumbnail'))
@@ -87,6 +88,10 @@ class RenditionDefinitionCrudController extends AbstractAdminCrudController
             ->setLanguage('yaml')
             ->setNumOfRows(20)
             ->setRequired(false)
+            ->hideOnIndex();
+        yield BooleanField::new('useAsSource')
+            ->setHelp('Given as the source of the assets: its policy decides who gets their source file')
+            ->renderAsSwitch(false)
             ->hideOnIndex();
         yield BooleanField::new('useAsMain')
             ->setHelp('Rendition displayed by the asset viewer: must be readable by a web browser')

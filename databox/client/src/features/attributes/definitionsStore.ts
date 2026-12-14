@@ -14,6 +14,7 @@ import {
 import {fetchAllPages} from '@/lib/api/hydra';
 import {BuiltInAttribute as BuiltInEnum} from '@/features/search/searchState';
 import {getFileFamily} from '@alchemy/ui/utils/mime';
+import {getSourceFile} from '@/features/assets/assetFiles';
 
 export type DefinitionsIndex<
     T extends AttributeDefinitionOrBuiltIn = AttributeDefinitionOrBuiltIn,
@@ -549,18 +550,18 @@ type BuiltInResolver = (asset: import('@/types/api').Asset) => unknown;
 export const builtInValueResolvers: Partial<
     Record<BuiltInEnum, BuiltInResolver>
 > = {
-    [BuiltInEnum.Checksum]: a => a.source?.checksum,
+    [BuiltInEnum.Checksum]: a => getSourceFile(a)?.checksum,
     [BuiltInEnum.Collection]: a => a.collections,
     [BuiltInEnum.CreatedAt]: a => a.createdAt,
-    [BuiltInEnum.DocUniqueId]: a => a.source?.docUniqueId,
+    [BuiltInEnum.DocUniqueId]: a => getSourceFile(a)?.docUniqueId,
     [BuiltInEnum.EditedAt]: a => a.editedAt,
-    [BuiltInEnum.FileExtension]: a => a.source?.extension,
-    [BuiltInEnum.FileFamily]: a => getFileFamily(a.source?.type),
-    [BuiltInEnum.FileId]: a => a.source?.id,
-    [BuiltInEnum.FileName]: a => a.source?.fileName,
-    [BuiltInEnum.HasSource]: a => !!a.source,
-    [BuiltInEnum.FileSize]: a => a.source?.size,
-    [BuiltInEnum.FileType]: a => a.source?.type,
+    [BuiltInEnum.FileExtension]: a => getSourceFile(a)?.extension,
+    [BuiltInEnum.FileFamily]: a => getFileFamily(getSourceFile(a)?.type),
+    [BuiltInEnum.FileId]: a => getSourceFile(a)?.id,
+    [BuiltInEnum.FileName]: a => getSourceFile(a)?.fileName,
+    [BuiltInEnum.HasSource]: a => !!getSourceFile(a),
+    [BuiltInEnum.FileSize]: a => getSourceFile(a)?.size,
+    [BuiltInEnum.FileType]: a => getSourceFile(a)?.type,
     [BuiltInEnum.Id]: a => a.id,
     [BuiltInEnum.Owner]: a => a.owner,
     [BuiltInEnum.Privacy]: a => a.privacy,

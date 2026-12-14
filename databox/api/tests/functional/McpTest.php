@@ -500,7 +500,7 @@ class McpTest extends AbstractDataboxTestCase
         $this->assertSame(1, $repository->findCollectionAsset($first, $storyCollectionId)->getPosition());
 
         $cover = $this->mcpCallTool(self::token(self::EDITOR), 'set_story_cover', ['storyId' => $story['id'], 'assetId' => $first]);
-        $this->assertSame($firstFile, $cover['source']['id']);
+        $this->assertSame($firstFile, $cover['source']['file']['id']);
     }
 
     public function testInsightsOfAnAsset(): void

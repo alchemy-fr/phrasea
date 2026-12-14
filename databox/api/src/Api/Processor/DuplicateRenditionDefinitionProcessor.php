@@ -56,6 +56,7 @@ final class DuplicateRenditionDefinitionProcessor implements ProcessorInterface
         $copy->setSubstitutable($data->isSubstitutable());
         $copy->setDownload($data->isDownload());
         $copy->setPriority($data->getPriority());
+        $copy->setUseAsSource($data->isUseAsSource());
         $copy->setUseAsMain($data->isUseAsMain());
         $copy->setUseAsPreview($data->isUseAsPreview());
         $copy->setUseAsThumbnail($data->isUseAsThumbnail());

@@ -211,10 +211,13 @@ same for renditions (`App\Security\Voter\AssetRenditionVoter`):
 
 Only the renditions of a public policy can be delivered by a [share](./shares.md).
 
-The source file of an asset is described to every reader of the asset, but its URLs (`url`,
-`alternateUrls` of `source`) are only given to the owner of the asset
-(`App\Api\Mapper\Output\AssetOutputMapper`), never through a share: the other readers
-download the renditions their policies allow.
+The `source` of an asset is the rendition whose definition is used as source (`useAsSource`),
+read as any rendition: its policy decides who gets the source file, the owner of the asset
+included (`App\Api\Mapper\Output\AssetOutputMapper`). A reader who cannot read it gets no
+`source` at all. `GET /files/{id}` and `GET /asset-file-versions` still describe a source file
+(current or previous) to every reader of the asset, but only give its URLs (`url`,
+`alternateUrls`) to whoever can read a rendition of the asset used as source
+(`FileVoter::READ_CONTENT`).
 
 API: `/rendition-policies`, with the same rights as the attribute policies.
 

@@ -41,6 +41,7 @@ final class RenditionDefinitionSection extends AbstractTemplateSection
             'substituable' => $item->isSubstitutable(),
             'writeMetadata' => $item->isWriteMetadata(),
             'metadata' => $item->getMetadata() ?: null,
+            'useAsSource' => $item->isUseAsSource(),
             'useAsMain' => $item->isUseAsMain(),
             'useAsPreview' => $item->isUseAsPreview(),
             'useAsThumbnail' => $item->isUseAsThumbnail(),
@@ -87,6 +88,7 @@ final class RenditionDefinitionSection extends AbstractTemplateSection
             $o->setSubstitutable($item['substituable']);
             $o->setWriteMetadata($item['writeMetadata'] ?? false);
             $o->setMetadata($item['metadata'] ?? null);
+            $o->setUseAsSource($item['useAsSource'] ?? false);
             $o->setUseAsMain($item['useAsMain']);
             $o->setUseAsPreview($item['useAsPreview']);
             $o->setUseAsThumbnail($item['useAsThumbnail']);

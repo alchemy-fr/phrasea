@@ -82,6 +82,23 @@ class RenditionToolsTest extends AbstractToolTestCase
         $this->assertLastRequest('PATCH', '/rendition-definitions/d1', body: ['definition' => 'x: y']);
     }
 
+    public function testUseAsSourceIsSentOnCreateAndUpdate(): void
+    {
+        $this->kernel->willRespond(['id' => 'd1'], 201);
+        $this->tools->createDefinition(workspaceId: 'w1', name: 'Original', policyId: 'p1', buildMode: 1, useAsSource: true);
+        $this->assertLastRequest('POST', '/rendition-definitions', body: [
+            'workspace' => '/workspaces/w1',
+            'name' => 'Original',
+            'policy' => '/rendition-policies/p1',
+            'buildMode' => 1,
+            'useAsSource' => true,
+        ]);
+
+        $this->kernel->willRespond(['id' => 'd1']);
+        $this->tools->updateDefinition('d1', useAsSource: false);
+        $this->assertLastRequest('PATCH', '/rendition-definitions/d1', body: ['useAsSource' => false]);
+    }
+
     public function testUpdateDefinitionEnablesIt(): void
     {
         $this->kernel->willRespond(['id' => 'd1']);

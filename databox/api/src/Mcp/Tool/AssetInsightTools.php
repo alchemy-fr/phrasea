@@ -60,7 +60,7 @@ final readonly class AssetInsightTools
      */
     #[McpTool(
         name: 'get_file_metadata',
-        description: 'Get the technical metadata read from a file (EXIF, IPTC, XMP…, by tag name, e.g. "XMP-dc:Title"), as "metadata". The file of an asset is "source.id" of get_asset; a rendition has its own file.',
+        description: 'Get the technical metadata read from a file (EXIF, IPTC, XMP…, by tag name, e.g. "XMP-dc:Title"), as "metadata". The source file of an asset is "source.file.id" of get_asset (no "source" when the user cannot read it); a rendition has its own file.',
         annotations: new ToolAnnotations(readOnlyHint: true),
     )]
     public function getFileMetadata(

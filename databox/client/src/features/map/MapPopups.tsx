@@ -12,6 +12,7 @@ import {useAssetStore} from '@/features/assets/assetStore';
 import {formatNumber} from '@/lib/utils/format';
 import {useHoverPreview} from './useHoverPreview';
 import {boundsToAQL, formatDistance, GeoCircle, padBounds} from './geo';
+import {getKnownFile} from '@/features/assets/assetFiles';
 
 /** Thumbnails shown in the bubble of a cluster: two rows of three */
 const CLUSTER_SAMPLE_SIZE = 6;
@@ -47,7 +48,7 @@ function Thumb({asset, onClick}: {asset: Asset; onClick: () => void}) {
             ) : (
                 <span className="flex size-full items-center justify-center">
                     <FileFamilyIcon
-                        mimeType={asset.source?.type}
+                        mimeType={getKnownFile(asset)?.type}
                         className="size-6"
                     />
                 </span>

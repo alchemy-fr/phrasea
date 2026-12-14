@@ -251,7 +251,7 @@ export function seedWorkspaceDefaults(workspaceId) {
             return apiRequest({
                 method: 'POST',
                 path: '/rendition-definitions',
-                body: {workspace: ws, policy: iri('rendition-policies', policy.id), name: 'Main', key: 'main', buildMode: 1, useAsMain: true, substitutable: true, download: true},
+                body: {workspace: ws, policy: iri('rendition-policies', policy.id), name: 'Main', key: 'main', buildMode: 1, useAsSource: true, useAsMain: true, substitutable: true, download: true},
             });
         })
         .then(main => {

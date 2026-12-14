@@ -14,6 +14,7 @@ import {iri} from '@/lib/utils/iri';
 import {cn} from '@alchemy/ui/utils/cn';
 import {AssetThumb} from '@/features/assets/list/AssetThumb';
 import {EventCategory, StoryEvent, track} from '@/lib/analytics/events';
+import {getKnownFile} from '@/features/assets/assetFiles';
 
 type Props = ModalProps<Asset> & {assets: Asset[]; onComplete?: () => void};
 
@@ -33,7 +34,7 @@ export function CreateStoryDialog({
     const {t} = useTranslation();
     const [name, setName] = useState('');
     const [coverId, setCoverId] = useState(
-        () => assets.find(a => a.source)?.id
+        () => assets.find(a => getKnownFile(a))?.id
     );
 
     const submit = async () => {
@@ -99,7 +100,7 @@ export function CreateStoryDialog({
                                         type="button"
                                         role="radio"
                                         aria-checked={selected}
-                                        disabled={!a.source}
+                                        disabled={!getKnownFile(a)}
                                         title={a.name ?? undefined}
                                         onClick={() => setCoverId(a.id)}
                                         className={cn(

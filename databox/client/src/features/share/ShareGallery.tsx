@@ -18,6 +18,7 @@ import {AssetThumb} from '@/features/assets/list/AssetThumb';
 import {formatFileSize} from '@/lib/utils/format';
 import {cn} from '@alchemy/ui/utils/cn';
 import {ShareLayoutMode, useShareDisplayStore} from './shareDisplayStore';
+import {getKnownFile, getSourceFile} from '@/features/assets/assetFiles';
 
 type ItemProps = {
     asset: Asset;
@@ -219,7 +220,9 @@ function Card({
 
 function ListItem({asset, onOpen, onDownload}: ItemProps) {
     const {t, i18n} = useTranslation();
-    const source = asset.source;
+    // The file type is known from any rendition, its size from the source only
+    const knownFile = getKnownFile(asset);
+    const sourceSize = getSourceFile(asset)?.size;
 
     return (
         <li
@@ -241,20 +244,23 @@ function ListItem({asset, onOpen, onDownload}: ItemProps) {
                     >
                         {asset.name || '—'}
                     </span>
-                    {source ? (
+                    {knownFile ? (
                         <span className="flex items-center gap-2 text-xs text-muted-foreground">
                             <span
-                                className={cn('flex', !source.type && 'hidden')}
+                                className={cn(
+                                    'flex',
+                                    !knownFile.type && 'hidden'
+                                )}
                             >
                                 <FileTypeChip
-                                    mimeType={source.type}
-                                    extension={source.extension || undefined}
+                                    mimeType={knownFile.type}
+                                    extension={knownFile.extension || undefined}
                                 />
                             </span>
-                            {source.size ? (
+                            {sourceSize ? (
                                 <span className="tabular-nums">
                                     {formatFileSize(
-                                        source.size,
+                                        sourceSize,
                                         true,
                                         i18n.language
                                     )}

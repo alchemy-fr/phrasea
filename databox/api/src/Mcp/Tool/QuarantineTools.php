@@ -116,7 +116,7 @@ final readonly class QuarantineTools
      */
     #[McpTool(
         name: 'accept_quarantine_detected_type',
-        description: 'For a quarantined asset whose file was refused by the content check, and whose type detected from the content ("detectedType" of its source) differs from the declared one ("type"): give the file the detected type and the extension of this type (photo.jpg becomes photo.png), then check it again. The check decides whether the asset leaves the quarantine.',
+        description: 'For a quarantined asset whose file was refused by the content check, and whose type detected from the content ("detectedType" of "source.file" in get_asset) differs from the declared one ("type"): give the file the detected type and the extension of this type (photo.jpg becomes photo.png), then check it again. The check decides whether the asset leaves the quarantine.',
         annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, idempotentHint: false),
     )]
     public function acceptDetectedType(

@@ -25,6 +25,7 @@ import {fileChannel} from '@/lib/realtime/channels';
 import {useDefinitionsById} from '@/features/attributes/definitionsStore';
 import {AttributeValue} from '@/features/attributes/AttributeValue';
 import {NO_LOCALE} from '@/lib/utils/locale';
+import {getSourceFile} from '@/features/assets/assetFiles';
 
 /** The integration writing suggestions (pushes `integration:<name>` when done) */
 const AI_DESCRIBER = 'ai.describer';
@@ -51,6 +52,7 @@ export function AttributeSuggestions({asset}: {asset: Asset}) {
     const canReview = !!asset.capabilities?.editAttributes;
     const queryKey = attributeSuggestionsQueryKey(asset.id);
     const [pending, setPending] = useState<string>();
+    const sourceFileId = getSourceFile(asset)?.id;
 
     const {data: suggestions = []} = useQuery({
         queryKey,
@@ -65,7 +67,7 @@ export function AttributeSuggestions({asset}: {asset: Asset}) {
         ]);
 
     useChannelEvent(
-        asset.source?.id ? fileChannel(asset.source.id) : undefined,
+        sourceFileId ? fileChannel(sourceFileId) : undefined,
         `integration:${AI_DESCRIBER}`,
         () => void queryClient.invalidateQueries({queryKey}),
         canReview

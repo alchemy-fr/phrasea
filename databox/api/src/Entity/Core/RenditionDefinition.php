@@ -42,6 +42,7 @@ use Doctrine\Common\Collections\Collection as DoctrineCollection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[ApiResource(
     shortName: 'rendition-definition',
@@ -180,6 +181,7 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
     final public const int BUILD_MODE_PICK_SOURCE = 1;
     final public const int BUILD_MODE_CUSTOM = 2;
     final public const array BUILT_IN_RENDITIONS = [
+        'source',
         'main',
         'preview',
         'thumbnail',
@@ -252,6 +254,12 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
 
     #[ORM\Column(type: Types::SMALLINT)]
     private int $buildMode = self::BUILD_MODE_NONE;
+
+    /**
+     * Given as the source of the assets: its policy decides who gets their source file.
+     */
+    #[ORM\Column(type: Types::BOOLEAN, nullable: false, options: ['default' => false])]
+    private bool $useAsSource = false;
 
     #[ORM\Column(type: Types::BOOLEAN)]
     private bool $useAsMain = false;
@@ -355,6 +363,33 @@ class RenditionDefinition extends AbstractUuidEntity implements AuditableInterfa
     public function setName(string $name): void
     {
         $this->name = $name;
+    }
+
+    public function isUseAsSource(): bool
+    {
+        return $this->useAsSource;
+    }
+
+    public function setUseAsSource(bool $useAsSource): void
+    {
+        $this->useAsSource = $useAsSource;
+    }
+
+    /**
+     * Only the definition picking the source file itself carries the very source file.
+     */
+    #[Assert\Callback]
+    public function validateUseAsSource(ExecutionContextInterface $context): void
+    {
+        if (!$this->useAsSource) {
+            return;
+        }
+
+        if (self::BUILD_MODE_PICK_SOURCE !== $this->buildMode || null !== $this->parent) {
+            $context->buildViolation('Only a definition picking the source file, without parent, can be used as source.')
+                ->atPath('useAsSource')
+                ->addViolation();
+        }
     }
 
     public function isUseAsMain(): bool

@@ -47,6 +47,7 @@ class RenditionDefinitionOutputMapper implements OutputMapperInterface
 
         if ($this->isGranted(RenditionDefinitionVoter::READ_ADMIN, $data)) {
             $output->buildMode = $data->getBuildMode();
+            $output->useAsSource = $data->isUseAsSource();
             $output->useAsMain = $data->isUseAsMain();
             $output->useAsPreview = $data->isUseAsPreview();
             $output->useAsThumbnail = $data->isUseAsThumbnail();

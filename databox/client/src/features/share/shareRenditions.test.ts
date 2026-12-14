@@ -79,7 +79,10 @@ describe('getShareRenditions', () => {
         const a = asset('a1', {
             preview: {name: 'preview', file},
             main: {name: 'main', file},
-            source: {url: 'https://s3/src.tif', type: 'image/tiff'},
+            source: {
+                name: 'source',
+                file: {url: 'https://s3/src.tif', type: 'image/tiff'},
+            },
         } as Partial<Asset>);
 
         const list = getShareRenditions(share([a]), a, labels);

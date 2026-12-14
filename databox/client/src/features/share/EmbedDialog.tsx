@@ -11,6 +11,7 @@ import {Textarea} from '@alchemy/ui/ui/input';
 import {CopyButton} from '@/components/ui/copy-button';
 import {FileKind, getFileKind} from '@alchemy/ui/utils/mime';
 import {getShareUrl} from './ShareDialog';
+import {getKnownFile} from '@/features/assets/assetFiles';
 
 export function EmbedDialog({
     open,
@@ -33,7 +34,7 @@ export function EmbedDialog({
         );
         if (
             asset &&
-            getFileKind(asset.source?.type) === FileKind.Image &&
+            getFileKind(getKnownFile(asset)?.type) === FileKind.Image &&
             preview
         ) {
             return `<img src="${preview.url}" alt="${(asset.name ?? '').replace(/"/g, '&quot;')}" style="max-width:100%;height:auto" />`;

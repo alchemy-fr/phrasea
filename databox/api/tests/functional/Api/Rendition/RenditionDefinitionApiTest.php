@@ -160,6 +160,7 @@ YAML;
         $this->assertSame('Preview', $data['name']);
         $this->assertTrue($data['useAsPreview']);
         $this->assertFalse($data['useAsMain']);
+        $this->assertFalse($data['useAsSource']);
         $this->assertSame(RenditionDefinition::BUILD_MODE_CUSTOM, $data['buildMode']);
         $this->assertNotEmpty($data['definition']);
         $this->assertSame('/rendition-definitions/'.$main->getId(), $data['parent']['@id'] ?? $data['parent']);
@@ -167,7 +168,7 @@ YAML;
 
         $data = $this->jsonRequest('GET', '/rendition-definitions/'.$preview->getId(), self::READER)->toArray();
         $this->assertSame('Preview', $data['name']);
-        foreach (['buildMode', 'useAsMain', 'useAsPreview', 'useAsThumbnail', 'useAsAnimatedThumbnail', 'buildFirst', 'definition', 'priority'] as $adminField) {
+        foreach (['buildMode', 'useAsSource', 'useAsMain', 'useAsPreview', 'useAsThumbnail', 'useAsAnimatedThumbnail', 'buildFirst', 'definition', 'priority'] as $adminField) {
             $this->assertArrayNotHasKey($adminField, $data, $adminField.' must be hidden to a mere reader');
         }
         $this->assertArrayHasKey('substitutable', $data);
@@ -350,6 +351,39 @@ YAML,
             'Module "ffmpeg" (step 2 of "image") cannot take a file of family "image" as input; it accepts: video, audio',
             $response->toArray(false)['description'],
         );
+    }
+
+    public function testOnlyADefinitionPickingTheSourceWithoutParentIsUsedAsSource(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $payload = [
+            'workspace' => '/workspaces/'.$ws->getId(),
+            'policy' => '/rendition-policies/'.$defaults->renditionPolicy->getId(),
+            'useAsSource' => true,
+        ];
+
+        foreach ([
+            ['name' => 'Built', 'buildMode' => RenditionDefinition::BUILD_MODE_CUSTOM, 'definition' => "image:\n    transformations: []\n"],
+            ['name' => 'Uploaded', 'buildMode' => RenditionDefinition::BUILD_MODE_NONE],
+            ['name' => 'Child', 'buildMode' => RenditionDefinition::BUILD_MODE_PICK_SOURCE, 'parent' => '/rendition-definitions/'.$defaults->renditionDefinitions['main']->getId()],
+        ] as $fields) {
+            $response = $this->jsonRequest('POST', '/rendition-definitions', self::ADMIN, array_merge($payload, $fields));
+            $this->assertResponseStatusCodeSame(422, $fields['name']);
+            $this->assertContains('useAsSource', array_column($response->toArray(false)['violations'], 'propertyPath'));
+        }
+
+        $data = $this->jsonRequest('POST', '/rendition-definitions', self::ADMIN, array_merge($payload, [
+            'name' => 'Original',
+            'buildMode' => RenditionDefinition::BUILD_MODE_PICK_SOURCE,
+        ]))->toArray();
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertTrue($data['useAsSource']);
+
+        // Neither can a definition used as source get a parent afterwards
+        $this->jsonRequest('PATCH', '/rendition-definitions/'.$data['id'], self::ADMIN, [
+            'parent' => '/rendition-definitions/'.$defaults->renditionDefinitions['main']->getId(),
+        ]);
+        $this->assertResponseStatusCodeSame(422);
     }
 
     public function testCreateWithAnExistingKeyUpdatesTheExistingDefinition(): void

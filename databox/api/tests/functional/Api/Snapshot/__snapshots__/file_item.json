@@ -44,6 +44,12 @@
             "assetId": "<asset>",
             "assetTitle": "Photo",
             "type": "source"
+        },
+        {
+            "assetId": "<asset>",
+            "assetTitle": "Photo",
+            "name": "Source",
+            "type": "rendition"
         }
     ]
 }

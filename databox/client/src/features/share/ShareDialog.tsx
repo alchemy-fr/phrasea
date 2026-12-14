@@ -55,6 +55,7 @@ import {cn} from '@alchemy/ui/utils/cn';
 import {ShareSocials} from './ShareSocials';
 import {EmbedDialog} from './EmbedDialog';
 import {EventCategory, ShareEvent, track} from '@/lib/analytics/events';
+import {getKnownFile} from '@/features/assets/assetFiles';
 
 export function getShareUrl(share: Share): string {
     return `${window.location.origin}${routes.share(share.id, share.token)}`;
@@ -985,7 +986,7 @@ function ShareAssets({
             {assets.map(asset => {
                 const renditions = renditionsOf(share, asset.id);
                 const file = asset.thumbnail?.file;
-                const type = file?.type || asset.source?.type;
+                const type = file?.type || getKnownFile(asset)?.type;
                 const thumb =
                     file?.url && type?.startsWith('image/')
                         ? file.url

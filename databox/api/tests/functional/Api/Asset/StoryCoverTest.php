@@ -33,7 +33,7 @@ final class StoryCoverTest extends AbstractDataboxTestCase
         $this->assertResponseIsSuccessful();
         $this->assertSame($storyId, $data['id']);
 
-        $this->assertSame($itemFile->getId(), $data['source']['id']);
+        $this->assertSame($itemFile->getId(), $data['source']['file']['id']);
         $this->assertSame($itemFile->getId(), $this->reloadAsset($storyId)->getSource()->getId());
         $this->assertSame($itemFile->getId(), $this->reloadAsset($item->getId())->getSource()->getId());
 
