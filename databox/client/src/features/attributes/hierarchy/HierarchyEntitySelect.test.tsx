@@ -9,7 +9,7 @@ import {HierarchyEntitySelect} from './HierarchyEntitySelect';
 const api = vi.hoisted(() => ({
     getAttributeEntities: vi.fn(),
     loadAttributeEntity: vi.fn(),
-    postFreeEntityValue: vi.fn(),
+    postAttributeEntity: vi.fn(),
 }));
 vi.mock('@/lib/api/metadata', () => api);
 vi.mock('@/components/form/selects', () => ({
@@ -63,7 +63,7 @@ function renderSelect(
     depthMin: number | null = 1,
     value?: string,
     depthMax: number | null = null,
-    freeValueDefinitionId?: string
+    allowNewValues?: boolean
 ) {
     const onChange = vi.fn();
     render(
@@ -78,7 +78,7 @@ function renderSelect(
                     definitionId="d1"
                     depthMin={depthMin}
                     depthMax={depthMax}
-                    freeValueDefinitionId={freeValueDefinitionId}
+                    allowNewValues={allowNewValues}
                     value={value}
                     onChange={onChange}
                 />
@@ -261,11 +261,14 @@ describe('HierarchyEntitySelect', () => {
     });
 
     it('adds a typed value under the level being browsed', async () => {
-        api.postFreeEntityValue.mockImplementation(
-            async (_definitionId: string, value: string, parentId?: string) =>
-                entity(value, parentId ? 1 : 0, 0, parentId ?? null)
+        api.postAttributeEntity.mockImplementation(
+            async (_listId: string, data: {value: string; parent?: string}) => {
+                const parentId = data.parent?.split('/').pop() ?? null;
+
+                return entity(data.value, parentId ? 1 : 0, 0, parentId);
+            }
         );
-        const onChange = renderSelect(null, undefined, null, 'd1');
+        const onChange = renderSelect(null, undefined, null, true);
         await screen.findByText('plant');
         const input = screen.getByPlaceholderText('Search…');
 
@@ -295,15 +298,14 @@ describe('HierarchyEntitySelect', () => {
                 expect.objectContaining({parentId: 'animal'})
             )
         );
-        expect(api.postFreeEntityValue).toHaveBeenCalledWith(
-            'd1',
-            'Atlantis',
-            'animal'
-        );
+        expect(api.postAttributeEntity).toHaveBeenCalledWith('l1', {
+            value: 'Atlantis',
+            parent: '/attribute-entities/animal',
+        });
     });
 
     it('adds no value at a level the field does not accept', async () => {
-        renderSelect(1, undefined, 1, 'd1');
+        renderSelect(1, undefined, 1, true);
         await screen.findByText('plant');
         const input = screen.getByPlaceholderText('Search…');
 
@@ -341,7 +343,7 @@ describe('HierarchyEntitySelect', () => {
         ).toBeTruthy();
     });
 
-    it('adds no value without a definition allowing it', async () => {
+    it('adds no value to a list that takes none', async () => {
         renderSelect();
         await screen.findByText('plant');
         fireEvent.change(screen.getByPlaceholderText('Search…'), {

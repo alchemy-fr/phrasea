@@ -42,13 +42,11 @@ A value is **approved** (`0`), **pending** (`1`) or **rejected** (`2`).
 
 - A reader of the list may propose a value when the list accepts new values; it is pending
   unless the list approves new values automatically, or the author may manage the values.
-- From an attribute field of a list accepting new values, `POST /attribute-entities/free-value`
-  with `{definitionId, parentId, value}` adds the value under `parentId` (the level being
-  browsed; the top level when null). A value of that name already at that level is returned
-  instead, a rejected one refused, and nothing is added at a depth out of the bounds of the
-  definition (422). It is open to whoever may edit the attributes of the definition (its
-  policy) and read the list (`AttributeDefinitionVoter::ADD_FREE_ENTITY`); `allowInvalid` plays
-  no part. The value is pending under the same rule.
+- `POST /attribute-entities` never duplicates a value: when the list already has one with the
+  same `value` (trimmed), the same `parent` and the same `note`, it answers that one as it is,
+  whatever its author and the other fields sent, and refuses a rejected one (422). An attribute
+  field typing a value twice, or two users proposing the same one, share it; a homonym takes
+  another `note` or another level of the hierarchy.
 - Only the users who manage the values change the status; the author may edit or delete their
   value while it is not approved.
 - A value that is not approved is not indexed on the assets nor suggested, and only its

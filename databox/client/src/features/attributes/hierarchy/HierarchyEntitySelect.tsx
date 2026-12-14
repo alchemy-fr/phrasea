@@ -14,12 +14,13 @@ import {
     ChevronsUpDownIcon,
     PlusIcon,
 } from 'lucide-react';
-import type {AttributeEntity} from '@/types/api';
+import {EntityName, type AttributeEntity} from '@/types/api';
 import {
     getAttributeEntities,
     loadAttributeEntity,
-    postFreeEntityValue,
+    postAttributeEntity,
 } from '@/lib/api/metadata';
+import {iri} from '@/lib/utils/iri';
 import {entityOption} from '@/components/form/selects';
 import {entityLabel} from '@/features/attributes/types/registry';
 import {Button} from '@alchemy/ui/ui/button';
@@ -45,10 +46,10 @@ type Props = {
     depthMin?: number | null;
     depthMax?: number | null;
     /**
-     * A typed value can be added to the list under the level being browsed,
-     * through this definition (its list accepting new values)
+     * A typed value can be added to the list, under the level being browsed
+     * (the list accepts new values from attribute fields)
      */
-    freeValueDefinitionId?: string;
+    allowNewValues?: boolean;
     value: string | undefined;
     onChange: (value: string | undefined, entity?: AttributeEntity) => void;
     disabled?: boolean;
@@ -71,7 +72,7 @@ export function HierarchyEntitySelect({
     definitionId,
     depthMin,
     depthMax,
-    freeValueDefinitionId,
+    allowNewValues,
     value,
     onChange,
     disabled,
@@ -184,7 +185,8 @@ export function HierarchyEntitySelect({
     const freeValue = search.trim();
     const freeValueDepth = levels?.length ?? 0;
     const canAddFreeValue =
-        !!freeValueDefinitionId &&
+        !!allowNewValues &&
+        !!listId &&
         freeValue !== '' &&
         !!levels &&
         (depthMin == null || freeValueDepth >= depthMin) &&
@@ -195,16 +197,18 @@ export function HierarchyEntitySelect({
                 entityLabel(e).toLowerCase() === freeValue.toLowerCase()
         );
     const addFreeValue = async () => {
-        if (!freeValueDefinitionId || creating) {
+        if (!listId || creating) {
             return;
         }
         setCreating(true);
         try {
-            const entity = await postFreeEntityValue(
-                freeValueDefinitionId,
-                freeValue,
-                parent?.id
-            );
+            // A value of that name already at the level is answered instead
+            const entity = await postAttributeEntity(listId, {
+                value: freeValue,
+                ...(parent
+                    ? {parent: iri(EntityName.AttributeEntity, parent.id)}
+                    : {}),
+            });
             await queryClient.invalidateQueries({
                 queryKey: ['attribute-entities', listId],
             });

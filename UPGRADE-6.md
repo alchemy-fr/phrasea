@@ -36,6 +36,11 @@
   (`phrasea.expose`) integration now requires its base URL to answer as that application on
   `GET /_health/version` (`"app": "uploader"` or `"app": "expose"`). An Uploader or Expose 5.x does
   not answer it: upgrade it before modifying an integration that targets it.
+- **Values of the entity lists (`POST /attribute-entities`)**: a value is no longer duplicated.
+  When the list already has one with the same `value`, the same `parent` and the same `note`, the
+  call answers that existing value (201) and ignores the other fields sent; when that value was
+  rejected from the list, the call is refused (422). A client creating homonyms on purpose must
+  give them distinct `note`s.
 
 ## Keycloak
 

@@ -233,9 +233,7 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                         definitionId={depthBound ? definition.id : undefined}
                         depthMin={definition.entityHierarchyDepthMin}
                         depthMax={definition.entityHierarchyDepthMax}
-                        freeValueDefinitionId={
-                            allowNew ? definition.id : undefined
-                        }
+                        allowNewValues={allowNew}
                         disabled={disabled || readOnly}
                         value={entityValue}
                         onChange={(v, entity) => onChange(v, entity)}

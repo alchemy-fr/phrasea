@@ -329,6 +329,62 @@ final class AttributeEntityCrudTest extends AbstractDataboxTestCase
         $this->assertSame(AttributeEntity::STATUS_APPROVED, $data['status']);
     }
 
+    public function testAValueAlreadyInTheListIsReused(): void
+    {
+        $this->setUpScene(['allowNewValues' => true]);
+        $red = $this->createEntity($this->list, 'Red');
+
+        $data = $this->postEntity(self::OTHER, ['value' => '  Red ']);
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertSame($red->getId(), $data['id']);
+        $this->assertSame($red->getId(), $this->postEntity(self::USER, ['value' => 'Red', 'color' => '#ff0000'])['id']);
+        $this->assertNull($this->findEntity($red->getId())->getColor(), 'the existing value is left as it is');
+
+        // The value a member proposed is shared too, pending as it is
+        $proposal = $this->postEntity(self::OTHER, ['value' => 'Teal']);
+        $this->assertSame(AttributeEntity::STATUS_PENDING, $proposal['status']);
+        $this->assertSame($proposal['id'], $this->postEntity(self::USER, ['value' => 'Teal'])['id']);
+
+        $this->assertCount(2, self::getEntityManager()->getRepository(AttributeEntity::class)->findBy(['list' => $this->list->getId()]));
+    }
+
+    public function testARejectedValueIsNotProposedAgain(): void
+    {
+        $this->setUpScene(['allowNewValues' => true]);
+        $this->createEntity($this->list, 'Spam', ['status' => AttributeEntity::STATUS_REJECTED]);
+
+        $this->postEntity(self::OTHER, ['value' => 'Spam']);
+        $this->assertResponseStatusCodeSame(422);
+        $this->postEntity(self::USER, ['value' => 'Spam']);
+        $this->assertResponseStatusCodeSame(422);
+    }
+
+    public function testAValueIsReusedAtItsLevelOfTheHierarchyOnly(): void
+    {
+        $this->setUpScene(['allowNewValues' => true, 'isHierarchy' => true]);
+        $europe = $this->createEntity($this->list, 'Europe');
+        $paris = $this->createEntity($this->list, 'Paris', ['no_flush' => true]);
+        $paris->setParent($europe);
+        $paris->setHierarchyDepth(1);
+        self::getEntityManager()->flush();
+        $parent = '/attribute-entities/'.$europe->getId();
+
+        $this->assertSame($paris->getId(), $this->postEntity(self::OTHER, ['value' => 'Paris', 'parent' => $parent])['id']);
+
+        // A homonym of another level is another value
+        $data = $this->postEntity(self::OTHER, ['value' => 'Paris']);
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertNotSame($paris->getId(), $data['id']);
+        $this->assertNull($this->findEntity($data['id'])->getParent());
+
+        // A member adds a value under the level it browses, after its siblings
+        $data = $this->postEntity(self::OTHER, ['value' => 'Lyon', 'parent' => $parent]);
+        $this->assertResponseStatusCodeSame(201);
+        $lyon = $this->findEntity($data['id']);
+        $this->assertSame([$europe->getId(), 1, 1], [$lyon->getParentId(), $lyon->getHierarchyDepth(), $lyon->getPosition()]);
+        $this->assertSame(AttributeEntity::STATUS_PENDING, $lyon->getStatus());
+    }
+
     public function testCreateValidation(): void
     {
         $this->setUpScene();

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Entity\Core;
 
-use Alchemy\AuthBundle\Security\JwtUser;
 use Alchemy\CoreBundle\Entity\AbstractUuidEntity;
 use Alchemy\CoreBundle\Entity\Traits\CreatedAtTrait;
 use Alchemy\CoreBundle\Entity\Traits\UpdatedAtTrait;
@@ -28,12 +27,10 @@ use App\Api\Filter\Hierarchy\EntityPlaceholderFilter;
 use App\Api\Filter\InIdsFilter;
 use App\Api\Filter\PartialSearchFilter;
 use App\Api\Filter\SortFilter;
-use App\Api\Model\Input\AddFreeEntityValueInput;
 use App\Api\Model\Input\MergeAttributeEntitiesInput;
 use App\Api\Model\Output\EntityHierarchyImpactOutput;
 use App\Api\Model\Output\ResolveEntitiesOutput;
 use App\Api\Processor\AddAttributeEntityProcessor;
-use App\Api\Processor\AddFreeEntityValueProcessor;
 use App\Api\Processor\AttributeEntityHierarchyProcessor;
 use App\Api\Processor\DeleteAttributeEntityImageProcessor;
 use App\Api\Processor\DeleteAttributeEntityProcessor;
@@ -214,14 +211,6 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
             securityPostDenormalize: 'is_granted("CREATE", object)',
             processor: AddAttributeEntityProcessor::class,
         ),
-        // A value typed into an entity attribute field, added to its list when the list accepts new values
-        new Post(
-            uriTemplate: '/attribute-entities/free-value',
-            security: 'is_granted("'.JwtUser::IS_AUTHENTICATED_FULLY.'")',
-            input: AddFreeEntityValueInput::class,
-            name: 'add_free_value',
-            processor: AddFreeEntityValueProcessor::class,
-        ),
         new Put(
             uriTemplate: '/attribute-entities/{id}/merge',
             input: MergeAttributeEntitiesInput::class,
@@ -298,7 +287,7 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
         ResolveEntitiesOutput::GROUP_READ,
         Asset::GROUP_LIST,
     ])]
-    #[Assert\NotBlank]
+    #[Assert\NotBlank(normalizer: 'trim')]
     private ?string $value = null;
 
     /**
