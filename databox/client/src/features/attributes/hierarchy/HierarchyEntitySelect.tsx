@@ -203,12 +203,16 @@ export function HierarchyEntitySelect({
         setCreating(true);
         try {
             // A value of that name already at the level is answered instead
-            const entity = await postAttributeEntity(listId, {
-                value: freeValue,
-                ...(parent
-                    ? {parent: iri(EntityName.AttributeEntity, parent.id)}
-                    : {}),
-            });
+            const entity = await postAttributeEntity(
+                listId,
+                {
+                    value: freeValue,
+                    ...(parent
+                        ? {parent: iri(EntityName.AttributeEntity, parent.id)}
+                        : {}),
+                },
+                {reuse: true}
+            );
             await queryClient.invalidateQueries({
                 queryKey: ['attribute-entities', listId],
             });

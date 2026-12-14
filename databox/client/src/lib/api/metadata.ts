@@ -396,14 +396,24 @@ export async function loadAttributeEntity(
     return entity ?? getAttributeEntity(id);
 }
 
+/**
+ * Adds a value to a list. With `reuse` (a value typed into an attribute
+ * field), the value already at that level of the list (same value, parent and
+ * note) is answered instead, and a rejected one refused.
+ */
 export function postAttributeEntity(
     listId: string,
-    data: Partial<AttributeEntity>
+    data: Partial<AttributeEntity>,
+    {reuse = false}: {reuse?: boolean} = {}
 ): Promise<AttributeEntity> {
-    return api.post<AttributeEntity>(`/${EntityName.AttributeEntity}`, {
-        ...data,
-        list: `/${EntityName.EntityList}/${listId}`,
-    });
+    return api.post<AttributeEntity>(
+        `/${EntityName.AttributeEntity}`,
+        {
+            ...data,
+            list: `/${EntityName.EntityList}/${listId}`,
+        },
+        reuse ? {params: {reuse: true}} : undefined
+    );
 }
 
 /**

@@ -298,10 +298,14 @@ describe('HierarchyEntitySelect', () => {
                 expect.objectContaining({parentId: 'animal'})
             )
         );
-        expect(api.postAttributeEntity).toHaveBeenCalledWith('l1', {
-            value: 'Atlantis',
-            parent: '/attribute-entities/animal',
-        });
+        expect(api.postAttributeEntity).toHaveBeenCalledWith(
+            'l1',
+            {
+                value: 'Atlantis',
+                parent: '/attribute-entities/animal',
+            },
+            {reuse: true}
+        );
     });
 
     it('adds no value at a level the field does not accept', async () => {

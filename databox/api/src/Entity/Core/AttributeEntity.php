@@ -210,6 +210,14 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
         new Post(
             securityPostDenormalize: 'is_granted("CREATE", object)',
             processor: AddAttributeEntityProcessor::class,
+            parameters: [
+                'reuse' => new QueryParameter(
+                    schema: ['type' => 'boolean'],
+                    description: 'Answer the value already at that level of the list (same value, parent and note) instead of adding another one; refused (422) when it was rejected',
+                    castToNativeType: true,
+                    castToArray: false,
+                ),
+            ],
         ),
         new Put(
             uriTemplate: '/attribute-entities/{id}/merge',

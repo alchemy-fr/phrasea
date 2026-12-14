@@ -351,7 +351,11 @@ export function AttributeEntitySelect(props: AttributeEntitySelectProps) {
             allowNewValues && listId
                 ? async (query: string) =>
                       entityOption(
-                          await postAttributeEntity(listId, {value: query})
+                          await postAttributeEntity(
+                              listId,
+                              {value: query},
+                              {reuse: true}
+                          )
                       )
                 : undefined,
     };
