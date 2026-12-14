@@ -65,7 +65,7 @@ class ImportEntitiesProcessor implements ProcessorInterface
 
         $importer->validate($list, $data->data, $data->defaultLocale);
 
-        $task = $this->taskManager->createTask($this->getStrictUser(), ImportEntitiesTask::NAME, [
+        $task = $this->taskManager->createTask($this->getStrictUserOrOAuthClient(), ImportEntitiesTask::NAME, [
             'listId' => $list->getId(),
             'format' => $data->format,
             'data' => $data->data,

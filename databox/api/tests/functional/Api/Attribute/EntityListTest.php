@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Api\Attribute;
 
 use Alchemy\AclBundle\Security\PermissionInterface;
+use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use App\Attribute\Type\EntityAttributeType;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
@@ -342,6 +343,23 @@ final class EntityListTest extends AbstractDataboxTestCase
         $entities = $this->entitiesByValue($list->getId());
         $this->assertEqualsCanonicalizing(['Red', 'Blue', 'Green'], array_keys($entities));
         $this->assertSame(AttributeEntity::STATUS_APPROVED, $entities['Blue']->getStatus());
+    }
+
+    public function testAnOAuthClientImportsAndFollowsItsImport(): void
+    {
+        $this->setUpScene();
+        $list = $this->createEntityList(['name' => 'Colors']);
+        $headers = ['Authorization' => 'Bearer '.KeycloakClientTestMock::getClientCredentialJwt('entity-list:edit_values')];
+
+        $import = $this->api('POST', '/entity-lists/'.$list->getId().'/import', null, [
+            'format' => 'raw',
+            'data' => "Red\nBlue\n",
+        ], ['headers' => $headers])->toArray();
+        $this->assertResponseStatusCodeSame(202);
+
+        $this->api('GET', '/entity-lists/'.$list->getId().'/import-tasks/'.$import['taskId'], null, options: ['headers' => $headers]);
+        $this->assertResponseIsSuccessful();
+        $this->assertEqualsCanonicalizing(['Red', 'Blue'], array_keys($this->entitiesByValue($list->getId())));
     }
 
     public function testCsvImport(): void
