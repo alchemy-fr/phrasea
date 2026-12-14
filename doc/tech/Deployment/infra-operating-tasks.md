@@ -16,6 +16,7 @@ steps, the order between the components and how Docker Compose
 it are described in [Install and upgrade](./migrate.md).
 
 The configurator `configure` command, run on every upgrade, also replays the RabbitMQ configuration
-(vhosts, permissions, `s3events` exchange, queue and binding): a missing vhost (renamed in the configuration, RabbitMQ
+(vhosts, permissions, `s3events` exchange, queue and binding, `phrasea-consumer-timeout*` policies of the application
+vhosts, see [Delivery timeout](../Databox/workers.md#delivery-timeout)): a missing vhost (renamed in the configuration, RabbitMQ
 recreated or emptied) is recreated without manual intervention. It only runs while `CONFIGURATOR_CONFIGURE_RABBITMQ`
 is true.

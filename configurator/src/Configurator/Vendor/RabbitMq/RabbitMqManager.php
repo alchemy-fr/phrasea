@@ -59,6 +59,36 @@ final readonly class RabbitMqManager
         ]);
     }
 
+    public function setPolicy(string $vhost, string $name, string $pattern, array $definition, int $priority, string $applyTo = 'queues'): void
+    {
+        $this->rabbitmqClient->request('PUT', sprintf('policies/%s/%s', urlencode($vhost), urlencode($name)), [
+            'json' => [
+                'pattern' => $pattern,
+                'apply-to' => $applyTo,
+                'definition' => $definition,
+                'priority' => $priority,
+            ],
+        ]);
+    }
+
+    /**
+     * @return list<array{name: string, pattern: string, apply-to: string, definition: array<string, mixed>, priority: int}>
+     */
+    public function listPolicies(string $vhost): array
+    {
+        return $this->rabbitmqClient->request('GET', sprintf('policies/%s', urlencode($vhost)))->toArray();
+    }
+
+    public function deletePolicy(string $vhost, string $name): void
+    {
+        $response = $this->rabbitmqClient->request('DELETE', sprintf('policies/%s/%s', urlencode($vhost), urlencode($name)));
+        if (404 === $response->getStatusCode()) {
+            return;
+        }
+
+        $response->getHeaders();
+    }
+
     public function awaitService(OutputInterface $output): void
     {
         HttpClientUtil::waitForHostPort($output, EnvHelper::getEnvOrThrow('RABBITMQ_HOST'), (int) EnvHelper::getEnvOrThrow('RABBITMQ_PORT'));
