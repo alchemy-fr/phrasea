@@ -181,8 +181,10 @@ moved entities and their subtree are indexed again (parent, depth and ancestors 
 `attribute_entity` index), and the assets holding one of them are indexed again in chunks, their
 indexed branches changing. Only these assets are touched.
 
-A value is indexed with its ancestors (`branch`): searching or faceting a parent level also finds
-the assets holding one of its descendants.
+A value is indexed with its ancestors (`branch`): searching a parent level also finds the assets
+holding one of its descendants. The facet aggregates the values themselves (`id`); the levels above
+them are added to its buckets once the search answered (`EntityAttributeType::normalizeBuckets()`),
+each one counting the values of its branch.
 
 **Upgrade:** the `attribute_entity` index gets new fields (`parentId`, `ancestorIds`, `depth`,
 `placeholder`). Populate it again once deployed (`bin/console fos:elastica:populate --index=attribute_entity`),
