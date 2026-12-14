@@ -91,7 +91,7 @@ export function RouteHistoryProvider({children}: PropsWithChildren) {
 
 /**
  * Origin of the route screen identified by `screen` (null: not a screen, do
- * nothing), resolved once when it mounts.
+ * nothing) displayed at `pathname`, resolved once when it mounts.
  */
 function useScreenOrigin(
     screen: string | null,
@@ -100,7 +100,11 @@ function useScreenOrigin(
     const history = useContext(RouteHistoryContext);
     const [origin] = useState(() =>
         screen !== null && history
-            ? history.origins.resolve(screen, history.lastUrl.current)
+            ? history.origins.resolve(
+                  screen,
+                  history.lastUrl.current,
+                  pathname ?? screen
+              )
             : routes.assets()
     );
 
@@ -120,9 +124,10 @@ function useScreenOrigin(
  *
  * `screen` is the URL prefix shared by every URL of that screen (like
  * `RouteDialog`'s `routeKey`). A viewer that navigates between its own URLs —
- * the basket view switching basket — must pass it, otherwise each of them
- * counts as a new screen and closing walks back through them one by one
- * instead of leaving for the page it was opened from.
+ * the asset viewer switching asset or rendition — must pass it: every URL it
+ * moves to under that prefix is then tied to it, so that a screen opened from
+ * any of them and closed back reopens it with its own origin, instead of
+ * taking that screen for its origin. `screen` itself is never tied to it.
  */
 export function useCloseRoute(screen?: string): () => void {
     const router = useRouter();
@@ -150,8 +155,8 @@ export function useCloseRoute(screen?: string): () => void {
 
 /**
  * The enclosing dialog's origin, or — for route screens that are not wrapped
- * in a `RouteDialog` (viewers) — the origin of the screen at the URL this
- * component mounted on.
+ * in a `RouteDialog` (viewers) — the origin of the screen this component
+ * mounted on: `screen`, defaulting to the URL it mounted on.
  */
 function useOpenedFrom(screen?: string): string {
     const fromDialog = useContext(ReturnUrl);
@@ -161,10 +166,16 @@ function useOpenedFrom(screen?: string): string {
     // the screen mounted on is kept.
     const pathname = usePathname();
     const [mountPath] = useState(() => (fromDialog === null ? pathname : null));
-    const own = useScreenOrigin(
-        mountPath === null ? null : (screen ?? mountPath),
-        mountPath
-    );
+    const key = mountPath === null ? null : (screen ?? mountPath);
+    // The URLs the screen moves to on its own (shallow) belong to it as well,
+    // but never `screen` itself: for the asset viewer, that is the search it
+    // was opened from
+    const ownPath =
+        key !== null &&
+        (pathname === mountPath || pathname.startsWith(`${key}/`))
+            ? pathname
+            : mountPath;
+    const own = useScreenOrigin(key, ownPath);
 
     return fromDialog ?? own;
 }

@@ -24,11 +24,13 @@ vi.mock('next/navigation', () => ({
 function Closer({
     onReady,
     dirty = false,
+    screen,
 }: {
     onReady: (close: () => void) => void;
     dirty?: boolean;
+    screen?: string;
 }) {
-    onReady(useCloseRoute());
+    onReady(useCloseRoute(screen));
     useUnsavedChangesPrompt(dirty);
 
     return null;
@@ -38,11 +40,14 @@ function Closer({
 function harness(
     dialog: boolean,
     onReady: (close: () => void) => void,
-    dirty?: boolean
+    dirty?: boolean,
+    screen?: string
 ) {
     return (
         <RouteHistoryProvider>
-            {dialog ? <Closer onReady={onReady} dirty={dirty} /> : null}
+            {dialog ? (
+                <Closer onReady={onReady} dirty={dirty} screen={screen} />
+            ) : null}
         </RouteHistoryProvider>
     );
 }
@@ -51,12 +56,13 @@ function navigate(
     rerender: (ui: React.ReactElement) => void,
     url: string,
     dialog: boolean,
-    onReady: (close: () => void) => void
+    onReady: (close: () => void) => void,
+    screen?: string
 ) {
     const [pathname, search = ''] = url.split('?');
     nav.pathname = pathname;
     nav.search = search;
-    act(() => rerender(harness(dialog, onReady)));
+    act(() => rerender(harness(dialog, onReady, undefined, screen)));
 }
 
 beforeEach(() => {
@@ -111,33 +117,57 @@ describe('useCloseRoute', () => {
         expect(nav.push).toHaveBeenCalledWith('/assets', {scroll: false});
     });
 
-    it('goes back to the last search a viewer was opened from', () => {
+    it.each<[string, string | undefined]>([
+        ['its own URL', undefined],
+        ['the viewer key', '/assets'],
+    ])(
+        'goes back to the last search a viewer was opened from (%s)',
+        (_, key) => {
+            let close!: () => void;
+            const onReady = (c: () => void) => (close = c);
+            // The router writes the URL to the history once the new screen is
+            // rendered: the viewer mounts while the browser still shows the search
+            const searchAt = (search: string) => {
+                window.history.replaceState(null, '', `/assets?${search}`);
+                navigate(rerender, `/assets?${search}`, false, onReady, key);
+            };
+            const {rerender} = render(harness(false, onReady));
+            try {
+                searchAt('q=cats');
+                navigate(rerender, '/assets/1/_', true, onReady, key);
+                act(() => close());
+                expect(nav.push).toHaveBeenLastCalledWith('/assets?q=cats', {
+                    scroll: false,
+                });
+
+                searchAt('q=dogs');
+                navigate(rerender, '/assets/2/_', true, onReady, key);
+                act(() => close());
+                expect(nav.push).toHaveBeenLastCalledWith('/assets?q=dogs', {
+                    scroll: false,
+                });
+            } finally {
+                window.history.replaceState(null, '', '/');
+            }
+        }
+    );
+
+    it('never ties the search to a viewer still mounted over it', () => {
         let close!: () => void;
         const onReady = (c: () => void) => (close = c);
-        // The router writes the URL to the history once the new screen is
-        // rendered: the viewer mounts while the browser still shows the search
-        const searchAt = (search: string) => {
-            window.history.replaceState(null, '', `/assets?${search}`);
-            navigate(rerender, `/assets?${search}`, false, onReady);
-        };
         const {rerender} = render(harness(false, onReady));
-        try {
-            searchAt('q=cats');
-            navigate(rerender, '/assets/1/_', true, onReady);
-            act(() => close());
-            expect(nav.push).toHaveBeenLastCalledWith('/assets?q=cats', {
-                scroll: false,
-            });
 
-            searchAt('q=dogs');
-            navigate(rerender, '/assets/2/_', true, onReady);
-            act(() => close());
-            expect(nav.push).toHaveBeenLastCalledWith('/assets?q=dogs', {
-                scroll: false,
-            });
-        } finally {
-            window.history.replaceState(null, '', '/');
-        }
+        navigate(rerender, '/assets?q=cats', false, onReady, '/assets');
+        navigate(rerender, '/assets/1/_', true, onReady, '/assets');
+        // The viewer is still there when the search shows up
+        navigate(rerender, '/assets?q=dogs', true, onReady, '/assets');
+        navigate(rerender, '/assets?q=dogs', false, onReady, '/assets');
+        navigate(rerender, '/assets/2/_', true, onReady, '/assets');
+        act(() => close());
+
+        expect(nav.push).toHaveBeenLastCalledWith('/assets?q=dogs', {
+            scroll: false,
+        });
     });
 
     it('falls back to the assets screen when opened from a direct link', () => {
@@ -272,4 +302,67 @@ describe('RouteDialog', () => {
             vi.useRealTimers();
         }
     });
+});
+
+/**
+ * The app at `nav.pathname`: the search screen, the asset viewer — which keeps
+ * its instance while it moves between its own URLs — or the file dialog.
+ */
+function ViewerApp({onReady}: {onReady: (close: () => void) => void}) {
+    const path = nav.pathname;
+
+    return (
+        <RouteHistoryProvider>
+            {path.startsWith('/files/f/manage') ? (
+                <RouteDialog routeKey="/files/f/manage">file</RouteDialog>
+            ) : path.startsWith('/assets/') ? (
+                <Closer onReady={onReady} screen="/assets" />
+            ) : null}
+        </RouteHistoryProvider>
+    );
+}
+
+describe('asset viewer', () => {
+    it.each<[string, string[]]>([
+        ['as opened', []],
+        ['after moving to another asset', ['/assets/2/_']],
+        ['after changing rendition', ['/assets/1/r1']],
+    ])(
+        'closes to the search after the dialog of a file opened from it (%s)',
+        (_, moves) => {
+            vi.useFakeTimers();
+            try {
+                let close!: () => void;
+                const onReady = (c: () => void) => (close = c);
+                const {rerender} = render(<ViewerApp onReady={onReady} />);
+                const go = (url: string) => {
+                    const [pathname, search = ''] = url.split('?');
+                    nav.pathname = pathname;
+                    nav.search = search;
+                    act(() => rerender(<ViewerApp onReady={onReady} />));
+                };
+
+                go('/assets?q=cats');
+                go('/assets/1/_');
+                // Shallow: the same viewer shows another URL
+                moves.forEach(go);
+                const viewerUrl = moves.at(-1) ?? '/assets/1/_';
+                go('/files/f/manage/info');
+
+                act(() => screen.getByRole('button', {name: 'Close'}).click());
+                act(() => vi.advanceTimersByTime(modalExitDuration));
+                expect(nav.push).toHaveBeenLastCalledWith(viewerUrl, {
+                    scroll: false,
+                });
+                go(viewerUrl);
+
+                act(() => close());
+                expect(nav.push).toHaveBeenLastCalledWith('/assets?q=cats', {
+                    scroll: false,
+                });
+            } finally {
+                vi.useRealTimers();
+            }
+        }
+    );
 });
