@@ -37,6 +37,16 @@
   `GET /_health/version` (`"app": "uploader"` or `"app": "expose"`). An Uploader or Expose 5.x does
   not answer it: upgrade it before modifying an integration that targets it.
 
+## RabbitMQ
+
+- **Consumer timeout policies**: the configurator now sets RabbitMQ policies named
+  `phrasea-consumer-timeout*` (priorities 0 and 1) on the databox, expose and uploader vhosts, so
+  that a long message is no longer redelivered after the 30 minutes of the server default (see
+  [Delivery timeout](doc/tech/Databox/workers.md#delivery-timeout)). Only one policy applies to a
+  queue, the one with the highest priority: if you set your own policies on these vhosts, add
+  `consumer-timeout` to them. The timeouts are changed with `RABBITMQ_CONSUMER_TIMEOUTS`, to pass
+  to the configurator (Helm chart included).
+
 ## Keycloak
 
 - **Realm name**: the Phrasea realm is now displayed as "Phrasea Identity" instead of "Phrasea

@@ -145,6 +145,51 @@ immediately for `p1`, after one light job at most for `p1,p2,bulk`.
 `task` stays apart: an orchestration such as `ESPopulate` may run for hours, and keeping it
 behind the bulk transports would delay the next bulk processing rather than speed it up.
 
+## Delivery timeout
+
+RabbitMQ expects a message to be acknowledged within the delivery acknowledgement timeout of its
+queue (`consumer-timeout`); past it, it closes the channel of the worker and redelivers the message,
+which is then handled again from the start. The server default is 30 minutes: the configurator
+`configure` command sets a `consumer-timeout` policy per queue instead, on each application vhost
+(`phrasea-consumer-timeout-<queue>`, priority 1), and a catch-all policy for the queues not listed
+(`phrasea-consumer-timeout`, priority 0). A worker process handles one message at a time: the timeout
+that applies is the one of the queue the message comes from.
+
+| Transport        | Timeout | Longest handling covered                                                            |
+| ---------------- | ------- | ----------------------------------------------------------------------------------- |
+| `p1`             | 1 min   | none expected: a real-time message that lasts is abnormal                           |
+| `p2`             | 1 min   | light jobs, webhooks, e-mails, `DeployConfig`                                       |
+| `bulk`           | 1 h     | light jobs of the bulk processings, the file transfer of an `ImportAssetEntry`      |
+| `heavy`          | 4 h     | renditions built first and their parents, source downloads, exports, bulk deletions |
+| `bulk_heavy`     | 4 h     | the same, in bulk                                                                   |
+| `heavy_low`      | 4 h     | the other renditions (videos), AI integrations (transcription, text extraction…)    |
+| `bulk_heavy_low` | 4 h     | the same, in bulk                                                                   |
+| `task`           | 24 h    | orchestrations: `ESPopulate`, `IndexAllAssets`, `DeleteWorkspace`                   |
+| any other        | 1 min   | catch-all                                                                           |
+
+Expose has a single transport, `p1`, at 10 minutes. The uploader has `p1` (commits,
+acknowledgements) at 10 minutes, `p2` (URL downloads) at 30 minutes and `p3` (deletions,
+notifications) at 1 hour. Their catch-all is 10 minutes.
+
+A timeout must cover the longest handling of its queue. A rendition may chain several commands,
+each one bounded by `DATABOX_MAX_RENDITION_BUILD_TIME` (1 hour by default): raising this bound may
+require raising the timeouts of `heavy`, `heavy_low` and their bulk counterparts.
+
+`RABBITMQ_CONSUMER_TIMEOUTS`, passed to the configurator, overrides these defaults: entries separated
+by spaces, `<application>/<queue>=<seconds>`, `<application>/*=<seconds>` for the catch-all, `0` for no
+policy (the server default applies), e.g. `databox/heavy_low=28800 expose/p1=7200`. A queue not listed
+above gets its own policy. An unknown application or an invalid entry makes `configure` fail. The
+policies of the entries set to `0` or removed are deleted on the next `configure`.
+
+- **A new transport gets its default timeout in
+  `configurator/src/Configurator/Vendor/RabbitMq/ConsumerTimeouts.php`**; otherwise the catch-all
+  applies.
+- The `consumer-timeout` policy key requires RabbitMQ 3.12 or later.
+- Without `CONFIGURATOR_CONFIGURE_RABBITMQ`, the configurator sets no policy: set them yourself, or
+  `consumer_timeout` in `rabbitmq.conf`.
+- Only one policy applies to a queue, the one with the highest priority: a policy of your own with a
+  higher priority on these queues must include `consumer-timeout`.
+
 ## Worker processes
 
 The worker image starts one supervisor program per entry of `WORKER_PRIORITIES` (separated by
