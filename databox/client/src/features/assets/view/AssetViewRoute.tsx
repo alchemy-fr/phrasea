@@ -165,7 +165,7 @@ export function AssetViewRoute({
     const {t, i18n} = useTranslation();
     const queryClient = useQueryClient();
     const {openModal} = useModals();
-    const close = useCloseRoute();
+    const close = useCloseRoute(assetViewBase);
     const update = useAssetStore(s => s.update);
     const navContext = useNavigationContextStore(s => s.context);
     const [panelOpen, setPanelOpen] = useState(true);
