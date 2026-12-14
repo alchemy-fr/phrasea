@@ -144,6 +144,6 @@ final class HierarchyAttributeBoundsTest extends AbstractDataboxTestCase
         $this->api('PATCH', '/attribute-definitions/'.$this->defs['lieu']->getId(), self::USER, [
             'entityHierarchyDepthMin' => 4,
         ]);
-        $this->assertResponseStatusCodeSame(400);
+        $this->assertResponseStatusCodeSame(422);
     }
 }

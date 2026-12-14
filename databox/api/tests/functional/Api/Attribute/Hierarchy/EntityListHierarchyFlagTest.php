@@ -64,7 +64,7 @@ final class EntityListHierarchyFlagTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(400);
 
         $this->api('PATCH', '/attribute-definitions/'.$definition->getId(), self::USER, ['entityHierarchyDepthMin' => 0]);
-        $this->assertResponseStatusCodeSame(400);
+        $this->assertResponseStatusCodeSame(422);
     }
 
     public function testTurningTheFlagOffFlattensTheHierarchy(): void

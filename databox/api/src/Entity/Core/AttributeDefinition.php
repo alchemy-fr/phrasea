@@ -1048,4 +1048,30 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
         }
     }
 
+    #[Assert\Callback]
+    public function validateHierarchyBinding(ExecutionContextInterface $context): void
+    {
+        $min = $this->getEntityHierarchyDepthMin();
+        $max = $this->getEntityHierarchyDepthMax();
+        if (null === $min && null === $max) {
+            return;
+        }
+
+        $path = null !== $min ? 'entityHierarchyDepthMin' : 'entityHierarchyDepthMax';
+        if (null === $this->entityList) {
+            $context->buildViolation('A hierarchy depth needs an entity list.')
+                ->atPath($path)
+                ->addViolation();
+        } elseif (!$this->entityList->isHierarchy()) {
+            $context->buildViolation('A hierarchy depth needs an entity list flagged as a hierarchy.')
+                ->atPath($path)
+                ->addViolation();
+        }
+
+        if (null !== $min && null !== $max && $min > $max) {
+            $context->buildViolation('The minimum hierarchy depth must not exceed the maximum one.')
+                ->atPath('entityHierarchyDepthMin')
+                ->addViolation();
+        }
+    }
 }
