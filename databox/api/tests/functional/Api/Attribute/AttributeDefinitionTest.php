@@ -9,13 +9,17 @@ use App\Attribute\Type\EntityAttributeType;
 use App\Attribute\Type\KeywordAttributeType;
 use App\Attribute\Type\NumberAttributeType;
 use App\Attribute\Type\TextAttributeType;
+use App\Consumer\Handler\Attribute\AttributeDefinitionReindexAssets;
+use App\Consumer\Handler\Attribute\AttributeMigrateToEntityList;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Model\AssetTypeEnum;
 use App\Tests\Functional\AbstractDataboxTestCase;
+use App\Tests\Functional\InterceptedTransports;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Messenger\Envelope;
 
 /**
  * /attribute-definitions: the attribute schema of a workspace.
@@ -753,6 +757,7 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
         $this->setUpScene();
         $definition = $this->createAttributeDefinition(['name' => 'Field', 'type' => $from]);
 
+        $queue = InterceptedTransports::intercept(self::getContainer(), 'p1');
         $this->api('PATCH', '/attribute-definitions/'.$definition->getId(), self::USER, [
             'type' => $to,
         ]);
@@ -763,6 +768,105 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
             200 === $expectedCode ? $to : $from,
             self::getEntityManager()->find(AttributeDefinition::class, $definition->getId())->getType(),
         );
+        $this->assertSame(
+            200 === $expectedCode ? [$definition->getId()] : [],
+            array_map(fn (AttributeDefinitionReindexAssets $m): string => $m->id, self::sentMessages($queue, AttributeDefinitionReindexAssets::class)),
+        );
+    }
+
+    public function testATypeChangeReindexesTheAssetsOnlyWhenAsked(): void
+    {
+        $this->setUpScene();
+        $definition = $this->createAttributeDefinition(['name' => 'Field', 'type' => TextAttributeType::NAME]);
+        $iri = '/attribute-definitions/'.$definition->getId();
+
+        $queue = InterceptedTransports::intercept(self::getContainer(), 'p1');
+        $this->api('PATCH', $iri, self::USER, [
+            'type' => KeywordAttributeType::NAME,
+            'reindexAssets' => false,
+        ]);
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSame(KeywordAttributeType::NAME, $this->api('GET', $iri, self::USER)->toArray()['type']);
+        $this->assertSame([], self::sentMessages($queue, AttributeDefinitionReindexAssets::class));
+
+        // Only a type change reindexes the assets
+        $queue = InterceptedTransports::intercept(self::getContainer(), 'p1');
+        $this->api('PATCH', $iri, self::USER, [
+            'name' => 'Renamed',
+            'type' => KeywordAttributeType::NAME,
+            'reindexAssets' => true,
+        ]);
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSame([], self::sentMessages($queue, AttributeDefinitionReindexAssets::class));
+
+        $queue = InterceptedTransports::intercept(self::getContainer(), 'p1');
+        $this->api('PATCH', $iri, self::USER, [
+            'type' => TextAttributeType::NAME,
+            'reindexAssets' => true,
+        ]);
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertCount(1, self::sentMessages($queue, AttributeDefinitionReindexAssets::class));
+    }
+
+    /**
+     * @return array<string, array{bool|null, bool}>
+     */
+    public static function getEntityTypeChangeReindexCases(): array
+    {
+        return [
+            'omitted' => [null, true],
+            'asked' => [true, true],
+            'declined' => [false, false],
+        ];
+    }
+
+    #[DataProvider('getEntityTypeChangeReindexCases')]
+    public function testAChangeToEntityLeavesTheReindexToTheMigration(?bool $reindexAssets, bool $expectedReindex): void
+    {
+        $this->setUpScene();
+        $definition = $this->createAttributeDefinition(['name' => 'Field', 'type' => TextAttributeType::NAME]);
+        $iri = '/attribute-definitions/'.$definition->getId();
+
+        $queue = InterceptedTransports::intercept(self::getContainer(), 'p1');
+        $this->api('PATCH', $iri, self::USER, [
+            'type' => EntityAttributeType::NAME,
+        ]);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertJsonContains(['violations' => [['propertyPath' => 'entityList', 'message' => 'Missing entity list']]]);
+        $this->assertSame([], $queue->getSent());
+
+        $list = $this->createEntityList(['name' => 'Colors']);
+        $payload = [
+            'type' => EntityAttributeType::NAME,
+            'entityList' => '/entity-lists/'.$list->getId(),
+        ];
+        if (null !== $reindexAssets) {
+            $payload['reindexAssets'] = $reindexAssets;
+        }
+        $queue = InterceptedTransports::intercept(self::getContainer(), 'p1');
+        $this->api('PATCH', $iri, self::USER, $payload);
+        $this->assertResponseStatusCodeSame(200);
+
+        $migrations = self::sentMessages($queue, AttributeMigrateToEntityList::class);
+        $this->assertCount(1, $migrations);
+        $this->assertSame($definition->getId(), $migrations[0]->id);
+        $this->assertSame($expectedReindex, $migrations[0]->reindexAssets);
+        $this->assertSame([], self::sentMessages($queue, AttributeDefinitionReindexAssets::class));
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return list<T>
+     */
+    private static function sentMessages(InterceptedTransports $queue, string $class): array
+    {
+        return array_values(array_filter(
+            array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), $queue->getSent()),
+            static fn (object $message): bool => $message instanceof $class,
+        ));
     }
 
     /**

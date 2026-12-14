@@ -26,6 +26,13 @@ class FieldType
 
     private string $displayName;
 
+    /**
+     * The types an attribute definition of this type can be changed to, its existing values being converted.
+     *
+     * @var string[]
+     */
+    private array $changeableTo = [];
+
     public function getName(): string
     {
         return $this->name;
@@ -44,5 +51,21 @@ class FieldType
     public function setDisplayName(string $displayName): void
     {
         $this->displayName = $displayName;
+    }
+
+    /**
+     * @return string[]
+     */
+    public function getChangeableTo(): array
+    {
+        return $this->changeableTo;
+    }
+
+    /**
+     * @param string[] $changeableTo
+     */
+    public function setChangeableTo(array $changeableTo): void
+    {
+        $this->changeableTo = $changeableTo;
     }
 }

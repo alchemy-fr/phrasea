@@ -11,7 +11,7 @@ final readonly class AttributeMigrateToEntityList
 {
     public function __construct(
         public string $id,
+        public bool $reindexAssets = true,
     ) {
-
     }
 }

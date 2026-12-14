@@ -9,6 +9,7 @@ use Alchemy\MetadataManipulatorBundle\MetadataManipulator;
 use App\Api\Model\Input\AttributeDefinitionInput;
 use App\Attribute\Type\AttributeTypeChangeService;
 use App\Attribute\Type\EntityAttributeType;
+use App\Consumer\Handler\Attribute\AttributeDefinitionReindexAssets;
 use App\Consumer\Handler\Attribute\AttributeMigrateFromEntityList;
 use App\Consumer\Handler\Attribute\AttributeMigrateToEntityList;
 use App\Entity\Core\AttributeDefinition;
@@ -103,18 +104,25 @@ class AttributeDefinitionInputMapper extends AbstractInputMapper implements Inpu
                     throw new BadRequestHttpException($e->getMessage());
                 }
                 $object->setType($newType);
+                $reindexAssets = false !== $data->reindexAssets;
 
+                // The Entity migrations reindex the assets themselves, once the values are converted
                 if (EntityAttributeType::NAME === $newType) {
-                    $this->postFlushStack->addBusMessage(new AttributeMigrateToEntityList($object->getId()));
+                    $this->postFlushStack->addBusMessage(new AttributeMigrateToEntityList($object->getId(), $reindexAssets));
                 } elseif (EntityAttributeType::NAME === $previousType) {
                     if (!$object->getEntityList()) {
                         $this->logger->alert('Attribute was changed from Entity type but has no entity list, skipping migration', [
                             'attributeId' => $object->getId(),
                             'newType' => $newType,
                         ]);
+                        if ($reindexAssets) {
+                            $this->postFlushStack->addBusMessage(new AttributeDefinitionReindexAssets($object->getId()));
+                        }
                     } else {
-                        $this->postFlushStack->addBusMessage(new AttributeMigrateFromEntityList($object->getId(), $object->getEntityList()->getId()));
+                        $this->postFlushStack->addBusMessage(new AttributeMigrateFromEntityList($object->getId(), $object->getEntityList()->getId(), $reindexAssets));
                     }
+                } elseif ($reindexAssets) {
+                    $this->postFlushStack->addBusMessage(new AttributeDefinitionReindexAssets($object->getId()));
                 }
             }
         }

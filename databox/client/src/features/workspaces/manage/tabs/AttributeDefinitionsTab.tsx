@@ -25,6 +25,7 @@ import {FormRow, Input, Textarea} from '@alchemy/ui/ui/input';
 import {Checkbox, LabeledControl, Switch} from '@alchemy/ui/ui/controls';
 import {SimpleSelect} from '@alchemy/ui/ui/select';
 import {Badge} from '@alchemy/ui/ui/misc';
+import {useConfirm} from '@alchemy/ui/ui/confirm';
 import {
     NO_LOCALE,
     TranslatableField,
@@ -139,12 +140,15 @@ export function AttributeDefinitionsTab({workspace}: WorkspaceTabProps) {
                         fieldTypes.data?.map(f => ({
                             value: f.name,
                             label: f.displayName ?? f.name,
+                            changeableTo: f.changeableTo ?? [],
                         })) ??
                         Object.values(AttributeType).map(v => ({
                             value: v,
                             label: v,
+                            changeableTo: [],
                         }))
                     }
+                    fieldTypesLoading={fieldTypes.isLoading}
                     onSaved={onSaved}
                 />
             )}
@@ -157,15 +161,18 @@ function DefinitionForm({
     workspace,
     policies,
     fieldTypes,
+    fieldTypesLoading,
     onSaved,
 }: {
     definition?: AttributeDefinition;
     workspace: WorkspaceTabProps['workspace'];
     policies: AttributePolicy[];
-    fieldTypes: {value: string; label: string}[];
+    fieldTypes: FieldTypeOption[];
+    fieldTypesLoading?: boolean;
     onSaved: (d: AttributeDefinition) => void;
 }) {
     const {t} = useTranslation();
+    const confirm = useConfirm();
     const [form, setForm] = useState({
         name: d?.name ?? '',
         translations: d?.translations?.name ?? {},
@@ -210,8 +217,69 @@ function DefinitionForm({
     const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) =>
         setForm(f => ({...f, [k]: v}));
     const locales = workspace.enabledLocales ?? [];
+    const typeOptions = d
+        ? editableTypeOptions(fieldTypes, d.type)
+        : fieldTypes;
+    const typeLocked = !!d && typeOptions.length <= 1;
+    const typeLabel = (type: string) =>
+        fieldTypes.find(f => f.value === type)?.label ?? type;
+
+    /**
+     * Asks to confirm a type change, which converts the existing values.
+     * Resolves to the reindexAssets input, null when cancelled.
+     */
+    const confirmTypeChange = async (
+        from: string,
+        to: string
+    ): Promise<boolean | null> => {
+        const reindex = {current: true};
+        const confirmed = await confirm({
+            title: t(
+                'attribute_def.type_change_title',
+                'Change the type from {{from}} to {{to}}?',
+                {from: typeLabel(from), to: typeLabel(to)}
+            ),
+            description:
+                to === AttributeType.Entity
+                    ? t(
+                          'attribute_def.type_change_to_entity',
+                          'The existing values become entities of the chosen list, created when missing.'
+                      )
+                    : from === AttributeType.Entity
+                      ? t(
+                            'attribute_def.type_change_from_entity',
+                            'The entities are replaced by their text value.'
+                        )
+                      : t(
+                            'attribute_def.type_change_values',
+                            'The existing values are kept and read in the new type.'
+                        ),
+            confirmLabel: t(
+                'attribute_def.type_change_confirm',
+                'Change the type'
+            ),
+            children: (
+                <ReindexAssetsField
+                    onChange={v => {
+                        reindex.current = v;
+                    }}
+                />
+            ),
+        });
+
+        return confirmed ? reindex.current : null;
+    };
 
     const save = async () => {
+        let reindexAssets: boolean | undefined;
+        if (d && form.type !== d.type) {
+            const answer = await confirmTypeChange(d.type, form.type);
+            if (answer === null) {
+                return;
+            }
+            reindexAssets = answer;
+        }
+
         setSaving(true);
         try {
             const data: Partial<AttributeDefinition> = {
@@ -255,7 +323,12 @@ function DefinitionForm({
                 searchBoost: Number(form.searchBoost) || 1,
             };
             const saved = d
-                ? await putAttributeDefinition(d.id, data)
+                ? await putAttributeDefinition(
+                      d.id,
+                      reindexAssets === undefined
+                          ? data
+                          : {...data, reindexAssets}
+                  )
                 : await postAttributeDefinition({
                       ...data,
                       workspace: iri(EntityName.Workspace, workspace.id),
@@ -312,7 +385,22 @@ function DefinitionForm({
                         className="font-mono"
                     />
                 </FormRow>
-                <FormRow label={t('attribute_def.type', 'Type')}>
+                <FormRow
+                    label={t('attribute_def.type', 'Type')}
+                    help={
+                        !d || fieldTypesLoading
+                            ? undefined
+                            : typeLocked
+                              ? t(
+                                    'attribute_def.type_change_none',
+                                    'This type cannot be changed'
+                                )
+                              : t(
+                                    'attribute_def.type_change_help',
+                                    'Only the types the existing values can be converted to are offered.'
+                                )
+                    }
+                >
                     <SimpleSelect
                         value={form.type}
                         onValueChange={v =>
@@ -326,8 +414,8 @@ function DefinitionForm({
                                         : f.translatable,
                             }))
                         }
-                        options={fieldTypes}
-                        disabled={!!d}
+                        options={typeOptions}
+                        disabled={typeLocked}
                     />
                 </FormRow>
                 <FormRow label={t('attribute_def.policy', 'Policy')}>
@@ -623,6 +711,64 @@ function DefinitionForm({
                 </Button>
             </div>
         </div>
+    );
+}
+
+type FieldTypeOption = {
+    value: string;
+    label: string;
+    /** The types a definition of this type can be changed to */
+    changeableTo: string[];
+};
+
+/**
+ * The current type of an existing definition, and those its values can be
+ * converted to (the API refuses the other changes).
+ */
+function editableTypeOptions(
+    fieldTypes: FieldTypeOption[],
+    currentType: string
+): FieldTypeOption[] {
+    const current = fieldTypes.find(f => f.value === currentType);
+    if (!current) {
+        return [{value: currentType, label: currentType, changeableTo: []}];
+    }
+
+    return fieldTypes.filter(
+        f => f === current || current.changeableTo.includes(f.value)
+    );
+}
+
+function ReindexAssetsField({onChange}: {onChange: (v: boolean) => void}) {
+    const {t} = useTranslation();
+    const [checked, setChecked] = useState(true);
+
+    return (
+        <LabeledControl
+            label={t(
+                'attribute_def.type_change_reindex',
+                'Reindex the assets now'
+            )}
+            description={
+                checked
+                    ? t(
+                          'attribute_def.type_change_reindex_help',
+                          'The assets are reindexed in the background: the search may be incomplete for a few moments.'
+                      )
+                    : t(
+                          'attribute_def.type_change_no_reindex_help',
+                          'Search, facets and sorting on this attribute stay incomplete until the next full reindex.'
+                      )
+            }
+        >
+            <Checkbox
+                checked={checked}
+                onCheckedChange={v => {
+                    setChecked(v === true);
+                    onChange(v === true);
+                }}
+            />
+        </LabeledControl>
     );
 }
 

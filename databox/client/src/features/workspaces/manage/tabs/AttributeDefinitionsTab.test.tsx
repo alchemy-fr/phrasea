@@ -173,3 +173,187 @@ describe('AttributeDefinitionsTab AI prompt', () => {
         );
     });
 });
+
+describe('AttributeDefinitionsTab type change', () => {
+    const fieldTypes = [
+        {name: 'boolean', displayName: 'Boolean', changeableTo: ['text']},
+        {
+            name: 'entity',
+            displayName: 'Entity',
+            changeableTo: ['keyword', 'text'],
+        },
+        {
+            name: 'keyword',
+            displayName: 'Keyword',
+            changeableTo: ['entity', 'text'],
+        },
+        {name: 'number', displayName: 'Number', changeableTo: ['text']},
+        {
+            name: 'text',
+            displayName: 'Text',
+            changeableTo: ['entity', 'keyword'],
+        },
+        {name: 'locked', displayName: 'Locked', changeableTo: []},
+    ];
+
+    beforeAll(() => {
+        globalThis.ResizeObserver ??= class {
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        } as unknown as typeof ResizeObserver;
+        Element.prototype.scrollIntoView ??= () => undefined;
+    });
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        api.getAttributeFieldTypes.mockResolvedValue(fieldTypes);
+        api.getAttributePolicies.mockResolvedValue({total: 0, items: []});
+        api.getMetadataTags.mockResolvedValue([]);
+        api.putAttributeDefinition.mockImplementation(
+            async (_id: string, data: Partial<AttributeDefinition>) => ({
+                ...definition(AttributeType.Text),
+                ...data,
+            })
+        );
+    });
+
+    const typeSelect = (label: string) =>
+        waitFor(() => {
+            const select = screen
+                .getAllByRole('combobox')
+                .find(c => c.textContent === label);
+            expect(select).toBeTruthy();
+
+            return select as HTMLButtonElement;
+        });
+
+    const changeType = async (from: string, to: string) => {
+        fireEvent.click(await typeSelect(from));
+        fireEvent.click(await screen.findByRole('option', {name: to}));
+        await typeSelect(to);
+    };
+
+    const save = () =>
+        fireEvent.click(screen.getByRole('button', {name: /Save/}));
+
+    const confirmButton = () =>
+        screen.getByRole('button', {name: 'Change the type'});
+
+    it('only offers the types the values can be converted to', async () => {
+        renderTab(definition(AttributeType.Text));
+
+        await screen.findByText(
+            'Only the types the existing values can be converted to are offered.'
+        );
+        const select = await typeSelect('Text');
+        expect(select.disabled).toBe(false);
+        fireEvent.click(select);
+
+        await screen.findByRole('option', {name: 'Keyword'});
+        expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual([
+            'Entity',
+            'Keyword',
+            'Text',
+        ]);
+    });
+
+    it('locks a type that cannot be changed', async () => {
+        renderTab(definition('locked' as AttributeType));
+
+        await screen.findByText('This type cannot be changed');
+        expect((await typeSelect('Locked')).disabled).toBe(true);
+    });
+
+    it('confirms a type change, reindexing the assets by default', async () => {
+        renderTab(definition(AttributeType.Text));
+
+        await changeType('Text', 'Keyword');
+        save();
+
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog.textContent).toContain(
+            'The existing values are kept and read in the new type.'
+        );
+        const reindex = screen.getByRole('checkbox', {
+            name: /Reindex the assets now/,
+        });
+        expect(reindex.getAttribute('aria-checked')).toBe('true');
+        expect(api.putAttributeDefinition).not.toHaveBeenCalled();
+
+        fireEvent.click(confirmButton());
+
+        await waitFor(() =>
+            expect(api.putAttributeDefinition).toHaveBeenCalledTimes(1)
+        );
+        expect(api.putAttributeDefinition.mock.calls[0][1]).toMatchObject({
+            type: 'keyword',
+            reindexAssets: true,
+        });
+    });
+
+    it('sends the declined reindexation', async () => {
+        renderTab(definition(AttributeType.Text));
+
+        await changeType('Text', 'Keyword');
+        save();
+
+        fireEvent.click(
+            await screen.findByRole('checkbox', {
+                name: /Reindex the assets now/,
+            })
+        );
+        await screen.findByText(
+            'Search, facets and sorting on this attribute stay incomplete until the next full reindex.'
+        );
+        fireEvent.click(confirmButton());
+
+        await waitFor(() =>
+            expect(api.putAttributeDefinition).toHaveBeenCalledTimes(1)
+        );
+        expect(api.putAttributeDefinition.mock.calls[0][1]).toMatchObject({
+            type: 'keyword',
+            reindexAssets: false,
+        });
+    });
+
+    it('describes the conversion to entities', async () => {
+        renderTab(definition(AttributeType.Text));
+
+        await changeType('Text', 'Entity');
+        save();
+
+        expect((await screen.findByRole('dialog')).textContent).toContain(
+            'The existing values become entities of the chosen list, created when missing.'
+        );
+    });
+
+    it('does not save a cancelled type change', async () => {
+        renderTab(definition(AttributeType.Text));
+
+        await changeType('Text', 'Keyword');
+        save();
+
+        await screen.findByRole('dialog');
+        fireEvent.click(screen.getByRole('button', {name: 'Cancel'}));
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+        expect(api.putAttributeDefinition).not.toHaveBeenCalled();
+        await typeSelect('Keyword');
+    });
+
+    it('saves without confirmation when the type is unchanged', async () => {
+        renderTab(definition(AttributeType.Text));
+
+        await typeSelect('Text');
+        save();
+
+        await waitFor(() =>
+            expect(api.putAttributeDefinition).toHaveBeenCalledTimes(1)
+        );
+        expect(screen.queryByRole('dialog')).toBe(null);
+        expect(api.putAttributeDefinition.mock.calls[0][1]).not.toHaveProperty(
+            'reindexAssets'
+        );
+    });
+});

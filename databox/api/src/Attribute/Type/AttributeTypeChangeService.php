@@ -17,6 +17,16 @@ readonly class AttributeTypeChangeService
 
     public function canChangeType(string $previousType, string $newType): bool
     {
+        return in_array($newType, $this->getAllowedTargetTypes($previousType), true);
+    }
+
+    /**
+     * The types an attribute of the given type can be changed to, its existing values being converted.
+     *
+     * @return string[] empty for an unknown type
+     */
+    public function getAllowedTargetTypes(string $previousType): array
+    {
         $longText = [
             TextareaAttributeType::NAME,
             CodeAttributeType::NAME,
@@ -101,12 +111,6 @@ readonly class AttributeTypeChangeService
             ],
         ];
 
-        if (isset($allowedTranslations[$previousType])) {
-            if (in_array($newType, $allowedTranslations[$previousType], true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $allowedTranslations[$previousType] ?? [];
     }
 }

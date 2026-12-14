@@ -103,6 +103,15 @@ final class ReferenceDataTest extends AbstractDataboxTestCase
         $sorted = $displayNames;
         sort($sorted);
         $this->assertSame($sorted, $displayNames);
+
+        // The types a definition can be changed to: listed ones only, never the type itself
+        $this->assertContains('text', $byName['number']['changeableTo']);
+        $this->assertNotContains('number', $byName['text']['changeableTo']);
+        $this->assertContains('date_time', $byName['date']['changeableTo']);
+        foreach ($byName as $name => $member) {
+            $this->assertNotContains($name, $member['changeableTo']);
+            $this->assertSame([], array_diff($member['changeableTo'], $names), $name);
+        }
     }
 
     public function testGetFieldTypeItem(): void
