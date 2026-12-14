@@ -138,34 +138,35 @@ final readonly class EntityHierarchyImporter
             }
         }
 
-        // The cycles are looked for once every row is read: a row may only be valid with a later one (two
-        // entities swapped). A rejected row gives its entity back its former parent
-        while ([] !== $closing = $this->rowsClosingACycle($parentOf, $previousParentOf, $placed, $lineOf)) {
-            foreach ($closing as $id) {
-                $rejected[] = ['line' => $lineOf[$id], 'entity' => $rows[$lineOf[$id]][self::COL_ENTITY], 'reason' => 'Cycle in the hierarchy'];
-                unset($placed[$id], $fieldsOf[$id]);
-                $parentOf[$id] = $previousParentOf[$id];
-            }
-        }
-
-        // An entity to create whose row was rejected (unknown parent, cycle) is not created: the rows placing
-        // entities under it are rejected in turn
+        // The rows are checked together once they are all read, until nothing is rejected any more:
+        // - an entity to create whose row was rejected (unknown parent, cycle) is not created, and the rows placing
+        //   entities under it are rejected in turn;
+        // - a row may only be valid with a later one (two entities swapped), so the cycles are those of the whole file;
+        // - a rejected row gives its entity back its former parent, which may close a cycle with the rows left.
         do {
             $dropped = array_diff_key($new, $placed);
             foreach (array_keys($dropped) as $id) {
                 unset($new[$id], $parentOf[$id], $positionOf[$id]);
             }
+
+            /** @var array<string, string> $refused id => reason */
+            $refused = [];
             foreach ($placed as $id => $_) {
                 $parentId = $parentOf[$id];
                 if (null !== $parentId && isset($dropped[$parentId])) {
-                    $rejected[] = ['line' => $lineOf[$id], 'entity' => $rows[$lineOf[$id]][self::COL_ENTITY], 'reason' => sprintf('Parent "%s" not created', $rows[$dropped[$parentId]][self::COL_ENTITY])];
-                    unset($placed[$id], $fieldsOf[$id]);
-                    if (!isset($new[$id])) {
-                        $parentOf[$id] = $previousParentOf[$id];
-                    }
+                    $refused[$id] = sprintf('Parent "%s" not created', $rows[$dropped[$parentId]][self::COL_ENTITY]);
                 }
             }
-        } while ([] !== $dropped);
+            foreach ($this->rowsClosingACycle($parentOf, $previousParentOf, array_diff_key($placed, $refused), $lineOf) as $id) {
+                $refused[$id] = 'Cycle in the hierarchy';
+            }
+
+            foreach ($refused as $id => $reason) {
+                $rejected[] = ['line' => $lineOf[$id], 'entity' => $rows[$lineOf[$id]][self::COL_ENTITY], 'reason' => $reason];
+                unset($placed[$id], $fieldsOf[$id]);
+                $parentOf[$id] = $previousParentOf[$id];
+            }
+        } while ([] !== $dropped || [] !== $refused);
 
         $positionOf = $this->orderSiblings(array_keys($placed), $parentOf, $positionOf);
 

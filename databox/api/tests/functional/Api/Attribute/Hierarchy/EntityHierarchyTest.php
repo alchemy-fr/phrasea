@@ -337,6 +337,33 @@ final class EntityHierarchyTest extends AbstractDataboxTestCase
         $this->assertNull($this->find($b->getId())->getParentId());
     }
 
+    public function testARejectedRowNeverClosesACycle(): void
+    {
+        $this->workspace = $this->getOrCreateDefaultWorkspace(['ownerId' => self::USER]);
+        $list = $this->createEntityList(['name' => 'Geo', 'isHierarchy' => true]);
+        $a = $this->createEntity($list, 'A', ['no_flush' => true]);
+        $a->setExternalId('a');
+        $b = $this->createEntity($list, 'B', ['no_flush' => true]);
+        $b->setExternalId('b');
+        $b->setParent($a);
+        $b->setHierarchyDepth(1);
+        self::getEntityManager()->flush();
+
+        // "kid" is not created, so "b" stays under "a": "a" cannot go under "b" any more
+        $csv = "entity_external_id,parent_external_id,value\nb,kid,\na,b,\nkid,ghost,Kid\n";
+        $report = $this->api('POST', '/entity-lists/'.$list->getId().'/hierarchy-import', self::USER, ['data' => $csv])->toArray();
+        $this->assertSame(0, $report['applied']);
+        $this->assertSame(0, $report['created']);
+        $this->assertSame([
+            [2, 'Parent "kid" not created'],
+            [3, 'Cycle in the hierarchy'],
+            [4, 'Unknown parent "ghost"'],
+        ], array_map(fn (array $r): array => [$r['line'], $r['reason']], $report['rejected']));
+
+        $this->assertSame([null, 0], [$this->find($a->getId())->getParentId(), $this->find($a->getId())->getHierarchyDepth()]);
+        $this->assertSame([$a->getId(), 1], [$this->find($b->getId())->getParentId(), $this->find($b->getId())->getHierarchyDepth()]);
+    }
+
     public function testImportUpdatesTheValueColumns(): void
     {
         $this->workspace = $this->getOrCreateDefaultWorkspace(['ownerId' => self::USER]);
