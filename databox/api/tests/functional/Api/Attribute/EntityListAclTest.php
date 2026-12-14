@@ -104,7 +104,9 @@ final class EntityListAclTest extends AbstractSearchTestCase
 
     private function assertImportExportAndClear(string $userId): void
     {
-        $this->api('POST', $this->iri().'/import', $userId, ['format' => 'raw', 'data' => "Blue\nGreen"]);
+        $import = $this->api('POST', $this->iri().'/import', $userId, ['format' => 'raw', 'data' => "Blue\nGreen"])->toArray();
+        $this->assertResponseIsSuccessful();
+        $this->api('GET', $this->iri().'/import-tasks/'.$import['taskId'], $userId);
         $this->assertResponseIsSuccessful();
         $this->api('POST', $this->iri().'/export', $userId, ['format' => 'csv']);
         $this->assertResponseIsSuccessful();

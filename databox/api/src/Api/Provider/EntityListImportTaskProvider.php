@@ -11,7 +11,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\Entity\Admin\OperationTask;
 use App\Entity\Core\EntityList;
 use App\OperationTask\Task\ImportEntitiesTask;
-use App\Security\Voter\AbstractVoter;
+use App\Security\Voter\EntityListVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Ramsey\Uuid\Uuid;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -35,7 +35,7 @@ final class EntityListImportTaskProvider implements ProviderInterface
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): JsonResponse
     {
         $list = DoctrineUtil::findStrict($this->em, EntityList::class, (string) $uriVariables['id']);
-        $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $list);
+        $this->denyAccessUnlessGranted(EntityListVoter::EDIT_VALUES, $list);
 
         $taskId = (string) $uriVariables['taskId'];
         $task = Uuid::isValid($taskId) ? $this->em->find(OperationTask::class, $taskId) : null;

@@ -111,14 +111,14 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new Post(
             uriTemplate: '/entity-lists/{id}/hierarchy-import',
-            security: 'is_granted("EDIT", object)',
+            security: 'is_granted("'.EntityListVoter::EDIT_VALUES.'", object)',
             input: EntityHierarchyImportInput::class,
             name: 'import_entity_hierarchy',
             processor: ImportEntityHierarchyProcessor::class
         ),
         new Post(
             uriTemplate: '/entity-lists/{id}/hierarchy-export',
-            security: 'is_granted("EDIT", object)',
+            security: 'is_granted("'.EntityListVoter::EDIT_VALUES.'", object)',
             input: false,
             name: 'export_entity_hierarchy',
             processor: ExportEntityHierarchyProcessor::class
