@@ -605,10 +605,14 @@ final class FileContentCheckTest extends AbstractDataboxTestCase
         return $this->reloadAsset($asset)->getSource();
     }
 
+    /**
+     * Maps the file as embedded in a rendition, where the URL only depends on the content check:
+     * as the root resource, a source file needs a reader of the rendition used as source.
+     */
     private function transform(File $file): FileOutput
     {
         /** @var FileOutput $output */
-        $output = self::getService(FileOutputMapper::class)->map($file, ['groups' => [File::GROUP_LIST]]);
+        $output = self::getService(FileOutputMapper::class)->map($file, ['groups' => []]);
 
         return $output;
     }
