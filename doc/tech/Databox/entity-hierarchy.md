@@ -46,10 +46,12 @@ A flat list is a forest of single entities at depth 0: lists can be organized pr
   indented tabulated hierarchy and the hierarchy CSV import are rejected (400), and an attribute
   definition cannot be bound to depths (400). The client shows the table only, without the
   hierarchy actions, nor the depth fields of the definitions.
-- Turned off (PATCH), the list is flattened at once by `EntityListFlattener` (in the request,
-  plain DQL, then reindexing): every entity at the top level, the placeholders deleted, the definitions of the
-  list unbound (`entityHierarchyDepthMin/Max` null) and the assets holding a value of the list
-  reindexed. The client asks for a confirmation when a hierarchy exists.
+- Turned off (PATCH), the list is flattened by a worker (`EntityListHierarchyDisabled` message,
+  `EntityListFlattener`: plain DQL, then reindexing): every entity at the top level, the
+  placeholders deleted, the definitions of the list unbound (`entityHierarchyDepthMin/Max` null)
+  and the assets holding a value of the list reindexed. Until the message is handled the
+  entities keep their parent, and a list flagged again meanwhile keeps its hierarchy. The client
+  asks for a confirmation when a hierarchy exists.
 - The migration flagged the lists having a hierarchy already; a workspace template without the
   flag gets it when one of its entities has a parent.
 

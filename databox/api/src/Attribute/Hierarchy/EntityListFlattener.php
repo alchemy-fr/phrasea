@@ -19,8 +19,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
  *
  * Plain DQL, which the Doctrine listeners do not see: the placeholders are removed from the index here, the entities
  * and the assets holding them (their indexed branches change) are reindexed asynchronously (EntityHierarchyChanged).
- * The rows are changed synchronously, so that the list is flat as soon as its flag is turned off (flagged again, it
- * starts from a flat list).
+ * Run by a worker once the flag of the list is turned off (EntityListHierarchyDisabledHandler).
  */
 final readonly class EntityListFlattener
 {

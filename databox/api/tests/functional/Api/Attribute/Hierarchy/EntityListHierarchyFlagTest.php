@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Api\Attribute\Hierarchy;
 
 use App\Attribute\Type\EntityAttributeType;
+use App\Consumer\Handler\Hierarchy\EntityListHierarchyDisabled;
+use App\Consumer\Handler\Hierarchy\EntityListHierarchyDisabledHandler;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
@@ -107,6 +109,31 @@ final class EntityListHierarchyFlagTest extends AbstractDataboxTestCase
             'The values are kept',
         );
         $this->assertFalse($em->find(EntityList::class, $this->geo->getId())->isHierarchy());
+    }
+
+    public function testAListFlaggedAgainBeforeItIsFlattenedKeepsItsHierarchy(): void
+    {
+        $this->getOrCreateDefaultWorkspace(['ownerId' => self::USER]);
+        $this->createGeography();
+        $transport = $this->interceptMessengerEvents('p2');
+
+        $this->api('PATCH', '/entity-lists/'.$this->geo->getId(), self::USER, ['isHierarchy' => false]);
+        $this->assertResponseIsSuccessful();
+        $envelope = $transport->get()[0] ?? null;
+        $this->assertInstanceOf(EntityListHierarchyDisabled::class, $envelope?->getMessage());
+        $this->assertSame($this->geo->getId(), $envelope->getMessage()->getListId());
+
+        $em = self::getEntityManager();
+        $em->clear();
+        $this->assertNotNull($em->find(AttributeEntity::class, $this->e['paris']->getId())->getParentId(), 'Flattened by a worker');
+
+        $this->api('PATCH', '/entity-lists/'.$this->geo->getId(), self::USER, ['isHierarchy' => true]);
+        $this->assertResponseIsSuccessful();
+        self::getService(EntityListHierarchyDisabledHandler::class)($envelope->getMessage());
+
+        $em->clear();
+        $this->assertSame($this->e['idf']->getId(), $em->find(AttributeEntity::class, $this->e['paris']->getId())->getParentId());
+        $this->assertTrue($em->find(AttributeEntity::class, $this->e['tours_none']->getId())->isPlaceholder());
     }
 
     /**

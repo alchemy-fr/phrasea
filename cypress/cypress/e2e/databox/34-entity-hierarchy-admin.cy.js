@@ -267,9 +267,11 @@ describe('Entity hierarchy administration', () => {
         apiRequest({path: `/entity-lists/${ctx.list.id}`}).then(list => {
             expect(list.isHierarchy).to.eq(false);
         });
-        // Back to the top level
-        entitiesAtDepth(0, 'Paris').then(entities => {
-            expect(entities, 'Paris at the top level').to.have.length(1);
+        // Back to the top level, once a worker flattened the list
+        cy.waitUntil(() => entitiesAtDepth(0, 'Paris').then(entities => entities.length === 1), {
+            timeout: 60000,
+            interval: 250,
+            message: 'Paris at the top level',
         });
         apiRequest({path: '/attribute-definitions', qs: {workspaceId: ctx.workspace.id, limit: 100}}).then(body => {
             const country = (body.member ?? []).find(d => d.name === 'Country');
