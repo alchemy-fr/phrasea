@@ -56,9 +56,6 @@ final class EntityDefinitionFilter implements FilterInterface, OpenApiParameterF
             ->andWhere(sprintf('%s.list = :%s', $alias, $listParameter))
             ->setParameter($listParameter, $definition->getEntityList()?->getId())
             ->andWhere(sprintf('%s.placeholder = false', $alias));
-        if (!$definition->hasHierarchyDepthBounds()) {
-            return;
-        }
 
         if (null !== $min = $definition->getEntityHierarchyDepthMin()) {
             $minParameter = $queryNameGenerator->generateParameterName('definitionMinDepth');
@@ -86,14 +83,14 @@ final class EntityDefinitionFilter implements FilterInterface, OpenApiParameterF
 
         $query->bool->addFilter(new Query\Term(['listId' => $definition->getEntityList()?->getId()]));
         EntityPlaceholderFilter::excludePlaceholders($query);
-        if (!$definition->hasHierarchyDepthBounds()) {
-            return;
-        }
 
-        $query->bool->addFilter(new Query\Range('depth', array_filter([
+        $depths = array_filter([
             'gte' => $definition->getEntityHierarchyDepthMin(),
             'lte' => $definition->getEntityHierarchyDepthMax(),
-        ], static fn (?int $v): bool => null !== $v)));
+        ], static fn (?int $v): bool => null !== $v);
+        if ([] !== $depths) {
+            $query->bool->addFilter(new Query\Range('depth', $depths));
+        }
     }
 
     /**

@@ -10,8 +10,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use Ramsey\Uuid\Uuid;
 
 /**
- * A hierarchy placeholder (an empty level) is never a value. A definition bound to hierarchy depths also only
- * accepts the entities of its list within those depths.
+ * A hierarchy placeholder (an empty level) is never a value, and a definition bound to hierarchy depths only
+ * accepts the entities within those depths.
  */
 final readonly class EntityHierarchyValueValidator
 {
@@ -38,8 +38,8 @@ final readonly class EntityHierarchyValueValidator
 
         $entity = $this->em->find(AttributeEntity::class, $value);
         if (!$entity instanceof AttributeEntity || $entity->getList() !== $list) {
-            // Without depth bounds, the list of the entity is left to AttributeValidator, which checks it for every definition
-            return $definition->hasHierarchyDepthBounds() ? [sprintf('The entity does not belong to the list of attribute "%s"', $definition->getName())] : null;
+            // Left to AttributeValidator, which checks the list of the entity for every definition
+            return null;
         }
         if ($entity->isPlaceholder()) {
             return ['A hierarchy placeholder cannot be selected'];

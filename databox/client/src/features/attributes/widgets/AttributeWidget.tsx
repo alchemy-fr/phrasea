@@ -15,10 +15,7 @@ import {assetStatusLabels} from '@/features/attributes/types/registry';
 import {idFromIri} from '@/lib/utils/iri';
 import {cn} from '@alchemy/ui/utils/cn';
 import {HierarchyEntitySelect} from '@/features/attributes/hierarchy/HierarchyEntitySelect';
-import {
-    hasHierarchyDepthBounds,
-    isHierarchyEntityField,
-} from '@/features/attributes/hierarchy/hierarchyField';
+import {isHierarchyEntityField} from '@/features/attributes/hierarchy/hierarchyField';
 import {ColorInput} from '@/components/ui/color-input';
 
 export type AttributeWidgetProps = {
@@ -212,8 +209,6 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                     ? idFromIri(definition.entityList)
                     : definition.entityList.id
                 : undefined;
-            // Only the entities at the accepted levels are listed
-            const depthBound = hasHierarchyDepthBounds(definition);
             // "Accept new values from attribute fields": a typed value is added
             // to the list (under the level being browsed in a hierarchy)
             const allowNew =
@@ -230,7 +225,7 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                     <HierarchyEntitySelect
                         id={id}
                         listId={listId}
-                        definitionId={depthBound ? definition.id : undefined}
+                        definitionId={definition.id}
                         depthMin={definition.entityHierarchyDepthMin}
                         depthMax={definition.entityHierarchyDepthMax}
                         allowNewValues={allowNew}
@@ -245,7 +240,7 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                 <AttributeEntitySelect
                     id={id}
                     listId={listId}
-                    definitionId={depthBound ? definition.id : undefined}
+                    definitionId={definition.id}
                     allowNewValues={allowNew}
                     disabled={disabled || readOnly}
                     value={entityValue}
