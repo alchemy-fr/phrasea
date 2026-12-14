@@ -12,13 +12,13 @@ use App\Tests\Functional\AbstractDataboxTestCase;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
- * Import and export of an entity list as a tabulated thesaurus.
+ * Import and export of an entity list as a tabulated hierarchy.
  */
-final class EntityListThesaurusTest extends AbstractDataboxTestCase
+final class EntityListTabulatedHierarchyTest extends AbstractDataboxTestCase
 {
     use AttributeApiTestTrait;
 
-    private const string THESAURUS = <<<'TXT'
+    private const string TABULATED = <<<'TXT'
         animal
             mammifère [fr]; mammal [en]
                 {#ff0000} chien [fr] ; dog [en]
@@ -41,7 +41,7 @@ final class EntityListThesaurusTest extends AbstractDataboxTestCase
     private function import(string $data, ?string $defaultLocale = null): ResponseInterface
     {
         return $this->api('POST', '/entity-lists/'.$this->list->getId().'/import', self::USER, array_filter([
-            'format' => 'thesaurus',
+            'format' => 'tabulated',
             'data' => $data,
             'defaultLocale' => $defaultLocale,
         ]));
@@ -62,7 +62,7 @@ final class EntityListThesaurusTest extends AbstractDataboxTestCase
 
     private function export(): string
     {
-        $this->api('POST', '/entity-lists/'.$this->list->getId().'/export', self::USER, ['format' => 'thesaurus']);
+        $this->api('POST', '/entity-lists/'.$this->list->getId().'/export', self::USER, ['format' => 'tabulated']);
         $this->assertResponseIsSuccessful();
 
         // A StreamedResponse: its content is only captured by the kernel browser
@@ -90,7 +90,7 @@ final class EntityListThesaurusTest extends AbstractDataboxTestCase
         $this->setUpScene();
 
         // The task transport is synchronous in test: the import is done once queued
-        $task = $this->importTask($this->import(self::THESAURUS));
+        $task = $this->importTask($this->import(self::TABULATED));
         $this->assertSame(OperationTask::STATUS_COMPLETED, $task['status']);
         // Checking, then writing: two steps per line
         $this->assertSame(18, $task['itemTotal']);
@@ -113,7 +113,7 @@ final class EntityListThesaurusTest extends AbstractDataboxTestCase
     public function testExportIsReadBackIdentically(): void
     {
         $this->setUpScene();
-        $this->import(self::THESAURUS);
+        $this->import(self::TABULATED);
 
         $exported = $this->export();
         $this->assertSame(implode("\n", [

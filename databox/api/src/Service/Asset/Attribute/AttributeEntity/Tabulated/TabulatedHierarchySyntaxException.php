@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Asset\Attribute\AttributeEntity\Thesaurus;
+namespace App\Service\Asset\Attribute\AttributeEntity\Tabulated;
 
-final class TabulatedThesaurusSyntaxException extends \InvalidArgumentException
+final class TabulatedHierarchySyntaxException extends \InvalidArgumentException
 {
     /**
      * @param list<array{line: int, message: string}> $errors

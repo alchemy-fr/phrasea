@@ -84,8 +84,8 @@ import {
 import {
     ExportEntitiesDialog,
     ImportEntitiesDialog,
-    ImportThesaurusDialog,
-    THESAURUS_FORMAT,
+    ImportTabulatedHierarchyDialog,
+    TABULATED_FORMAT,
     MergeEntitiesDialog,
 } from './dialogs';
 import {
@@ -828,9 +828,9 @@ export function EntityGrid({
                                         openModal(ImportHierarchyFormatDialog, {
                                             list,
                                             onChoose: format =>
-                                                format === THESAURUS_FORMAT
+                                                format === TABULATED_FORMAT
                                                     ? openModal(
-                                                          ImportThesaurusDialog,
+                                                          ImportTabulatedHierarchyDialog,
                                                           {
                                                               list,
                                                               onImported:

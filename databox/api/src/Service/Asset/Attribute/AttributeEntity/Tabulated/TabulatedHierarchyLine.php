@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Asset\Attribute\AttributeEntity\Thesaurus;
+namespace App\Service\Asset\Attribute\AttributeEntity\Tabulated;
 
 /**
- * An entity of a tabulated thesaurus.
+ * An entity of a tabulated hierarchy.
  */
-final readonly class TabulatedThesaurusLine
+final readonly class TabulatedHierarchyLine
 {
     /**
      * @param int|null                    $parent       index of the parent line in the parsed list; null at the top level

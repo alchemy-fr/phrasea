@@ -203,7 +203,7 @@ describe('Entity hierarchy administration', () => {
                 {contents: Cypress.Buffer.from('Oceania\n\tAustralia\n\t\tSydney\n\tFiji\n'), fileName: 'places.txt'},
                 {force: true}
             );
-            cy.getBySel('thesaurus-data').should('contain.value', 'Sydney');
+            cy.getBySel('tabulated-data').should('contain.value', 'Sydney');
             cy.contains('button', 'Import').click();
         });
         expectToastText('Values imported');

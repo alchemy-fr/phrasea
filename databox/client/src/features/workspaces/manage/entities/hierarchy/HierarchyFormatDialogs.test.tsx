@@ -52,7 +52,7 @@ describe('hierarchy format dialogs', () => {
         fireEvent.click(screen.getByRole('button', {name: /export/i}));
         await waitFor(() =>
             expect(api.exportEntityList).toHaveBeenCalledWith('l1', {
-                format: 'thesaurus',
+                format: 'tabulated',
             })
         );
     });
@@ -70,6 +70,6 @@ describe('hierarchy format dialogs', () => {
         );
         pickTabulated();
         fireEvent.click(screen.getByRole('button', {name: /continue/i}));
-        await waitFor(() => expect(onChoose).toHaveBeenCalledWith('thesaurus'));
+        await waitFor(() => expect(onChoose).toHaveBeenCalledWith('tabulated'));
     });
 });

@@ -20,7 +20,7 @@ import {Progress} from '@alchemy/ui/ui/misc';
 import {downloadUrl} from '@alchemy/ui/utils/misc';
 import {getErrorMessage} from '@alchemy/ui/utils/errors';
 
-export const THESAURUS_FORMAT = 'thesaurus';
+export const TABULATED_FORMAT = 'tabulated';
 const NO_DEFAULT_LOCALE = '__none';
 
 /**
@@ -77,7 +77,7 @@ export function useImportProgress() {
     };
 }
 
-const THESAURUS_EXAMPLE = `animal
+const TABULATED_EXAMPLE = `animal
     mammifère [fr]; mammal [en]
         {#ff0000} chien [fr]; dog [en]
         ! {#00f800} cat [en]; chat [fr]
@@ -259,10 +259,10 @@ export function previewLines(text: string): string | undefined {
 }
 
 /**
- * Imports a tabulated thesaurus: one entity per line, indented under its
+ * Imports a tabulated hierarchy: one entity per line, indented under its
  * parent. The syntax errors reported by the server are shown in place.
  */
-export function ImportThesaurusDialog({
+export function ImportTabulatedHierarchyDialog({
     open,
     onOpenChange,
     list,
@@ -287,7 +287,7 @@ export function ImportThesaurusDialog({
             onOpenChange={onOpenChange}
             size="md"
             title={t(
-                'entity.thesaurus.import_title',
+                'entity.tabulated.import_title',
                 'Import a tabulated hierarchy into "{{name}}"',
                 {name: list.name}
             )}
@@ -299,7 +299,7 @@ export function ImportThesaurusDialog({
             onSubmit={async () => {
                 try {
                     await run(onProgress =>
-                        importEntityList(list.id, THESAURUS_FORMAT, data, {
+                        importEntityList(list.id, TABULATED_FORMAT, data, {
                             defaultLocale:
                                 defaultLocale === NO_DEFAULT_LOCALE
                                     ? undefined
@@ -318,17 +318,17 @@ export function ImportThesaurusDialog({
         >
             <p className="text-sm text-muted-foreground">
                 {t(
-                    'entity.thesaurus.import_help',
+                    'entity.tabulated.import_help',
                     'One entity per line, indented under its parent. A leading "?" makes it pending, "!" rejected; {#rrggbb} sets its color; the terms are separated by ";", "term [locale]" being a translation. An entity of the same value is updated, or moved when it is the only one of the list. A line without children written exactly as another line of its level is ignored.'
                 )}
             </p>
             <FormRow
                 label={t(
-                    'entity.thesaurus.default_locale',
+                    'entity.tabulated.default_locale',
                     'Language of the terms without language'
                 )}
                 help={t(
-                    'entity.thesaurus.default_locale_help',
+                    'entity.tabulated.default_locale_help',
                     'The first one becomes the translation in this language, the next ones its synonyms.'
                 )}
             >
@@ -342,7 +342,7 @@ export function ImportThesaurusDialog({
                         {
                             value: NO_DEFAULT_LOCALE,
                             label: t(
-                                'entity.thesaurus.no_default_locale',
+                                'entity.tabulated.no_default_locale',
                                 'None (labels without language)'
                             ),
                         },
@@ -387,14 +387,14 @@ export function ImportThesaurusDialog({
                     }
                 }}
                 className="min-h-60 font-mono text-xs [tab-size:4]"
-                placeholder={THESAURUS_EXAMPLE}
-                data-testid="thesaurus-data"
+                placeholder={TABULATED_EXAMPLE}
+                data-testid="tabulated-data"
             />
             <ImportProgress progress={progress} />
             {error ? (
                 <pre
                     className="max-h-40 overflow-auto rounded-md border border-destructive/50 bg-destructive/10 p-2 text-xs whitespace-pre-wrap text-destructive"
-                    data-testid="thesaurus-error"
+                    data-testid="tabulated-error"
                 >
                     {error}
                 </pre>

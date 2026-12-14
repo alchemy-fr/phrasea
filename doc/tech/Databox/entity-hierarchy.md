@@ -43,9 +43,9 @@ A flat list is a forest of single entities at depth 0: lists can be organized pr
 `EntityList.isHierarchy` (false by default, stored in its `options`) allows the hierarchy:
 
 - Off, the list takes no hierarchy: a `parent` or a `placeholder` is a violation (422), an
-  indented tabulated thesaurus and the hierarchy CSV import are rejected (400), and an attribute
+  indented tabulated hierarchy and the hierarchy CSV import are rejected (400), and an attribute
   definition cannot be bound to depths (400). The client shows the table only, without the
-  hierarchy and thesaurus actions, nor the depth fields of the definitions.
+  hierarchy actions, nor the depth fields of the definitions.
 - Turned off (PATCH), the list is flattened at once by `EntityListFlattener` (in the request,
   plain DQL, then reindexing): every entity at the top level, the placeholders deleted, the definitions of the
   list unbound (`entityHierarchyDepthMin/Max` null) and the assets holding a value of the list
@@ -123,9 +123,9 @@ With a search, it lists every match the definition accepts, in the order of the 
   `placeholder`, depth first from every entity of the top level, the siblings in their order: importing it back
   keeps that order.
 
-## Tabulated thesaurus
+## Tabulated hierarchy
 
-`POST /entity-lists/{id}/import` and `/export` with `"format": "thesaurus"` read and write the whole forest
+`POST /entity-lists/{id}/import` and `/export` with `"format": "tabulated"` read and write the whole forest
 as text, one entity per line, indented under its parent (tabs on export; tabs or spaces on import, as long as
 they are consistent):
 
@@ -156,19 +156,19 @@ object [en] ; objet [fr]
   and terms included, when its level has a parent written exactly the same (indentation and trailing spaces aside)
   or a previous such leaf: only parents can be duplicated.
 
-The format lives in `TabulatedThesaurus`; `TabulatedThesaurusImporter`/`Exporter` plug it into the import and
+The format lives in `TabulatedHierarchy`; `TabulatedHierarchyImporter`/`Exporter` plug it into the import and
 export formats.
 
 ### Background import
 
 `POST /entity-lists/{id}/import` (every format) only checks the data — a syntax error still answers 400 — and
-queues an `import_entities` `OperationTask` (`ImportEntitiesTask`, run by the worker): a large thesaurus outlasts
+queues an `import_entities` `OperationTask` (`ImportEntitiesTask`, run by the worker): a large file outlasts
 an HTTP request. It answers `202 {taskId}`; `GET /entity-lists/{id}/import-tasks/{taskId}` (EDIT on the list)
 gives `{status, output, progress, itemTotal}`, `output` holding the error of a failed import (e.g. the invalid entities, by line).
 The imported data is dropped from the task payload once handled. The client polls it until the task completes
 or fails.
 
-The thesaurus import reports its progress in the task (`progress`/`itemTotal`, also answered by the polling): every
+The tabulated import reports its progress in the task (`progress`/`itemTotal`, also answered by the polling): every
 line is checked first (the first half), then the entities are written by batches of 500, each one committed (the
 second half). The hierarchy CSV reports the entities written, by batches of 200, in a single transaction. The import dialogs show it as a progress bar (indeterminate for the formats not reporting it).
 An invalid entity still rejects the whole import before anything is written; only a database failure in the middle

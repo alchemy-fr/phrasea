@@ -8,15 +8,15 @@ use App\Api\Model\Input\ExportEntitiesInput;
 use App\Entity\Core\AttributeEntity;
 use App\Entity\Core\EntityList;
 use App\Repository\Core\AttributeEntityRepository;
-use App\Service\Asset\Attribute\AttributeEntity\Thesaurus\TabulatedThesaurus;
+use App\Service\Asset\Attribute\AttributeEntity\Tabulated\TabulatedHierarchy;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
 /**
- * The list hierarchy as a tabulated thesaurus (see TabulatedThesaurus), indented with tabs, the siblings in their
+ * The list hierarchy as a tabulated hierarchy (see TabulatedHierarchy), indented with tabs, the siblings in their
  * order.
  */
-#[AsTaggedItem(index: TabulatedThesaurus::FORMAT)]
-final readonly class TabulatedThesaurusExporter implements AttributeEntityExporterInterface
+#[AsTaggedItem(index: TabulatedHierarchy::FORMAT)]
+final readonly class TabulatedHierarchyExporter implements AttributeEntityExporterInterface
 {
     public function __construct(
         private AttributeEntityRepository $repository,
@@ -50,7 +50,7 @@ final readonly class TabulatedThesaurusExporter implements AttributeEntityExport
 
     public function getFilename(EntityList $entityList, ExportEntitiesInput $options): string
     {
-        return $entityList->getName().'-thesaurus.txt';
+        return $entityList->getName().'-hierarchy.txt';
     }
 
     /**
@@ -59,7 +59,7 @@ final readonly class TabulatedThesaurusExporter implements AttributeEntityExport
      */
     private function write($out, AttributeEntity $entity, int $depth, array $children): void
     {
-        fwrite($out, TabulatedThesaurus::formatLine(
+        fwrite($out, TabulatedHierarchy::formatLine(
             $depth,
             $entity->getStatus(),
             $entity->getColor(),

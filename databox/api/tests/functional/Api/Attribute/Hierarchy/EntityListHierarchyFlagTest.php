@@ -54,10 +54,10 @@ final class EntityListHierarchyFlagTest extends AbstractDataboxTestCase
         $this->api('POST', '/attribute-entities', self::USER, ['list' => $iri, 'value' => '—', 'placeholder' => true]);
         $this->assertResponseStatusCodeSame(422);
 
-        // Indented thesaurus: rejected; flat one: imported
-        $this->api('POST', $iri.'/import', self::USER, ['format' => 'thesaurus', 'data' => "Red\n    Dark red"]);
+        // Indented tabulated text: rejected; flat one: imported
+        $this->api('POST', $iri.'/import', self::USER, ['format' => 'tabulated', 'data' => "Red\n    Dark red"]);
         $this->assertResponseStatusCodeSame(400);
-        $this->api('POST', $iri.'/import', self::USER, ['format' => 'thesaurus', 'data' => "Blue\nGreen"]);
+        $this->api('POST', $iri.'/import', self::USER, ['format' => 'tabulated', 'data' => "Blue\nGreen"]);
         $this->assertResponseStatusCodeSame(202);
 
         $this->api('POST', $iri.'/hierarchy-import', self::USER, ['data' => "entity_external_id,parent_external_id\n"]);

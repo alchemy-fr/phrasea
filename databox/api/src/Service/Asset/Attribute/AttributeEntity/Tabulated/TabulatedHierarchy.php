@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Asset\Attribute\AttributeEntity\Thesaurus;
+namespace App\Service\Asset\Attribute\AttributeEntity\Tabulated;
 
 use Alchemy\CoreBundle\Util\LocaleUtil;
 use App\Attribute\AttributeInterface;
 use App\Entity\Core\AttributeEntity;
 
 /**
- * The tabulated thesaurus format: one entity per line, indented under its parent (no single root).
+ * The tabulated hierarchy format: one entity per line, indented under its parent (no single root).
  *
  *     animal
  *         mammifère [fr]; mammal [en]
@@ -28,9 +28,9 @@ use App\Entity\Core\AttributeEntity;
  *
  * Several colors on a line are a syntax error.
  */
-final class TabulatedThesaurus
+final class TabulatedHierarchy
 {
-    public const string FORMAT = 'thesaurus';
+    public const string FORMAT = 'tabulated';
 
     private const string PENDING = '?';
     private const string REJECTED = '!';
@@ -39,9 +39,9 @@ final class TabulatedThesaurus
     private const string TRANSLATION_PATTERN = '/^(.*?)\s*\[\s*([a-z]{2,3}(?:[_-][a-z0-9]{2,8})*)\s*\]$/i';
 
     /**
-     * @return list<TabulatedThesaurusLine> in the order of the lines, parents first
+     * @return list<TabulatedHierarchyLine> in the order of the lines, parents first
      *
-     * @throws TabulatedThesaurusSyntaxException
+     * @throws TabulatedHierarchySyntaxException
      */
     public static function parse(string $data, ?string $defaultLocale = null): array
     {
@@ -76,7 +76,7 @@ final class TabulatedThesaurus
         }
 
         if (!empty($errors)) {
-            throw new TabulatedThesaurusSyntaxException($errors);
+            throw new TabulatedHierarchySyntaxException($errors);
         }
 
         return $parsed;
@@ -126,7 +126,7 @@ final class TabulatedThesaurus
     /**
      * @param list<array{line: int, message: string}> $errors
      */
-    private static function parseContent(string $content, int $line, ?int $parent, ?string $defaultLocale, array &$errors): ?TabulatedThesaurusLine
+    private static function parseContent(string $content, int $line, ?int $parent, ?string $defaultLocale, array &$errors): ?TabulatedHierarchyLine
     {
         $source = $content;
         $status = AttributeEntity::STATUS_APPROVED;
@@ -196,7 +196,7 @@ final class TabulatedThesaurus
             return null;
         }
 
-        return new TabulatedThesaurusLine(
+        return new TabulatedHierarchyLine(
             line: $line,
             parent: $parent,
             value: $untranslated[0] ?? $first,

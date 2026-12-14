@@ -8,16 +8,16 @@ use Alchemy\CoreBundle\Util\DoctrineUtil;
 use App\Entity\Core\AttributeEntity;
 use App\Entity\Core\EntityList;
 use App\Repository\Core\AttributeEntityRepository;
-use App\Service\Asset\Attribute\AttributeEntity\Thesaurus\TabulatedThesaurus;
-use App\Service\Asset\Attribute\AttributeEntity\Thesaurus\TabulatedThesaurusLine;
-use App\Service\Asset\Attribute\AttributeEntity\Thesaurus\TabulatedThesaurusSyntaxException;
+use App\Service\Asset\Attribute\AttributeEntity\Tabulated\TabulatedHierarchy;
+use App\Service\Asset\Attribute\AttributeEntity\Tabulated\TabulatedHierarchyLine;
+use App\Service\Asset\Attribute\AttributeEntity\Tabulated\TabulatedHierarchySyntaxException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
- * Imports a tabulated thesaurus (see TabulatedThesaurus) into the list hierarchy.
+ * Imports a tabulated hierarchy (see TabulatedHierarchy) into the list hierarchy.
  *
  * Every line is checked before anything is written: an invalid entity rejects the whole import. The entities are then
  * written in batches of BATCH_SIZE, each one committed and reported as progress (checking counts for one half,
@@ -30,8 +30,8 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
  * when its level has a parent written exactly the same, or a previous such leaf: only parents can be duplicated.
  * Only the indentation and the trailing spaces are not compared.
  */
-#[AsTaggedItem(index: TabulatedThesaurus::FORMAT)]
-final readonly class TabulatedThesaurusImporter implements AttributeEntityImporterInterface
+#[AsTaggedItem(index: TabulatedHierarchy::FORMAT)]
+final readonly class TabulatedHierarchyImporter implements AttributeEntityImporterInterface
 {
     private const int BATCH_SIZE = 500;
 
@@ -59,13 +59,13 @@ final readonly class TabulatedThesaurusImporter implements AttributeEntityImport
     }
 
     /**
-     * @return list<TabulatedThesaurusLine>
+     * @return list<TabulatedHierarchyLine>
      */
     private function parse(EntityList $entityList, string $data, ?string $defaultLocale): array
     {
         try {
-            $lines = TabulatedThesaurus::parse($data, $defaultLocale);
-        } catch (TabulatedThesaurusSyntaxException $e) {
+            $lines = TabulatedHierarchy::parse($data, $defaultLocale);
+        } catch (TabulatedHierarchySyntaxException $e) {
             throw new BadRequestHttpException($e->getMessage(), $e);
         }
 
@@ -81,7 +81,7 @@ final readonly class TabulatedThesaurusImporter implements AttributeEntityImport
     }
 
     /**
-     * @param list<TabulatedThesaurusLine>          $lines
+     * @param list<TabulatedHierarchyLine>          $lines
      * @param \Closure(int $done, int $total): void $onProgress
      */
     private function importLines(EntityList $entityList, array $lines, \Closure $onProgress): void
@@ -149,7 +149,7 @@ final readonly class TabulatedThesaurusImporter implements AttributeEntityImport
 
         if (!empty($errors)) {
             $this->em->clear();
-            throw new BadRequestHttpException(sprintf("The thesaurus contains invalid entities:\n%s", implode("\n", $errors)));
+            throw new BadRequestHttpException(sprintf("The file contains invalid entities:\n%s", implode("\n", $errors)));
         }
 
         // Moved entities carry their branch along: every depth of the list is computed again
@@ -216,7 +216,7 @@ final readonly class TabulatedThesaurusImporter implements AttributeEntityImport
     /**
      * The leaves of a level written exactly as one of its parents, or as a previous leaf.
      *
-     * @param list<TabulatedThesaurusLine> $lines
+     * @param list<TabulatedHierarchyLine> $lines
      *
      * @return array<int, true> by index
      */

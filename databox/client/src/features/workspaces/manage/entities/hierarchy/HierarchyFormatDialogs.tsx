@@ -11,10 +11,10 @@ import {Label} from '@alchemy/ui/ui/input';
 import {type ModalProps} from '@alchemy/ui/modals/ModalProvider';
 import {FormDialog} from '@alchemy/ui/modals/FormDialog';
 import {downloadUrl} from '@alchemy/ui/utils/misc';
-import {THESAURUS_FORMAT} from '../dialogs';
+import {TABULATED_FORMAT} from '../dialogs';
 
 /** The formats of a hierarchy: the CSV of the parents, or the indented text */
-export type HierarchyFormat = 'csv' | typeof THESAURUS_FORMAT;
+export type HierarchyFormat = 'csv' | typeof TABULATED_FORMAT;
 
 function FormatSelect({
     value,
@@ -35,7 +35,7 @@ function FormatSelect({
             ),
         },
         {
-            value: THESAURUS_FORMAT,
+            value: TABULATED_FORMAT,
             label: t('entity_hierarchy.format_tabulated', 'Tabulated text'),
             help: t(
                 'entity_hierarchy.format_tabulated_help',
@@ -100,9 +100,9 @@ export function ExportHierarchyDialog({
             bodyClassName="space-y-3"
             onSubmit={async () => {
                 const {blob, filename} =
-                    format === THESAURUS_FORMAT
+                    format === TABULATED_FORMAT
                         ? await exportEntityList(list.id, {
-                              format: THESAURUS_FORMAT,
+                              format: TABULATED_FORMAT,
                           })
                         : await exportEntityHierarchy(list.id);
                 downloadUrl(URL.createObjectURL(blob), filename);

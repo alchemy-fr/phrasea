@@ -255,7 +255,7 @@ export async function importEntityList(
     format: string,
     data: string,
     options: {
-        /** Locale of the labels given without one (tabulated thesaurus) */
+        /** Locale of the labels given without one (tabulated hierarchy) */
         defaultLocale?: string;
         /** Told of the progress of the task, for the formats reporting it */
         onProgress?: (done: number, total: number) => void;

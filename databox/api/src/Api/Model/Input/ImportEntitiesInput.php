@@ -15,7 +15,7 @@ final class ImportEntitiesInput
     public ?string $format = null;
 
     /**
-     * Locale of the labels given without one, for the formats supporting it (tabulated thesaurus).
+     * Locale of the labels given without one, for the formats supporting it (tabulated hierarchy).
      */
     #[Assert\Locale]
     public ?string $defaultLocale = null;
