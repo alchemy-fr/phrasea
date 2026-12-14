@@ -71,6 +71,7 @@ final readonly class ExtractEmbeddedPreviewTransformerModule implements Transfor
     {
         $defaultEligibleTypes = [
             'application/illustrator',
+            'application/x-indesign',
         ];
 
         $eligibleTypes = $options['eligible_types'] ?? $defaultEligibleTypes;

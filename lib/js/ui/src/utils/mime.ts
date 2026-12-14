@@ -50,10 +50,18 @@ export const fileFamilies: FileFamily[] = [
 
 const documentTypes = new Set([
     'application/pdf',
+    'application/x-pdf',
+    'application/acrobat',
+    'application/nappdf',
     'application/rtf',
     'application/msword',
+    'application/vnd.ms-word',
+    'application/x-msword',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.ms-excel',
+    'application/msexcel',
+    'application/x-msexcel',
+    'application/csv',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'application/vnd.ms-powerpoint',
     'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -62,7 +70,12 @@ const documentTypes = new Set([
     'application/vnd.oasis.opendocument.presentation',
     'application/epub+zip',
 ]);
-const videoTypes = new Set(['application/mxf', 'application/ogg']);
+const videoTypes = new Set([
+    'application/mxf',
+    'application/ogg',
+    'application/mp4',
+    'application/vnd.rn-realmedia',
+]);
 const imageTypes = new Set([
     'application/postscript',
     'application/x-photoshop',
@@ -70,11 +83,15 @@ const imageTypes = new Set([
     'application/psd',
     'application/vnd.3gpp.pic-bw-small',
     'application/illustrator',
+    'application/vnd.adobe.illustrator',
+    'application/ico',
+    'application/x-indesign',
 ]);
 
 /**
  * Family of a file from its MIME type; same rules as the databox API's
- * `FileFamilyEnum::fromMimeType()` (used to index `@family`).
+ * `FileFamilyEnum::fromMimeType()` (used to index `@family`), whose lists come
+ * from the rendition factory's `FileFamilyGuesser`.
  */
 export function getFileFamily(mimeType: string | null | undefined): FileFamily {
     if (!mimeType) {

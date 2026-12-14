@@ -25,13 +25,16 @@ rendition definitions, in the "Public" rendition policy (build definitions in
 
 `Main` is built for the web from every file family, so that its job is never skipped:
 
-- **image**: the embedded preview of the RAW and Illustrator files, then WebP, 3840 px at most
+- **image**: the embedded preview of the RAW, Illustrator and InDesign files, then WebP, 3840 px at most
   (transparency kept);
 - **animation** (animated GIF, WebP, SVG): the source as is;
 - **video**: MP4, 1920 px at most, 4000 kb/s;
 - **audio**: MP3, 256 kb/s;
 - **document**: PDF (a PDF is passed through);
-- **unknown** (archives, presentations…): the source as is.
+- **unknown** (archives, HTML, EPUB…): the source as is.
+
+The family of a file is told by its MIME type, and can be forced per type with
+`DATABOX_FILE_TYPE_FAMILIES` (see [Family of a type](../Storage/03_file_types.md#family-of-a-type)).
 
 `Source` is not substitutable: the source of an asset is replaced by the "replace the source"
 action of the asset. A file stored on a definition which picks the source without parent

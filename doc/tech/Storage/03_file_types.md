@@ -45,6 +45,38 @@ PREFERRED_FILE_TYPES='video/x-ms-wmv(.wmv),video/mp4(.mp4),image/vnd.adobe.photo
 
 The clients keep their own table (`@alchemy/api`, `@alchemy/ui`).
 
+### Family of a type
+
+Databox builds the renditions of a file with the transformations of its family (`image`,
+`animation`, `video`, `audio`, `document`, `unknown`), told by its MIME type
+(`Alchemy\RenditionFactory\FileFamilyGuesser`): the `image/`, `video/` and `audio/` types, then a
+list of the other types the modules can read (PDF and Office documents converted by
+`document_to_pdf`, plain text and CSV, PostScript, Photoshop, Illustrator, InDesign, MXF…). An
+animated GIF, WebP or SVG is an `animation`. Any other type is `unknown`: `Main` keeps the file as
+is, and the definitions without an `unknown` family build nothing from it ("No build config defined
+for family").
+
+`DATABOX_FILE_TYPE_FAMILIES` (`FILE_TYPE_FAMILIES` in the API and workers, empty by default) forces
+the family of some types, for a type the list misses or to send a type to other transformations:
+
+```dotenv
+DATABOX_FILE_TYPE_FAMILIES='application/x-xfig(unknown),application/vnd.visio(document)'
+```
+
+- Each entry is a type without wildcard and parameters, with one family. The family is taken as
+  is: a type forced to `image` is never told an `animation`, and a type forced to `unknown` only goes
+  through the `unknown` family of a definition (`Main` keeps the file as is).
+- A type forced to a family whose modules cannot read it gets its rendition skipped as an
+  unsupported source: the content still decides (`document_to_pdf` only converts the formats it
+  recognizes, ImageMagick only reads the formats its policy allows, see
+  [Formats read by ImageMagick](../Databox/Renditions.mdx#formats-read-by-imagemagick)).
+- It also gives the `@family` built-in attribute (`image` for `animation`, `other` for `unknown`;
+  text and EPUB files are always documents) and tells which files a clip may crop or cut. Run
+  `bin/console fos:elastica:populate` after changing it, for the `@family` of the existing assets.
+  The clients do not read it: their own table (`getFileFamily()` of `@alchemy/ui`) keeps the
+  default families.
+- An invalid entry or family stops the API and workers at boot.
+
 ## Content check
 
 The first bytes of the content (64 KiB) are inspected with libmagic (`Alchemy\StorageBundle\Upload\ContentTypeDetector`):

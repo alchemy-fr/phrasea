@@ -33,6 +33,7 @@ class DocumentToPdfTest extends TestCase
         yield 'odt' => ['odt', DocumentFormat::Odt];
         yield 'rtf' => ['rtf', DocumentFormat::Rtf];
         yield 'txt' => ['txt', DocumentFormat::Text];
+        yield 'csv' => ['csv', DocumentFormat::Text];
     }
 
     #[DataProvider('getSupportedDocuments')]

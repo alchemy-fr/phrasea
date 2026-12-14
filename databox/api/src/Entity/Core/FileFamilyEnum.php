@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Entity\Core;
 
+use Alchemy\RenditionFactory\DTO\FamilyEnum;
+use Alchemy\RenditionFactory\FileFamilyGuesser;
+
 /**
  * Coarse family of a file, derived from its MIME type.
  *
@@ -18,35 +21,10 @@ enum FileFamilyEnum: string
     case Document = 'document';
     case Other = 'other';
 
-    private const array DOCUMENT_TYPES = [
-        'application/pdf',
-        'application/rtf',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'application/vnd.ms-excel',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'application/vnd.ms-powerpoint',
-        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-        'application/vnd.oasis.opendocument.text',
-        'application/vnd.oasis.opendocument.spreadsheet',
-        'application/vnd.oasis.opendocument.presentation',
-        'application/epub+zip',
-    ];
-
-    private const array VIDEO_TYPES = [
-        'application/mxf',
-        'application/ogg',
-    ];
-
-    private const array IMAGE_TYPES = [
-        'application/postscript',
-        'application/x-photoshop',
-        'application/photoshop',
-        'application/psd',
-        'application/vnd.3gpp.pic-bw-small',
-        'application/illustrator',
-    ];
-
+    /**
+     * The family of the renditions, from FileFamilyGuesser (FILE_TYPE_FAMILIES included); text and
+     * EPUB files are documents even though no rendition is built from some of them (HTML, XML…).
+     */
     public static function fromMimeType(?string $mimeType): self
     {
         if (null === $mimeType || '' === $mimeType) {
@@ -54,25 +32,16 @@ enum FileFamilyEnum: string
         }
 
         $mimeType = strtolower(trim(explode(';', $mimeType, 2)[0]));
-
-        if (str_starts_with($mimeType, 'image/')) {
-            return self::Image;
-        }
-        if (str_starts_with($mimeType, 'audio/')) {
-            return self::Audio;
-        }
-        if (str_starts_with($mimeType, 'video/')) {
-            return self::Video;
-        }
-        if (str_starts_with($mimeType, 'text/')) {
+        if (str_starts_with($mimeType, 'text/') || 'application/epub+zip' === $mimeType) {
             return self::Document;
         }
 
-        return match (true) {
-            in_array($mimeType, self::DOCUMENT_TYPES, true) => self::Document,
-            in_array($mimeType, self::VIDEO_TYPES, true) => self::Video,
-            in_array($mimeType, self::IMAGE_TYPES, true) => self::Image,
-            default => self::Other,
+        return match (FileFamilyGuesser::getDefault()->getFamilyFromMimeType($mimeType)) {
+            FamilyEnum::Image, FamilyEnum::Animation => self::Image,
+            FamilyEnum::Video => self::Video,
+            FamilyEnum::Audio => self::Audio,
+            FamilyEnum::Document => self::Document,
+            FamilyEnum::Unknown => self::Other,
         };
     }
 
