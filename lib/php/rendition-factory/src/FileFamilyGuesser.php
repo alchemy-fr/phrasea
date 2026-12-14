@@ -3,8 +3,11 @@
 namespace Alchemy\RenditionFactory;
 
 use Alchemy\RenditionFactory\DTO\FamilyEnum;
+use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
+// Public: the bundle hands it to the static callers at boot (getDefault())
+#[Autoconfigure(public: true)]
 final class FileFamilyGuesser
 {
     /**
