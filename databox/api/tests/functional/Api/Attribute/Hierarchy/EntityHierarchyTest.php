@@ -101,6 +101,25 @@ final class EntityHierarchyTest extends AbstractDataboxTestCase
         $this->assertSame(0, $this->find($this->e['paris']->getId())->getPosition());
     }
 
+    public function testSiblingsNeverMovedAreReordered(): void
+    {
+        $this->workspace = $this->getOrCreateDefaultWorkspace(['ownerId' => self::USER]);
+        $list = $this->createEntityList(['name' => 'Geo', 'isHierarchy' => true]);
+        $asia = $this->createEntity($list, 'Asia');
+        $europe = $this->createEntity($list, 'Europe');
+        $oceania = $this->createEntity($list, 'Oceania');
+
+        // The three roots hold the position 0: moving the last one first sends its stored position
+        $this->api('PATCH', '/attribute-entities/'.$oceania->getId(), self::USER, [
+            'position' => 0,
+        ]);
+        $this->assertResponseIsSuccessful();
+
+        $this->assertSame(0, $this->find($oceania->getId())->getPosition());
+        $this->assertSame(1, $this->find($asia->getId())->getPosition());
+        $this->assertSame(2, $this->find($europe->getId())->getPosition());
+    }
+
     public function testEntityWithChildrenCannotBeRemoved(): void
     {
         $this->setUpScene();
