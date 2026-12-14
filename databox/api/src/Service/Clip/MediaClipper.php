@@ -53,7 +53,7 @@ final class MediaClipper
         }
 
         try {
-            $family = $this->fileFamilyGuesser->getFamily($srcPath, $mimeType);
+            $family = ClipFamily::isPreviewOnly($mimeType) ? FamilyEnum::Unknown : $this->fileFamilyGuesser->getFamily($srcPath, $mimeType);
             $clip = $clip->forFamily($family);
             if (null === $clip) {
                 return $noop;

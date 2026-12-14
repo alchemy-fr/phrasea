@@ -36,6 +36,13 @@ describe('getFileFamily', () => {
         ['application/pdf', FileFamily.Document],
         ['text/csv; charset=utf-8', FileFamily.Document],
         ['IMAGE/PNG', FileFamily.Image],
+        ['application/x-indesign', FileFamily.Image],
+        ['application/vnd.rn-realmedia', FileFamily.Video],
+        ['application/x-pdf', FileFamily.Document],
+        [
+            'application/vnd.oasis.opendocument.presentation',
+            FileFamily.Document,
+        ],
         ['application/zip', FileFamily.Other],
         ['', FileFamily.Other],
         [undefined, FileFamily.Other],

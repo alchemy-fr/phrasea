@@ -7,6 +7,7 @@ image:
             options:
                 eligible_types:
                     - application/illustrator
+                    - application/x-indesign
                     - application/postscript
                     - image/x-canon-cr2
                     - image/x-olympus-orf
@@ -64,7 +65,7 @@ document:
         -
             module: document_to_pdf
 
-# Archives, presentations…: the file as is
+# Archives, HTML, EPUB…: the file as is
 unknown:
     transformations:
         -

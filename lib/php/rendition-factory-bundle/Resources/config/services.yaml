@@ -15,7 +15,9 @@ services:
             $maxDownloadSize: '%alchemy_rendition_factory.download.max_size%'
             $maxDownloadDuration: '%alchemy_rendition_factory.download.max_duration%'
 
-    Alchemy\RenditionFactory\FileFamilyGuesser: ~
+    # Public: the bundle hands it to the static callers at boot (FileFamilyGuesser::getDefault())
+    Alchemy\RenditionFactory\FileFamilyGuesser:
+        public: true
     Alchemy\RenditionFactory\RenditionCreator: ~
     Alchemy\RenditionFactory\Config\YamlLoader: ~
     Alchemy\RenditionFactory\Transformer\Image\Imagine\ImagineFilterFactory: ~

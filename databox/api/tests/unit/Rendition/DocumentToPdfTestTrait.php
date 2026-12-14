@@ -140,6 +140,7 @@ XML);
             'odt' => self::writeOdt($path, 'Hello from Writer'),
             'rtf' => file_put_contents($path, '{\rtf1\ansi Hello from RTF\par}'),
             'txt' => file_put_contents($path, "Hello from a plain text file\nSecond line\n"),
+            'csv' => file_put_contents($path, "name,city,year\nAlice,Paris,2024\nBob,Lyon,2025\nCarol,Nice,2026\n"),
             'html' => file_put_contents($path, '<!DOCTYPE html><html><body><p>Hello</p><img src="http://127.0.0.1:9/image.png"></body></html>'),
             'fodt' => file_put_contents($path, <<<'XML'
 <?xml version="1.0" encoding="UTF-8"?>
