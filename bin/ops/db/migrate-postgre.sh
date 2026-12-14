@@ -25,8 +25,8 @@ docker compose rm -f db
 docker volume rm ${COMPOSE_PROJECT_NAME}_db_vol
 docker compose up -d db
 
-# Wait for services to be ready
-docker compose run --rm dockerize
+# Wait for PostgreSQL
+wait_for_services db
 
 for d in ${DATABASES}; do
   DUMP_FILE="${DIR}/${d}.sql"

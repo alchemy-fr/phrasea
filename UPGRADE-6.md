@@ -53,3 +53,11 @@
   Auth" on the sign-in pages, from the next `bin/setup.sh` or `bin/migrate.sh`. A deployment that
   sets `KC_REALM_HTML_DISPLAY_NAME` itself (the Helm chart sets `htmlDisplayName` to "Phrasea
   Auth") must change its value to "Phrasea Identity" to keep both names consistent.
+
+## Docker Compose
+
+- **`dockerize` service removed**: the `dockerize` service (profile `dockerize`) is gone; the
+  scripts of the repository wait for the services themselves. A deployment script that ran
+  `docker compose run --rm dockerize` must wait otherwise, for instance by looping on
+  `docker compose exec -T db pg_isready -h 127.0.0.1 -U "$POSTGRES_USER"`. The `dockerize`
+  profile can be removed from `COMPOSE_PROFILES`.

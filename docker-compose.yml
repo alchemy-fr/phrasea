@@ -618,29 +618,6 @@ services:
       # RabbitMQ authenticates with HTTP Basic itself: no basic auth layer here.
       - "traefik.http.routers.rabbitmq-console.middlewares=admin-allowlist@docker"
 
-  dockerize:
-    logging: *default-logging
-    profiles:
-      - dockerize
-    image: jwilder/dockerize:0.6.1
-    networks:
-      - data
-    command:
-      - "-wait"
-      - "tcp://db:5432"
-      - "-wait"
-      - "tcp://rabbitmq:5672"
-      - "-wait"
-      # An HTTP wait would get a 401: Elasticsearch requires authentication.
-      - "tcp://elasticsearch:9200"
-      - "-wait"
-      - "tcp://minio:9000"
-      - "-timeout"
-      - "200s"
-      - "--"
-      - "echo"
-      - "ready"
-
   minio:
     logging: *default-logging
     profiles:
