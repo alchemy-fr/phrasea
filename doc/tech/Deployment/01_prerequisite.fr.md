@@ -133,7 +133,6 @@ Pour le contexte **Kubernetes**, consultez [values.yaml](https://github.com/alch
 - **InfluxDB** – base de données de séries temporelles utilisée par k6.
 - **Grafana** – plateforme de visualisation des données pour les résultats de tests k6.
 - **Mendhak** – service d’écho HTTP/HTTPS pour les tests.
-- **Jwilder** – Dockerize, utilitaire pour orchestrer les services Docker.
 - **Minio-MC** – MinIO Client, utilitaire de gestion pour MinIO.
 
 ## Technologies utilisées
