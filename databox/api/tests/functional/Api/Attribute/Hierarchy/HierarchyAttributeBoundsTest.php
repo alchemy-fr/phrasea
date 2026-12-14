@@ -136,6 +136,24 @@ final class HierarchyAttributeBoundsTest extends AbstractDataboxTestCase
         $this->assertSame(['Belgique', 'France', 'Indre-et-Loire', 'Italie', 'Latium', 'Île-de-France'], $values);
     }
 
+    public function testPlaceholderIsNoValueWithoutDepthBounds(): void
+    {
+        $this->setUpScene();
+        $this->addLieu(null, null);
+
+        $this->set(['lieu' => 'tours_none']);
+        $this->assertResponseStatusCodeSame(422);
+        $this->set(['lieu' => 'tours']);
+        $this->assertResponseStatusCodeSame(201);
+
+        $pickable = $this->api('GET', '/attribute-entities', self::USER, options: ['query' => [
+            'definition' => $this->defs['lieu']->getId(),
+            'limit' => 50,
+        ]])->toArray()['member'];
+        $this->assertCount(14, $pickable);
+        $this->assertNotContains($this->e['tours_none']->getId(), array_column($pickable, 'id'));
+    }
+
     public function testRangeBoundsMustBeOrdered(): void
     {
         $this->setUpScene();

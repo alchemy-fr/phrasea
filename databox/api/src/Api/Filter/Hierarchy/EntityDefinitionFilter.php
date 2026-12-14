@@ -18,8 +18,8 @@ use Doctrine\ORM\QueryBuilder;
 use Elastica\Query;
 
 /**
- * The entities a value of an attribute definition (ID or IRI) may reference: those of its entity list, within its
- * hierarchy depths and without the placeholders when it is bound to them. Nothing for a definition without list.
+ * The entities a value of an attribute definition (ID or IRI) may reference: those of its entity list without the
+ * placeholders, within its hierarchy depths when it is bound to them. Nothing for a definition without list.
  */
 final class EntityDefinitionFilter implements FilterInterface, OpenApiParameterFilterInterface, ElasticsearchFilterInterface
 {
@@ -54,7 +54,8 @@ final class EntityDefinitionFilter implements FilterInterface, OpenApiParameterF
         $listParameter = $queryNameGenerator->generateParameterName('definitionList');
         $queryBuilder
             ->andWhere(sprintf('%s.list = :%s', $alias, $listParameter))
-            ->setParameter($listParameter, $definition->getEntityList()?->getId());
+            ->setParameter($listParameter, $definition->getEntityList()?->getId())
+            ->andWhere(sprintf('%s.placeholder = false', $alias));
         if (!$definition->isHierarchical()) {
             return;
         }
@@ -67,7 +68,6 @@ final class EntityDefinitionFilter implements FilterInterface, OpenApiParameterF
             $maxParameter = $queryNameGenerator->generateParameterName('definitionMaxDepth');
             $queryBuilder->andWhere(sprintf('%s.hierarchyDepth <= :%s', $alias, $maxParameter))->setParameter($maxParameter, $max);
         }
-        $queryBuilder->andWhere(sprintf('%s.placeholder = false', $alias));
     }
 
     public function applyToElasticsearch(SearchQuery $query, string $resourceClass, ?Operation $operation = null, array $context = []): void
@@ -85,6 +85,7 @@ final class EntityDefinitionFilter implements FilterInterface, OpenApiParameterF
         }
 
         $query->bool->addFilter(new Query\Term(['listId' => $definition->getEntityList()?->getId()]));
+        EntityPlaceholderFilter::excludePlaceholders($query);
         if (!$definition->isHierarchical()) {
             return;
         }
@@ -93,7 +94,6 @@ final class EntityDefinitionFilter implements FilterInterface, OpenApiParameterF
             'gte' => $definition->getEntityHierarchyDepthMin(),
             'lte' => $definition->getEntityHierarchyDepthMax(),
         ], static fn (?int $v): bool => null !== $v)));
-        EntityPlaceholderFilter::excludePlaceholders($query);
     }
 
     /**
