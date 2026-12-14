@@ -72,7 +72,7 @@ export function FileManageShell({fileId}: {fileId: string}) {
             tabs={tabs}
             baseProps={baseProps}
             buildTabHref={tab => routes.fileManage(fileId, tab)}
-            size="md"
+            size="xl"
             placeholder={
                 file ? undefined : <LoadPlaceholder error={query.error} />
             }
