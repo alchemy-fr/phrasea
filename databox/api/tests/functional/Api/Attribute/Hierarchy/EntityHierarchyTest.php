@@ -308,6 +308,35 @@ final class EntityHierarchyTest extends AbstractDataboxTestCase
         $this->assertSame('', $export[3]['placeholder']);
     }
 
+    public function testImportSwapsAParentAndItsChildWhateverTheRowOrder(): void
+    {
+        $this->workspace = $this->getOrCreateDefaultWorkspace(['ownerId' => self::USER]);
+        $list = $this->createEntityList(['name' => 'Geo', 'isHierarchy' => true]);
+        $a = $this->createEntity($list, 'A', ['no_flush' => true]);
+        $a->setExternalId('a');
+        $b = $this->createEntity($list, 'B', ['no_flush' => true]);
+        $b->setExternalId('b');
+        $b->setParent($a);
+        $b->setHierarchyDepth(1);
+        self::getEntityManager()->flush();
+
+        // "a" goes under "b" before the row that takes "b" out of "a"
+        $csv = "entity_external_id,parent_external_id\na,b\nb,\n";
+        $report = $this->api('POST', '/entity-lists/'.$list->getId().'/hierarchy-import', self::USER, ['data' => $csv])->toArray();
+        $this->assertSame([], $report['rejected']);
+        $this->assertSame(2, $report['applied']);
+
+        $this->assertSame([null, 0], [$this->find($b->getId())->getParentId(), $this->find($b->getId())->getHierarchyDepth()]);
+        $this->assertSame([$b->getId(), 1], [$this->find($a->getId())->getParentId(), $this->find($a->getId())->getHierarchyDepth()]);
+
+        // A real cycle rejects its latest row
+        $csv = "entity_external_id,parent_external_id\nb,a\n";
+        $report = $this->api('POST', '/entity-lists/'.$list->getId().'/hierarchy-import', self::USER, ['data' => $csv])->toArray();
+        $this->assertSame(0, $report['applied']);
+        $this->assertSame('Cycle in the hierarchy', $report['rejected'][0]['reason']);
+        $this->assertNull($this->find($b->getId())->getParentId());
+    }
+
     public function testImportUpdatesTheValueColumns(): void
     {
         $this->workspace = $this->getOrCreateDefaultWorkspace(['ownerId' => self::USER]);

@@ -128,19 +128,23 @@ final readonly class EntityHierarchyImporter
                     $rejected[] = ['line' => $line, 'entity' => $entityKey, 'reason' => 'An entity cannot be its own parent'];
                     continue;
                 }
-                $previousParent = $parentOf[$entityId];
                 $parentOf[$entityId] = $parentId;
-                if ($this->hasCycle($entityId, $parentOf)) {
-                    $parentOf[$entityId] = $previousParent;
-                    $rejected[] = ['line' => $line, 'entity' => $entityKey, 'reason' => 'Cycle in the hierarchy'];
-                    continue;
-                }
             }
 
             $placed[$entityId] = true;
             $lineOf[$entityId] = $line;
             if ([] !== $row['fields']) {
                 $fieldsOf[$entityId] = $row['fields'];
+            }
+        }
+
+        // The cycles are looked for once every row is read: a row may only be valid with a later one (two
+        // entities swapped). A rejected row gives its entity back its former parent
+        while ([] !== $closing = $this->rowsClosingACycle($parentOf, $previousParentOf, $placed, $lineOf)) {
+            foreach ($closing as $id) {
+                $rejected[] = ['line' => $lineOf[$id], 'entity' => $rows[$lineOf[$id]][self::COL_ENTITY], 'reason' => 'Cycle in the hierarchy'];
+                unset($placed[$id], $fieldsOf[$id]);
+                $parentOf[$id] = $previousParentOf[$id];
             }
         }
 
@@ -385,21 +389,45 @@ final readonly class EntityHierarchyImporter
     }
 
     /**
+     * For each cycle of the hierarchy, the entity the file moved there on its latest line: a cycle the file did
+     * not close (already in the list) has none.
+     *
      * @param array<string, ?string> $parentOf
+     * @param array<string, ?string> $previousParentOf
+     * @param array<string, true>    $placed
+     * @param array<string, int>     $lineOf
+     *
+     * @return list<string>
      */
-    private function hasCycle(string $id, array $parentOf): bool
+    private function rowsClosingACycle(array $parentOf, array $previousParentOf, array $placed, array $lineOf): array
     {
-        $seen = [$id => true];
-        $current = $parentOf[$id] ?? null;
-        while (null !== $current) {
-            if (isset($seen[$current])) {
-                return true;
+        $closing = [];
+        $walked = [];
+        foreach ($parentOf as $start => $_) {
+            $walk = [];
+            $current = $start;
+            while (null !== $current && !isset($walked[$current])) {
+                $walked[$current] = true;
+                $walk[$current] = \count($walk);
+                $current = $parentOf[$current] ?? null;
             }
-            $seen[$current] = true;
-            $current = $parentOf[$current] ?? null;
+            if (null === $current || !isset($walk[$current])) {
+                continue;
+            }
+
+            $last = null;
+            foreach (\array_slice(array_keys($walk), $walk[$current]) as $id) {
+                $moved = isset($placed[$id]) && $parentOf[$id] !== ($previousParentOf[$id] ?? null);
+                if ($moved && (null === $last || $lineOf[$id] > $lineOf[$last])) {
+                    $last = $id;
+                }
+            }
+            if (null !== $last) {
+                $closing[] = $last;
+            }
         }
 
-        return false;
+        return $closing;
     }
 
     /**
