@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Elasticsearch;
 
 use Alchemy\CoreBundle\Util\DoctrineUtil;
+use App\Attribute\AttributeInterface;
 use App\Attribute\Type\AttributeTypeInterface;
 use App\Attribute\Type\GeoPointAttributeType;
 use App\Elasticsearch\AQL\AQLToESQuery;
@@ -242,6 +243,44 @@ class AssetSearch extends AbstractSearch
             return;
         }
 
+        $query->setSize($batchSize);
+        $query->setSource(false);
+        $query->setSort(['_doc']);
+
+        $scroll = $this->index->createSearch($query)->scroll('2m');
+        try {
+            foreach ($scroll as $resultSet) {
+                $ids = array_map(static fn (Result $result): string => (string) $result->getId(), $resultSet->getResults());
+                if (!empty($ids)) {
+                    yield $ids;
+                }
+            }
+        } finally {
+            $scroll->clear();
+        }
+    }
+
+    /**
+     * Iterates over the IDs of every indexed asset of the workspace holding a value of the attribute
+     * definition, on a consistent snapshot of the index.
+     *
+     * For the maintenance of the index only: no right applies (ACL, attribute filter rules, deletion,
+     * quarantine), never expose it to a user. The definition is matched by its ID, which does not depend
+     * on its type: the documents still indexed under a former type of the definition are found.
+     *
+     * @return \Generator<int, string[]> batches of asset IDs
+     */
+    public function iterateIdsByAttributeDefinition(string $workspaceId, string $definitionId, int $batchSize = 500): \Generator
+    {
+        $nestedQuery = new Query\Nested();
+        $nestedQuery->setPath(AttributeInterface::VALUES_FIELD);
+        $nestedQuery->setQuery(new Query\Term([AttributeInterface::VALUES_FIELD.'.definitionId' => $definitionId]));
+
+        $boolQuery = new Query\BoolQuery();
+        $boolQuery->addFilter(new Query\Term(['workspaceId' => $workspaceId]));
+        $boolQuery->addFilter($nestedQuery);
+
+        $query = new Query($boolQuery);
         $query->setSize($batchSize);
         $query->setSource(false);
         $query->setSort(['_doc']);

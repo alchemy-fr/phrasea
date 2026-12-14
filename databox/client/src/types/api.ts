@@ -501,6 +501,8 @@ export interface EntityList extends HydraObject, Entity {
 export interface FieldType extends HydraObject {
     name: string;
     displayName: string;
+    /** The types a definition of this type can be changed to, its values being converted */
+    changeableTo: string[];
 }
 
 // ---------------------------------------------------------------------------

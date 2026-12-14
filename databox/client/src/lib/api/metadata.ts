@@ -72,7 +72,10 @@ export async function getBuiltInAttributes(): Promise<BuiltInAttribute[]> {
 
 export function putAttributeDefinition(
     id: string,
-    data: Partial<AttributeDefinition>
+    data: Partial<AttributeDefinition> & {
+        /** On a type change, reindex the assets holding values of the definition (default true) */
+        reindexAssets?: boolean;
+    }
 ): Promise<AttributeDefinition> {
     const {workspace: _w, ...rest} = data;
 

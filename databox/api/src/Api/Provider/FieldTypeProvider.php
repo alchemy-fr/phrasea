@@ -7,6 +7,7 @@ namespace App\Api\Provider;
 use ApiPlatform\Metadata\CollectionOperationInterface;
 use ApiPlatform\Metadata\Operation;
 use App\Attribute\AttributeTypeRegistry;
+use App\Attribute\Type\AttributeTypeChangeService;
 use App\Attribute\Type\AttributeTypeInterface;
 use App\Model\FieldType;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -16,6 +17,7 @@ class FieldTypeProvider extends AbstractCollectionProvider
     public function __construct(
         private readonly AttributeTypeRegistry $attributeTypeRegistry,
         private readonly TranslatorInterface $translator,
+        private readonly AttributeTypeChangeService $attributeTypeChangeService,
     ) {
     }
 
@@ -49,14 +51,21 @@ class FieldTypeProvider extends AbstractCollectionProvider
      */
     private function getFieldTypes(): array
     {
-        $results = array_map(function (AttributeTypeInterface $type): FieldType {
+        $listedTypes = array_filter($this->attributeTypeRegistry->getTypes(), fn (AttributeTypeInterface $type): bool => $type->isListed());
+        $listedNames = array_map(fn (AttributeTypeInterface $type): string => $type::getName(), $listedTypes);
+
+        $results = array_map(function (AttributeTypeInterface $type) use ($listedNames): FieldType {
             $t = new FieldType();
             $name = $type::getName();
             $t->setDisplayName($this->translator->trans(sprintf('field_type.types.%s', $name)));
             $t->setName($name);
+            $t->setChangeableTo(array_values(array_filter(
+                $this->attributeTypeChangeService->getAllowedTargetTypes($name),
+                fn (string $target): bool => $target !== $name && in_array($target, $listedNames, true),
+            )));
 
             return $t;
-        }, array_filter($this->attributeTypeRegistry->getTypes(), fn (AttributeTypeInterface $type): bool => $type->isListed()));
+        }, $listedTypes);
 
         usort($results, fn (FieldType $a, FieldType $b): int => $a->getDisplayName() <=> $b->getDisplayName());
 
