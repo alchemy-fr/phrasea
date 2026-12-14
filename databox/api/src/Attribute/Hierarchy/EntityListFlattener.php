@@ -9,6 +9,7 @@ use Alchemy\ESBundle\Indexer\SearchIndexer;
 use App\Consumer\Handler\Hierarchy\EntityHierarchyChanged;
 use App\Entity\Core\AttributeDefinition;
 use App\Entity\Core\AttributeEntity;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -38,16 +39,28 @@ final readonly class EntityListFlattener
             'SELECT e.id FROM '.AttributeEntity::class.' e WHERE e.list = :list AND e.placeholder = true',
         )->setParameter('list', $listId)->getSingleColumnResult());
 
-        $this->em->wrapInTransaction(function () use ($listId): void {
+        /** @var list<array{id: string, options: array<string, mixed>|null}> $definitions */
+        $definitions = $this->em->createQuery('SELECT d.id, d.options FROM '.AttributeDefinition::class.' d WHERE d.entityList = :list')
+            ->setParameter('list', $listId)
+            ->getArrayResult();
+
+        $this->em->wrapInTransaction(function () use ($listId, $definitions): void {
             $this->em->createQuery('UPDATE '.AttributeEntity::class.' e SET e.parent = NULL, e.hierarchyDepth = 0 WHERE e.list = :list')
                 ->setParameter('list', $listId)
                 ->execute();
             $this->em->createQuery('DELETE FROM '.AttributeEntity::class.' e WHERE e.list = :list AND e.placeholder = true')
                 ->setParameter('list', $listId)
                 ->execute();
-            $this->em->createQuery('UPDATE '.AttributeDefinition::class.' d SET d.entityHierarchyDepthMin = NULL, d.entityHierarchyDepthMax = NULL WHERE d.entityList = :list')
-                ->setParameter('list', $listId)
-                ->execute();
+            foreach ($definitions as $definition) {
+                $options = AttributeDefinition::withoutHierarchyDepths($definition['options']);
+                if ($options === $definition['options']) {
+                    continue;
+                }
+                $this->em->createQuery('UPDATE '.AttributeDefinition::class.' d SET d.options = :options WHERE d.id = :id')
+                    ->setParameter('options', $options, Types::JSON)
+                    ->setParameter('id', $definition['id'])
+                    ->execute();
+            }
         });
 
         foreach (array_chunk($placeholderIds, self::CHUNK_SIZE) as $chunk) {

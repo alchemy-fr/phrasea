@@ -12,15 +12,16 @@ Nothing changes for lists without a hierarchy, nor for the attributes not bound 
 
 ## Model
 
-| Object                | Field                     | Role                                                                              |
-|-----------------------|---------------------------|-----------------------------------------------------------------------------------|
-| `AttributeEntity`     | `parent`                  | Single parent; null at the top level.                                             |
-|                       | `hierarchyDepth`          | Absolute depth, maintained by the API; 0 = no parent.                             |
-|                       | `placeholder`             | Fills an empty level; never proposed nor written in an attribute.                 |
-|                       | `position`                | Order among the siblings.                                                         |
-| `AttributeDefinition` | `entityHierarchyDepthMin` | Lowest level whose entities the attribute accepts (included). Null: no bound.     |
-|                       | `entityHierarchyDepthMax` | Deepest level whose entities the attribute accepts (included). Null: no bound.    |
-|                       |                           | Both null: any entity of the list (not bound to the hierarchy).                   |
+| Object                | Field                     | Role                                                                           |
+| --------------------- | ------------------------- | ------------------------------------------------------------------------------ |
+| `AttributeEntity`     | `parent`                  | Single parent; null at the top level.                                          |
+|                       | `hierarchyDepth`          | Absolute depth, maintained by the API; 0 = no parent.                          |
+|                       | `placeholder`             | Fills an empty level; never proposed nor written in an attribute.              |
+|                       | `position`                | Order among the siblings.                                                      |
+| `AttributeDefinition` | `entityHierarchyDepthMin` | Lowest level whose entities the attribute accepts (included). Null: no bound.  |
+|                       | `entityHierarchyDepthMax` | Deepest level whose entities the attribute accepts (included). Null: no bound. |
+|                       |                           | Both null: any entity of the list (not bound to the hierarchy).                |
+|                       |                           | Kept in the definition `options` (`hierarchy-depth-min`/`-max`).               |
 
 **Same concept, same depth.** All the entities of a concept (every street) are at the
 same absolute depth, whatever their branch. When a level is missing in a branch (no
@@ -192,7 +193,5 @@ entity without parent the depth 0 (the former unclassified entities join the top
 roots stay at 0). Populate `attribute_entity` and `asset` again: the depths and the indexed branches
 change (the former roots now appear in the paths and the branches).
 
-**Upgrade (depth range):** `Version20261104100000` turns `entity_hierarchy_depth` into
-`entity_hierarchy_depth_min` = `entity_hierarchy_depth_max` (same behavior) and drops
-`entity_hierarchy_branch_id`: the attributes restricted to a branch accept every entity of their levels.
-The workspace templates exported with `entityHierarchyDepth` are still imported.
+**Templates:** the workspace templates exported with `entityHierarchyDepth` are still imported, as both
+bounds of the depth range.

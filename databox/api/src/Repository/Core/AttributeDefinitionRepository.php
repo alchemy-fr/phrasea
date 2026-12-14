@@ -447,14 +447,17 @@ class AttributeDefinitionRepository extends ServiceEntityRepository
             ->andWhere('d.workspace = :workspace')
             ->andWhere('d.type = :t')
             ->andWhere('d.entityList IS NOT NULL')
-            ->andWhere('d.entityHierarchyDepthMin IS NOT NULL OR d.entityHierarchyDepthMax IS NOT NULL')
             ->setParameter('workspace', $workspaceId)
             ->setParameter('t', EntityAttributeType::getName());
         if (null !== $entityListId) {
             $qb->andWhere('d.entityList = :listId')->setParameter('listId', $entityListId);
         }
 
-        return $qb->getQuery()->getResult();
+        // The depth bounds are in the JSON options
+        return array_values(array_filter(
+            $qb->getQuery()->getResult(),
+            static fn (AttributeDefinition $d): bool => $d->isHierarchical(),
+        ));
     }
 
     /**

@@ -250,6 +250,12 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
     private const string OPT_MAX_LENGTH = 'max-length';
     private const string OPT_REQUIRED = 'req';
     private const string OPT_ANNOTATIONS = 'annotations';
+    /**
+     * Depths of the entity list hierarchy whose entities this attribute accepts (0: the entities without parent),
+     * bounds included. A missing bound is open; both missing: any entity of the list (no hierarchy binding).
+     */
+    private const string OPT_HIERARCHY_DEPTH_MIN = 'hierarchy-depth-min';
+    private const string OPT_HIERARCHY_DEPTH_MAX = 'hierarchy-depth-max';
 
     final public const string TR_FIELD_NAME = 'name';
 
@@ -297,16 +303,6 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
     #[ORM\ManyToOne(targetEntity: EntityList::class, inversedBy: 'definitions')]
     #[ORM\JoinColumn(nullable: true)]
     protected ?EntityList $entityList = null;
-
-    /**
-     * Depths of the entity list hierarchy whose entities this attribute accepts (0: the entities without parent),
-     * bounds included. A null bound is open; both null: any entity of the list (no hierarchy binding).
-     */
-    #[ORM\Column(type: Types::INTEGER, nullable: true)]
-    private ?int $entityHierarchyDepthMin = null;
-
-    #[ORM\Column(type: Types::INTEGER, nullable: true)]
-    private ?int $entityHierarchyDepthMax = null;
 
     #[ORM\Column(type: Types::BOOLEAN, nullable: false)]
     private bool $searchable = true;
@@ -823,22 +819,45 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
 
     public function getEntityHierarchyDepthMin(): ?int
     {
-        return $this->entityHierarchyDepthMin;
+        return $this->options[self::OPT_HIERARCHY_DEPTH_MIN] ?? null;
     }
 
     public function setEntityHierarchyDepthMin(?int $entityHierarchyDepthMin): void
     {
-        $this->entityHierarchyDepthMin = $entityHierarchyDepthMin;
+        $this->setIntOption(self::OPT_HIERARCHY_DEPTH_MIN, $entityHierarchyDepthMin);
     }
 
     public function getEntityHierarchyDepthMax(): ?int
     {
-        return $this->entityHierarchyDepthMax;
+        return $this->options[self::OPT_HIERARCHY_DEPTH_MAX] ?? null;
     }
 
     public function setEntityHierarchyDepthMax(?int $entityHierarchyDepthMax): void
     {
-        $this->entityHierarchyDepthMax = $entityHierarchyDepthMax;
+        $this->setIntOption(self::OPT_HIERARCHY_DEPTH_MAX, $entityHierarchyDepthMax);
+    }
+
+    /**
+     * Options of a definition unbound from its list hierarchy.
+     *
+     * @param array<string, mixed>|null $options
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function withoutHierarchyDepths(?array $options): ?array
+    {
+        unset($options[self::OPT_HIERARCHY_DEPTH_MIN], $options[self::OPT_HIERARCHY_DEPTH_MAX]);
+
+        return empty($options) ? null : $options;
+    }
+
+    private function setIntOption(string $key, ?int $value): void
+    {
+        if (null === $value) {
+            unset($this->options[$key]);
+        } else {
+            $this->options[$key] = $value;
+        }
     }
 
     /**
@@ -846,8 +865,10 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
      */
     public function acceptsHierarchyDepth(int $depth): bool
     {
-        return (null === $this->entityHierarchyDepthMin || $depth >= $this->entityHierarchyDepthMin)
-            && (null === $this->entityHierarchyDepthMax || $depth <= $this->entityHierarchyDepthMax);
+        $min = $this->getEntityHierarchyDepthMin();
+        $max = $this->getEntityHierarchyDepthMax();
+
+        return (null === $min || $depth >= $min) && (null === $max || $depth <= $max);
     }
 
     /**
@@ -855,7 +876,7 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
      */
     public function isHierarchical(): bool
     {
-        return (null !== $this->entityHierarchyDepthMin || null !== $this->entityHierarchyDepthMax) && null !== $this->entityList;
+        return (null !== $this->getEntityHierarchyDepthMin() || null !== $this->getEntityHierarchyDepthMax()) && null !== $this->entityList;
     }
 
     public function getEntityList(): ?EntityList
@@ -1026,4 +1047,5 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
                 ->addViolation();
         }
     }
+
 }
