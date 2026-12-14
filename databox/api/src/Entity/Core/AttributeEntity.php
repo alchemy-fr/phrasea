@@ -145,18 +145,20 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
                     extraProperties: [ElasticsearchFilterInterface::ES_FIELD => 'value'],
                     castToArray: false,
                 ),
+                // The sorts apply in the order declared here, whatever the order of the query string: position first,
+                // the value telling apart the siblings of equal position (never moved). position is not indexed: ORM only.
+                'order[position]' => new QueryParameter(filter: new OrmSortFilter(), property: 'position', castToArray: false),
                 'order[value]' => new QueryParameter(
                     filter: new SortFilter(),
                     property: 'value',
                     extraProperties: [ElasticsearchFilterInterface::ES_FIELD => 'value.raw'],
                     castToArray: false,
                 ),
-                // createdAt, updatedAt, status, note and position are not indexed: ORM only (ignored on a "query" search)
+                // createdAt, updatedAt, status and note are not indexed: ORM only (ignored on a "query" search)
                 'order[createdAt]' => new QueryParameter(filter: new OrmSortFilter(), property: 'createdAt', castToArray: false),
                 'order[updatedAt]' => new QueryParameter(filter: new OrmSortFilter(), property: 'updatedAt', castToArray: false),
                 'order[status]' => new QueryParameter(filter: new OrmSortFilter(), property: 'status', castToArray: false),
                 'order[note]' => new QueryParameter(filter: new OrmSortFilter(), property: 'note', castToArray: false),
-                'order[position]' => new QueryParameter(filter: new OrmSortFilter(), property: 'position', castToArray: false),
                 'order[hierarchy]' => new QueryParameter(
                     schema: ['type' => 'string', 'enum' => ['asc']],
                     description: 'On a "query" search only: the matches in the order of the hierarchy (each entity before its children, the siblings in their order), up to the first 10000',

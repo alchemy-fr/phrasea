@@ -149,6 +149,26 @@ final class AttributeEntityCrudTest extends AbstractDataboxTestCase
         ]));
     }
 
+    public function testListOrdersTheSiblingsByPositionThenValue(): void
+    {
+        $this->setUpScene(['isHierarchy' => true]);
+        $americas = $this->createEntity($this->list, 'Americas');
+        $parent = '/attribute-entities/'.$americas->getId();
+        // Each added at the end of the children: their positions go against the order of their values
+        $this->postEntity(self::USER, ['value' => 'Canada', 'parent' => $parent]);
+        $this->postEntity(self::USER, ['value' => 'Brazil', 'parent' => $parent]);
+
+        $this->assertSame(['Canada', 'Brazil'], $this->listValues(self::USER, [
+            'parent' => $americas->getId(),
+            'order' => ['position' => 'asc', 'value' => 'asc'],
+        ]));
+        // The query string does not change the precedence of the sorts
+        $this->assertSame(['Canada', 'Brazil'], $this->listValues(self::USER, [
+            'parent' => $americas->getId(),
+            'order' => ['value' => 'asc', 'position' => 'asc'],
+        ]));
+    }
+
     public function testListFiltersByIds(): void
     {
         $this->setUpScene();
