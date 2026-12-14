@@ -190,7 +190,7 @@ final class AssetRoiTest extends AbstractDataboxTestCase
             'roi' => ['timeRanges' => [['s' => 1, 'e' => 2]]],
         ])->toArray();
         $this->assertResponseIsSuccessful();
-        $this->assertSame('video/mp4', $data['source']['type']);
+        $this->assertSame('video/mp4', $data['source']['file']['type']);
         $this->assertEquals(['timeRanges' => [['s' => 1, 'e' => 2]]], $data['roi']);
     }
 

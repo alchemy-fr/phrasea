@@ -54,7 +54,11 @@ const otherAssets = [
         name: 'Bravo',
         thumbnail: {file: {url: 'https://cdn/a2.jpg', type: 'image/jpeg'}},
     },
-    {id: 'a3', name: 'Charlie', source: {type: 'application/pdf'}},
+    {
+        id: 'a3',
+        name: 'Charlie',
+        source: {id: 'r3', file: {type: 'application/pdf'}},
+    },
 ] as unknown as Asset[];
 
 /** Opens a Radix dropdown menu from its trigger (keyboard, jsdom has no pointer events) */

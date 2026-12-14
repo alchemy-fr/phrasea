@@ -15,8 +15,8 @@ use League\Flysystem\PhpseclibV3\SftpAdapter;
 use League\Flysystem\PhpseclibV3\SftpConnectionProvider;
 
 /**
- * Builds the filesystem of a remote export destination from the (decrypted) configuration
- * of a RemoteExportAction.
+ * Builds the filesystem of a remote server (export destination, remote inbox) from its (decrypted)
+ * configuration (see RemoteDestinationConfig).
  *
  * The connections are lazy: nothing is reached before the first operation.
  */
@@ -53,7 +53,7 @@ class RemoteFilesystemFactory
             self::PROTOCOL_S3 => $this->createS3Adapter($options),
             self::PROTOCOL_SFTP => $this->createSftpAdapter($options),
             self::PROTOCOL_FTP => $this->createFtpAdapter($options),
-            default => throw new \InvalidArgumentException(sprintf('Unsupported export protocol "%s"', $protocol)),
+            default => throw new \InvalidArgumentException(sprintf('Unsupported remote protocol "%s"', $protocol)),
         };
     }
 

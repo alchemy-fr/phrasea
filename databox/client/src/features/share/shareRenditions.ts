@@ -45,7 +45,7 @@ export function getShareRenditions(
     const embedded: [keyof typeof fallbackLabels, ApiFile | undefined][] = [
         ['preview', asset.preview?.file],
         ['main', asset.main?.file],
-        ['source', asset.source],
+        ['source', asset.source?.file],
     ];
 
     return embedded

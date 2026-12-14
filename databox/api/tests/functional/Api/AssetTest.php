@@ -224,10 +224,6 @@ class AssetTest extends AbstractSearchTestCase
         $this->assertJsonContains([
             '@type' => 'asset',
             'name' => 'Dummy asset',
-            'source' => [
-                'url' => $url,
-                'type' => 'application/pdf',
-            ],
             'main' => [
                 'file' => [
                     'url' => $renditionUrl,
@@ -238,7 +234,11 @@ class AssetTest extends AbstractSearchTestCase
                 'foo' => 'bar',
             ],
         ]);
-        $this->assertMatchesRegularExpression('~^/assets/'.AlchemyApiTestCase::UUID_REGEX.'$~', $response->toArray()['@id']);
+        $data = $response->toArray();
+        $this->assertMatchesRegularExpression('~^/assets/'.AlchemyApiTestCase::UUID_REGEX.'$~', $data['@id']);
+        // The "main" definition of the fixtures is also the one used as source
+        $this->assertSame($data['main']['id'], $data['source']['id']);
+        $this->assertSame('dummy.pdf', self::getEntityManager()->find(Asset::class, $data['id'])->getSource()->getOriginalName());
     }
 
     public function testCreateAssetIsForbiddenWithoutWorkspace(): void

@@ -151,6 +151,25 @@ class AttributeTypeChangeTest extends TestCase
         }
     }
 
+    public function testGetAllowedTargetTypes(): void
+    {
+        $changer = new AttributeTypeChangeService();
+
+        $fromDate = $changer->getAllowedTargetTypes(DateAttributeType::NAME);
+        $this->assertContains(DateTimeAttributeType::NAME, $fromDate);
+        $this->assertContains(TextAttributeType::NAME, $fromDate);
+        $this->assertNotContains(NumberAttributeType::NAME, $fromDate);
+
+        $this->assertNotContains(TextAttributeType::NAME, $changer->getAllowedTargetTypes(TextareaAttributeType::NAME));
+        $this->assertSame([], $changer->getAllowedTargetTypes('unknown'));
+
+        foreach (self::getAllTypeNames() as $from) {
+            foreach ($changer->getAllowedTargetTypes($from) as $to) {
+                $this->assertTrue($changer->canChangeType($from, $to), sprintf('%s to %s', $from, $to));
+            }
+        }
+    }
+
     /**
      * Every attribute type of the application (the container registers each of them).
      *

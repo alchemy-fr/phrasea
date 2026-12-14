@@ -37,8 +37,11 @@ function asset(id: string, thumbnailUrl: string, rejected: boolean): Asset {
         },
         'source': {
             id: `${id}-source`,
-            type: 'image/png',
-            accepted: !rejected,
+            file: {
+                id: `${id}-file`,
+                type: 'image/png',
+                accepted: !rejected,
+            },
         },
     } as unknown as Asset;
 }

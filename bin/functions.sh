@@ -150,6 +150,45 @@ function setup_minio_users {
   fi
 }
 
+# Whether <service> accepts connections, probed from inside its own container
+# (the `data` network is not reachable from the host).
+# Keep the services of this list in sync with those of wait_for_services.
+# Usage: is_service_ready <service>
+function is_service_ready {
+  case "$1" in
+    # TCP rather than the socket: the temporary server of the first
+    # initialisation only listens on the socket.
+    db) docker compose exec -T db sh -c 'pg_isready -q -h 127.0.0.1 -U "${POSTGRES_USER}"' ;;
+    rabbitmq) docker compose exec -T rabbitmq rabbitmq-diagnostics -q check_port_connectivity ;;
+    *) return 2 ;;
+  esac
+}
+
+# Wait for each given service whose profile is active, up to 200s each.
+# Elasticsearch and MinIO are waited for by setup_elasticsearch_users and
+# setup_minio_users.
+# Usage: wait_for_services <service...>
+function wait_for_services {
+  local enabled service deadline
+  enabled=$(docker compose config --services)
+  for service in "$@"; do
+    case "${service}" in
+      db|rabbitmq) ;;
+      *) >&2 echo "No readiness probe for service ${service}"; return 1 ;;
+    esac
+    grep -qx "${service}" <<< "${enabled}" || continue
+    echo "Waiting for ${service}..."
+    deadline=$((SECONDS + 200))
+    until is_service_ready "${service}" > /dev/null 2>&1; do
+      if [ ${SECONDS} -ge ${deadline} ]; then
+        >&2 echo "${service} still not ready after 200s"
+        return 1
+      fi
+      sleep 2
+    done
+  done
+}
+
 # The infrastructure services the migrations need, among those of the active
 # profiles: naming a service on the command line would start it whatever
 # COMPOSE_PROFILES says (an external database, search engine or bucket).

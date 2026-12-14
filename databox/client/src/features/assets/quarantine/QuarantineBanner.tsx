@@ -15,6 +15,7 @@ import {fileAnalysis} from './analysis';
 import {DuplicatesList} from './DuplicatesList';
 import {QuarantineActions} from './QuarantineActions';
 import {cn} from '@alchemy/ui/utils/cn';
+import {getSourceFile} from '@/features/assets/assetFiles';
 
 /**
  * Analysis report + quarantine actions for a quarantined asset, wherever it
@@ -82,7 +83,9 @@ export function QuarantineBanner({
                     onClick={e => e.stopPropagation()}
                     onDoubleClick={e => e.stopPropagation()}
                 >
-                    <AnalysisReport analysis={fileAnalysis(asset.source)} />
+                    <AnalysisReport
+                        analysis={fileAnalysis(getSourceFile(asset))}
+                    />
                     {duplicates.data && duplicates.data.length > 0 ? (
                         <DuplicatesList duplicates={duplicates.data} />
                     ) : null}

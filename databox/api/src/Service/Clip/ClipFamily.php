@@ -21,13 +21,20 @@ final class ClipFamily
             return FamilyEnum::Unknown;
         }
 
-        if (str_starts_with($mimeType, 'image/')) {
-            // SVG is returned untouched by the image module: nothing can be cropped
-            return 'image/svg+xml' === $mimeType ? FamilyEnum::Unknown : FamilyEnum::Image;
+        // Rendered from its embedded preview only: no module reads the document itself
+        if (self::isPreviewOnly($mimeType)) {
+            return FamilyEnum::Unknown;
         }
 
-        // FileFamilyGuesser only reads the file for images
-        return new FileFamilyGuesser()->getFamily('', $mimeType);
+        $family = FileFamilyGuesser::getDefault()->getFamilyFromMimeType($mimeType);
+
+        // SVG is returned untouched by the image module: nothing can be cropped
+        return FamilyEnum::Image === $family && 'image/svg+xml' === strtolower(trim(explode(';', $mimeType, 2)[0])) ? FamilyEnum::Unknown : $family;
+    }
+
+    public static function isPreviewOnly(string $mimeType): bool
+    {
+        return 'application/x-indesign' === strtolower(trim(explode(';', $mimeType, 2)[0]));
     }
 
     public static function restrict(?MediaClip $clip, ?string $mimeType): ?MediaClip

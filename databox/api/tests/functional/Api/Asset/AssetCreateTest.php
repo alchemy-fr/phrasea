@@ -70,8 +70,8 @@ final class AssetCreateTest extends AbstractDataboxTestCase
 
         $this->assertResponseStatusCodeSame(201);
         // The type is guessed from the extension
-        $this->assertSame('image/jpeg', $data['source']['type']);
-        $this->assertSame('https://example.com/files/photo.jpg', $data['source']['url']);
+        $this->assertSame('image/jpeg', $data['source']['file']['type']);
+        $this->assertSame('https://example.com/files/photo.jpg', $data['source']['file']['url']);
 
         $asset = $this->reloadAsset($data['id']);
         $this->assertSame('url', $asset->getSource()->getStorage());
@@ -181,8 +181,8 @@ final class AssetCreateTest extends AbstractDataboxTestCase
         ])->toArray();
 
         $this->assertResponseStatusCodeSame(201);
-        $this->assertSame('application/pdf', $data['source']['type']);
-        $this->assertArrayNotHasKey('url', $data['source']);
+        $this->assertSame('application/pdf', $data['source']['file']['type']);
+        $this->assertArrayNotHasKey('url', $data['source']['file']);
     }
 
     public function testCreateAssetFromTheSourceOfAnotherAsset(): void
@@ -199,7 +199,7 @@ final class AssetCreateTest extends AbstractDataboxTestCase
         ])->toArray();
 
         $this->assertResponseStatusCodeSame(201);
-        $this->assertSame($file->getId(), $data['source']['id']);
+        $this->assertSame($file->getId(), $data['source']['file']['id']);
     }
 
     public function testCreateAssetFromAFileUsedNowhereIsRejected(): void

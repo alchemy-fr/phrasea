@@ -219,8 +219,8 @@ final class AssetUpdateTest extends AbstractDataboxTestCase
         ])->toArray();
 
         $this->assertResponseIsSuccessful();
-        $this->assertSame('image/png', $data['source']['type']);
-        $this->assertNotSame($oldFile->getId(), $data['source']['id']);
+        $this->assertSame('image/png', $data['source']['file']['type']);
+        $this->assertNotSame($oldFile->getId(), $data['source']['file']['id']);
 
         $asset = $this->reloadAsset($asset->getId());
         $versions = self::getEntityManager()->getRepository(AssetFileVersion::class)->findBy(['asset' => $asset->getId()]);

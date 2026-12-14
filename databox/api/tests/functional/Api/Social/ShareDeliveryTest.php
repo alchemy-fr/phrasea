@@ -17,7 +17,8 @@ use App\Tests\Functional\AbstractDataboxTestCase;
 
 /**
  * A share link only delivers what is still deliverable: accepted assets, out of
- * the trash, through the renditions its policies allow — never the original.
+ * the trash, through the renditions its policies allow (the source file included,
+ * as the rendition used as source).
  */
 class ShareDeliveryTest extends AbstractDataboxTestCase
 {
@@ -59,10 +60,34 @@ class ShareDeliveryTest extends AbstractDataboxTestCase
         $this->assertSame([], $this->request($client, 'GET', $publicUrl)['assets']);
     }
 
-    public function testPublicShareDoesNotExposeTheSourceFile(): void
+    public function testPublicShareDeliversTheSourceAsASharedRendition(): void
     {
         $client = static::createClient();
-        [$asset] = $this->createAssetWithRenditions(['preview' => true]);
+        [$asset, $definitions] = $this->createAssetWithRenditions(['source' => true, 'preview' => true]);
+        $publicAsset = function (array $shareInput) use ($client, $asset): array {
+            $share = $this->request($client, 'POST', '/shares', self::ADMIN, [
+                'assets' => ['/assets/'.$asset->getId()],
+                ...$shareInput,
+            ]);
+            $this->assertResponseStatusCodeSame(201);
+
+            return $this->request($client, 'GET', sprintf('/shares/%s/public?token=%s', $share['id'], $share['token']))['assets'][0];
+        };
+
+        $source = $publicAsset([])['source'] ?? null;
+        $this->assertSame('source', $source['name'] ?? null);
+        $this->assertSame('image/jpeg', $source['file']['type']);
+
+        // Not when the share does not deliver its definition
+        $data = $publicAsset(['renditionDefinitions' => ['/rendition-definitions/'.$definitions['preview']]]);
+        $this->assertArrayNotHasKey('source', $data);
+        $this->assertArrayHasKey('preview', $data);
+    }
+
+    public function testPublicShareDoesNotDeliverASourceOfANonPublicPolicy(): void
+    {
+        $client = static::createClient();
+        [$asset] = $this->createAssetWithRenditions(['source' => false, 'preview' => true]);
 
         $share = $this->request($client, 'POST', '/shares', self::ADMIN, [
             'assets' => ['/assets/'.$asset->getId()],
@@ -70,14 +95,11 @@ class ShareDeliveryTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(201);
 
         $public = $this->request($client, 'GET', sprintf('/shares/%s/public?token=%s', $share['id'], $share['token']));
-        $source = $public['assets'][0]['source'];
-        // Described, not downloadable: the share delivers the renditions its policies allow
-        $this->assertSame('image/jpeg', $source['type']);
-        $this->assertArrayNotHasKey('url', array_filter($source, fn ($v): bool => null !== $v));
+        $this->assertArrayNotHasKey('source', $public['assets'][0]);
     }
 
     /**
-     * @param array<string, bool> $renditions rendition name => whether its policy is public
+     * @param array<string, bool> $renditions rendition name ("source" used as source, "preview" as preview) => whether its policy is public
      *
      * @return array{Asset, array<string, string>} the asset and the rendition definition IDs by name
      */
@@ -116,6 +138,8 @@ class ShareDeliveryTest extends AbstractDataboxTestCase
             $definition->setName($name);
             $definition->setTarget(AssetTypeEnum::Both);
             $definition->setBuildMode(RenditionDefinition::BUILD_MODE_PICK_SOURCE);
+            $definition->setUseAsSource('source' === $name);
+            $definition->setUseAsPreview('preview' === $name);
             $em->persist($definition);
             $definitions[$name] = $definition->getId();
 

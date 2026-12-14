@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\File;
 
+use Alchemy\RenditionFactory\FileFamilyGuesser;
 use App\Entity\Core\File;
 use App\Entity\Core\FileFamilyEnum;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -28,6 +29,13 @@ class FileFamilyEnumTest extends TestCase
         yield 'plain text' => ['text/plain', FileFamilyEnum::Document];
         yield 'with charset' => ['text/csv; charset=utf-8', FileFamilyEnum::Document];
         yield 'uppercase' => ['IMAGE/PNG', FileFamilyEnum::Image];
+        yield 'indesign' => ['application/x-indesign', FileFamilyEnum::Image];
+        yield 'ico' => ['application/ico', FileFamilyEnum::Image];
+        yield 'realmedia' => ['application/vnd.rn-realmedia', FileFamilyEnum::Video];
+        yield 'pptx' => ['application/vnd.openxmlformats-officedocument.presentationml.presentation', FileFamilyEnum::Document];
+        yield 'pdf alias' => ['application/x-pdf', FileFamilyEnum::Document];
+        yield 'html' => ['text/html', FileFamilyEnum::Document];
+        yield 'epub' => ['application/epub+zip', FileFamilyEnum::Document];
         yield 'zip' => ['application/zip', FileFamilyEnum::Other];
         yield 'octet-stream' => ['application/octet-stream', FileFamilyEnum::Other];
         yield 'empty' => ['', FileFamilyEnum::Other];
@@ -38,6 +46,18 @@ class FileFamilyEnumTest extends TestCase
     public function testFromMimeType(?string $mimeType, FileFamilyEnum $expected): void
     {
         $this->assertSame($expected, FileFamilyEnum::fromMimeType($mimeType));
+    }
+
+    public function testForcedFamiliesApply(): void
+    {
+        FileFamilyGuesser::setDefault(new FileFamilyGuesser('application/x-xfig(image),application/pdf(unknown),image/gif(animation)'));
+        try {
+            $this->assertSame(FileFamilyEnum::Image, FileFamilyEnum::fromMimeType('application/x-xfig'));
+            $this->assertSame(FileFamilyEnum::Other, FileFamilyEnum::fromMimeType('application/pdf'));
+            $this->assertSame(FileFamilyEnum::Image, FileFamilyEnum::fromMimeType('image/gif'));
+        } finally {
+            FileFamilyGuesser::setDefault(new FileFamilyGuesser());
+        }
     }
 
     public function testFileFamily(): void

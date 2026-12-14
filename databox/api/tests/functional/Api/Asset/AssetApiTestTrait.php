@@ -6,7 +6,9 @@ namespace App\Tests\Functional\Api\Asset;
 
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use App\Entity\Core\Asset;
+use App\Entity\Core\AssetRendition;
 use App\Entity\Core\File;
+use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Service\Workspace\WorkspaceCreator;
 
@@ -122,6 +124,29 @@ trait AssetApiTestTrait
         $em->flush();
 
         return $file;
+    }
+
+    /**
+     * The rendition of the "Source" definition of the workspace (used as source), as
+     * PickSourceRenditionManager creates it when the source of an asset is set through the API.
+     */
+    protected function createSourceRendition(Asset $asset): AssetRendition
+    {
+        $em = self::getEntityManager();
+
+        $definition = $em->getRepository(RenditionDefinition::class)->findOneBy([
+            'workspace' => $asset->getWorkspace(),
+            'key' => 'source',
+        ]) ?? throw new \LogicException('The workspace has no "source" rendition definition');
+
+        $rendition = new AssetRendition();
+        $rendition->setAsset($asset);
+        $rendition->setDefinition($definition);
+        $rendition->setFile($asset->getSource());
+        $em->persist($rendition);
+        $em->flush();
+
+        return $rendition;
     }
 
     protected function reloadAsset(string $id): ?Asset

@@ -70,6 +70,7 @@ import {iri} from '@/lib/utils/iri';
 import {toastError} from '@alchemy/ui/utils/errors';
 import {cn} from '@alchemy/ui/utils/cn';
 import {EventCategory, StoryEvent, track} from '@/lib/analytics/events';
+import {getKnownFile, getSourceFile} from '@/features/assets/assetFiles';
 
 /**
  * Assets contained in a story, in their stored order. Shared by the carousel
@@ -336,7 +337,7 @@ function StoryStrip({
                                 total={total}
                                 editable={editable}
                                 storyCollectionId={storyCollectionId}
-                                storySourceId={story.source?.id}
+                                storySourceId={getSourceFile(story)?.id}
                                 onMove={position => move(child.id, position)}
                                 onMarkAsCover={() => markAsCover(child)}
                                 onRemove={() => remove(child)}
@@ -456,8 +457,12 @@ function StoryItemMenuItems({
                     </Item>
                     <Item
                         data-testid="story-item-cover"
+                        // Source files unknown (not readable): marking the
+                        // current cover again leaves the story unchanged
                         disabled={
-                            !child.source || child.source.id === storySourceId
+                            !getKnownFile(child) ||
+                            (!!storySourceId &&
+                                getSourceFile(child)?.id === storySourceId)
                         }
                         onSelect={onMarkAsCover}
                     >

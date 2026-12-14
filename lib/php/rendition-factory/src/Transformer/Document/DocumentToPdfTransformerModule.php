@@ -57,7 +57,7 @@ final readonly class DocumentToPdfTransformerModule implements TransformerModule
 
             The format is told from the content of the file, never from its name or declared type.
             Accepted: Word (doc, docx), Excel (xls, xlsx), PowerPoint (ppt, pptx), OpenDocument
-            (odt, ods, odp), RTF and plain text. Any other file (HTML, flat XML OpenDocument, SVG,
+            (odt, ods, odp), RTF and plain text (CSV included). Any other file (HTML, flat XML OpenDocument, SVG,
             images, macro-enabled Office files…) is refused as an unsupported source.
             HEADER
         );

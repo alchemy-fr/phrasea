@@ -43,6 +43,7 @@ final readonly class WorkspaceCreator
         $source->setWorkspace($workspace);
         $source->setTarget(AssetTypeEnum::Asset);
         $source->setBuildMode(RenditionDefinition::BUILD_MODE_PICK_SOURCE);
+        $source->setUseAsSource(true);
         $source->setDownload(true);
         // Replacing the source goes through the asset's own "replace source" action
         $source->setSubstitutable(false);

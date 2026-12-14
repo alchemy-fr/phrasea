@@ -51,9 +51,6 @@ final readonly class AssetListPreloader
 
         $files = [];
         foreach ($assets as $asset) {
-            if (null !== $source = $asset->getSource()) {
-                $files[$source->getId()] = $source;
-            }
             foreach ($this->assetRenditionRepository->getCachedAssetRenditions($asset->getId(), $renditionOptions) as $rendition) {
                 if (null !== $file = $rendition->getFile()) {
                     $files[$file->getId()] = $file;

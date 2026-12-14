@@ -9,6 +9,7 @@ import {cn} from '@alchemy/ui/utils/cn';
 import {useShortcutLabels} from '@alchemy/ui/hooks/useShortcutLabels';
 import {useDragOver, useDragPayload} from './DragContext';
 import {type DropOp, isNeutralTarget, targetName} from './types';
+import {getKnownFile} from '@/features/assets/assetFiles';
 
 /**
  * What follows the pointer during a drag: the dragged items, and — over a
@@ -110,7 +111,7 @@ function ThumbStack({assets}: {assets: Asset[]}) {
                             />
                         ) : (
                             <FileFamilyIcon
-                                mimeType={asset.source?.type}
+                                mimeType={getKnownFile(asset)?.type}
                                 className="size-4 text-muted-foreground"
                             />
                         )}

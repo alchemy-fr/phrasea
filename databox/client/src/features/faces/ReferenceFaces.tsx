@@ -5,6 +5,7 @@ import {useTranslation} from 'react-i18next';
 import {Skeleton} from '@alchemy/ui/ui/misc';
 import {cn} from '@alchemy/ui/utils/cn';
 import {routes} from '@/lib/routes';
+import {getSourceFile} from '@/features/assets/assetFiles';
 import {FaceCrop} from './FaceCrop';
 import {useReferenceFaces} from './useReferenceFaces';
 
@@ -80,7 +81,8 @@ export function ReferenceFaces({
             data-testid="face-references"
         >
             {data.map(({id, asset, box}) => {
-                const name = asset.name ?? asset.source?.fileName ?? asset.id;
+                const name =
+                    asset.name ?? getSourceFile(asset)?.fileName ?? asset.id;
                 const crop = (
                     <FaceCrop
                         asset={asset}

@@ -1,6 +1,7 @@
 import type {ApiFile, Asset} from '@/types/api';
 import {AssetStatus} from '@/types/api';
 import {BuiltInAttribute} from '@/features/search/searchState';
+import {getSourceFile} from '@/features/assets/assetFiles';
 
 /**
  * Mirrors the payload `App\Border\FileAnalyzer` stores on `File::$analysis`:
@@ -79,7 +80,7 @@ export function otherDetectedType(
 }
 
 export function hasAnalysisReport(asset: Asset): boolean {
-    const analysis = fileAnalysis(asset.source);
+    const analysis = fileAnalysis(getSourceFile(asset));
 
     return !!analysis.message || analyzerResults(analysis).length > 0;
 }

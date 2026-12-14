@@ -14,6 +14,7 @@ use App\Entity\Core\AssetFileVersion;
 use App\Entity\Core\AssetRendition;
 use App\Entity\Core\File;
 use App\Security\Voter\AbstractVoter;
+use App\Security\Voter\FileVoter;
 use App\Service\Asset\Attribute\AssetNameResolver;
 use App\Service\Asset\FileUrlResolver;
 use Doctrine\ORM\EntityManagerInterface;
@@ -96,13 +97,19 @@ class FileOutputMapper implements OutputMapperInterface
             $output->usages = $this->resolveUsages($data);
         }
 
+        // The file of a rendition is already granted by the rendition. As the root resource
+        // (GET /files/{id}) or the file of a version, a source file only gives its content to
+        // the readers of the rendition used as source.
+        $contentGranted = !$this->hasGroup([File::GROUP_LIST, File::GROUP_READ, AssetFileVersion::GROUP_LIST], $context)
+            || $this->isGranted(FileVoter::READ_CONTENT, $data);
+
         // The content of a refused file is never served
-        if ($data->isPathPublic() && !$data->isContentRejected()) {
+        if ($contentGranted && $data->isPathPublic() && !$data->isContentRejected()) {
             $output->setUrl($this->fileUrlResolver->resolveUrl($data));
         }
 
         $urls = [];
-        if (null !== $data->getAlternateUrls()) {
+        if ($contentGranted && null !== $data->getAlternateUrls()) {
             foreach ($data->getAlternateUrls() as $type => $url) {
                 $urls[] = new AlternateUrlOutput($type, $url, $this->resolveAlternateUrlLabel(
                     $data->getWorkspaceId(),

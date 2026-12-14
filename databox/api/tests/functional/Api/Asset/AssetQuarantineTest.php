@@ -162,7 +162,7 @@ final class AssetQuarantineTest extends AbstractDataboxTestCase
 
         $this->assertResponseIsSuccessful();
         $this->assertSame($target->getId(), $data['id']);
-        $this->assertSame($file->getId(), $data['source']['id']);
+        $this->assertSame($file->getId(), $data['source']['file']['id']);
 
         // The quarantined asset is gone, its file became the new source of the target
         $this->assertNull($this->reloadAsset($quarantined->getId()));
@@ -354,8 +354,8 @@ final class AssetQuarantineTest extends AbstractDataboxTestCase
         $data = $this->request('GET', '/assets/'.$quarantined->getId(), self::OWNER)->toArray();
 
         $this->assertResponseIsSuccessful();
-        $this->assertSame('image/png', $data['source']['detectedType']);
-        $this->assertTrue($data['source']['contentRejected']);
+        $this->assertSame('image/png', $data['source']['file']['detectedType']);
+        $this->assertTrue($data['source']['file']['contentRejected']);
     }
 
     /**
@@ -372,6 +372,7 @@ final class AssetQuarantineTest extends AbstractDataboxTestCase
         $asset->setStatus(AssetStatusEnum::Quarantined);
         $asset->setPrivacy(WorkspaceItemPrivacyInterface::SECRET);
         self::getEntityManager()->flush();
+        $this->createSourceRendition($asset);
 
         return $asset;
     }

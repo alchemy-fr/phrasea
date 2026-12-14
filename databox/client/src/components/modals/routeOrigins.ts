@@ -24,23 +24,39 @@ export class RouteOrigins {
         {from: string; origin: string}
     >();
 
-    /** Declares that `pathname` is displayed by `screen`. */
+    /**
+     * Declares that `pathname` is displayed by `screen`.
+     *
+     * Keys may nest (the asset viewer's `/assets` holds every
+     * `/assets/42/manage` dialog): a screen still mounted underneath another
+     * one — the asset viewer loaded directly, below a dialog of the `@modal`
+     * slot — sees its URLs too. The most specific key keeps the pathname,
+     * whatever the order they register in.
+     */
     register(pathname: string, screen: string): void {
-        if (pathname === screen || pathname.startsWith(`${screen}/`)) {
+        if (pathname !== screen && !pathname.startsWith(`${screen}/`)) {
+            return;
+        }
+        const current = this.screenOfPath.get(pathname);
+        if (current === undefined || !current.startsWith(`${screen}/`)) {
             this.screenOfPath.set(pathname, screen);
         }
     }
 
     /**
-     * Origin of `screen`, now being displayed after `previousUrl` (undefined
-     * on a direct load).
+     * Origin of `screen`, now being displayed at `pathname` (default: its key)
+     * after `previousUrl` (undefined on a direct load).
      */
-    resolve(screen: string, previousUrl: string | undefined): string {
+    resolve(
+        screen: string,
+        previousUrl: string | undefined,
+        pathname: string = screen
+    ): string {
         if (previousUrl === undefined) {
             return this.origins.get(screen) ?? routes.assets();
         }
 
-        const handed = this.handedOver.get(screen);
+        const handed = this.handedOver.get(pathname);
         if (handed && handed.from === pathOf(previousUrl)) {
             // Kept (not consumed): the screen may be resolved again from
             // there (strict mode)
@@ -48,7 +64,7 @@ export class RouteOrigins {
 
             return handed.origin;
         }
-        this.handedOver.delete(screen);
+        this.handedOver.delete(pathname);
 
         const visited = new Set<string>();
         let current = this.screenOfPath.get(pathOf(previousUrl));
@@ -70,11 +86,11 @@ export class RouteOrigins {
     }
 
     /**
-     * The screen at `from` is left for `screen`, which takes its place — and
-     * its origin: closing `screen` then leads where `from` would have, instead
-     * of back to `from`.
+     * The screen at `from` is left for the one displayed at `pathname`, which
+     * takes its place — and its origin: closing it then leads where `from`
+     * would have, instead of back to `from`.
      */
-    handOver(screen: string, from: string, origin: string): void {
-        this.handedOver.set(screen, {from: pathOf(from), origin});
+    handOver(pathname: string, from: string, origin: string): void {
+        this.handedOver.set(pathname, {from: pathOf(from), origin});
     }
 }

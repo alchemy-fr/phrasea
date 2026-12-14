@@ -79,7 +79,7 @@ final readonly class AssetImportInputFactory
         }
 
         if (isset($entry['sourceUrl'])) {
-            $input->sourceFile = self::createSourceFile($entry['sourceUrl'], $entry['sourceName'] ?? null, $entry['sourceType'] ?? null);
+            $input->sourceFile = self::createSourceFile($entry['sourceUrl'], $entry['sourceName'] ?? null, $entry['sourceType'] ?? null, $entry['checksum'] ?? null);
         }
 
         $renditions = [];
@@ -107,13 +107,14 @@ final readonly class AssetImportInputFactory
         return $input;
     }
 
-    private static function createSourceFile(string $url, ?string $originalName = null, ?string $type = null): FileSourceInput
+    private static function createSourceFile(string $url, ?string $originalName = null, ?string $type = null, ?string $checksum = null): FileSourceInput
     {
         $source = new FileSourceInput();
         $source->url = $url;
         $source->originalName = $originalName;
         $source->type = $type;
         $source->importFile = true;
+        $source->checksum = $checksum;
 
         return $source;
     }

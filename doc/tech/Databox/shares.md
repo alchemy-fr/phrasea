@@ -44,7 +44,8 @@ The link opened by visitors is the client page `/s/{id}/{token}`.
   share owner may still read it (`App\Service\Share\ShareAttachmentResolver`).
 - **Terms**: the current [terms](./workspace-terms.md) of the workspace, and its logo.
 
-Alternate URLs of the source files are not given to visitors.
+The source file of an asset is delivered as any rendition: through its rendition used as source,
+when its policy is public and the share delivers its definition.
 
 ## Rights
 

@@ -39,6 +39,10 @@ alchemy_notifier:
         # Saved search automation reports (EmailReportAction)
         'automation:report':
             channels: [email, in_app]
+        # Asset import ended failed or with failed entries (AssetImportProgress → NotifyAssetImportFailedHandler)
+        'asset_import:failed':
+            channels: [email, in_app]
+            digest: { enabled: true, inactivity_delay: 600, max_delay: 3600, group_by: workspaceId }
 
 twig:
     paths:

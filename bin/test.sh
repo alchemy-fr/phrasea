@@ -106,7 +106,8 @@ tier_standard() {
   fi
 
   docker compose up -d $(compose_up_services)
-  docker compose run --rm dockerize
+  # Elasticsearch and MinIO are waited for by the setup_*_users that follow.
+  wait_for_services db rabbitmq
   setup_elasticsearch_users
   setup_minio_users
 

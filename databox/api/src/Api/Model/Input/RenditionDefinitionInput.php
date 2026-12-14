@@ -76,6 +76,15 @@ class RenditionDefinitionInput
     public $buildMode;
 
     /**
+     * Only on a definition picking the source file, without parent.
+     *
+     * @var bool
+     */
+    #[Groups([RenditionDefinition::GROUP_WRITE])]
+    #[ApiProperty(security: self::GRANT_ADMIN_PROP)]
+    public $useAsSource;
+
+    /**
      * @var bool
      */
     #[Groups([RenditionDefinition::GROUP_WRITE])]

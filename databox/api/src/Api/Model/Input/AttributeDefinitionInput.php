@@ -38,6 +38,12 @@ class AttributeDefinitionInput
     public $type;
 
     /**
+     * Reindex the assets holding values of the definition after a type change (default true).
+     * Without it, the values stay under the search field of the former type until the next full reindex.
+     */
+    public ?bool $reindexAssets = null;
+
+    /**
      * @var EntityList|null
      */
     public $entityList;

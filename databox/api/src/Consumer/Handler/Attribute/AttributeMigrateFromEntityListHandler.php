@@ -11,6 +11,7 @@ use App\Entity\Core\EntityList;
 use App\Repository\Core\AttributeDefinitionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Messenger\MessageBusInterface;
 
 #[AsMessageHandler]
 readonly class AttributeMigrateFromEntityListHandler
@@ -18,6 +19,7 @@ readonly class AttributeMigrateFromEntityListHandler
     public function __construct(
         private EntityManagerInterface $em,
         private AttributeDefinitionRepository $attributeDefinitionRepository,
+        private MessageBusInterface $bus,
     ) {
     }
 
@@ -42,5 +44,9 @@ readonly class AttributeMigrateFromEntityListHandler
             'def' => $attributeDefinition->getId(),
         ]);
 
+        // Once the values are converted, so that the assets are indexed with them
+        if ($message->reindexAssets) {
+            $this->bus->dispatch(new AttributeDefinitionReindexAssets($attributeDefinition->getId()));
+        }
     }
 }

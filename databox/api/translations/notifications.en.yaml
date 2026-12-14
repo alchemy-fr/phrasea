@@ -137,3 +137,21 @@ user:
             attribute_definition: 'Attribute'
             rendition_definition: 'Rendition'
             basket: 'Basket'
+asset_import:
+    failed:
+        email:
+            action: 'Open the imports'
+            subject_failed: 'Import failed: %name%'
+            subject_completed: 'Import %name%: %failed% entries failed'
+            body_failed: '<p>Hi %recipient%,</p><p>The import <strong>%name%</strong> (integration: %integrationName%) failed in <em>%workspaceName%</em>: %error%</p><p><a href="%url%">Open the imports</a> to see what was imported.</p>'
+            body_completed: '<p>Hi %recipient%,</p><p>The import <strong>%name%</strong> (integration: %integrationName%) ended in <em>%workspaceName%</em> with %failed% failed entries out of %total% (%created% created, %skipped% already imported).</p><p><a href="%url%">Open the imports</a> to see the errors of each entry.</p>'
+        email_digest:
+            subject: '{1}1 import with errors|]1,Inf[%count% imports with errors'
+            group: '<p><a href="%url%">%count% import with errors</a> in <em>%workspaceName%</em>:</p>|<p><a href="%url%">%count% imports with errors</a> in <em>%workspaceName%</em>:</p>'
+            item_failed: '<strong>%name%</strong>: failed (%error%)'
+            item_completed: '<strong>%name%</strong>: %failed% failed entries out of %total%'
+        in_app:
+            subject_failed: 'Import failed'
+            subject_completed: 'Import with errors'
+            body_failed: 'The import <strong>%name%</strong> failed in %workspaceName%.'
+            body_completed: 'The import <strong>%name%</strong> has %failed% failed entries out of %total% in %workspaceName%.'

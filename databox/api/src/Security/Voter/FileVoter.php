@@ -30,6 +30,11 @@ use Symfony\Component\Security\Core\Authorization\Voter\Vote;
  * Any other file is never granted here: a message attachment, or the source file of an asset
  * relationship, which may be set without reading the file (granting it would let one read any
  * file by linking it to an asset of one's own).
+ *
+ * READ_CONTENT grants the content of the file (its URLs), where READ only grants its description:
+ * as READ, except for the source of an asset and a previous source kept as a version, which need
+ * a readable rendition of the asset whose definition is used as source (the policy of that
+ * rendition decides who gets the source file, the owner of the asset included).
  */
 class FileVoter extends AbstractVoter
 {
@@ -38,6 +43,8 @@ class FileVoter extends AbstractVoter
      * (see FileUserActionsTrait::DATA_FILE_ID).
      */
     public const string INTEGRATION_OUTPUT_DATA_NAME = 'file_id';
+
+    public const string READ_CONTENT = 'READ_CONTENT';
 
     /**
      * @var array<string, true> files being voted on, an integration output being granted through its input file
@@ -75,8 +82,12 @@ class FileVoter extends AbstractVoter
 
     private function doVote(string $attribute, File $file, TokenInterface $token): bool
     {
+        $content = self::READ_CONTENT === $attribute;
+        $read = $content || self::READ === $attribute;
+
         foreach ($this->findIdsByFile(Asset::class, 'source', $file) as $id) {
-            if ($this->security->isGranted($attribute, $this->em->find(Asset::class, $id))) {
+            $asset = $this->em->find(Asset::class, $id);
+            if ($content ? $this->isSourceRenditionReadable($asset) : $this->security->isGranted($attribute, $asset)) {
                 return true;
             }
         }
@@ -84,17 +95,19 @@ class FileVoter extends AbstractVoter
         foreach ($this->findIdsByFile(AssetRendition::class, 'file', $file) as $id) {
             $rendition = $this->em->find(AssetRendition::class, $id);
             if ($this->security->isGranted(self::READ, $rendition)
-                && (self::READ === $attribute || $this->security->isGranted($attribute, $rendition->getAsset()))) {
+                && ($read || $this->security->isGranted($attribute, $rendition->getAsset()))) {
                 return true;
             }
         }
 
-        if (self::READ !== $attribute) {
+        if (!$read) {
             return false;
         }
 
         foreach ($this->findIdsByFile(AssetFileVersion::class, 'file', $file) as $id) {
-            if ($this->security->isGranted(self::READ, $this->em->find(AssetFileVersion::class, $id))) {
+            $version = $this->em->find(AssetFileVersion::class, $id);
+            if ($this->security->isGranted(self::READ, $version)
+                && (!$content || $this->isSourceRenditionReadable($version->getAsset()))) {
                 return true;
             }
         }
@@ -118,6 +131,35 @@ class FileVoter extends AbstractVoter
         }
 
         return $this->isReadableIntegrationOutput($file, $token);
+    }
+
+    /**
+     * Whether the user can read a rendition of the asset whose definition is used as source.
+     */
+    private function isSourceRenditionReadable(?Asset $asset): bool
+    {
+        if (null === $asset) {
+            return false;
+        }
+
+        /** @var AssetRendition[] $renditions */
+        $renditions = $this->em->createQueryBuilder()
+            ->select('r')
+            ->from(AssetRendition::class, 'r')
+            ->innerJoin('r.definition', 'd')
+            ->andWhere('r.asset = :asset')
+            ->andWhere('d.useAsSource = true')
+            ->setParameter('asset', $asset->getId())
+            ->getQuery()
+            ->getResult();
+
+        foreach ($renditions as $rendition) {
+            if ($this->security->isGranted(self::READ, $rendition)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

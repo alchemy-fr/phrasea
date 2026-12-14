@@ -19,6 +19,7 @@ import {Skeleton} from '@alchemy/ui/ui/misc';
 import {getAssetRenditions} from '@/lib/api/misc';
 import {useConfig} from '@/lib/config/ConfigProvider';
 import {buildOpenLocallyUrl} from '@/features/assets/openLocally';
+import {getKnownFile, getSourceFile} from '@/features/assets/assetFiles';
 
 /** What the desktop app was asked to open */
 export type OpenLocallyTarget = {
@@ -51,8 +52,13 @@ export function OpenLocallyDialog({
         queryFn: () => getAssetRenditions(asset.id),
         enabled: !launched,
     });
-    // Only the owner of the asset gets the URL of its source
-    const source = asset.source?.url ? asset.source : undefined;
+    // The source file opened for edition is sent back to Databox on each save:
+    // offered to the editors of the asset who can read it. Otherwise the
+    // rendition used as source opens read-only, like the other renditions.
+    const sourceFile = getSourceFile(asset);
+    const source =
+        sourceFile?.url && asset.capabilities?.edit ? sourceFile : undefined;
+    const sourceRenditionId = source ? asset.source?.id : undefined;
     const choices: OpenLocallyTarget[] = [
         ...(source
             ? [
@@ -63,7 +69,7 @@ export function OpenLocallyDialog({
               ]
             : []),
         ...(renditions.data ?? [])
-            .filter(r => r.file?.url)
+            .filter(r => r.file?.url && r.id !== sourceRenditionId)
             .map(r => ({
                 label: r.displayName ?? r.name,
                 renditionId: r.id,
@@ -90,14 +96,14 @@ export function OpenLocallyDialog({
                                     'asset.open_locally.help_owner',
                                     'The source file is sent back to Databox each time you save it. Renditions open read-only.'
                                 )
-                              : !asset.source
+                              : !getKnownFile(asset)
                                 ? t(
                                       'asset.open_locally.help_no_source',
                                       'This asset has no source file. Renditions open read-only.'
                                   )
                                 : t(
                                       'asset.open_locally.help',
-                                      'Renditions open read-only: only the owner of the asset can edit its source file.'
+                                      'Renditions open read-only: the source file can only be edited by the editors of the asset who can read it.'
                                   )}
                     </DialogDescription>
                 </DialogHeader>

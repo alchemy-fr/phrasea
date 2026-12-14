@@ -85,7 +85,7 @@ const suggestions = [
 
 const asset = {
     id: 'asset-1',
-    source: {id: 'file-1'},
+    source: {id: 'rendition-1', file: {id: 'file-1'}},
     capabilities: {editAttributes: true},
 } as unknown as Asset;
 

@@ -17,7 +17,6 @@ use App\Entity\Core\AssetRendition;
 use App\Entity\Core\AssetStatusEnum;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\Collection;
-use App\Entity\Core\File;
 use App\Entity\Core\Share;
 use App\Entity\Core\Workspace;
 use App\Entity\Discussion\Thread;
@@ -115,16 +114,14 @@ class AssetOutput extends AbstractUuidOutput
     private array $collections;
 
     /**
-     * @var FileOutput|null
+     * The rendition used as source: absent when it cannot be read.
      *
-     * @phpstan-var File|null
+     * @var AssetRenditionOutput|null
+     *
+     * @phpstan-var AssetRendition|null
      */
-    #[Groups([
-        Asset::GROUP_LIST,
-        Share::GROUP_READ,
-        Share::GROUP_PUBLIC_READ,
-    ])]
-    private ?File $source = null;
+    #[Groups([Asset::GROUP_LIST, Share::GROUP_PUBLIC_READ])]
+    private ?AssetRendition $source = null;
 
     /**
      * @var AssetRenditionOutput|null
@@ -342,12 +339,12 @@ class AssetOutput extends AbstractUuidOutput
         $this->groupValue = $groupValue;
     }
 
-    public function getSource(): ?File
+    public function getSource(): ?AssetRendition
     {
         return $this->source;
     }
 
-    public function setSource(?File $source): void
+    public function setSource(?AssetRendition $source): void
     {
         $this->source = $source;
     }

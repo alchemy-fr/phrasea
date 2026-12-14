@@ -46,7 +46,7 @@ describe('Files & quarantine', () => {
     });
 
     it('opens the file dialog with metadata and references', () => {
-        cy.visit(`${databoxUrl}/files/${image.source.id}/manage/info`);
+        cy.visit(`${databoxUrl}/files/${image.source.file.id}/manage/info`);
         routeDialog().within(() => {
             cy.contains('File').should('be.visible');
             cy.contains('MIME type').should('be.visible');
@@ -97,7 +97,7 @@ describe('Files & quarantine', () => {
     });
 
     it('shows the analysis state of the file', () => {
-        cy.visit(`${databoxUrl}/files/${image.source.id}/manage/info`);
+        cy.visit(`${databoxUrl}/files/${image.source.file.id}/manage/info`);
         routeDialog().within(() => {
             cy.contains('Analysis').should('be.visible');
         });

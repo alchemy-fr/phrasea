@@ -16,6 +16,11 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
 {
     public const string S3_EVENTS_VHOST = 's3events';
 
+    /**
+     * Prefix of the consumer timeout policies managed here: the others are left untouched.
+     */
+    public const string CONSUMER_TIMEOUT_POLICY = 'phrasea-consumer-timeout';
+
     public function __construct(
         private RabbitMqManager $rabbitMqManager,
         private array $symfonyApplications,
@@ -35,6 +40,8 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
 
     public function synchronize(OutputInterface $output): void
     {
+        $consumerTimeouts = ConsumerTimeouts::fromEnv();
+
         $this->rabbitMqManager->awaitService($output);
         $managementUrl = EnvHelper::getEnv('RABBITMQ_MANAGEMENT_URL') ?: EnvHelper::getEnvOrThrow('RABBITMQ_CONSOLE_URL');
         $this->serviceWaiter->waitForService($output, $managementUrl);
@@ -44,6 +51,8 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
             $this->rabbitMqManager->addVhost($vhost);
             $this->rabbitMqManager->setPermissions($vhost, EnvHelper::getEnvOrThrow('RABBITMQ_USER'));
             $output->writeln(sprintf('RabbitMQ vhost created for %s application: %s', $symfonyApplication, $vhost));
+
+            $this->synchronizeConsumerTimeouts($output, $vhost, $consumerTimeouts->forApplication($symfonyApplication));
         }
 
         $s3EventVhostName = self::S3_EVENTS_VHOST;
@@ -72,5 +81,45 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
             $s3EventVhostName,
         );
         $output->writeln('RabbitMQ binding created for S3 events');
+    }
+
+    /**
+     * Only one policy applies to a queue, the one with the highest priority: the catch-all gets priority 0,
+     * the policies of the listed queues priority 1.
+     *
+     * @param array<string, int> $timeouts seconds per queue, ConsumerTimeouts::ANY_QUEUE for the catch-all
+     */
+    private function synchronizeConsumerTimeouts(OutputInterface $output, string $vhost, array $timeouts): void
+    {
+        $wanted = [];
+        foreach ($timeouts as $queue => $seconds) {
+            $queue = (string) $queue;
+            if (ConsumerTimeouts::ANY_QUEUE === $queue) {
+                $name = self::CONSUMER_TIMEOUT_POLICY;
+                $pattern = '.*';
+                $priority = 0;
+            } else {
+                $name = self::CONSUMER_TIMEOUT_POLICY.'-'.$queue;
+                $pattern = '^'.preg_quote($queue).'$';
+                $priority = 1;
+            }
+
+            $this->rabbitMqManager->setPolicy($vhost, $name, $pattern, ['consumer-timeout' => $seconds * 1000], $priority);
+            $wanted[$name] = true;
+        }
+
+        foreach ($this->rabbitMqManager->listPolicies($vhost) as $policy) {
+            $name = $policy['name'];
+            if (!isset($wanted[$name])
+                && (self::CONSUMER_TIMEOUT_POLICY === $name || str_starts_with($name, self::CONSUMER_TIMEOUT_POLICY.'-'))) {
+                $this->rabbitMqManager->deletePolicy($vhost, $name);
+            }
+        }
+
+        $output->writeln(sprintf('RabbitMQ consumer timeouts set on vhost %s: %s', $vhost, implode(', ', array_map(
+            static fn (string|int $queue, int $seconds): string => sprintf('%s=%ds', $queue, $seconds),
+            array_keys($timeouts),
+            $timeouts,
+        )) ?: 'none'));
     }
 }

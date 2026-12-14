@@ -59,7 +59,8 @@ final readonly class DocumentFormatDetector
             return DocumentFormat::Rtf;
         }
 
-        if ('text/plain' === $this->getMimeType($path)) {
+        // libmagic tells CSV apart from other plain text
+        if (in_array($this->getMimeType($path), ['text/plain', 'text/csv'], true)) {
             return DocumentFormat::Text;
         }
 

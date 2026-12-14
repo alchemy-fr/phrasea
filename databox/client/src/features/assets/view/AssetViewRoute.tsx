@@ -70,6 +70,7 @@ import {
 } from './AssetViewerNavigation';
 import {useActiveViewer} from './viewerStack';
 import {AssetWorkflowProgress} from '@/features/workflows/AssetWorkflowProgress';
+import {getKnownFile} from '@/features/assets/assetFiles';
 
 /** Best file to display for a story item standing in for its story */
 function standInFile(asset: Asset | undefined) {
@@ -164,7 +165,7 @@ export function AssetViewRoute({
     const {t, i18n} = useTranslation();
     const queryClient = useQueryClient();
     const {openModal} = useModals();
-    const close = useCloseRoute();
+    const close = useCloseRoute(assetViewBase);
     const update = useAssetStore(s => s.update);
     const navContext = useNavigationContextStore(s => s.context);
     const [panelOpen, setPanelOpen] = useState(true);
@@ -792,15 +793,15 @@ export function AssetViewRoute({
                                                         'This story has no item to display yet'
                                                     )}
                                                 />
-                                            ) : !asset.source ? (
+                                            ) : !getKnownFile(asset) ? (
                                                 <EmptyState
                                                     title={t(
                                                         'asset.view.no_source',
-                                                        'No source file'
+                                                        'No file to display'
                                                     )}
                                                     description={t(
                                                         'asset.view.no_source_help',
-                                                        'This asset was created without any file: add one to get its renditions.'
+                                                        'No file of this asset can be displayed. An asset created without any file gets its renditions once one is added.'
                                                     )}
                                                     action={
                                                         asset.capabilities

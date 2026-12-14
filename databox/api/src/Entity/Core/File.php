@@ -121,6 +121,13 @@ class File extends AbstractUuidEntity implements \Stringable
     #[ORM\Column(type: Types::STRING, length: 64, nullable: true)]
     private ?string $checksum = null;
 
+    /**
+     * The checksum given with the file ("<algorithm>:<hex>", see Checksum), checked against
+     * its raw bytes when they are imported.
+     */
+    #[ORM\Column(type: Types::STRING, length: 100, nullable: true)]
+    private ?string $expectedChecksum = null;
+
     #[ORM\Column(type: UuidType::NAME, nullable: true)]
     private ?string $docUniqueId = null;
 
@@ -329,6 +336,16 @@ class File extends AbstractUuidEntity implements \Stringable
     public function setChecksum(?string $checksum): void
     {
         $this->checksum = $checksum;
+    }
+
+    public function getExpectedChecksum(): ?string
+    {
+        return $this->expectedChecksum;
+    }
+
+    public function setExpectedChecksum(?string $expectedChecksum): void
+    {
+        $this->expectedChecksum = $expectedChecksum;
     }
 
     public function getDocUniqueId(): ?string

@@ -35,6 +35,11 @@ class AssetInputMapper extends AbstractFileInputMapper implements InputMapperInt
      * Never update the asset of the same key: the creation fails on the unique key instead.
      */
     final public const string CONTEXT_CREATE_ONLY = 'create_only';
+    /**
+     * A File already stored on the main storage, given by a trusted caller (never by a request),
+     * which becomes the source of the asset: an asset import transfers it from a remote inbox.
+     */
+    final public const string CONTEXT_SOURCE_FILE = 'source_file';
 
     public function __construct(
         private readonly AttributeInputMapper $attributeInputProcessor,
@@ -141,7 +146,11 @@ class AssetInputMapper extends AbstractFileInputMapper implements InputMapperInt
             $this->assetNameFiller->fillName($object, $data->name);
         }
 
-        if (null !== $file = $this->handleFile($data, $object)) {
+        $file = $context[self::CONTEXT_SOURCE_FILE] ?? null;
+        if (!$file instanceof File) {
+            $file = $this->handleFile($data, $object);
+        }
+        if (null !== $file) {
             $this->renditionManager->resetAssetRenditions($object);
             $this->assetManager->assignNewAssetSourceFile($object, $file);
         }

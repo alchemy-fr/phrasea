@@ -22,6 +22,7 @@ import {
     useContentImpression,
 } from '@/lib/analytics/useContentTracking';
 import {ShareAttachments} from './ShareAttachments';
+import {getKnownFile, getSourceFile} from '@/features/assets/assetFiles';
 import {
     getDefaultViewRendition,
     getRenditionFile,
@@ -70,7 +71,9 @@ export function ShareAssetView({
         () => share.attachments?.filter(a => a.assetId === asset.id) ?? [],
         [share.attachments, asset.id]
     );
-    const source = asset.source;
+    // The file type is known from any rendition, its size from the source only
+    const knownFile = getKnownFile(asset);
+    const sourceSize = getSourceFile(asset)?.size;
     useContentImpression(asset, file?.type);
 
     // The rendition picked is the one of the asset displayed
@@ -179,20 +182,20 @@ export function ShareAssetView({
                         >
                             {asset.name || '—'}
                         </h1>
-                        {source?.type || source?.size ? (
+                        {knownFile?.type || sourceSize ? (
                             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                {source.type ? (
+                                {knownFile?.type ? (
                                     <FileTypeChip
-                                        mimeType={source.type}
+                                        mimeType={knownFile.type}
                                         extension={
-                                            source.extension || undefined
+                                            knownFile.extension || undefined
                                         }
                                     />
                                 ) : null}
-                                {source.size ? (
+                                {sourceSize ? (
                                     <span className="tabular-nums">
                                         {formatFileSize(
-                                            source.size,
+                                            sourceSize,
                                             true,
                                             i18n.language
                                         )}
