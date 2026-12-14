@@ -8,6 +8,7 @@ use App\Entity\Admin\OperationTask;
 use App\Entity\Core\AttributeEntity;
 use App\Entity\Core\EntityList;
 use App\Entity\Core\Workspace;
+use App\Repository\Core\AttributeEntityRepository;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\Api\Attribute\AttributeApiTestTrait;
 
@@ -161,6 +162,43 @@ final class EntityHierarchyTest extends AbstractDataboxTestCase
             'list' => $this->geo->getId(),
             'depth' => 0,
         ]])));
+    }
+
+    public function testBranchListsTheDescendants(): void
+    {
+        $this->setUpScene();
+
+        $this->assertEqualsCanonicalizing(array_map(fn (string $k): string => $this->e[$k]->getId(), [
+            'idf', 'paris', '16e', 'rvh_paris', 'indre', 'tours', 'tours_none', 'rvh_tours',
+        ]), self::ids($this->api('GET', '/attribute-entities', self::USER, options: ['query' => [
+            'list' => $this->geo->getId(),
+            'branch' => $this->e['france']->getId(),
+            'limit' => 100,
+        ]])));
+
+        $this->assertSame([], self::ids($this->api('GET', '/attribute-entities', self::USER, options: ['query' => [
+            'list' => $this->geo->getId(),
+            'branch' => $this->e['rome']->getId(),
+        ]])));
+    }
+
+    public function testSubtreeDepthUpdateStopsOnACycle(): void
+    {
+        $this->setUpScene();
+
+        // A cycle the validation refuses, as two concurrent moves could leave it
+        self::getEntityManager()->getConnection()->executeStatement(
+            'UPDATE attribute_entity SET parent_id = :parent WHERE id = :id',
+            ['parent' => $this->e['rome']->getId(), 'id' => $this->e['italie']->getId()],
+        );
+
+        /** @var AttributeEntityRepository $repository */
+        $repository = self::getEntityManager()->getRepository(AttributeEntity::class);
+        $repository->updateSubtreeDepth($this->e['italie']->getId(), 2);
+
+        $this->assertSame(2, $this->find($this->e['italie']->getId())->getHierarchyDepth());
+        $this->assertSame(3, $this->find($this->e['latium']->getId())->getHierarchyDepth());
+        $this->assertSame(4, $this->find($this->e['rome']->getId())->getHierarchyDepth());
     }
 
     public function testImportPlacesExistingEntitiesAndReports(): void

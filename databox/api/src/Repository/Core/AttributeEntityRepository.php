@@ -16,6 +16,13 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class AttributeEntityRepository extends ServiceEntityRepository
 {
+    /**
+     * Depth bound of the recursive queries on the hierarchy.
+     */
+    private const int MAX_HIERARCHY_LEVELS = 100;
+
+    private const int ID_CHUNK_SIZE = 10000;
+
     public function __construct(
         ManagerRegistry $registry,
     ) {
@@ -40,22 +47,41 @@ class AttributeEntityRepository extends ServiceEntityRepository
      */
     public function getDescendantIds(array $ids, bool $includeSelf = true): array
     {
-        if (empty($ids)) {
-            return [];
+        $ids = array_values(array_unique($ids));
+        $descendantIds = [];
+        // The roots are bound by chunks: PostgreSQL takes at most 65535 parameters
+        foreach (array_chunk($ids, self::ID_CHUNK_SIZE) as $chunk) {
+            foreach ($this->getEntityManager()->getConnection()->fetchFirstColumn(
+                'WITH RECURSIVE tree(id) AS (
+                    SELECT id FROM attribute_entity WHERE id IN (:ids)
+                    UNION
+                    SELECT e.id FROM attribute_entity e INNER JOIN tree t ON e.parent_id = t.id
+                )
+                SELECT id FROM tree',
+                ['ids' => $chunk],
+                ['ids' => ArrayParameterType::STRING],
+            ) as $id) {
+                $descendantIds[(string) $id] = true;
+            }
+        }
+        if (!$includeSelf) {
+            foreach ($ids as $id) {
+                unset($descendantIds[$id]);
+            }
         }
 
-        $rows = $this->getEntityManager()->getConnection()->fetchFirstColumn(
-            'WITH RECURSIVE tree(id) AS (
-                SELECT id FROM attribute_entity WHERE id IN (:ids)
-                UNION
-                SELECT e.id FROM attribute_entity e INNER JOIN tree t ON e.parent_id = t.id
-            )
-            SELECT id FROM tree',
-            ['ids' => $ids],
-            ['ids' => ArrayParameterType::STRING],
-        );
+        return array_map(strval(...), array_keys($descendantIds));
+    }
 
-        return $includeSelf ? $rows : array_values(array_diff($rows, $ids));
+    /**
+     * @return string[]
+     */
+    public function getListEntityIds(string $listId): array
+    {
+        return array_map(strval(...), $this->getEntityManager()->getConnection()->fetchFirstColumn(
+            'SELECT id FROM attribute_entity WHERE list_id = :list',
+            ['list' => $listId],
+        ));
     }
 
     /**
@@ -145,20 +171,23 @@ class AttributeEntityRepository extends ServiceEntityRepository
     }
 
     /**
-     * Sets the depth of the entity and shifts the depth of its whole subtree accordingly
-     * (null unclassifies the subtree).
+     * Sets the depth of the entity and shifts the depth of its whole subtree accordingly.
      */
-    public function updateSubtreeDepth(string $id, ?int $depth): void
+    public function updateSubtreeDepth(string $id, int $depth): void
     {
+        // The level bound stops the recursion on a cycle, which concurrent moves could create: the entities met
+        // again keep the depth of their first visit
         $this->getEntityManager()->getConnection()->executeStatement(
-            'WITH RECURSIVE tree(id, depth) AS (
-                SELECT id, CAST(:depth AS INT) FROM attribute_entity WHERE id = :id
+            'WITH RECURSIVE tree(id, depth, level) AS (
+                SELECT id, CAST(:depth AS INT), 0 FROM attribute_entity WHERE id = :id
                 UNION
-                SELECT e.id, t.depth + 1 FROM attribute_entity e INNER JOIN tree t ON e.parent_id = t.id
+                SELECT e.id, t.depth + 1, t.level + 1 FROM attribute_entity e INNER JOIN tree t ON e.parent_id = t.id
+                WHERE t.level < :maxLevel
             )
-            UPDATE attribute_entity AS a SET hierarchy_depth = tree.depth FROM tree WHERE a.id = tree.id',
-            ['id' => $id, 'depth' => $depth],
-            ['depth' => null === $depth ? ParameterType::NULL : ParameterType::INTEGER],
+            UPDATE attribute_entity AS a SET hierarchy_depth = d.depth
+            FROM (SELECT id, MIN(depth) AS depth FROM tree GROUP BY id) AS d WHERE a.id = d.id',
+            ['id' => $id, 'depth' => $depth, 'maxLevel' => self::MAX_HIERARCHY_LEVELS],
+            ['depth' => ParameterType::INTEGER, 'maxLevel' => ParameterType::INTEGER],
         );
     }
 

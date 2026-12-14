@@ -31,6 +31,11 @@ class AttributeValueSearch extends AbstractSearch
 
     private const string INNER_HITS_NAME = 'values';
 
+    /**
+     * Values per query, well below the max_terms_count of the index (65536).
+     */
+    private const int TERMS_CHUNK_SIZE = 10000;
+
     public function __construct(
         #[Autowire(service: 'fos_elastica.index.asset')]
         private readonly Index $index,
@@ -149,14 +154,73 @@ class AttributeValueSearch extends AbstractSearch
     public function countUsage(?string $userId, array $groupIds, array $definitionIds, array $values): array
     {
         $values = array_values(array_unique($values));
-        if (empty($definitionIds) || empty($values)) {
+        $search = $this->searchUsage($userId, $groupIds, $definitionIds, $values, byValue: true);
+        if (null === $search) {
             return [];
+        }
+        [$resultSet, $groupCount] = $search;
+
+        $usage = [];
+        for ($i = 0; $i < $groupCount; ++$i) {
+            foreach ($resultSet->getAggregation('group_'.$i)['usage']['matching']['values']['buckets'] ?? [] as $bucket) {
+                $key = (string) $bucket['key'];
+                $usage[$key] ??= ['attributes' => 0, 'humanAttributes' => 0];
+                $usage[$key]['attributes'] += (int) $bucket['doc_count'];
+                $usage[$key]['humanAttributes'] += (int) ($bucket['human']['doc_count'] ?? 0);
+            }
+        }
+
+        return $usage;
+    }
+
+    /**
+     * The sum of countUsage() over the values, whatever their number: they are queried by chunks, below the
+     * max_terms_count of the index, and only the totals are aggregated.
+     *
+     * @param string[] $groupIds
+     * @param string[] $definitionIds
+     * @param string[] $values
+     *
+     * @return array{attributes: int, humanAttributes: int}
+     */
+    public function countTotalUsage(?string $userId, array $groupIds, array $definitionIds, array $values): array
+    {
+        $total = ['attributes' => 0, 'humanAttributes' => 0];
+        foreach (array_chunk(array_values(array_unique($values)), self::TERMS_CHUNK_SIZE) as $chunk) {
+            $search = $this->searchUsage($userId, $groupIds, $definitionIds, $chunk, byValue: false);
+            if (null === $search) {
+                return $total;
+            }
+            [$resultSet, $groupCount] = $search;
+            // An attribute value holds a single entity: the chunks count disjoint values
+            for ($i = 0; $i < $groupCount; ++$i) {
+                $matching = $resultSet->getAggregation('group_'.$i)['usage']['matching'] ?? [];
+                $total['attributes'] += (int) ($matching['doc_count'] ?? 0);
+                $total['humanAttributes'] += (int) ($matching['human']['doc_count'] ?? 0);
+            }
+        }
+
+        return $total;
+    }
+
+    /**
+     * @param string[] $groupIds
+     * @param string[] $definitionIds
+     * @param string[] $values
+     * @param bool     $byValue       the counts per value, or only the totals
+     *
+     * @return array{0: ResultSet, 1: int}|null the result and the number of aggregated groups
+     */
+    private function searchUsage(?string $userId, array $groupIds, array $definitionIds, array $values, bool $byValue): ?array
+    {
+        if (empty($definitionIds) || empty($values)) {
+            return null;
         }
 
         try {
             $baseFilters = $this->assetSearch->createBaseFilterQueries($userId, $groupIds, filterStatus: false);
         } catch (NoWorkspaceAllowedException) {
-            return [];
+            return null;
         }
 
         $filterQuery = new Query\BoolQuery();
@@ -175,13 +239,17 @@ class AttributeValueSearch extends AbstractSearch
         foreach ($groups as $i => $group) {
             $valueQuery = self::createValueQuery($group['definitionIds'], $values);
             $human = new Aggregation\Filter('human', new Query\Term([AttributeInterface::VALUES_FIELD.'.origin' => Attribute::ORIGIN_HUMAN]));
-            $byValue = new Aggregation\Terms('values');
-            $byValue->setField(AttributeInterface::VALUES_FIELD.'.value');
-            $byValue->setSize(count($values));
-            $byValue->addAggregation($human);
             // The other values of the matching assets are left out
             $matching = new Aggregation\Filter('matching', $valueQuery);
-            $matching->addAggregation($byValue);
+            if ($byValue) {
+                $byValueAgg = new Aggregation\Terms('values');
+                $byValueAgg->setField(AttributeInterface::VALUES_FIELD.'.value');
+                $byValueAgg->setSize(count($values));
+                $byValueAgg->addAggregation($human);
+                $matching->addAggregation($byValueAgg);
+            } else {
+                $matching->addAggregation($human);
+            }
             $nested = new Aggregation\Nested('usage', AttributeInterface::VALUES_FIELD);
             $nested->addAggregation($matching);
 
@@ -193,17 +261,7 @@ class AttributeValueSearch extends AbstractSearch
         /** @var ResultSet $resultSet */
         $resultSet = $this->executeSearch(fn (): ResultSet => $this->index->search($query));
 
-        $usage = [];
-        foreach (array_keys($groups) as $i) {
-            foreach ($resultSet->getAggregation('group_'.$i)['usage']['matching']['values']['buckets'] ?? [] as $bucket) {
-                $key = (string) $bucket['key'];
-                $usage[$key] ??= ['attributes' => 0, 'humanAttributes' => 0];
-                $usage[$key]['attributes'] += (int) $bucket['doc_count'];
-                $usage[$key]['humanAttributes'] += (int) ($bucket['human']['doc_count'] ?? 0);
-            }
-        }
-
-        return $usage;
+        return [$resultSet, count($groups)];
     }
 
     /**

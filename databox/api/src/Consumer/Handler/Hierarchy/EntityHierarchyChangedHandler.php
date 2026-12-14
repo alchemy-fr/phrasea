@@ -6,10 +6,12 @@ namespace App\Consumer\Handler\Hierarchy;
 
 use Alchemy\ESBundle\Indexer\Operation;
 use Alchemy\ESBundle\Indexer\SearchIndexer;
+use App\Elasticsearch\EntityValueAssetFinder;
 use App\Entity\Core\Asset;
+use App\Entity\Core\AttributeDefinition;
 use App\Entity\Core\AttributeEntity;
+use App\Repository\Core\AttributeDefinitionRepository;
 use App\Repository\Core\AttributeEntityRepository;
-use App\Repository\Core\AttributeRepository;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
 /**
@@ -23,33 +25,30 @@ final readonly class EntityHierarchyChangedHandler
 
     public function __construct(
         private AttributeEntityRepository $attributeEntityRepository,
-        private AttributeRepository $attributeRepository,
+        private AttributeDefinitionRepository $attributeDefinitionRepository,
+        private EntityValueAssetFinder $assetFinder,
         private SearchIndexer $searchIndexer,
     ) {
     }
 
     public function __invoke(EntityHierarchyChanged $message): void
     {
-        $entityIds = $this->attributeEntityRepository->getDescendantIds($message->getEntityIds());
+        $movedIds = $message->getEntityIds();
+        $entityIds = null !== $movedIds
+            ? $this->attributeEntityRepository->getDescendantIds($movedIds)
+            : $this->attributeEntityRepository->getListEntityIds($message->getListId());
         foreach (array_chunk($entityIds, self::CHUNK_SIZE) as $chunk) {
             $this->searchIndexer->scheduleObjectsIndex(AttributeEntity::class, $chunk, Operation::Upsert);
         }
 
-        $assetIds = [];
-        foreach ($this->attributeRepository->iterateAssetIdsByAttributeEntities(
-            $message->getWorkspaceId(),
-            $message->getListId(),
-            $entityIds,
-        ) as $assetId) {
-            $assetIds[] = $assetId;
-            if (\count($assetIds) >= self::CHUNK_SIZE) {
-                $this->searchIndexer->scheduleObjectsIndex(Asset::class, $assetIds, Operation::Upsert);
-                $assetIds = [];
+        $definitionIds = array_map(
+            fn (AttributeDefinition $definition): string => $definition->getId(),
+            $this->attributeDefinitionRepository->getWorkspaceDefinitionOfEntity($message->getWorkspaceId(), $message->getListId()),
+        );
+        foreach ($this->assetFinder->iterateAssetIds($definitionIds, null !== $movedIds ? $entityIds : null) as $assetIds) {
+            foreach (array_chunk($assetIds, self::CHUNK_SIZE) as $chunk) {
+                $this->searchIndexer->scheduleObjectsIndex(Asset::class, $chunk, Operation::Upsert);
             }
-        }
-
-        if (!empty($assetIds)) {
-            $this->searchIndexer->scheduleObjectsIndex(Asset::class, $assetIds, Operation::Upsert);
         }
     }
 }

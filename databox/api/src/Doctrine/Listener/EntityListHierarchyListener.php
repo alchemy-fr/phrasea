@@ -19,7 +19,7 @@ use Doctrine\ORM\Events;
 final class EntityListHierarchyListener
 {
     /**
-     * @var array<string, true> IDs of the lists to flatten
+     * @var array<string, string> list ID => workspace ID, of the lists to flatten
      */
     private array $lists = [];
 
@@ -39,17 +39,17 @@ final class EntityListHierarchyListener
             $change = $uow->getEntityChangeSet($entity)['options'] ?? null;
             $old = $change[0] ?? null;
             if (EntityList::isHierarchyOption($old)) {
-                $this->lists[$entity->getId()] = true;
+                $this->lists[$entity->getId()] = $entity->getWorkspaceId();
             }
         }
     }
 
     public function postFlush(PostFlushEventArgs $args): void
     {
-        $lists = array_keys($this->lists);
+        $lists = $this->lists;
         $this->lists = [];
-        foreach ($lists as $listId) {
-            $this->flattener->flatten($listId);
+        foreach ($lists as $listId => $workspaceId) {
+            $this->flattener->flatten($listId, $workspaceId);
         }
     }
 }

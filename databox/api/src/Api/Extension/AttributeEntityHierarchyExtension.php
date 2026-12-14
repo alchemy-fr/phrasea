@@ -9,7 +9,6 @@ use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
 use ApiPlatform\Metadata\Operation;
 use App\Attribute\Hierarchy\EntityHierarchyCriteriaResolver;
 use App\Entity\Core\AttributeEntity;
-use App\Repository\Core\AttributeEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 
 /**
@@ -19,7 +18,6 @@ final readonly class AttributeEntityHierarchyExtension implements QueryCollectio
 {
     public function __construct(
         private EntityHierarchyCriteriaResolver $criteriaResolver,
-        private AttributeEntityRepository $repository,
     ) {
     }
 
@@ -64,8 +62,7 @@ final readonly class AttributeEntityHierarchyExtension implements QueryCollectio
             $queryBuilder->andWhere(sprintf('%s.hierarchyDepth <= :h_max_depth', $alias))->setParameter('h_max_depth', $criteria->maxDepth);
         }
         if (null !== $criteria->branchId) {
-            $descendantIds = $this->repository->getDescendantIds([$criteria->branchId], includeSelf: false);
-            $queryBuilder->andWhere(sprintf('%s.id IN (:h_branch)', $alias))->setParameter('h_branch', $descendantIds ?: ['00000000-0000-0000-0000-000000000000']);
+            $queryBuilder->andWhere(sprintf('ENTITY_DESCENDANT_OF(%s.id, :h_branch) = true', $alias))->setParameter('h_branch', $criteria->branchId);
         }
         if (null !== $criteria->placeholder) {
             $queryBuilder->andWhere(sprintf('%s.placeholder = :h_placeholder', $alias))->setParameter('h_placeholder', $criteria->placeholder);

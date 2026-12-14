@@ -46,11 +46,9 @@ final class EntityHierarchyImpactProvider implements ProviderInterface
         $definitions = $this->attributeDefinitionRepository->getWorkspaceDefinitionOfEntity($entity->getWorkspaceId(), $entity->getListId());
         // On the assets the user can read
         $user = $this->getUser();
-        $usage = $this->attributeValueSearch->countUsage($user?->getId(), $user?->getGroups() ?? [], array_map(fn (AttributeDefinition $d): string => $d->getId(), $definitions), $ids);
-        foreach ($usage as $u) {
-            $output->attributeCount += $u['attributes'];
-            $output->humanAttributeCount += $u['humanAttributes'];
-        }
+        $usage = $this->attributeValueSearch->countTotalUsage($user?->getId(), $user?->getGroups() ?? [], array_map(fn (AttributeDefinition $d): string => $d->getId(), $definitions), $ids);
+        $output->attributeCount = $usage['attributes'];
+        $output->humanAttributeCount = $usage['humanAttributes'];
 
         return $output;
     }
