@@ -6,6 +6,7 @@ namespace App\Api\Model\Output;
 
 use App\Api\Model\Output\Traits\CreatedAtDTOTrait;
 use App\Api\Model\Output\Traits\UpdatedAtDTOTrait;
+use App\Api\Serializer\CacheableEmbeddedOutputInterface;
 use App\Attribute\Type\TextAttributeType;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
@@ -16,7 +17,7 @@ use App\Entity\Core\Share;
 use App\Entity\Core\Workspace;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-class AttributeDefinitionOutput extends AbstractUuidOutput
+class AttributeDefinitionOutput extends AbstractUuidOutput implements CacheableEmbeddedOutputInterface
 {
     use CreatedAtDTOTrait;
     use UpdatedAtDTOTrait;
