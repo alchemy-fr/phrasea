@@ -11,7 +11,9 @@ use Mcp\Schema\ToolAnnotations;
 
 /**
  * The discussion of an asset is a thread of messages, keyed by the asset ("asset:<ID>") and created by its
- * first message. Whoever can read the asset reads and posts in its discussion.
+ * first message. Its access depends on the discussion mode of the workspace: "open", whoever can read the
+ * asset (authenticated) reads and posts in its discussion; "restricted", the extra permissions
+ * "Read discussions" and "Post in discussions" are required too; "disabled", nobody does.
  */
 final readonly class DiscussionTools
 {
@@ -25,7 +27,7 @@ final readonly class DiscussionTools
      */
     #[McpTool(
         name: 'list_thread_messages',
-        description: 'List the messages of a discussion thread, the oldest first, with their author and attachments. The thread of an asset is "thread.id" of get_asset, null while nobody has posted in it.',
+        description: 'List the messages of a discussion thread, the oldest first, with their author and attachments. The thread of an asset is "thread.id" of get_asset, null while nobody has posted in it or when the current user may not read the discussion ("capabilities.readDiscussion").',
         annotations: new ToolAnnotations(readOnlyHint: true),
     )]
     public function listMessages(
@@ -42,7 +44,7 @@ final readonly class DiscussionTools
      */
     #[McpTool(
         name: 'post_message',
-        description: 'Post a message in the discussion of an asset, as the current user: the participants of the discussion, the mentioned users and the followers of the asset and of its collections are notified. Give the threadKey of the asset ("threadKey" of get_asset, e.g. "asset:<asset ID>"), which also starts the discussion, or the ID of an existing thread. Returns the message with its thread.',
+        description: 'Post a message in the discussion of an asset, as the current user (allowed when "capabilities.postDiscussion" of get_asset is true): the participants of the discussion, the mentioned users and the followers of the asset and of its collections are notified. Give the threadKey of the asset ("threadKey" of get_asset, e.g. "asset:<asset ID>"), which also starts the discussion, or the ID of an existing thread. Returns the message with its thread.',
         annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, idempotentHint: false),
     )]
     public function post(

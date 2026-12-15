@@ -76,6 +76,13 @@ export enum AssetStatus {
     Quarantined = 2,
 }
 
+/** Who reads and posts in the discussions of the assets of a workspace */
+export enum DiscussionMode {
+    Disabled = 'disabled',
+    Open = 'open',
+    Restricted = 'restricted',
+}
+
 export enum Privacy {
     Secret = 0,
     PrivateInWorkspace = 1,
@@ -293,6 +300,7 @@ export interface Workspace
     trashRetentionDelay?: number;
     assetDefaultStatus?: AssetStatus;
     fileAnalysisRequired?: boolean;
+    discussionMode?: DiscussionMode;
     /** Path of the rendition files in the export archives, the default one when null */
     exportFileNameTemplate?: string | null;
     enabledLocales?: string[];
@@ -589,6 +597,9 @@ export interface Asset
         WithCapabilities<{
             editAttributes: boolean;
             share: boolean;
+            /** Single asset only, as editPermissions */
+            readDiscussion: boolean;
+            postDiscussion: boolean;
         }>,
         Entity {
     name?: string;

@@ -31,6 +31,30 @@ export function genericPermissions(t: TFunction): PermissionDefinition[] {
     ];
 }
 
+/**
+ * Only checked when the discussion mode of the workspace is "restricted".
+ */
+function discussionPermissions(t: TFunction): PermissionDefinition[] {
+    return [
+        extra(
+            AclExtraPermission.DISCUSSION_READ,
+            t('acl.discussion.read', 'Read discussions'),
+            t(
+                'acl.discussion.read_desc',
+                'Allows reading the discussions of the assets when the discussion mode of the workspace is "Restricted".'
+            )
+        ),
+        extra(
+            AclExtraPermission.DISCUSSION_POST,
+            t('acl.discussion.post', 'Post in discussions'),
+            t(
+                'acl.discussion.post_desc',
+                'Allows posting in the discussions of the assets when the discussion mode of the workspace is "Restricted". Posting also requires reading.'
+            )
+        ),
+    ];
+}
+
 export function assetPermissions(t: TFunction): PermissionDefinition[] {
     return [
         mask(
@@ -64,6 +88,7 @@ export function assetPermissions(t: TFunction): PermissionDefinition[] {
             t('acl.asset.owner', 'Owner'),
             t('acl.asset.owner_desc', 'Full control over this asset.')
         ),
+        ...discussionPermissions(t),
     ];
 }
 
@@ -107,6 +132,7 @@ function childPermissions(t: TFunction, scope: string): PermissionDefinition[] {
             AclExtraPermission.QUARANTINE_BY_PASS,
             t('acl.child.quarantine_bypass', 'Bypass quarantine')
         ),
+        ...discussionPermissions(t),
     ];
 }
 

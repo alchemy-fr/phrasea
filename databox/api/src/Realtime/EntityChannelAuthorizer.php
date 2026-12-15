@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Realtime;
 
+use Alchemy\CoreBundle\Entity\AbstractUuidEntity;
 use Alchemy\CoreBundle\Pusher\ChannelAuthorizerInterface;
 use App\Entity\Basket\Basket;
 use App\Entity\Core\Asset;
@@ -19,7 +20,8 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Security\Core\User\UserInterface;
 
 /**
- * Grants a channel bound to an entity to whoever may READ that entity, anonymous visitors included.
+ * Grants a channel bound to an entity to whoever may READ that entity, anonymous visitors included,
+ * and the channel of a thread to whoever may read the thread (authenticated users only).
  *
  * The voters rely on the current security token: $user is not used.
  */
@@ -54,9 +56,16 @@ final readonly class EntityChannelAuthorizer implements ChannelAuthorizerInterfa
         }
 
         $id = substr($channel, strlen($prefix));
-        $object = RealtimeChannel::THREAD === $prefix
-            ? $this->findThreadObject($id)
-            : $this->find(self::ENTITIES[$prefix], $id);
+        if (RealtimeChannel::THREAD === $prefix) {
+            $object = $this->findThreadObject($id);
+
+            return null !== $object && $this->security->isGranted(
+                AbstractVoter::READ,
+                $this->discussionManager->getThreadOfObjectOrNew($object),
+            );
+        }
+
+        $object = $this->find(self::ENTITIES[$prefix], $id);
 
         return null !== $object && $this->security->isGranted(AbstractVoter::READ, $object);
     }
@@ -85,9 +94,9 @@ final readonly class EntityChannelAuthorizer implements ChannelAuthorizerInterfa
     }
 
     /**
-     * The thread may not exist yet: the channel is granted on the object it is about.
+     * The object a thread is about: the thread may not exist yet.
      */
-    private function findThreadObject(string $normalizedKey): ?object
+    private function findThreadObject(string $normalizedKey): ?AbstractUuidEntity
     {
         if (!str_contains($normalizedKey, '.')) {
             return null;

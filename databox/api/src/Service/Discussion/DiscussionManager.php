@@ -67,6 +67,22 @@ final readonly class DiscussionManager
         );
     }
 
+    /**
+     * The thread of the object, or a new one, not persisted, when nobody posted on the object yet:
+     * the permissions on a thread do not depend on its existence.
+     */
+    public function getThreadOfObjectOrNew(AbstractUuidEntity $object): Thread
+    {
+        if (null !== $thread = $this->getThreadOfObject($object)) {
+            return $thread;
+        }
+
+        $thread = new Thread();
+        $thread->setKey($this->getObjectKey($object));
+
+        return $thread;
+    }
+
     public function getObjectKey(AbstractUuidEntity $object): string
     {
         $objectKey = $this->objectMapper->getObjectKey($object);

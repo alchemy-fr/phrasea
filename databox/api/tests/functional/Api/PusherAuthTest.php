@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Api;
 
+use Alchemy\AclBundle\Model\AccessControlEntryInterface;
+use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\Workflow\State\Repository\StateRepositoryInterface;
 use Alchemy\Workflow\State\WorkflowState as ModelWorkflowState;
 use App\Entity\Core\AssetExport;
+use App\Entity\Core\DiscussionModeEnum;
 use App\Entity\Core\File;
+use App\Entity\Core\Workspace;
 use App\Model\UserData;
 use App\Realtime\RealtimeChannel;
+use App\Security\Voter\DataboxExtraPermissionInterface;
 use App\Service\Workflow\Event\AssetIngestWorkflowEvent;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -19,7 +24,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * Functional coverage of the core Pusher/Sockudo channel-authorization endpoint
  * (POST /pusher/auth): a user may only authorize their own `private-user-{sub}`
  * channel (e.g. in-app notifications), and a channel bound to an entity is
- * granted to whoever may read it, anonymous visitors included.
+ * granted to whoever may read it, anonymous visitors included, but the channel
+ * of a thread, which requires to read the discussion.
  */
 class PusherAuthTest extends AbstractDataboxTestCase
 {
@@ -259,6 +265,52 @@ class PusherAuthTest extends AbstractDataboxTestCase
 
         $this->authorize($channel, KeycloakClientTestMock::OTHER_USER_UID);
         $this->assertResponseStatusCodeSame(403);
+    }
+
+    public function testAnonymousCannotFollowTheThreadOfAPublicAsset(): void
+    {
+        $workspace = $this->createWorkspace(['public' => true, 'ownerId' => KeycloakClientTestMock::USER_UID]);
+        $asset = $this->createAsset([
+            'workspace' => $workspace,
+            'public' => true,
+            'ownerId' => KeycloakClientTestMock::USER_UID,
+        ]);
+        $channel = RealtimeChannel::THREAD.'asset.'.$asset->getId();
+
+        $this->authorize($channel, null);
+        $this->assertResponseStatusCodeSame(401);
+
+        $this->authorize($channel, KeycloakClientTestMock::OTHER_USER_UID);
+        $this->assertResponseStatusCodeSame(200);
+    }
+
+    public function testThreadOfARestrictedDiscussionNeedsThePermissionToRead(): void
+    {
+        $workspace = $this->createWorkspace(['public' => true, 'ownerId' => KeycloakClientTestMock::USER_UID, 'no_flush' => true]);
+        $workspace->setDiscussionMode(DiscussionModeEnum::Restricted);
+        $asset = $this->createAsset([
+            'workspace' => $workspace,
+            'public' => true,
+            'ownerId' => KeycloakClientTestMock::USER_UID,
+        ]);
+        $channel = RealtimeChannel::THREAD.'asset.'.$asset->getId();
+
+        $this->authorize($channel, KeycloakClientTestMock::USER_UID);
+        $this->assertResponseStatusCodeSame(200);
+
+        $this->authorize($channel, KeycloakClientTestMock::OTHER_USER_UID);
+        $this->assertResponseStatusCodeSame(403);
+
+        self::getPermissionManager()->updateOrCreateAce(
+            AccessControlEntryInterface::TYPE_USER_VALUE,
+            KeycloakClientTestMock::OTHER_USER_UID,
+            Workspace::OBJECT_TYPE,
+            $workspace->getId(),
+            PermissionInterface::VIEW,
+            [DataboxExtraPermissionInterface::PERM_DISCUSSION_READ],
+        );
+        $this->authorize($channel, KeycloakClientTestMock::OTHER_USER_UID);
+        $this->assertResponseStatusCodeSame(200);
     }
 
     /**

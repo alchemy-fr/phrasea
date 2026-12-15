@@ -3,8 +3,6 @@
 namespace App\Consumer\Handler\Asset;
 
 use Alchemy\AuthBundle\Repository\UserRepository;
-use Alchemy\AuthBundle\Security\JwtUser;
-use Alchemy\AuthBundle\Security\RoleMapper;
 use Alchemy\NotifierBundle\Manager\NotifierManager;
 use Alchemy\NotifierBundle\Manager\SubscriptionManager;
 use Alchemy\NotifierBundle\Model\NotifySelectorDto;
@@ -12,11 +10,8 @@ use Alchemy\NotifierBundle\Model\TopicDto;
 use App\Entity\Core\Asset;
 use App\Security\Voter\AbstractVoter;
 use App\Service\Asset\Attribute\AssetNameResolver;
+use App\Service\Notification\UserPermissionChecker;
 use Doctrine\ORM\EntityManagerInterface;
-use Psr\Log\LoggerInterface;
-use Symfony\Bundle\SecurityBundle\Security;
-use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
-use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
 
 abstract readonly class AbstractNotifyHandler
 {
@@ -26,9 +21,7 @@ abstract readonly class AbstractNotifyHandler
         protected EntityManagerInterface $em,
         protected UserRepository $userRepository,
         private SubscriptionManager $subscriptionManager,
-        private Security $security,
-        private RoleMapper $roleMapper,
-        private LoggerInterface $logger,
+        private UserPermissionChecker $userPermissionChecker,
     ) {
     }
 
@@ -50,36 +43,11 @@ abstract readonly class AbstractNotifyHandler
     {
         $userIds = [];
         foreach ($this->subscriptionManager->getSubscriberUserIds($selector) as $userId) {
-            if ($readers[$userId] ??= $this->canRead($userId, $asset)) {
+            if ($readers[$userId] ??= $this->userPermissionChecker->isGranted($userId, AbstractVoter::READ, $asset)) {
                 $userIds[] = $userId;
             }
         }
 
         return [] === $userIds ? null : new NotifySelectorDto(userIds: $userIds, topic: $topic);
-    }
-
-    private function canRead(string $userId, Asset $asset): bool
-    {
-        try {
-            $user = new JwtUser(
-                '',
-                $userId,
-                $userId,
-                $this->roleMapper->getRoles($this->userRepository->getUserRoles($userId)),
-                $this->userRepository->getUserGroupIds($userId),
-            );
-        } catch (ClientExceptionInterface) {
-            // A user unknown to the identity provider
-            return false;
-        } catch (HttpClientExceptionInterface $e) {
-            // The identity provider is unavailable: this subscriber misses the notification, not the others
-            $this->logger->warning(sprintf('Unable to read the permissions of user "%s" for a notification: %s', $userId, $e->getMessage()), [
-                'exception' => $e,
-            ]);
-
-            return false;
-        }
-
-        return $this->security->isGrantedForUser($user, AbstractVoter::READ, $asset);
     }
 }

@@ -127,6 +127,16 @@ class WorkspaceVoter extends AbstractVoter implements AssetContainerVoterInterfa
                     PermissionInterface::OWNER,
                 ], $subject, $token)
                 || $this->hasMetadata(DataboxExtraPermissionInterface::PERM_QUARANTINE_BY_PASS, $subject, $token),
+            AssetContainerVoterInterface::ASSET_DISCUSSION_READ => $isCreator()
+                || $this->hasAcl([
+                    PermissionInterface::OWNER,
+                ], $subject, $token)
+                || $this->hasMetadata(DataboxExtraPermissionInterface::PERM_DISCUSSION_READ, $subject, $token),
+            AssetContainerVoterInterface::ASSET_DISCUSSION_POST => $isCreator()
+                || $this->hasAcl([
+                    PermissionInterface::OWNER,
+                ], $subject, $token)
+                || $this->hasMetadata(DataboxExtraPermissionInterface::PERM_DISCUSSION_POST, $subject, $token),
             AssetContainerVoterInterface::ASSET_CREATE => $isCreator()
                 || $this->hasAcl([
                     PermissionInterface::CHILD_CREATE,

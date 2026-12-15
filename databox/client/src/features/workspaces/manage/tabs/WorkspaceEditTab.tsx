@@ -5,7 +5,7 @@ import {useTranslation} from 'react-i18next';
 import {useQuery} from '@tanstack/react-query';
 import {FileTextIcon, GripVerticalIcon, SaveIcon, XIcon} from 'lucide-react';
 import {toast} from 'sonner';
-import {AssetStatus} from '@/types/api';
+import {AssetStatus, DiscussionMode} from '@/types/api';
 import type {WorkspaceTabProps} from '../WorkspaceManageRoute';
 import {
     deleteWorkspaceLogo,
@@ -80,6 +80,9 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
     const [analysisRequired, setAnalysisRequired] = useState(
         !!workspace.fileAnalysisRequired
     );
+    const [discussionMode, setDiscussionMode] = useState(
+        workspace.discussionMode ?? DiscussionMode.Open
+    );
     const [exportTemplate, setExportTemplate] = useState(
         workspace.exportFileNameTemplate ?? ''
     );
@@ -106,6 +109,7 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
         retention,
         defaultStatus,
         analysisRequired,
+        discussionMode,
         exportTemplate,
         termsText,
         termsTranslations,
@@ -142,6 +146,7 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
                 trashRetentionDelay: retention ? Number(retention) : undefined,
                 assetDefaultStatus: Number(defaultStatus) as AssetStatus,
                 fileAnalysisRequired: analysisRequired,
+                discussionMode,
                 // An empty string restores the default naming
                 exportFileNameTemplate: exportTemplate.trim(),
             } as any);
@@ -178,6 +183,21 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
         } finally {
             setSaving(false);
         }
+    };
+
+    const discussionModeHelp: Record<DiscussionMode, string> = {
+        [DiscussionMode.Disabled]: t(
+            'workspace.discussion_mode.disabled_help',
+            'The assets have no discussion. The existing messages are kept and come back when the discussions are enabled again.'
+        ),
+        [DiscussionMode.Open]: t(
+            'workspace.discussion_mode.open_help',
+            'Every user who can view an asset reads and posts in its discussion.'
+        ),
+        [DiscussionMode.Restricted]: t(
+            'workspace.discussion_mode.restricted_help',
+            'Reading and posting require the "Read discussions" and "Post in discussions" permissions, granted on the workspace, a collection or an asset.'
+        ),
     };
 
     const localeOptions = (allLocales.data ?? []).map(l => ({
@@ -269,6 +289,35 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
                     onCheckedChange={setAnalysisRequired}
                 />
             </LabeledControl>
+            <FormRow
+                label={t('workspace.discussion_mode', 'Discussions')}
+                help={discussionModeHelp[discussionMode]}
+            >
+                <SimpleSelect
+                    value={discussionMode}
+                    onValueChange={setDiscussionMode}
+                    options={[
+                        {
+                            value: DiscussionMode.Disabled,
+                            label: t(
+                                'workspace.discussion_mode.disabled',
+                                'Disabled'
+                            ),
+                        },
+                        {
+                            value: DiscussionMode.Open,
+                            label: t('workspace.discussion_mode.open', 'Open'),
+                        },
+                        {
+                            value: DiscussionMode.Restricted,
+                            label: t(
+                                'workspace.discussion_mode.restricted',
+                                'Restricted'
+                            ),
+                        },
+                    ]}
+                />
+            </FormRow>
             <FormRow
                 label={t('workspace.export_file_name', 'Export file naming')}
                 error={exportTemplateError}

@@ -52,6 +52,9 @@ export enum AclExtraPermission {
     SHARE_BASKET = 7,
     PUBLISH_SAVED_SEARCH = 8,
     ASSIGN_DEFAULT_PROFILE = 9,
+    // Discussions of the assets, when the workspace discussion mode is "restricted"
+    DISCUSSION_READ = 10,
+    DISCUSSION_POST = 11,
 }
 
 export enum PermissionObject {

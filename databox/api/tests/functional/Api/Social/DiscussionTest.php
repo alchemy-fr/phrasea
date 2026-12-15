@@ -4,17 +4,22 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Api\Social;
 
+use Alchemy\AclBundle\Model\AccessControlEntryInterface;
+use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\CoreBundle\Message\PusherMessage;
 use Alchemy\MessengerBundle\Transport\TestTransport;
 use ApiPlatform\Test\Client;
 use App\Consumer\Handler\Discussion\PostDiscussionMessage;
 use App\Entity\Core\Asset;
+use App\Entity\Core\Collection;
+use App\Entity\Core\DiscussionModeEnum;
 use App\Entity\Core\Workspace;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Entity\Discussion\Message;
 use App\Entity\Discussion\Thread;
 use App\Realtime\RealtimeChannel;
+use App\Security\Voter\DataboxExtraPermissionInterface;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -23,9 +28,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * `GET /threads/{threadId}/messages` and `GET /threads/{id}`.
  *
  * A thread is keyed by its object (`asset:{id}`) and created by the first
- * message. Reading a thread needs READ on its object, posting needs to be
- * authenticated on top of it; only the author edits or deletes a message
- * (and the admin, granted everything by the AdminVoter).
+ * message. Reading and posting need to be authenticated and to read the
+ * asset; the discussion mode of the workspace may disable the discussions or
+ * restrict them to the extra permissions PERM_DISCUSSION_READ / _POST. Only
+ * the author, still allowed to post, edits or deletes a message (and the
+ * admin, granted everything by the AdminVoter).
  *
  * Setup: USER owns the workspace, OTHER_USER is a member who reads the
  * "public in workspace" asset but not the secret one.
@@ -377,19 +384,276 @@ final class DiscussionTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(404);
     }
 
-    public function testPublicAssetDiscussionIsReadableAnonymouslyButNotWritable(): void
+    public function testPublicAssetDiscussionIsNotReadableAnonymously(): void
     {
         $client = static::createClient();
         $this->setUpWorkspace(public: true);
-        $this->postOn($client, self::USER, $this->asset, 'Public talk');
+        $id = $this->postOn($client, self::USER, $this->asset, 'Public talk')['id'];
         $thread = $this->findThread($this->asset);
 
-        $data = $client->request('GET', sprintf('/threads/%s/messages', $thread->getId()))->toArray();
-        $this->assertSame(['Public talk'], array_column($data['member'], 'content'));
-        $this->assertSame(['edit' => false, 'delete' => false], $data['member'][0]['capabilities']);
+        $client->request('GET', sprintf('/threads/%s/messages', $thread->getId()));
+        $this->assertResponseStatusCodeSame(401);
+
+        $client->request('GET', '/messages/'.$id);
+        $this->assertResponseStatusCodeSame(401);
 
         $this->post($client, null, ['threadId' => $thread->getId(), 'content' => 'Anonymous']);
         $this->assertResponseStatusCodeSame(403);
+
+        // The asset itself stays public, without its discussion
+        $data = $client->request('GET', self::assetIri($this->asset))->toArray();
+        $this->assertFalse($data['capabilities']['readDiscussion']);
+        $this->assertFalse($data['capabilities']['postDiscussion']);
+        $this->assertArrayNotHasKey('thread', $data);
+
+        $data = $client->request('GET', sprintf('/threads/%s/messages', $thread->getId()), self::auth(self::OTHER))->toArray();
+        $this->assertSame(['Public talk'], array_column($data['member'], 'content'));
+    }
+
+    public function testOpenDiscussionByDefault(): void
+    {
+        $client = static::createClient();
+        $this->setUpWorkspace();
+        $this->postOn($client, self::USER, $this->asset, 'Hello');
+
+        $data = $client->request('GET', self::assetIri($this->asset), self::auth(self::OTHER))->toArray();
+        $this->assertTrue($data['capabilities']['readDiscussion']);
+        $this->assertTrue($data['capabilities']['postDiscussion']);
+        $this->assertSame($this->findThread($this->asset)?->getId(), $data['thread']['id']);
+
+        $data = $client->request('GET', '/workspaces/'.$this->workspace->getId(), self::auth(self::USER))->toArray();
+        $this->assertSame(DiscussionModeEnum::Open->value, $data['discussionMode']);
+    }
+
+    public function testDisabledDiscussionIsKeptUntilEnabledAgain(): void
+    {
+        $client = static::createClient();
+        $this->setUpWorkspace();
+        $id = $this->postOn($client, self::OTHER, $this->asset, 'Before')['id'];
+        $thread = $this->findThread($this->asset);
+        $this->setDiscussionMode(DiscussionModeEnum::Disabled);
+
+        foreach ([self::USER, self::OTHER] as $userId) {
+            $client->request('GET', sprintf('/threads/%s/messages', $thread->getId()), self::auth($userId));
+            $this->assertResponseStatusCodeSame(403);
+            $client->request('GET', '/messages/'.$id, self::auth($userId));
+            $this->assertResponseStatusCodeSame(403);
+            $this->post($client, $userId, ['threadKey' => self::threadKey($this->asset), 'content' => 'During']);
+            $this->assertResponseStatusCodeSame(403);
+        }
+        $client->request('PATCH', '/messages/'.$id, self::patchOptions(self::OTHER, ['json' => ['content' => 'Edited']]));
+        $this->assertResponseStatusCodeSame(403);
+        $client->request('DELETE', '/messages/'.$id, self::auth(self::OTHER));
+        $this->assertResponseStatusCodeSame(403);
+
+        // The admins are granted everything by the API, yet the discussion is hidden from them too
+        foreach ([self::USER, self::ADMIN] as $userId) {
+            $data = $client->request('GET', self::assetIri($this->asset), self::auth($userId))->toArray();
+            $this->assertFalse($data['capabilities']['readDiscussion'], $userId);
+            $this->assertFalse($data['capabilities']['postDiscussion'], $userId);
+            $this->assertArrayNotHasKey('thread', $data);
+        }
+
+        $this->setDiscussionMode(DiscussionModeEnum::Open);
+        $data = $client->request('GET', sprintf('/threads/%s/messages', $thread->getId()), self::auth(self::OTHER))->toArray();
+        $this->assertSame(['Before'], array_column($data['member'], 'content'));
+        $this->postOn($client, self::OTHER, $this->asset, 'After');
+    }
+
+    public function testRestrictedDiscussionRequiresThePermissions(): void
+    {
+        $client = static::createClient();
+        // Even on a public asset of a public workspace
+        $this->setUpWorkspace(public: true);
+        $id = $this->postOn($client, self::USER, $this->asset, 'Before')['id'];
+        $thread = $this->findThread($this->asset);
+        $this->setDiscussionMode(DiscussionModeEnum::Restricted);
+
+        $client->request('GET', sprintf('/threads/%s/messages', $thread->getId()), self::auth(self::OTHER));
+        $this->assertResponseStatusCodeSame(403);
+        $client->request('GET', '/messages/'.$id, self::auth(self::OTHER));
+        $this->assertResponseStatusCodeSame(403);
+        $this->post($client, self::OTHER, ['threadId' => $thread->getId(), 'content' => 'Hi']);
+        $this->assertResponseStatusCodeSame(403);
+        $this->assertDiscussionCapabilities($client, self::OTHER, read: false, post: false);
+
+        // The owner of the workspace (and of the asset) needs no permission
+        $this->postOn($client, self::USER, $this->asset, 'Owner');
+        $this->assertDiscussionCapabilities($client, self::USER, read: true, post: true);
+    }
+
+    public function testRestrictedDiscussionReadOnly(): void
+    {
+        $client = static::createClient();
+        $this->setUpWorkspace();
+        $this->postOn($client, self::USER, $this->asset, 'Read me');
+        $thread = $this->findThread($this->asset);
+        $this->setDiscussionMode(DiscussionModeEnum::Restricted);
+        $this->grantDiscussion(Workspace::OBJECT_TYPE, $this->workspace->getId(), [DataboxExtraPermissionInterface::PERM_DISCUSSION_READ]);
+
+        $data = $client->request('GET', sprintf('/threads/%s/messages', $thread->getId()), self::auth(self::OTHER))->toArray();
+        $this->assertSame(['Read me'], array_column($data['member'], 'content'));
+        $this->post($client, self::OTHER, ['threadId' => $thread->getId(), 'content' => 'Hi']);
+        $this->assertResponseStatusCodeSame(403);
+        $this->assertDiscussionCapabilities($client, self::OTHER, read: true, post: false);
+
+        // Posting without reading grants nothing
+        $this->grantDiscussion(Workspace::OBJECT_TYPE, $this->workspace->getId(), [DataboxExtraPermissionInterface::PERM_DISCUSSION_POST]);
+        $this->post($client, self::OTHER, ['threadId' => $thread->getId(), 'content' => 'Hi']);
+        $this->assertResponseStatusCodeSame(403);
+        $this->assertDiscussionCapabilities($client, self::OTHER, read: false, post: false);
+    }
+
+    public function testRestrictedDiscussionReadAndPost(): void
+    {
+        $client = static::createClient();
+        $this->setUpWorkspace();
+        $this->setDiscussionMode(DiscussionModeEnum::Restricted);
+        $this->grantDiscussion(Workspace::OBJECT_TYPE, $this->workspace->getId(), [
+            DataboxExtraPermissionInterface::PERM_DISCUSSION_READ,
+            DataboxExtraPermissionInterface::PERM_DISCUSSION_POST,
+        ]);
+
+        $data = $this->post($client, self::OTHER, [
+            'threadKey' => self::threadKey($this->asset),
+            'content' => 'With a point',
+            'attachments' => [[
+                'type' => 'annotation',
+                'content' => json_encode(['id' => 'a1', 'type' => 'point'], JSON_THROW_ON_ERROR),
+            ]],
+        ]);
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertCount(1, $data['attachments']);
+        $this->assertSame(['edit' => true, 'delete' => true], $data['capabilities']);
+        $this->assertDiscussionCapabilities($client, self::OTHER, read: true, post: true);
+    }
+
+    public function testRestrictedDiscussionGrantedOnTheAsset(): void
+    {
+        $client = static::createClient();
+        $this->setUpWorkspace();
+        $this->setDiscussionMode(DiscussionModeEnum::Restricted);
+        $this->grantDiscussion(Asset::OBJECT_TYPE, $this->asset->getId(), [
+            DataboxExtraPermissionInterface::PERM_DISCUSSION_READ,
+            DataboxExtraPermissionInterface::PERM_DISCUSSION_POST,
+        ]);
+
+        $this->postOn($client, self::OTHER, $this->asset, 'On this asset only');
+    }
+
+    public function testRestrictedDiscussionInheritedFromAParentCollection(): void
+    {
+        $client = static::createClient();
+        $this->setUpWorkspace();
+        $workspace = self::managed($this->workspace);
+        $parent = $this->createCollection(['workspace' => $workspace, 'ownerId' => self::USER]);
+        $child = $this->createCollection(['workspace' => $workspace, 'ownerId' => self::USER, 'parent' => $parent]);
+        $asset = $this->createAsset([
+            'workspace' => $workspace,
+            'ownerId' => self::USER,
+            'collectionId' => $child->getId(),
+            'no_flush' => true,
+        ]);
+        $asset->setPrivacy(WorkspaceItemPrivacyInterface::PUBLIC_IN_WORKSPACE);
+        self::getEntityManager()->flush();
+        $this->setDiscussionMode(DiscussionModeEnum::Restricted);
+
+        $this->post($client, self::OTHER, ['threadKey' => self::threadKey($asset), 'content' => 'Too early']);
+        $this->assertResponseStatusCodeSame(403);
+
+        $this->grantDiscussion(Collection::OBJECT_TYPE, $parent->getId(), [
+            DataboxExtraPermissionInterface::PERM_DISCUSSION_READ,
+            DataboxExtraPermissionInterface::PERM_DISCUSSION_POST,
+        ]);
+        $this->postOn($client, self::OTHER, $asset, 'Granted by the parent');
+
+        // Not on the other assets of the workspace
+        $this->post($client, self::OTHER, ['threadKey' => self::threadKey($this->asset), 'content' => 'Elsewhere']);
+        $this->assertResponseStatusCodeSame(403);
+    }
+
+    public function testRevokedPermissionDeniesTheMessages(): void
+    {
+        $client = static::createClient();
+        $this->setUpWorkspace();
+        $this->setDiscussionMode(DiscussionModeEnum::Restricted);
+        $this->grantDiscussion(Workspace::OBJECT_TYPE, $this->workspace->getId(), [
+            DataboxExtraPermissionInterface::PERM_DISCUSSION_READ,
+            DataboxExtraPermissionInterface::PERM_DISCUSSION_POST,
+        ]);
+        $id = $this->postOn($client, self::OTHER, $this->asset, 'Mine')['id'];
+
+        // Reading only: one's own messages are not editable any more
+        $this->grantDiscussion(Workspace::OBJECT_TYPE, $this->workspace->getId(), [DataboxExtraPermissionInterface::PERM_DISCUSSION_READ]);
+        $data = $client->request('GET', '/messages/'.$id, self::auth(self::OTHER))->toArray();
+        $this->assertSame(['edit' => false, 'delete' => false], $data['capabilities']);
+        $client->request('PATCH', '/messages/'.$id, self::patchOptions(self::OTHER, ['json' => ['content' => 'Edited']]));
+        $this->assertResponseStatusCodeSame(403);
+        $client->request('DELETE', '/messages/'.$id, self::auth(self::OTHER));
+        $this->assertResponseStatusCodeSame(403);
+
+        $this->grantDiscussion(Workspace::OBJECT_TYPE, $this->workspace->getId(), []);
+        $client->request('GET', '/messages/'.$id, self::auth(self::OTHER));
+        $this->assertResponseStatusCodeSame(403);
+    }
+
+    public function testDiscussionModeIsAWorkspaceSetting(): void
+    {
+        $client = static::createClient();
+        $this->setUpWorkspace();
+        $uri = '/workspaces/'.$this->workspace->getId();
+
+        $data = $client->request('PATCH', $uri, self::patchOptions(self::USER, [
+            'json' => ['discussionMode' => DiscussionModeEnum::Restricted->value],
+        ]))->toArray();
+        $this->assertSame(DiscussionModeEnum::Restricted->value, $data['discussionMode']);
+
+        $client->request('PATCH', $uri, self::patchOptions(self::USER, [
+            'json' => ['discussionMode' => 'closed'],
+        ]));
+        $this->assertResponseStatusCodeSame(400);
+
+        $data = $client->request('GET', $uri, self::auth(self::USER))->toArray();
+        $this->assertSame(DiscussionModeEnum::Restricted->value, $data['discussionMode']);
+
+        // The default mode is not stored
+        $client->request('PATCH', $uri, self::patchOptions(self::USER, [
+            'json' => ['discussionMode' => DiscussionModeEnum::Open->value],
+        ]));
+        $this->assertResponseIsSuccessful();
+        self::getEntityManager()->clear();
+        $workspace = self::getEntityManager()->find(Workspace::class, $this->workspace->getId());
+        $this->assertArrayNotHasKey('discussion', $workspace->getConfig());
+    }
+
+    private function setDiscussionMode(DiscussionModeEnum $mode): void
+    {
+        self::managed($this->workspace)->setDiscussionMode($mode);
+        self::getEntityManager()->flush();
+    }
+
+    /**
+     * Sets the ACE of OTHER on an object: VIEW, with the given extra permissions.
+     *
+     * @param list<int> $metadata
+     */
+    private function grantDiscussion(string $objectType, string $objectId, array $metadata): void
+    {
+        self::getPermissionManager()->updateOrCreateAce(
+            AccessControlEntryInterface::TYPE_USER_VALUE,
+            self::OTHER,
+            $objectType,
+            $objectId,
+            PermissionInterface::VIEW,
+            $metadata,
+        );
+    }
+
+    private function assertDiscussionCapabilities(Client $client, string $userId, bool $read, bool $post): void
+    {
+        $data = $client->request('GET', self::assetIri($this->asset), self::auth($userId))->toArray();
+        $this->assertSame($read, $data['capabilities']['readDiscussion'], 'readDiscussion');
+        $this->assertSame($post, $data['capabilities']['postDiscussion'], 'postDiscussion');
     }
 
     public function testAuthorEditsAndDeletesOwnMessage(): void

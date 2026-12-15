@@ -34,7 +34,9 @@ class ThreadMessageVoter extends AbstractVoter
             case self::DELETE:
                 $user = $token->getUser();
 
-                return $user instanceof JwtUser && $subject->getAuthorId() === $user->getId();
+                return $user instanceof JwtUser
+                    && $subject->getAuthorId() === $user->getId()
+                    && $this->security->isGranted(self::EDIT, $subject->getThread());
         }
 
         return false;

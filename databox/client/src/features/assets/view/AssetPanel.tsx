@@ -157,7 +157,7 @@ function useTabs(
             title: t('asset.view.discussion', 'Discussion'),
             icon: <MessagesSquareIcon />,
             component: AssetDiscussionTab,
-            enabled: isAuthenticated,
+            enabled: !!asset.capabilities.readDiscussion,
         },
         {
             id: 'renditions',
@@ -530,6 +530,7 @@ function AssetDiscussionTab({asset}: AssetTabProps) {
             key={asset.id}
             threadKey={asset.threadKey}
             threadId={asset.thread?.id}
+            canPost={!!asset.capabilities.postDiscussion}
         />
     );
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Security\Voter;
 
 use Alchemy\AuthBundle\Security\JwtUser;
+use App\Entity\Core\Asset;
 use App\Entity\Discussion\Thread;
 use App\Service\Discussion\DiscussionManager;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
@@ -35,9 +36,17 @@ class ThreadVoter extends AbstractVoter
     {
         $object = $this->discussionManager->getThreadObject($subject);
 
+        if ($object instanceof Asset) {
+            return match ($attribute) {
+                self::READ => $this->security->isGranted(AssetVoter::DISCUSSION_READ, $object),
+                // Post in the thread, or edit and delete one's own messages
+                self::EDIT => $this->security->isGranted(AssetVoter::DISCUSSION_POST, $object),
+                default => false,
+            };
+        }
+
         return match ($attribute) {
-            self::READ => $this->security->isGranted(self::READ, $object),
-            self::EDIT => $this->security->isGranted(JwtUser::IS_AUTHENTICATED_FULLY)
+            self::READ, self::EDIT => $token->getUser() instanceof JwtUser
                 && $this->security->isGranted(self::READ, $object),
             default => false,
         };

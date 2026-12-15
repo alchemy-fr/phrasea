@@ -72,6 +72,7 @@ through this API envelope, which applies the permissions and the business rules.
 - [Shares](./shares.md)
 - [Baskets](./baskets.md)
 - [Export](./export.md)
+- [Discussions](./discussions.md)
 - [Notifications](./notifications.md)
 
 ### Search

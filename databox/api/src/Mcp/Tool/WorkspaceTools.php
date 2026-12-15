@@ -89,6 +89,8 @@ final readonly class WorkspaceTools
         ?int $assetDefaultStatus = null,
         #[Schema(description: 'Whether the files must be analyzed before the assets are accepted')]
         ?bool $fileAnalysisRequired = null,
+        #[Schema(description: 'Discussions on the assets: "disabled" (none), "open" (default: whoever reads an asset reads and posts in its discussion) or "restricted" (reading and posting require the "Read discussions" and "Post in discussions" extra permissions)', enum: ['disabled', 'open', 'restricted'])]
+        ?string $discussionMode = null,
         #[Schema(definition: ToolSchemas::TRANSLATIONS)]
         ?array $translations = null,
         #[Schema(description: 'Terms the users must accept before accessing the workspace (HTML allowed)')]
@@ -109,6 +111,7 @@ final readonly class WorkspaceTools
             'trashRetentionDelay' => $trashRetentionDelay,
             'assetDefaultStatus' => $assetDefaultStatus,
             'fileAnalysisRequired' => $fileAnalysisRequired,
+            'discussionMode' => $discussionMode,
             'translations' => $translations,
             'terms' => $terms,
             'termsTranslations' => $termsTranslations,
@@ -148,6 +151,8 @@ final readonly class WorkspaceTools
         ?int $assetDefaultStatus = null,
         #[Schema(description: 'Whether the files must be analyzed before the assets are accepted')]
         ?bool $fileAnalysisRequired = null,
+        #[Schema(description: 'Discussions on the assets: "disabled" (none), "open" (default: whoever reads an asset reads and posts in its discussion) or "restricted" (reading and posting require the "Read discussions" and "Post in discussions" extra permissions)', enum: ['disabled', 'open', 'restricted'])]
+        ?string $discussionMode = null,
         #[Schema(definition: ToolSchemas::TRANSLATIONS)]
         ?array $translations = null,
         #[Schema(description: 'Terms the users must accept before accessing the workspace (HTML allowed), "" to remove them')]
@@ -168,6 +173,7 @@ final readonly class WorkspaceTools
             'trashRetentionDelay' => $trashRetentionDelay,
             'assetDefaultStatus' => $assetDefaultStatus,
             'fileAnalysisRequired' => $fileAnalysisRequired,
+            'discussionMode' => $discussionMode,
             'translations' => $translations,
             'terms' => $terms,
             'termsTranslations' => $termsTranslations,

@@ -1,11 +1,15 @@
 import {describe, expect, it} from 'vitest';
 import type {TFunction} from 'i18next';
 import {
+    assetPermissions,
+    collectionPermissions,
     entityListPermissions,
     integrationPermissions,
     renditionPolicyPermissions,
+    workspacePermissions,
 } from './permissionDefinitions';
 import {
+    AclExtraPermission,
     AclPermission,
     aclMasks,
     grantMask,
@@ -23,6 +27,35 @@ describe('entityListPermissions', () => {
             ['mask', AclPermission.OPERATOR, 'Manage the list'],
             ['mask', AclPermission.EDIT, 'Manage values'],
         ]);
+    });
+});
+
+describe('discussion permissions', () => {
+    it.each([
+        ['workspace', workspacePermissions],
+        ['collection', collectionPermissions],
+        ['asset', assetPermissions],
+    ])('are granted as extra permissions on a %s', (_, definitions) => {
+        expect(
+            definitions(t)
+                .filter(
+                    d =>
+                        d.type === 'extra' &&
+                        [
+                            AclExtraPermission.DISCUSSION_READ,
+                            AclExtraPermission.DISCUSSION_POST,
+                        ].includes(d.key as AclExtraPermission)
+                )
+                .map(d => [d.key, d.label])
+        ).toEqual([
+            [AclExtraPermission.DISCUSSION_READ, 'Read discussions'],
+            [AclExtraPermission.DISCUSSION_POST, 'Post in discussions'],
+        ]);
+    });
+
+    it('do not overlap the instance capabilities', () => {
+        expect(AclExtraPermission.DISCUSSION_READ).toBe(10);
+        expect(AclExtraPermission.DISCUSSION_POST).toBe(11);
     });
 });
 

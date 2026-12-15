@@ -114,7 +114,7 @@ followed without an account.
 | `private-basket-{id}`             | idem                                        | whoever may `READ` the basket                                     |
 | `private-export-{id}`             | idem                                        | whoever may `READ` the export (`AssetExport`)                     |
 | `private-workflow-{id}`           | idem                                        | whoever may read the workflow state, i.e. `EDIT` its asset        |
-| `private-thread-{objectKey}.{id}` | idem                                        | whoever may `READ` the object the discussion is about (the thread may not exist yet) |
+| `private-thread-{objectKey}.{id}` | idem                                        | whoever may read the discussion (authenticated, see [discussions](./discussions.md)); the thread may not exist yet |
 
 `EntityChannelAuthorizer` loads the object by its UUID and asks the voters with the current
 security token, so the anonymous visitors and the [impersonated users](./impersonation.md)

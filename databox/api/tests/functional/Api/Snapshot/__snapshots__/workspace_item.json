@@ -4,6 +4,7 @@
         "assetDefaultStatus": "WorkspaceOutput/assetDefaultStatus",
         "capabilities": "WorkspaceOutput/capabilities",
         "createdAt": "WorkspaceOutput/createdAt",
+        "discussionMode": "WorkspaceOutput/discussionMode",
         "displayName": "WorkspaceOutput/displayName",
         "enabledLocales": "WorkspaceOutput/enabledLocales",
         "exportFileNameTemplate": "WorkspaceOutput/exportFileNameTemplate",
@@ -33,6 +34,7 @@
         "editPermissions": true
     },
     "createdAt": "<date>",
+    "discussionMode": "open",
     "displayName": "Snapshot workspace",
     "enabledLocales": [
         "en",

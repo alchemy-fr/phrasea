@@ -151,6 +151,8 @@
         "edit": true,
         "editAttributes": true,
         "editPermissions": true,
+        "postDiscussion": true,
+        "readDiscussion": true,
         "share": true
     },
     "collections": [

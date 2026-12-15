@@ -18,6 +18,7 @@ use App\Entity\Core\AssetStatusEnum;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\Collection;
 use App\Entity\Core\CollectionAsset;
+use App\Entity\Core\DiscussionModeEnum;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Share;
 use App\Repository\Core\AssetRenditionRepository;
@@ -166,6 +167,11 @@ class AssetOutputMapper implements OutputMapperInterface
             $output->storyCollection = $data->getStoryCollection();
         }
 
+        // The admins, granted everything, do not see a disabled discussion either
+        $readDiscussion = $this->hasGroup([Asset::GROUP_READ], $context)
+            && DiscussionModeEnum::Disabled !== $data->getWorkspace()?->getDiscussionMode()
+            && $this->isGranted(AssetVoter::DISCUSSION_READ, $data);
+
         if ($this->hasGroup([Asset::GROUP_LIST], $context)) {
             $capabilities = [
                 'edit' => $this->isGranted(AbstractVoter::EDIT, $data),
@@ -180,6 +186,8 @@ class AssetOutputMapper implements OutputMapperInterface
 
             if ($this->hasGroup([Asset::GROUP_READ], $context)) {
                 $capabilities['editPermissions'] = $this->isGranted(AbstractVoter::EDIT_PERMISSIONS, $data);
+                $capabilities['readDiscussion'] = $readDiscussion;
+                $capabilities['postDiscussion'] = $readDiscussion && $this->isGranted(AssetVoter::DISCUSSION_POST, $data);
             }
 
             $output->setCapabilities($capabilities);
@@ -200,7 +208,7 @@ class AssetOutputMapper implements OutputMapperInterface
                 );
             }
 
-            $output->thread = $this->discussionManager->getThreadOfObject($data);
+            $output->thread = $readDiscussion ? $this->discussionManager->getThreadOfObject($data) : null;
             $output->attachments = array_filter($data->getAttachments()->getValues(), fn (AssetAttachment $attachment): bool => !$attachment->getAsset()->isDeleted() && $this->isGranted(AbstractVoter::READ, $attachment->getAsset()));
         }
 

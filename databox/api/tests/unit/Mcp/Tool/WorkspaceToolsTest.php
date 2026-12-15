@@ -66,11 +66,12 @@ class WorkspaceToolsTest extends AbstractToolTestCase
     {
         $this->kernel->willRespond(['id' => 'x']);
 
-        $this->tools->update('w1', trashRetentionDelay: 0, fileAnalysisRequired: false, terms: '');
+        $this->tools->update('w1', trashRetentionDelay: 0, fileAnalysisRequired: false, discussionMode: 'restricted', terms: '');
 
         $this->assertLastRequest('PATCH', '/workspaces/w1', body: [
             'trashRetentionDelay' => 0,
             'fileAnalysisRequired' => false,
+            'discussionMode' => 'restricted',
             'terms' => '',
         ]);
         $this->assertSame('application/merge-patch+json', $this->kernel->lastRequest()->headers->get('Content-Type'));
