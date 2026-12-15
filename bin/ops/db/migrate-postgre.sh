@@ -6,20 +6,27 @@
 # volume is left in place, for a rollback: remove it by hand once the migration
 # is checked (see doc/tech/Deployment/postgre-migration.md).
 #
-# Run it with the stack stopped (`docker compose down`, volumes kept), before
-# bin/migrate.sh.
+# bin/migrate.sh runs it on its own (stack migration
+# bin/stack-migrations.d/20261215-postgresql-18.sh). Run by hand, it needs the
+# stack stopped (`docker compose down`, volumes kept), before bin/migrate.sh.
 #
-# Usage: bin/ops/db/migrate-postgre.sh [--force]
-#   --force  delete the new volume first if it already exists (asks for
-#            confirmation)
+# Once the restore succeeded, it writes the former major version to
+# PHRASEA_MIGRATED_FROM at the root of the new volume.
+#
+# Usage: bin/ops/db/migrate-postgre.sh [--force] [--no-next-steps]
+#   --force          delete the new volume first if it already exists (asks for
+#                    confirmation)
+#   --no-next-steps  do not print the steps that follow a manual run
 
 set -euo pipefail
 
 FORCE=0
+NEXT_STEPS=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --force) FORCE=1; shift ;;
-    -h|--help) sed -n '3,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --no-next-steps) NEXT_STEPS=0; shift ;;
+    -h|--help) sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -151,6 +158,13 @@ if [ ${status} -ne 0 ] || [ -n "${errors}" ]; then
   fi
   echo "${OLD_VOLUME} is left untouched." >&2
   exit 1
+fi
+
+exec_container db "printf '%s\n' '${OLD_MAJOR}' > /var/lib/postgresql/PHRASEA_MIGRATED_FROM"
+
+if [ "${NEXT_STEPS}" = 0 ]; then
+  echo "PostgreSQL ${NEW_MAJOR} now holds the databases and roles of ${OLD_VOLUME}."
+  exit 0
 fi
 
 cat <<EOF

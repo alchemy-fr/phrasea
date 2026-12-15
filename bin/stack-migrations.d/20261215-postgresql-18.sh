@@ -1,0 +1,50 @@
+#!/bin/bash
+#
+# PostgreSQL 18: copy every database and role of the former volume of the
+# bundled PostgreSQL (<project>_db) into the volume of PostgreSQL 18
+# (<project>_db_18), with bin/ops/db/migrate-postgre.sh. The stack is stopped
+# meanwhile: what the applications would write during the copy would be lost.
+# Nothing to do with an external PostgreSQL (see
+# doc/tech/Deployment/postgre-migration.md).
+
+set -euo pipefail
+
+[ "${1:-}" = pre ] || exit 0
+
+OLD_VOLUME="${COMPOSE_PROJECT_NAME}_db"
+NEW_VOLUME="${COMPOSE_PROJECT_NAME}_db_18"
+
+if ! docker compose config --services | grep -x db > /dev/null; then
+  echo "No bundled PostgreSQL (db profile not active): nothing to migrate."
+  exit 0
+fi
+
+if ! docker volume inspect "${OLD_VOLUME}" > /dev/null 2>&1; then
+  echo "No volume ${OLD_VOLUME}: nothing to migrate."
+  exit 0
+fi
+
+if docker volume inspect "${NEW_VOLUME}" > /dev/null 2>&1; then
+  if migrated_from=$(docker run --rm --entrypoint cat -v "${NEW_VOLUME}:/d:ro" "${POSTGRES_IMAGE}" /d/PHRASEA_MIGRATED_FROM 2>/dev/null); then
+    echo "${NEW_VOLUME} already holds the data of PostgreSQL ${migrated_from} (${OLD_VOLUME}): nothing to migrate."
+    echo "Remove ${OLD_VOLUME} once everything is checked: docker volume rm ${OLD_VOLUME}"
+    exit 0
+  fi
+  cat >&2 <<MSG
+Both ${OLD_VOLUME} (former PostgreSQL) and ${NEW_VOLUME} (PostgreSQL 18) exist,
+but ${NEW_VOLUME} was not filled by bin/ops/db/migrate-postgre.sh: the stack
+probably started on PostgreSQL 18 before the copy.
+- If ${NEW_VOLUME} holds nothing to keep, copy the former data into it again:
+    docker compose down
+    bin/ops/db/migrate-postgre.sh --force
+  then run bin/migrate.sh again.
+- If your data is already in ${NEW_VOLUME}, remove the former volume:
+    docker volume rm ${OLD_VOLUME}
+MSG
+  exit 1
+fi
+
+echo "Stopping the stack during the copy..."
+docker compose stop
+
+bin/ops/db/migrate-postgre.sh --no-next-steps

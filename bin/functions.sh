@@ -291,6 +291,87 @@ function run_migrate {
   return ${status}
 }
 
+STACK_MIGRATIONS_DIR="bin/stack-migrations.d"
+
+# The file listing the stack migrations already run on the Compose project, one
+# "<name> <phase> <date>" line each.
+# Usage: stack_migrations_state_file
+function stack_migrations_state_file {
+  echo "var/stack-migrations/${COMPOSE_PROJECT_NAME}"
+}
+
+# Whether the Compose project holds no volume yet: a new stack, created right
+# away at the current version.
+# Usage: is_new_stack
+function is_new_stack {
+  [ -z "$(docker volume ls -q --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME}")" ]
+}
+
+# Whether the stack migration <name> already ran its <phase>.
+# Usage: is_stack_migration_done <name> <phase>
+function is_stack_migration_done {
+  awk -v name="$1" -v phase="$2" '$1 == name && $2 == phase { found = 1 } END { exit !found }' \
+    "$(stack_migrations_state_file)" 2>/dev/null
+}
+
+# Record a phase of a stack migration as run.
+# Usage: record_stack_migration <name> <phase> [note]
+function record_stack_migration {
+  local state
+  state=$(stack_migrations_state_file)
+  mkdir -p "$(dirname "${state}")"
+  echo "$1 $2 $(date -u +%Y-%m-%dT%H:%M:%SZ)${3:+ $3}" >> "${state}"
+}
+
+# Record both phases of every script of bin/stack-migrations.d as run, without
+# running them, as `doctrine:migrations:version --add --all` does: a stack
+# installed at the current version has nothing to migrate.
+# Usage: mark_stack_migrations_done
+function mark_stack_migrations_done {
+  local script name phase
+  for script in "${STACK_MIGRATIONS_DIR}"/*.sh; do
+    [ -f "${script}" ] || continue
+    name=$(basename "${script}" .sh)
+    for phase in pre post; do
+      if ! is_stack_migration_done "${name}" "${phase}"; then
+        record_stack_migration "${name}" "${phase}" installed
+      fi
+    done
+  done
+}
+
+# Run the <phase> of each script of bin/stack-migrations.d that has not run it
+# yet on this Compose project, in the order of their names, as
+# `bash <script> <phase>` from the root of the repository, with the environment
+# of load-env (see doc/tech/Deployment/migrate.md). A script that succeeds is
+# recorded and never runs that phase again; the first one that fails stops the
+# run, and is retried by the next one.
+# Phases: `pre` before the infrastructure starts and the components migrate,
+# `post` once the stack runs the new version.
+# Usage: run_stack_migrations <pre|post>
+function run_stack_migrations {
+  local phase="$1" script name
+
+  case "${phase}" in
+    pre|post) ;;
+    *) >&2 echo "Unknown stack migration phase: ${phase}"; return 2 ;;
+  esac
+
+  for script in "${STACK_MIGRATIONS_DIR}"/*.sh; do
+    [ -f "${script}" ] || continue
+    name=$(basename "${script}" .sh)
+    if is_stack_migration_done "${name}" "${phase}"; then
+      continue
+    fi
+    echo "[stack-migration] ${name}: ${phase}"
+    if ! bash "${script}" "${phase}"; then
+      >&2 echo "[stack-migration] ${name}: ${phase} failed"
+      return 1
+    fi
+    record_stack_migration "${name}" "${phase}"
+  done
+}
+
 # execute a shell command in a container defined in docker-compose.yml
 function exec_container() {
   docker compose exec -T "$1" sh -c "$2"

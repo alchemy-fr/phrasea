@@ -123,20 +123,23 @@ service, `configurator` and `<app>-api-php`, so with the image the stack is
 about to run, while the containers of the previous version keep running
 (`run_migrate` in [`bin/functions.sh`](@phrasea-repo/bin/functions.sh)):
 
-1. `docker compose up -d` of the infrastructure services of the active profiles
+1. the `pre` phase of the [stack migrations](#stack-migrations-docker-compose)
+   (`bin/setup.sh` on a new stack records them all without running them);
+2. `docker compose up -d` of the infrastructure services of the active profiles
    (`traefik`, `minio`, `rabbitmq`, `db`, `redis`, `elasticsearch`): a service
    whose profile is not active (an external database, search engine or bucket)
    is left out. Keycloak is started too when `CONFIGURATOR_CONFIGURE_KEYCLOAK`
    is true;
-2. what provisions the stack, one after the other: `elasticsearch-setup` with
+3. what provisions the stack, one after the other: `elasticsearch-setup` with
    the `elasticsearch` profile, the configurator, `minio-setup` with the `minio`
    profile;
-3. the migration of the three APIs, in parallel, each line of their output
+4. the migration of the three APIs, in parallel, each line of their output
    prefixed by their service;
-4. `docker compose up -d`, which replaces the containers.
+5. `docker compose up -d`, which replaces the containers;
+6. the `post` phase of the stack migrations.
 
-A failing provisioning step stops the script; a failing API lets the other two
-finish, then stops it. Nothing is replaced in both cases: fix the cause and run
+A failing stack migration or provisioning step stops the script; a failing API
+lets the other two finish, then stops it. Nothing is replaced in both cases: fix the cause and run
 the script again. Ctrl+C stops and removes the containers of the migrations.
 
 The two scripts only differ by their settings: `bin/setup.sh` sets
@@ -147,6 +150,65 @@ and `CONFIGURATOR_PRESETS` to the containers when they are set.
 
 Running `bin/migrate.sh` on an up-to-date stack migrates nothing (the CI checks
 it right after `bin/setup.sh test`).
+
+## Stack migrations (Docker Compose)
+
+What changes the stack itself rather than the database of a component (moving
+the data of a service to a new volume, a major upgrade of the bundled
+PostgreSQL, a full reindex required by a release…) goes in a script of
+[`bin/stack-migrations.d/`](@phrasea-repo/bin/stack-migrations.d), run once per
+stack by the root `bin/setup.sh` and `bin/migrate.sh`
+(`run_stack_migrations` in [`bin/functions.sh`](@phrasea-repo/bin/functions.sh)).
+
+As in an `init.d` directory, the scripts run in the order of their names,
+`<YYYYMMDD>-<name>.sh`, each called with the phase as its only argument:
+
+- `bash <script> pre`: before anything else, while the previous version may
+  still be running and before the infrastructure starts (a volume to copy before
+  a service mounts it);
+- `bash <script> post`: once the stack runs the new version, after
+  `docker compose up -d` (a populate, a call to a running service).
+
+A script ignores the phase it has nothing to do in. It runs from the root of
+the repository, with the environment of `load-env` (`.env`, `.env.local`,
+`COMPOSE_PROFILES`…), so it can call `docker compose` and source
+`bin/functions.sh`. A non-zero exit code stops the script that runs it, before
+anything else is replaced; the next run tries that phase again.
+
+The phases already run are recorded in `var/stack-migrations/<COMPOSE_PROJECT_NAME>`
+(one `<name> <phase> <date>` line each, ignored by git), and never run again on
+that stack. `bin/migrate.sh` runs those that are not recorded yet.
+`bin/setup.sh` installs a new stack (no volume of the Compose project yet) at
+the current version: it records both phases of every script without running
+them, as `doctrine:migrations:version --add --all` does on an installation.
+Run again on an installed stack, it upgrades it, and runs them as
+`bin/migrate.sh` does: a `bin/setup.sh` used to upgrade a stack never skips a
+migration it needs.
+
+Since that file lives in the checkout, not in the stack, a script must still
+check that it applies, and do nothing otherwise: a new checkout of an existing
+stack, or a `bin/migrate.sh` run on a stack that `bin/setup.sh` did not
+install, runs them all. Delete a line to run a phase again.
+
+```bash
+#!/bin/bash
+# The new analyzer of the asset index needs a full reindex.
+set -euo pipefail
+
+case "$1" in
+  post)
+    docker compose exec -T databox-api-php su app -c "bin/console fos:elastica:populate --index=asset"
+    ;;
+esac
+```
+
+| Script                                | Phase  | What it does                                                                                                                                   |
+|---------------------------------------|--------|------------------------------------------------------------------------------------------------------------------------------------------------|
+| `20261215-elasticsearch-9-populate.sh` | `post` | Rebuilds every Databox index (`fos:elastica:populate`) when the asset index is missing or empty: Elasticsearch 9 starts on an empty volume, `elasticsearch9` |
+| `20261215-postgresql-18.sh`           | `pre`  | Stops the stack and copies the former PostgreSQL volume into the PostgreSQL 18 one ([details](./postgre-migration.md))                         |
+
+Kubernetes does not run them: the chart handles the same changes in its own
+Jobs.
 
 ## Helm
 
