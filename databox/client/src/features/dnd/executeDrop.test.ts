@@ -269,6 +269,12 @@ describe('executeDrop collection', () => {
             d
         );
         expect(ok).toBe(true);
+        expect(d.confirm).toHaveBeenCalledTimes(1);
+        expect(d.confirm).toHaveBeenCalledWith({
+            title: 'collection.move.confirm_title',
+            description: 'collection.move.confirm_description',
+            confirmLabel: 'collection.move.confirm',
+        });
         expect(api.moveCollection).toHaveBeenCalledWith('child', 'other');
         const s = useCollectionStore.getState();
         expect(s.collections.child.parentId).toBe('other');
@@ -284,6 +290,12 @@ describe('executeDrop collection', () => {
             {type: 'workspace', workspace: {id: 'ws1', name: 'W'} as Workspace},
             'move-collection',
             d
+        );
+        expect(d.confirm).toHaveBeenCalledTimes(1);
+        expect(d.confirm).toHaveBeenCalledWith(
+            expect.objectContaining({
+                title: 'collection.move.confirm_root_title',
+            })
         );
         expect(api.moveCollection).toHaveBeenCalledWith('child', undefined);
         expect(
@@ -308,6 +320,23 @@ describe('executeDrop collection', () => {
             'root'
         );
         expect(toast.error).toHaveBeenCalledWith('403');
+    });
+
+    it('does nothing when the move is cancelled', async () => {
+        const {deps: d} = deps(false);
+        const ok = await executeDrop(
+            {type: 'collection', collection: col('child', 'ws1', 'root')},
+            {type: 'collection', collection: col('other')},
+            'move-collection',
+            d
+        );
+        expect(ok).toBe(false);
+        expect(d.confirm).toHaveBeenCalledTimes(1);
+        expect(api.moveCollection).not.toHaveBeenCalled();
+        const s = useCollectionStore.getState();
+        expect(s.collections.child.parentId).toBe('root');
+        expect(s.pagers.root.ids).toEqual(['child']);
+        expect(toast.success).not.toHaveBeenCalled();
     });
 });
 
@@ -347,6 +376,17 @@ describe('executeDrop analytics', () => {
             payload(asset('a')),
             {type: 'collection', collection: col('c')},
             'add',
+            d
+        );
+        expect(track).not.toHaveBeenCalled();
+    });
+
+    it('tracks nothing when the move of a collection is cancelled', async () => {
+        const {deps: d} = deps(false);
+        await executeDrop(
+            {type: 'collection', collection: col('child', 'ws1', 'root')},
+            {type: 'workspace', workspace: {id: 'ws1', name: 'W'} as Workspace},
+            'move-collection',
             d
         );
         expect(track).not.toHaveBeenCalled();

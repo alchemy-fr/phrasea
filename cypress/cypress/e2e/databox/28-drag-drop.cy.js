@@ -231,12 +231,24 @@ describe('Drag & drop', () => {
         dragOver(treeCollection(ctx.football.id));
         cy.getBySel('drag-ghost').should('contain', 'Cannot be moved into its own sub-collection');
         drop();
+        cy.get('[role=dialog]').should('not.exist');
 
-        // Football onto Entertainment
+        // Football onto Entertainment, cancelled first: nothing moves
+        const moveIntoEntertainment = 'Move "Football" into "Entertainment"?';
         dragStart(treeCollection(ctx.football.id));
         dragOver(treeCollection(ctx.entertainment.id));
         cy.getBySel('drag-ghost').should('contain', 'Move into Entertainment');
         drop();
+        cy.dialog().should('contain', moveIntoEntertainment);
+        cy.dialog().contains('button', /Cancel/).click();
+        cy.get('[role=dialog]').should('not.exist');
+        apiRequest({path: `/collections/${ctx.football.id}`}).its('parentId').should('eq', ctx.sport.id);
+
+        dragStart(treeCollection(ctx.football.id));
+        dragOver(treeCollection(ctx.entertainment.id));
+        drop();
+        cy.dialog().should('contain', moveIntoEntertainment);
+        cy.dialog().contains('button', /Move|Confirm/).click();
 
         expectToastText('Collection moved');
         cy.waitUntil(
@@ -251,6 +263,8 @@ describe('Drag & drop', () => {
         dragOver(treeWorkspace(ctx.workspace.id));
         cy.getBySel('drag-ghost').should('contain', `Move into ${ctx.workspace.name}`);
         drop();
+        cy.dialog().should('contain', `Move "Football" to the root of "${ctx.workspace.name}"?`);
+        cy.dialog().contains('button', /Move|Confirm/).click();
         // The toast of the first move may still be there: wait on the API
         cy.waitUntil(
             () => apiRequest({path: `/collections/${ctx.football.id}`}).then(c => !c.parentId),
