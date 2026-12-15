@@ -145,6 +145,9 @@ export function SearchBar() {
         ];
     }, [focused, mode, items, recent.items, emptyInput, popular]);
     const showMenu = menuItems.length > 0;
+    // The list can shrink under the highlighted item (suggestions answering
+    // after the arrow keys moved on the previous ones)
+    const selectedIndex = activeIndex < menuItems.length ? activeIndex : -1;
     const optionId = (index: number) => `${menuId}-option-${index}`;
 
     const setInput = (next: string) => {
@@ -306,8 +309,8 @@ export function SearchBar() {
                     aria-expanded={showMenu}
                     aria-controls={showMenu ? menuId : undefined}
                     aria-activedescendant={
-                        showMenu && activeIndex >= 0
-                            ? optionId(activeIndex)
+                        showMenu && selectedIndex >= 0
+                            ? optionId(selectedIndex)
                             : undefined
                     }
                     data-testid="search-input"
@@ -333,9 +336,9 @@ export function SearchBar() {
                             e.stopPropagation();
                         }
                         if (e.key === 'Enter') {
-                            if (showMenu && activeIndex >= 0) {
+                            if (showMenu && selectedIndex >= 0) {
                                 e.preventDefault();
-                                applyMenuItem(menuItems[activeIndex]);
+                                applyMenuItem(menuItems[selectedIndex]);
                             } else if (mode === 'field') {
                                 // A `field:` input is a filter being typed,
                                 // never a text search: apply the typed value,
@@ -394,12 +397,15 @@ export function SearchBar() {
                         }
                         if (e.key === 'ArrowDown') {
                             e.preventDefault();
-                            setActiveIndex(i =>
-                                Math.min(menuItems.length - 1, i + 1)
+                            setActiveIndex(
+                                Math.min(
+                                    menuItems.length - 1,
+                                    selectedIndex + 1
+                                )
                             );
                         } else if (e.key === 'ArrowUp') {
                             e.preventDefault();
-                            setActiveIndex(i => Math.max(-1, i - 1));
+                            setActiveIndex(Math.max(-1, selectedIndex - 1));
                         } else if (e.key === 'Escape') {
                             setFocused(false);
                         }
@@ -425,7 +431,7 @@ export function SearchBar() {
                     <SearchMenu
                         id={menuId}
                         items={menuItems}
-                        activeIndex={activeIndex}
+                        activeIndex={selectedIndex}
                         optionId={optionId}
                         onHover={setActiveIndex}
                         onSelect={applyMenuItem}
