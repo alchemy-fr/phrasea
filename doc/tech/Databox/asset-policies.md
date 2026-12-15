@@ -51,7 +51,8 @@ An action is `{action, definitionId}`:
 | `hide_rendition` | A rendition definition of the workspace  | The renditions of that definition are not output, listed, shared nor downloadable. |
 | `hide_attribute` | An attribute definition of the workspace | The values are not output, and are not searchable, sortable, faceted or suggested. |
 
-Unknown actions are kept but ignored.
+Unknown actions are kept but ignored. A known action without its `definitionId` is refused
+(422).
 
 ### Targets
 

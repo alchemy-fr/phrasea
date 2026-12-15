@@ -131,9 +131,6 @@ final class PreferencesTest extends AbstractDataboxTestCase
 
     public function testMalformedJsonIsABadRequest(): void
     {
-        $this->markTestIncomplete('BUG: Alchemy\\CoreBundle\\Listener\\JsonConverterSubscriber throws its BadRequestHttpException on every kernel.controller event, including the error-rendering sub-request (same body): the exception escapes the kernel instead of producing a 400 response');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->put(self::USER, '{not json');
 
         $this->assertResponseStatusCodeSame(400);

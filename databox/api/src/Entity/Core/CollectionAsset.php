@@ -22,12 +22,13 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
     shortName: 'collection-asset',
     operations: [
         new Delete(security: 'is_granted("DELETE", object)'),
-        new Post(securityPostDenormalize: 'is_granted("CREATE", object)'),
+        new Post(securityPostValidation: 'is_granted("CREATE", object)'),
         new GetCollection(
             uriTemplate: '/collections/{id}/assets',
             description: 'List the assets of a collection, in their stored order',
@@ -72,11 +73,13 @@ class CollectionAsset extends AbstractUuidEntity implements ESIndexableDependenc
 
     #[ORM\ManyToOne(targetEntity: Collection::class, inversedBy: 'assets')]
     #[ORM\JoinColumn(nullable: false)]
+    #[Assert\NotNull]
     private ?Collection $collection = null;
 
     #[ORM\ManyToOne(targetEntity: Asset::class, inversedBy: 'collections')]
     #[ORM\JoinColumn(nullable: false)]
     #[Groups([self::GROUP_LIST])]
+    #[Assert\NotNull]
     private ?Asset $asset = null;
 
     /**
@@ -89,7 +92,7 @@ class CollectionAsset extends AbstractUuidEntity implements ESIndexableDependenc
     #[Groups([self::GROUP_LIST])]
     private ?int $position = null;
 
-    public function getCollection(): Collection
+    public function getCollection(): ?Collection
     {
         return $this->collection;
     }
@@ -99,7 +102,7 @@ class CollectionAsset extends AbstractUuidEntity implements ESIndexableDependenc
         $this->collection = $collection;
     }
 
-    public function getAsset(): Asset
+    public function getAsset(): ?Asset
     {
         return $this->asset;
     }
@@ -121,7 +124,7 @@ class CollectionAsset extends AbstractUuidEntity implements ESIndexableDependenc
 
     public function __toString(): string
     {
-        return sprintf('C(%s) <> A(%s)', $this->collection->getId(), $this->asset->getId());
+        return sprintf('C(%s) <> A(%s)', $this->collection?->getId(), $this->asset?->getId());
     }
 
     public function getIndexableDeleteDependencies(): array

@@ -50,9 +50,6 @@ final class SavedSearchApiTest extends AbstractDataboxTestCase
 
     public function testCreateRequiresAuthenticatedUser(): void
     {
-        $this->markTestIncomplete('BUG: anonymous POST /saved-searches answers 400 "You must provide ownerId" instead of 401: the Post operation has no `security` (only securityPostValidation), see src/Entity/SavedSearch/SavedSearch.php:42');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->assertStatus(401, 'POST', '/saved-searches', null, ['name' => 'Anon', 'data' => []]);
     }
 

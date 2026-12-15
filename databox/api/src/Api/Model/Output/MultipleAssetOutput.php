@@ -8,7 +8,8 @@ use ApiPlatform\Metadata\ApiResource;
 use App\Entity\Core\Asset;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-#[ApiResource]
+// A resource only to be serialized as the output of POST /assets/multiple: it serves no route of its own.
+#[ApiResource(operations: [])]
 class MultipleAssetOutput
 {
     /**

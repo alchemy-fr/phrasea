@@ -152,9 +152,6 @@ final class CollectionAssetRelationTest extends AbstractDataboxTestCase
 
     public function testAddWithMissingProperties(): void
     {
-        $this->markTestIncomplete('BUG: securityPostDenormalize runs CollectionAssetVoter (src/Security/Voter/CollectionAssetVoter.php:35) before validation, and CollectionAsset::getAsset()/getCollection() are not nullable: a payload without "asset" or "collection" gives a 500 TypeError instead of a 422');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         [$collection, $asset] = $this->createFixtures();
 
         foreach ([
