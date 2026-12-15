@@ -1310,6 +1310,7 @@
     "integrations.action_done": "Action \"{{action}}\" started",
     "integrations.analyze": "Analyze",
     "integrations.authorize": "Authorize",
+    "integrations.data_load_failed": "The synchronizations of this basket could not be loaded",
     "integrations.expose.cleaning": "Cleaning assets…",
     "integrations.expose.create_sync": "Create & sync",
     "integrations.expose.delete_publication": "Also delete the publication from Expose",

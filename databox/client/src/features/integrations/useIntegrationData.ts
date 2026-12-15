@@ -36,6 +36,8 @@ export function useIntegrationData(
     return {
         items,
         isLoading: query.isLoading,
+        isError: query.isError,
+        error: query.error,
         hasMore: !!hasNextPage,
         loadingMore: isFetchingNextPage,
         loadMore: () => void fetchNextPage(),

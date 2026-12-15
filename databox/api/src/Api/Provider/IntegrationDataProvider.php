@@ -32,7 +32,7 @@ final class IntegrationDataProvider implements ProviderInterface
         $integration = $this->em->find(WorkspaceIntegration::class, $integrationId)
             ?? throw new NotFoundHttpException(sprintf('WorkspaceIntegration %s not found', $integrationId));
 
-        $this->denyAccessUnlessGranted(AbstractVoter::READ, $integration->getWorkspace());
+        $this->denyAccessUnlessGranted(AbstractVoter::READ, $integration);
 
         if (!$this->security->isGranted(AbstractVoter::EDIT, $integration)) {
             // Only the user's own data: the "userId" filter parameter applies this value whatever the query string says

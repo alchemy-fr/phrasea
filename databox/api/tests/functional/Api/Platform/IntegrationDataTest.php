@@ -108,9 +108,6 @@ final class IntegrationDataTest extends AbstractDataboxTestCase
 
     public function testUsersListTheirDataOfAnInstanceWideIntegration(): void
     {
-        $this->markTestIncomplete('BUG: IntegrationDataProvider checks READ on $integration->getWorkspace() without handling instance-wide integrations (null workspace, e.g. Expose used from baskets): only admins pass, users get a 403. IntegrationTokenDataProvider does skip the check when there is no workspace (src/Api/Provider/IntegrationDataProvider.php:31).');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $global = $this->createIntegration(null, 'phrasea.expose', self::EXPOSE_CONFIG, public: true, ownerId: KeycloakClientTestMock::ADMIN_UID);
         $basket = $this->createBasket(['ownerId' => self::MEMBER]);
         $data = $this->createIntegrationData($global, self::MEMBER, $basket, 'publication');
@@ -121,6 +118,38 @@ final class IntegrationDataTest extends AbstractDataboxTestCase
         ]);
 
         $this->assertSame([$data->getId()], array_column($items, 'id'));
+    }
+
+    public function testUsersOnlyListTheirOwnDataOfAnInstanceWideIntegration(): void
+    {
+        $global = $this->createIntegration(null, 'phrasea.expose', self::EXPOSE_CONFIG, public: true, ownerId: KeycloakClientTestMock::ADMIN_UID);
+        $basket = $this->createBasket(['ownerId' => self::MEMBER]);
+        $memberData = $this->createIntegrationData($global, self::MEMBER, $basket, 'publication');
+        $ownerData = $this->createIntegrationData($global, self::OWNER, $basket, 'publication');
+        $query = [
+            'objectType' => 'basket',
+            'objectId' => $basket->getId(),
+        ];
+
+        $this->assertSame([$memberData->getId()], array_column($this->listData(self::MEMBER, $global->getId(), $query), 'id'));
+        $this->assertSame([$memberData->getId()], array_column($this->listData(self::MEMBER, $global->getId(), $query + ['userId' => self::OWNER]), 'id'));
+
+        $this->assertEqualsCanonicalizing(
+            [$memberData->getId(), $ownerData->getId()],
+            array_column($this->listData(KeycloakClientTestMock::ADMIN_UID, $global->getId(), $query), 'id'),
+        );
+    }
+
+    public function testDataOfAPrivateInstanceWideIntegrationOfSomeoneElseCannotBeListed(): void
+    {
+        $global = $this->createIntegration(null, 'phrasea.expose', self::EXPOSE_CONFIG, public: false, ownerId: 'someone-else');
+        $this->createIntegrationData($global, self::MEMBER, null, 'publication');
+
+        static::createClient()->request('GET', '/integrations/'.$global->getId().'/data', [
+            'headers' => $this->headers(self::MEMBER),
+        ]);
+
+        $this->assertResponseStatusCodeSame(403);
     }
 
     public function testTokensOfAnIntegration(): void

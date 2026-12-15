@@ -250,6 +250,19 @@ function ExposeIntegration({
 
     return (
         <div className="space-y-3 text-sm">
+            {data.isError ? (
+                <Alert
+                    variant="destructive"
+                    icon={<TriangleAlertIcon />}
+                    className="px-3 py-2 text-xs"
+                    data-testid="expose-data-error"
+                >
+                    {t(
+                        'integrations.data_load_failed',
+                        'The synchronizations of this basket could not be loaded'
+                    )}
+                </Alert>
+            ) : null}
             {syncs.map((s: IntegrationData) => {
                 const v = (
                     typeof s.value === 'object' && s.value ? s.value : {}
