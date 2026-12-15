@@ -44,16 +44,3 @@ vhosts), which RabbitMQ only accepts from 3.12: `bin/migrate.sh` stops with
   Add `consumer-timeout` to yours, otherwise the queues they match keep the 30
   minutes of the server default. See
   [Delivery timeout](doc/tech/Databox/workers.md#delivery-timeout).
-
-## Databox API
-
-### Stricter input validation
-
-Values that the API used to store are now refused with a 422:
-
-- **`privacy` of assets and collections** (`POST`/`PATCH` `/assets`, `/collections`): only
-  the values 0 to 5 are accepted (see `privacyLabel` for their names). Fix the clients and
-  scripts that send another value.
-- **`actions` of asset policies** (`POST`/`PATCH` `/asset-policies`): each action must be an
-  object with an `action` name, and a `hide_rendition` or `hide_attribute` action must carry
-  its `definitionId`. Unknown actions are still kept and ignored.
