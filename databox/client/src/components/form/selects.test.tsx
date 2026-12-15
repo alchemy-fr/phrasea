@@ -79,7 +79,7 @@ describe('UserSelect', () => {
         );
     });
 
-    it('shows the e-mail of a found user under its name', async () => {
+    it('always shows the e-mail of a found user under its name', async () => {
         misc.getUsers.mockImplementation(async ({ids}: {ids?: string[]}) =>
             ids
                 ? []
@@ -96,6 +96,7 @@ describe('UserSelect', () => {
                           username: 'marie@acme.com',
                           email: 'marie@acme.com',
                       },
+                      {id: 'u3', username: 'nomail'},
                   ]
         );
         renderSelect([]);
@@ -105,7 +106,11 @@ describe('UserSelect', () => {
             '[role=option]'
         );
         expect(option?.textContent).toContain('jean.dupont@acme.com');
-        // Not repeated when it already names the user
-        expect(screen.getAllByText('marie@acme.com')).toHaveLength(1);
+        // Shown even when it already names the user
+        expect(screen.getAllByText('marie@acme.com')).toHaveLength(2);
+        // No second line for a user without e-mail
+        expect(
+            screen.getByText('nomail').closest('[role=option]')?.textContent
+        ).toBe('nomail');
     });
 });
