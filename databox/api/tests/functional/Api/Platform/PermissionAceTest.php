@@ -546,9 +546,6 @@ final class PermissionAceTest extends AbstractDataboxTestCase
 
     public function testAnInvalidJsonBodyIsRejected(): void
     {
-        $this->markTestIncomplete('BUG: JsonConverterSubscriber also runs on the error sub-request, which carries the same invalid body: the BadRequestHttpException is thrown again while rendering the error and escapes the kernel (500 in production) instead of a 400 (lib/php/core-bundle/Listener/JsonConverterSubscriber.php:22, missing isMainRequest() check).');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createSharedWorkspace();
 
         static::createClient()->request('PUT', '/permissions/ace', [

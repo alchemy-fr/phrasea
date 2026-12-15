@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity\Template;
 
 use Alchemy\AclBundle\AclObjectInterface;
+use Alchemy\AuthBundle\Security\JwtUser;
 use Alchemy\CoreBundle\Entity\AbstractUuidEntity;
 use Alchemy\CoreBundle\Entity\Traits\CreatedAtTrait;
 use Alchemy\CoreBundle\Entity\Traits\UpdatedAtTrait;
@@ -91,6 +92,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             ],
         ),
         new Post(
+            security: 'is_granted("'.JwtUser::IS_AUTHENTICATED_FULLY.'")',
             extraProperties: [InputMapperProcessor::ENTITY_SECURITY => 'is_granted("CREATE", object)'],
             processor: InputMapperProcessor::class,
         ),

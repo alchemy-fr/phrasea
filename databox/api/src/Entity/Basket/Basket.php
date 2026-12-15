@@ -116,6 +116,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             normalizationContext: [
                 'groups' => [self::GROUP_READ],
             ],
+            security: 'is_granted("'.JwtUser::IS_AUTHENTICATED_FULLY.'")',
             extraProperties: [InputMapperProcessor::ENTITY_SECURITY_POST_VALIDATION => 'is_granted("'.AbstractVoter::CREATE.'", object)'],
             processor: InputMapperProcessor::class,
         ),

@@ -21,6 +21,12 @@ class JsonConverterSubscriber implements EventSubscriberInterface
     public function convertJsonStringToArray(ControllerEvent $event): void
     {
         $request = $event->getRequest();
+        // The error sub-request (ErrorListener) carries the same body: it must render the error, not throw it again.
+        // Other sub-requests (MCP tools replaying API calls) still need their body converted.
+        if ($request->attributes->get('exception') instanceof \Throwable) {
+            return;
+        }
+
         if ('json' !== $request->getContentTypeFormat() || empty($request->getContent())) {
             return;
         }

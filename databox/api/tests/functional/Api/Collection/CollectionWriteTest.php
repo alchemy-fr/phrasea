@@ -273,9 +273,6 @@ final class CollectionWriteTest extends AbstractDataboxTestCase
 
     public function testOutOfRangePrivacyIsRejected(): void
     {
-        $this->markTestIncomplete('BUG: no validation of the privacy value (src/Api/InputTransformer/AbstractInputTransformer.php:33 and WorkspacePrivacyTrait::setPrivacy()): any integer is stored');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createTestWorkspace(['ownerId' => self::USER]);
 
         $this->request('POST', '/collections', self::USER, [

@@ -10,6 +10,7 @@ use App\Entity\Core\EntityList;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Validator\TwigConstraint;
+use App\Validator\ValidAttributeTypeConstraint;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
@@ -35,6 +36,7 @@ class AttributeDefinitionInput
     /**
      * @var string|null
      */
+    #[ValidAttributeTypeConstraint]
     public $type;
 
     /**

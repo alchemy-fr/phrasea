@@ -92,9 +92,6 @@ final class AssetDataTemplateApiTest extends AbstractDataboxTestCase
 
     public function testCreateRequiresAuthentication(): void
     {
-        $this->markTestIncomplete('BUG: anonymous POST /asset-data-templates answers 400 "You must provide ownerId" instead of 401: the Post operation has no `security` (only securityPostDenormalize), see src/Entity/Template/AssetDataTemplate.php:61');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->assertStatus(401, 'POST', '/asset-data-templates', null, [
             'name' => 'Anon',
             'workspace' => '/workspaces/'.$this->workspace->getId(),

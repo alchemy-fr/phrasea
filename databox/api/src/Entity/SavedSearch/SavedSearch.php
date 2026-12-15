@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity\SavedSearch;
 
 use Alchemy\AclBundle\AclObjectInterface;
+use Alchemy\AuthBundle\Security\JwtUser;
 use Alchemy\CoreBundle\Entity\AbstractUuidEntity;
 use Alchemy\CoreBundle\Entity\Traits\CreatedAtTrait;
 use Alchemy\CoreBundle\Entity\Traits\UpdatedAtTrait;
@@ -61,6 +62,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             processor: InputMapperProcessor::class,
         ),
         new Post(
+            security: 'is_granted("'.JwtUser::IS_AUTHENTICATED_FULLY.'")',
             extraProperties: [InputMapperProcessor::ENTITY_SECURITY_POST_VALIDATION => 'is_granted("'.AbstractVoter::CREATE.'", object)'],
             processor: InputMapperProcessor::class,
         ),

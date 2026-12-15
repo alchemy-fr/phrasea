@@ -586,9 +586,6 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
 
     public function testAnUnknownTypeIsRejected(): void
     {
-        $this->markTestIncomplete('BUG: an unknown attribute type answers 500: AttributeDefinition::$type has no Choice constraint (src/Entity/Core/AttributeDefinition.php:202), so the definition is stored and AttributeTypeRegistry::getStrictType() throws when the output is built');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->setUpScene();
 
         $this->api('POST', '/attribute-definitions', self::USER, $this->definitionPayload([

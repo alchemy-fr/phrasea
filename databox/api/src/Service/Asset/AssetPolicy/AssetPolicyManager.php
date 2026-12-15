@@ -26,6 +26,10 @@ final class AssetPolicyManager
 
     public const string ACTION_HIDE_RENDITION = 'hide_rendition';
     public const string ACTION_HIDE_ATTRIBUTE = 'hide_attribute';
+    public const array ACTIONS = [
+        self::ACTION_HIDE_RENDITION,
+        self::ACTION_HIDE_ATTRIBUTE,
+    ];
     public const string CONDITION_COLLECTION = 'collection';
 
     private readonly CacheInterface $cache;
@@ -200,7 +204,11 @@ final class AssetPolicyManager
     private function applyPolicyToOutput(array $actions, AssetPolicyResultFilter $filter): void
     {
         foreach ($actions as $action) {
-            switch ($action['action']) {
+            if (!\is_string($action['definitionId'] ?? null)) {
+                continue;
+            }
+
+            switch ($action['action'] ?? null) {
                 case self::ACTION_HIDE_RENDITION:
                     $filter->addFilteredRendition($action['definitionId']);
                     break;

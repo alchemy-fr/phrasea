@@ -426,9 +426,6 @@ final class AssetCreateTest extends AbstractDataboxTestCase
 
     public function testOutOfRangePrivacyIsRejected(): void
     {
-        $this->markTestIncomplete('BUG: AssetInput::$privacy has no Assert\Choice: any integer is stored (e.g. 42, read as "more than public" by the voters) (src/Api/Model/Input/AssetInput.php:26, src/Api/InputTransformer/AbstractInputTransformer.php:33).');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createOwnedWorkspace();
 
         $this->request('POST', '/assets', self::OWNER, [

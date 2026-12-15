@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity\Core\AssetPolicy;
 
+use Alchemy\AuthBundle\Security\JwtUser;
 use Alchemy\CoreBundle\Entity\AbstractUuidEntity;
 use Alchemy\CoreBundle\Entity\Traits\CreatedAtTrait;
 use ApiPlatform\Metadata\ApiResource;
@@ -33,9 +34,12 @@ use Ramsey\Uuid\UuidInterface;
     shortName: 'asset-policy',
     operations: [
         new Get(security: 'is_granted("'.AbstractVoter::READ.'", object)'),
-        new Post(extraProperties: [InputMapperProcessor::ENTITY_SECURITY => 'is_granted("'.AbstractVoter::CREATE.'", object)'], validationContext: [
-            'groups' => ['Default', 'create'],
-        ],
+        new Post(
+            validationContext: [
+                'groups' => ['Default', 'create'],
+            ],
+            security: 'is_granted("'.JwtUser::IS_AUTHENTICATED_FULLY.'")',
+            extraProperties: [InputMapperProcessor::ENTITY_SECURITY => 'is_granted("'.AbstractVoter::CREATE.'", object)'],
             processor: InputMapperProcessor::class,
         ),
         new Patch(security: 'is_granted("'.AbstractVoter::EDIT.'", object)', processor: InputMapperProcessor::class),
