@@ -17,7 +17,9 @@ Every index is filled from the most recent items to the oldest (`created_at DESC
 (the attributes with an embedding, by `id`). Each page is served by a composite index on
 `(created_at DESC, id ASC)`: `asset_created_at_id_idx`, `collection_created_at_id_idx`,
 `basket_created_at_id_idx`, `message_created_at_id_idx` and `attribute_entity_created_at_id_idx`
-(the asset data templates and workspace templates are too few to need one). The pages are still
+(the asset data templates and workspace templates are too few to need one). The pages of `face`
+are paginated by `FacePagerProvider` and served by the partial index `attribute_embedding_id_idx`
+(`attribute (id) WHERE embedding IS NOT NULL`), which holds the faces only. The pages are still
 read with `LIMIT` / `OFFSET`: a page far in a large table costs more than the first ones.
 
 ## Switch first

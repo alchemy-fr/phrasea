@@ -470,7 +470,7 @@ fos_elastica:
                 model: App\Entity\Core\Attribute
                 listener: { enabled: false }
                 provider:
-                    query_builder_method: getESQueryBuilder
+                    service: App\Elasticsearch\Provider\FacePagerProvider
 
         message:
             settings:

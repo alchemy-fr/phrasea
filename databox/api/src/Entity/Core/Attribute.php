@@ -122,6 +122,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 )]
 
 #[ORM\Entity(repositoryClass: AttributeRepository::class)]
+#[ORM\Index(name: 'attribute_embedding_id_idx', columns: ['id'], options: ['where' => '(embedding IS NOT NULL)'])]
 #[UniqueAttributeConstraint]
 class Attribute extends AbstractBaseAttribute implements ESIndexableDeleteDependencyInterface
 {
