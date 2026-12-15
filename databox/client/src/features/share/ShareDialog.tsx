@@ -57,6 +57,21 @@ import {EmbedDialog} from './EmbedDialog';
 import {EventCategory, ShareEvent, track} from '@/lib/analytics/events';
 import {getKnownFile} from '@/features/assets/assetFiles';
 
+function isPublicDefinition(definition: RenditionDefinition): boolean {
+    return typeof definition.policy === 'object' && !!definition.policy?.public;
+}
+
+/** Whether both lists hold the same IDs, in any order */
+function isSameSelection(a: string[], b: string[]): boolean {
+    const ids = new Set(a);
+
+    return (
+        a.length === b.length &&
+        ids.size === b.length &&
+        b.every(id => ids.has(id))
+    );
+}
+
 export function getShareUrl(share: Share): string {
     return `${window.location.origin}${routes.share(share.id, share.token)}`;
 }
@@ -174,7 +189,7 @@ export function ShareDialog({
     const [advanced, setAdvanced] = useState<boolean>();
     const [creating, setCreating] = useState(false);
     const [form, setForm] = useState<ShareFormValues>(emptyForm);
-    // Rendition definitions of the link being created; undefined: all of them
+    // Rendition definitions of the link being created; undefined: the public ones
     const [renditionIds, setRenditionIds] = useState<string[]>();
 
     const shares = useQuery({
@@ -191,7 +206,8 @@ export function ShareDialog({
         : assets.every(a => !a.storyCollection)
           ? AssetType.Asset
           : undefined;
-    // The renditions a link may deliver: the ones of a public policy
+    // The renditions a link may deliver: the ones of a public policy, and the
+    // ones of a private policy the user may share
     const definitions = useQuery({
         queryKey: ['rendition-definitions', workspaceId, 'shareable', target],
         queryFn: async () =>
@@ -204,11 +220,15 @@ export function ShareDialog({
                     }),
                     url => getRenditionDefinitions({url})
                 )
-            ).filter(d => typeof d.policy === 'object' && d.policy?.public),
+            ).filter(d => d.capabilities?.share),
         enabled: !!workspaceId,
     });
     const shareable = useMemo(() => definitions.data ?? [], [definitions.data]);
-    const selectedRenditions = renditionIds ?? shareable.map(d => d.id);
+    const publicRenditions = useMemo(
+        () => shareable.filter(isPublicDefinition).map(d => d.id),
+        [shareable]
+    );
+    const selectedRenditions = renditionIds ?? publicRenditions;
     const toggleRendition = (id: string, on: boolean) =>
         setRenditionIds(
             on
@@ -463,6 +483,18 @@ export function ShareDialog({
                                                     <span className="min-w-0 flex-1 truncate">
                                                         {d.displayName}
                                                     </span>
+                                                    {!isPublicDefinition(d) ? (
+                                                        <Badge
+                                                            variant="muted"
+                                                            data-testid="share-create-rendition-private"
+                                                        >
+                                                            <LockIcon className="size-3" />
+                                                            {t(
+                                                                'common.private',
+                                                                'Private'
+                                                            )}
+                                                        </Badge>
+                                                    ) : null}
                                                 </label>
                                             </li>
                                         ))}
@@ -496,12 +528,14 @@ export function ShareDialog({
                                                 fromInputDateTime(
                                                     form.expiresAt
                                                 ) ?? undefined,
-                                            // Every rendition: no selection
+                                            // Every public rendition: no selection
                                             renditionDefinitionIds:
-                                                selectedRenditions.length <
-                                                shareable.length
-                                                    ? selectedRenditions
-                                                    : undefined,
+                                                isSameSelection(
+                                                    selectedRenditions,
+                                                    publicRenditions
+                                                )
+                                                    ? undefined
+                                                    : selectedRenditions,
                                             password: form.protect
                                                 ? form.password
                                                 : undefined,
@@ -715,7 +749,12 @@ function ShareItem({
                         share.renditionDefinitions.map(d => (
                             <Badge key={d.id} variant="muted">
                                 {definitions.find(def => def.id === d.id)
-                                    ?.displayName ?? d.id}
+                                    ?.displayName ??
+                                    // Not shareable by the user any more
+                                    share.alternateUrls?.find(
+                                        u => u.definitionId === d.id
+                                    )?.displayName ??
+                                    d.id}
                             </Badge>
                         ))
                     ) : (

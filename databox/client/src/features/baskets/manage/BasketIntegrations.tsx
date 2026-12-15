@@ -7,6 +7,7 @@ import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {
     ExternalLinkIcon,
     KeyRoundIcon,
+    LockIcon,
     PlugIcon,
     RefreshCwIcon,
     Square,
@@ -14,13 +15,21 @@ import {
     UploadCloudIcon,
 } from 'lucide-react';
 import {toast} from 'sonner';
-import type {Basket, IntegrationData, WorkspaceIntegration} from '@/types/api';
+import type {
+    Basket,
+    ExposePublicationData,
+    IntegrationData,
+    RenditionDefinition,
+    WorkspaceIntegration,
+} from '@/types/api';
 import {
     getIntegrationsOfContext,
     IntegrationContext,
     IntegrationObjectType,
     runIntegrationAction,
 } from '@/lib/api/integrations';
+import {getRenditionDefinitions} from '@/lib/api/misc';
+import {fetchAllPages} from '@/lib/api/hydra';
 import {InlineLoader} from '@alchemy/ui/ui/loader';
 import {Alert, Badge, Progress} from '@alchemy/ui/ui/misc';
 import {Button} from '@alchemy/ui/ui/button';
@@ -149,7 +158,36 @@ function ExposeIntegration({
         parent: '',
         profile: '',
         ignoreRoi: false,
+        renditions: [] as string[],
     });
+    const workspaceId =
+        typeof integration.workspace === 'string'
+            ? integration.workspace.split('/').pop()
+            : integration.workspace?.id;
+    // The additional renditions a publication may get: the ones the user may
+    // share, of the workspace of the integration
+    const definitions = useQuery({
+        queryKey: ['rendition-definitions', workspaceId, 'shareable'],
+        queryFn: async () =>
+            (
+                await fetchAllPages(
+                    getRenditionDefinitions({
+                        workspaceIds: [workspaceId!],
+                        limit: 100,
+                    }),
+                    url => getRenditionDefinitions({url})
+                )
+            ).filter(d => d.capabilities?.share),
+        enabled: authorized && creating && !!workspaceId,
+    });
+    const shareable: RenditionDefinition[] = definitions.data ?? [];
+    const toggleRendition = (id: string, on: boolean) =>
+        setForm(f => ({
+            ...f,
+            renditions: on
+                ? [...f.renditions, id]
+                : f.renditions.filter(r => r !== id),
+        }));
     const [progress, setProgress] = useState<Record<string, SyncProgress>>({});
 
     useChannelEvent(
@@ -215,10 +253,11 @@ function ExposeIntegration({
             {syncs.map((s: IntegrationData) => {
                 const v = (
                     typeof s.value === 'object' && s.value ? s.value : {}
-                ) as Record<string, any>;
+                ) as ExposePublicationData;
                 const p = progress[s.id];
                 const name =
-                    v.title ?? (v.id ? `#${v.id.substring(0, 6)}` : s.keyId);
+                    v.title ??
+                    (v.id ? `#${v.id.substring(0, 6)}` : (s.keyId ?? ''));
                 const skipped: SkippedAsset[] = Array.isArray(v.skipped)
                     ? v.skipped
                     : [];
@@ -248,6 +287,22 @@ function ExposeIntegration({
                                         'Whole files'
                                     )}
                                 </Badge>
+                            ) : null}
+                            {v.renditions?.length ? (
+                                <span
+                                    className="flex flex-wrap gap-1"
+                                    data-testid="expose-sync-rendition-badges"
+                                    title={t(
+                                        'integrations.expose.renditions_help',
+                                        'Published besides the preview and the thumbnail, when you may still share them'
+                                    )}
+                                >
+                                    {v.renditions.map(r => (
+                                        <Badge key={r.id} variant="muted">
+                                            {r.name}
+                                        </Badge>
+                                    ))}
+                                </span>
                             ) : null}
                             {v.url ? (
                                 <Button variant="ghost" size="icon-xs" asChild>
@@ -475,6 +530,58 @@ function ExposeIntegration({
                             data-testid="expose-ignore-roi"
                         />
                     </LabeledControl>
+                    {shareable.length > 0 ? (
+                        <FormRow
+                            label={t(
+                                'integrations.expose.renditions',
+                                'Additional renditions'
+                            )}
+                            help={t(
+                                'integrations.expose.renditions_form_help',
+                                'Published besides the preview and the thumbnail, under their name. Fixed for the life of the publication.'
+                            )}
+                        >
+                            <ul
+                                data-testid="expose-sync-renditions"
+                                className="flex flex-col gap-0.5"
+                            >
+                                {shareable.map(d => (
+                                    <li key={d.id}>
+                                        <LabeledControl
+                                            label={
+                                                <span className="flex items-center gap-1.5">
+                                                    {d.displayName}
+                                                    {typeof d.policy ===
+                                                        'object' &&
+                                                    !d.policy?.public ? (
+                                                        <Badge variant="muted">
+                                                            <LockIcon className="size-3" />
+                                                            {t(
+                                                                'common.private',
+                                                                'Private'
+                                                            )}
+                                                        </Badge>
+                                                    ) : null}
+                                                </span>
+                                            }
+                                        >
+                                            <Checkbox
+                                                checked={form.renditions.includes(
+                                                    d.id
+                                                )}
+                                                onCheckedChange={v =>
+                                                    toggleRendition(
+                                                        d.id,
+                                                        v === true
+                                                    )
+                                                }
+                                            />
+                                        </LabeledControl>
+                                    </li>
+                                ))}
+                            </ul>
+                        </FormRow>
+                    ) : null}
                     <div className="flex justify-end gap-2">
                         <Button
                             variant="ghost"
@@ -489,6 +596,7 @@ function ExposeIntegration({
                                 await run('sync', {
                                     // Fixed for the life of the publication
                                     ignoreRoi: form.ignoreRoi,
+                                    renditions: form.renditions,
                                     publication: {
                                         title: form.title,
                                         slug: form.slug || undefined,

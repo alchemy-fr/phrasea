@@ -195,8 +195,9 @@ final class ShareApiTest extends AbstractDataboxTestCase
                 'renditionDefinitions' => ['/rendition-definitions/'.$restricted->getId()],
             ],
         ]));
-        $this->assertResponseStatusCodeSame(400);
-        $this->assertStringContainsString('policy is not public', $response->getContent(false));
+        // Even for the owner of the workspace: only the share permission on the policy counts
+        $this->assertResponseStatusCodeSame(403);
+        $this->assertStringContainsString('You are not allowed to share rendition', $response->getContent(false));
 
         $otherWorkspace = $this->createNamedWorkspace(self::USER, 'share-ws2');
         $foreign = $this->createRenditionDefinition($otherWorkspace, 'preview', true);
@@ -210,6 +211,43 @@ final class ShareApiTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(400);
         $this->assertStringContainsString('workspace', $response->getContent(false));
         $this->assertSame(0, self::getEntityManager()->getRepository(Share::class)->count([]));
+    }
+
+    public function testSelectedPrivateRenditionsRequireTheSharePermissionOnTheirPolicy(): void
+    {
+        $client = static::createClient();
+        $this->setUpWorkspace();
+        $public = $this->createRenditionDefinition($this->workspace, 'preview', true);
+        $private = $this->createRenditionDefinition($this->workspace, 'original', false);
+        $json = [
+            'assets' => [self::assetIri($this->asset)],
+            'renditionDefinitions' => [
+                '/rendition-definitions/'.$public->getId(),
+                '/rendition-definitions/'.$private->getId(),
+            ],
+        ];
+
+        $client->request('POST', '/shares', self::auth(self::USER, ['json' => $json]));
+        $this->assertResponseStatusCodeSame(403);
+
+        $this->grantUserOnObject(self::USER, $private->getPolicy(), PermissionInterface::VIEW | PermissionInterface::CHILD_SHARE);
+        $data = $client->request('POST', '/shares', self::auth(self::USER, ['json' => $json]))->toArray();
+        $this->assertResponseStatusCodeSame(201);
+
+        $share = self::getEntityManager()->find(Share::class, $data['id']);
+        $this->assertSame([$private->getId()], array_map(
+            fn (RenditionDefinition $definition): string => $definition->getId(),
+            $share->getGrantedRenditionDefinitions()->getValues(),
+        ), 'Only the private definition is granted');
+
+        // Unselecting it revokes it
+        $client->request('PATCH', '/shares/'.$data['id'], self::patchOptions(self::USER, [
+            'json' => ['renditionDefinitions' => ['/rendition-definitions/'.$public->getId()]],
+        ]));
+        $this->assertResponseIsSuccessful();
+        $em = self::getEntityManager();
+        $em->clear();
+        $this->assertCount(0, $em->find(Share::class, $data['id'])->getGrantedRenditionDefinitions());
     }
 
     public function testShareStaysEditableOnceASelectedPolicyTurnsPrivate(): void

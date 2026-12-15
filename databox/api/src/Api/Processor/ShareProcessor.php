@@ -11,6 +11,7 @@ use ApiPlatform\Validator\ValidatorInterface;
 use App\Api\Provider\ShareReadProvider;
 use App\Entity\Core\Share;
 use App\Security\Voter\AssetVoter;
+use App\Security\Voter\RenditionDefinitionVoter;
 use Doctrine\ORM\PersistentCollection;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -63,17 +64,30 @@ class ShareProcessor implements ProcessorInterface
             }
         }
 
-        // A policy made private after the selection only stops delivering its
-        // renditions (see ShareReadProvider::isRenditionShared()): it must not
-        // lock the share against further edits.
+        // Only the definitions added by this write are checked, for its author: a
+        // policy made private after the selection only stops delivering the
+        // renditions it was not granted for (see ShareReadProvider::isRenditionShared()),
+        // and a right withdrawn afterwards keeps delivering the granted ones:
+        // neither locks the share against further edits.
         $definitions = $data->getRenditionDefinitions();
         $addedDefinitions = $definitions instanceof PersistentCollection ? $definitions->getInsertDiff() : $definitions->toArray();
         foreach ($definitions as $definition) {
             if ($definition->getWorkspace()->getId() !== $workspaceId) {
                 throw new BadRequestHttpException(sprintf('Rendition definition "%s" does not belong to the workspace of the shared assets', $definition->getName()));
             }
-            if (in_array($definition, $addedDefinitions, true) && true !== $definition->getPolicy()?->isPublic()) {
-                throw new BadRequestHttpException(sprintf('Rendition "%s" cannot be shared: its policy is not public', $definition->getName()));
+            if (!in_array($definition, $addedDefinitions, true)) {
+                continue;
+            }
+            if (!$this->isGranted(RenditionDefinitionVoter::SHARE, $definition)) {
+                throw new AccessDeniedHttpException(sprintf('You are not allowed to share rendition "%s"', $definition->getName()));
+            }
+            if (true !== $definition->getPolicy()?->isPublic()) {
+                $data->grantRenditionDefinition($definition);
+            }
+        }
+        foreach ($data->getGrantedRenditionDefinitions()->toArray() as $granted) {
+            if (!$definitions->contains($granted)) {
+                $data->revokeRenditionDefinition($granted);
             }
         }
 

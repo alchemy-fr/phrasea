@@ -21,13 +21,13 @@ use App\Integration\Phrasea\Expose\ExposeAssetPublisher;
 use App\Integration\Phrasea\Expose\ExposeAttributeHtmlRenderer;
 use App\Integration\Phrasea\Expose\ExposeClient;
 use App\Integration\Phrasea\Expose\ExposeIntegration;
+use App\Integration\Phrasea\Expose\ExposeRenditionSelector;
 use App\Integration\Phrasea\PhraseaClientFactory;
 use App\Model\AssetTypeEnum;
 use App\Service\Asset\Attribute\AssetNameResolver;
 use App\Service\Asset\Attribute\AttributesResolver;
 use App\Service\Asset\FileFetcher;
 use App\Service\Clip\MediaClipper;
-use App\Service\Storage\RenditionManager;
 use App\Service\Waveform\FileWaveformManager;
 use Psr\Log\NullLogger;
 
@@ -62,7 +62,12 @@ trait ExposeTestTrait
 
     protected static function createPublisher(ExposeClient $client): ExposeAssetPublisher
     {
-        return new ExposeAssetPublisher($client, self::getService(RenditionManager::class), new NullLogger());
+        return new ExposeAssetPublisher($client, new NullLogger());
+    }
+
+    protected static function getRenditionSelector(): ExposeRenditionSelector
+    {
+        return self::getService(ExposeRenditionSelector::class);
     }
 
     /**
@@ -168,6 +173,52 @@ trait ExposeTestTrait
         $em->flush();
 
         return $asset;
+    }
+
+    /**
+     * A definition of its own policy, private unless $public, before the definitions used as
+     * preview and thumbnail of createPublishableAsset() when used so.
+     */
+    protected function createExposeRenditionDefinition(Workspace $workspace, string $name, bool $public = false, bool $useAsPreview = false): RenditionDefinition
+    {
+        $em = self::getEntityManager();
+        $policy = new RenditionPolicy();
+        $policy->setWorkspace($em->find(Workspace::class, $workspace->getId()));
+        $policy->setName($name.' policy');
+        $policy->setPublic($public);
+        $policy->setEditable(false);
+        $em->persist($policy);
+
+        $definition = new RenditionDefinition();
+        $definition->setWorkspace($policy->getWorkspace());
+        $definition->setPolicy($policy);
+        $definition->setName($name);
+        $definition->setTarget(AssetTypeEnum::Both);
+        $definition->setBuildMode(RenditionDefinition::BUILD_MODE_NONE);
+        $definition->setUseAsPreview($useAsPreview);
+        $definition->setPriority(10);
+        $em->persist($definition);
+        $em->flush();
+
+        return $definition;
+    }
+
+    /**
+     * A rendition with a file named after its definition.
+     */
+    protected function addExposeRendition(Asset $asset, RenditionDefinition $definition): AssetRendition
+    {
+        $em = self::getEntityManager();
+        $definition = $em->find(RenditionDefinition::class, $definition->getId());
+        $file = $this->createSourceFile($definition->getWorkspace(), $definition->getName().'.jpg');
+        $rendition = new AssetRendition();
+        $rendition->setAsset($em->find(Asset::class, $asset->getId()));
+        $rendition->setDefinition($definition);
+        $rendition->setFile($file);
+        $em->persist($rendition);
+        $em->flush();
+
+        return $rendition;
     }
 
     /**

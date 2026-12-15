@@ -52,3 +52,15 @@ The APIs no longer send the `Server-Timing` header by default, and their
 `SERVER_TIMING_ENABLED=true` to get them back, and `SERVER_TIMING_DB_ENABLED=true`
 as well to add the SQL queries (`db`, time and number). See
 [API performance](doc/tech/Deployment/performance.md).
+
+## Permissions
+
+### Expose publications require the share permission on the assets
+
+The basket synchronizations to Expose and the `expose_publish` automation action
+now only publish the assets their user (the user who set up the synchronization,
+the owner of the automation) may **share**, not only read. An asset this user
+may only read is removed from the publication of a basket at its next
+synchronization, and skipped by the next runs of an automation. Grant the "Share assets" permission (or the
+`SHARE` bit on the assets) to these users where their publications must keep
+these assets. See [Expose publication](doc/tech/Databox/baskets.md#expose-publication).

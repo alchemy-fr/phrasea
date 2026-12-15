@@ -245,42 +245,29 @@ final class RenditionManager
             ->getOneOrNullResult();
     }
 
-    public function getAssetRenditionUsedAs(string $as, string $assetId): ?AssetRendition
-    {
-        return $this->em
-            ->createQueryBuilder()
-            ->select('r')
-            ->from(AssetRendition::class, 'r')
-            ->innerJoin('r.definition', 'd')
-            ->innerJoin('d.policy', 'p')
-            ->andWhere('r.asset = :asset')
-            ->andWhere('p.public = true')
-            ->andWhere(sprintf('d.useAs%s = :as', ucfirst($as)))
-            ->setParameter('asset', $assetId)
-            ->setParameter('as', true)
-            ->addOrderBy('d.priority', 'DESC')
-            ->setMaxResults(1)
-            ->getQuery()
-            ->getOneOrNullResult();
-    }
-
     /**
-     * @return AssetRendition[]
+     * @param bool $publicOnly false: the renditions of private policies too, whose access the caller checks
+     *
+     * @return AssetRendition[] by decreasing priority of their definition
      */
-    public function getAssetRenditionsUsedAs(string $as, string $assetId): array
+    public function getAssetRenditionsUsedAs(string $as, string $assetId, bool $publicOnly = true): array
     {
-        return $this->em
+        $queryBuilder = $this->em
             ->createQueryBuilder()
             ->select('r')
             ->from(AssetRendition::class, 'r')
             ->innerJoin('r.definition', 'd')
             ->innerJoin('d.policy', 'p')
             ->andWhere('r.asset = :asset')
-            ->andWhere('p.public = true')
             ->andWhere(sprintf('d.useAs%s = :as', ucfirst($as)))
             ->setParameter('asset', $assetId)
             ->setParameter('as', true)
-            ->addOrderBy('d.priority', 'DESC')
+            ->addOrderBy('d.priority', 'DESC');
+        if ($publicOnly) {
+            $queryBuilder->andWhere('p.public = true');
+        }
+
+        return $queryBuilder
             ->getQuery()
             ->getResult();
     }

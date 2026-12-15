@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Integration\Expose;
 
+use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\CoreBundle\Pusher\PusherManager;
 use App\Automation\Exception\AutomationOwnerUnavailableException;
@@ -14,6 +15,7 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\AssetStatusEnum;
 use App\Entity\Core\File;
 use App\Entity\Core\Workspace;
+use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Entity\Integration\IntegrationData;
 use App\Entity\Integration\WorkspaceIntegration;
 use App\Integration\Auth\MissingIntegrationTokenException;
@@ -62,6 +64,7 @@ final class ExposeSynchronizerTest extends AbstractDataboxTestCase
             new NullLogger(),
             self::getService(UserContextSwitcher::class),
             self::getService(Security::class),
+            self::getRenditionSelector(),
         );
         $synchronizer->setLockFactory(new LockFactory(new InMemoryStore()));
         $synchronizer->setPusherManager(self::getService(PusherManager::class));
@@ -70,9 +73,10 @@ final class ExposeSynchronizerTest extends AbstractDataboxTestCase
     }
 
     /**
-     * @param Asset[] $assets
+     * @param Asset[]  $assets
+     * @param string[] $renditions the additional rendition definitions
      */
-    private function createBasketData(array $assets, string $userId = self::OWNER): IntegrationData
+    private function createBasketData(array $assets, string $userId = self::OWNER, array $renditions = []): IntegrationData
     {
         $em = self::getEntityManager();
         $basket = $this->createBasket(['ownerId' => self::OWNER, 'name' => 'Selection']);
@@ -85,7 +89,7 @@ final class ExposeSynchronizerTest extends AbstractDataboxTestCase
         $data->setUserId($userId);
         $data->setObject($basket);
         $data->setName('publication_id');
-        $data->setValue(json_encode(['id' => $this->publicationId, 'ignoreRoi' => false], JSON_THROW_ON_ERROR));
+        $data->setValue(json_encode(['id' => $this->publicationId, 'ignoreRoi' => false, 'renditions' => $renditions], JSON_THROW_ON_ERROR));
         $em->persist($data);
         $em->flush();
 
@@ -292,6 +296,68 @@ final class ExposeSynchronizerTest extends AbstractDataboxTestCase
         $this->assertSame(1, $publication['skippedTotal']);
     }
 
+    public function testSetsAsideTheAssetsTheUserCannotShare(): void
+    {
+        $otherWorkspace = $this->createWorkspace(['ownerId' => KeycloakClientTestMock::OTHER_USER_UID, 'slug' => 'other-workspace', 'public' => true]);
+        $readable = $this->createPublishableAsset($otherWorkspace, KeycloakClientTestMock::OTHER_USER_UID, 'readable.jpg');
+        $em = self::getEntityManager();
+        $em->find(Asset::class, $readable->getId())->setPrivacy(WorkspaceItemPrivacyInterface::PUBLIC);
+        $em->flush();
+        $data = $this->createBasketData([
+            $readable,
+            $this->createPublishableAsset($this->workspace, self::OWNER, 'shareable.jpg'),
+        ]);
+
+        $this->synchronize($data);
+
+        $this->assertSame(['shareable.jpg'], array_column(array_values($this->api->getPublicationAssets($this->publicationId)), 'title'));
+        $publication = $this->readPublicationData($data);
+        $this->assertSame([$readable->getId()], array_column($publication['skipped'], 'assetId'));
+        $this->assertSame(['Not allowed to share the asset'], array_column($publication['skipped'], 'reason'));
+    }
+
+    public function testPublishesAPrivatePreviewOnlyWithTheSharePermissionOnItsPolicy(): void
+    {
+        $asset = $this->createPublishableAsset($this->workspace, self::OWNER, 'photo.jpg');
+        $private = $this->createExposeRenditionDefinition($this->workspace, 'hd-preview', useAsPreview: true);
+        $privatePreview = $this->addExposeRendition($asset, $private);
+        $data = $this->createBasketData([$asset]);
+
+        // Without the permission: the public preview, even with a lower priority
+        $this->synchronize($data);
+        $this->assertNotSame($privatePreview->getId(), $this->getPublishedRenditionIds()['preview']);
+
+        $this->grantUserOnObject(self::OWNER, $private->getPolicy(), PermissionInterface::VIEW | PermissionInterface::CHILD_SHARE);
+        $this->synchronize($data);
+        $this->assertSame($privatePreview->getId(), $this->getPublishedRenditionIds()['preview']);
+    }
+
+    public function testPublishesTheAdditionalRenditionsTheUserMayShare(): void
+    {
+        $asset = $this->createPublishableAsset($this->workspace, self::OWNER, 'photo.jpg');
+        $print = $this->createExposeRenditionDefinition($this->workspace, 'print');
+        $printRendition = $this->addExposeRendition($asset, $print);
+        // Its name is taken by the preview of the asset
+        $namedPreview = $this->createExposeRenditionDefinition($this->workspace, 'preview', public: true);
+        $this->addExposeRendition($asset, $namedPreview);
+        $web = $this->createExposeRenditionDefinition($this->workspace, 'web', public: true);
+        $webRendition = $this->addExposeRendition($asset, $web);
+        $this->grantUserOnObject(self::OWNER, $print->getPolicy(), PermissionInterface::VIEW | PermissionInterface::CHILD_SHARE);
+        $data = $this->createBasketData([$asset], renditions: [$print->getId(), $namedPreview->getId(), $web->getId()]);
+
+        $this->synchronize($data);
+
+        $published = $this->getPublishedRenditionIds();
+        $this->assertSame(['preview', 'thumbnail', 'print', 'web'], array_keys($published));
+        $this->assertSame($printRendition->getId(), $published['print']);
+        $this->assertSame($webRendition->getId(), $published['web']);
+
+        // Checked again at each synchronization: a rendition no longer shareable is removed
+        $this->grantUserOnObject(self::OWNER, $print->getPolicy(), PermissionInterface::VIEW);
+        $this->synchronize($data);
+        $this->assertSame(['preview', 'thumbnail', 'web'], array_keys($this->getPublishedRenditionIds()));
+    }
+
     public function testUnpublishesAnAssetMovedToTheTrash(): void
     {
         $trashed = $this->createPublishableAsset($this->workspace, self::OWNER, 'trashed.jpg');
@@ -387,6 +453,20 @@ final class ExposeSynchronizerTest extends AbstractDataboxTestCase
     }
 
     /**
+     * @return array<string, string> the rendition IDs of the sub-definitions of the only published asset, by name
+     */
+    private function getPublishedRenditionIds(): array
+    {
+        $published = array_values($this->api->getPublicationAssets($this->publicationId));
+        $this->assertCount(1, $published);
+
+        return array_map(
+            fn (array $subDefinition): string => json_decode((string) $subDefinition['clientAnnotations'], true)['renditionId'],
+            $this->api->getSubDefinitions($published[0]['id']),
+        );
+    }
+
+    /**
      * As the file validation of Expose, which requires an extension matching the type.
      */
     private function refuseFilesWithoutExtension(): void
@@ -397,7 +477,7 @@ final class ExposeSynchronizerTest extends AbstractDataboxTestCase
     }
 
     /**
-     * @return array{id: string, ignoreRoi: bool, title: string|null, skipped: list<array<string, mixed>>, skippedTotal: int}
+     * @return array{id: string, ignoreRoi: bool, title: string|null, renditions: list<string>, skipped: list<array<string, mixed>>, skippedTotal: int}
      */
     private function readPublicationData(IntegrationData $data): array
     {

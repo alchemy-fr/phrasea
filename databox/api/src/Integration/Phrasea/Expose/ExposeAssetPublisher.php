@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Integration\Phrasea\Expose;
 
 use App\Entity\Core\Asset;
+use App\Entity\Core\AssetRendition;
 use App\Entity\Integration\IntegrationToken;
 use App\Integration\IntegrationConfig;
 use App\Integration\Phrasea\Expose\Sync\ExposeAsset;
@@ -12,27 +13,19 @@ use App\Integration\Phrasea\Expose\Sync\ExposeSubDefinition;
 use App\Model\MediaClip;
 use App\Service\Clip\ClipException;
 use App\Service\Clip\ClipFamily;
-use App\Service\Storage\RenditionManager;
 use Psr\Log\LoggerInterface;
 use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
 
 /**
  * Publishes Databox assets to an Expose publication, keeping the published ones in sync:
- * the source file (cut to the clip) and the renditions used as preview and thumbnail.
+ * the source file (cut to the clip) and the renditions chosen by ExposeRenditionSelector, as
+ * sub-definitions. It runs without any user context: the caller decides what may be published.
  *
  * The published assets are matched by the annotations Databox stores on them
  * ("clientAnnotations"), so that publishing again only sends what changed.
  */
 final readonly class ExposeAssetPublisher
 {
-    /**
-     * The renditions published as sub-definitions, by the name of their use.
-     */
-    private const array SUB_DEFINITIONS = [
-        'preview',
-        'thumbnail',
-    ];
-
     /**
      * The answers of Expose refusing the file or the properties of an asset: the other errors
      * (expired token, rate limit, server or network failures) would make every asset fail.
@@ -41,7 +34,6 @@ final readonly class ExposeAssetPublisher
 
     public function __construct(
         private ExposeClient $exposeClient,
-        private RenditionManager $renditionManager,
         private LoggerInterface $logger,
     ) {
     }
@@ -100,10 +92,12 @@ final readonly class ExposeAssetPublisher
      * Publishes an asset which has a source file, or updates its published version: the file is
      * published again when it (or its clip) changed, the properties are patched when they changed.
      *
-     * @param MediaClip|null       $baseClip    the clip of the asset, restricted to the family of each published file
-     * @param string               $key         the key of the published asset (see readPublicationAssets())
-     * @param array<string, mixed> $annotations what identifies the published asset (the file and clip annotations are added)
-     * @param ExposeAsset|null     $existing    the published version of the asset
+     * @param array<string, AssetRendition> $subDefinitions the renditions published as sub-definitions, by name (see ExposeRenditionSelector);
+     *                                                      the published sub-definitions missing from it are deleted
+     * @param MediaClip|null                $baseClip       the clip of the asset, restricted to the family of each published file
+     * @param string                        $key            the key of the published asset (see readPublicationAssets())
+     * @param array<string, mixed>          $annotations    what identifies the published asset (the file and clip annotations are added)
+     * @param ExposeAsset|null              $existing       the published version of the asset
      *
      * @return ExposeAsset|null the published asset, null when its source could not be clipped (nothing is published then)
      *
@@ -115,6 +109,7 @@ final readonly class ExposeAssetPublisher
         IntegrationToken $token,
         string $publicationId,
         Asset $asset,
+        array $subDefinitions,
         ?MediaClip $baseClip,
         string $key,
         array $annotations,
@@ -153,7 +148,7 @@ final readonly class ExposeAssetPublisher
             $publishedSubDefinitions = [];
         }
 
-        $subDefinitions = $this->publishSubDefinitions($config, $token, $exposeAssetId, $asset, $baseClip, $publishedSubDefinitions, $annotations);
+        $publishedSubDefinitions = $this->publishSubDefinitions($config, $token, $exposeAssetId, $asset, $subDefinitions, $baseClip, $publishedSubDefinitions, $annotations);
 
         return new ExposeAsset(
             $exposeAssetId,
@@ -162,14 +157,15 @@ final readonly class ExposeAssetPublisher
             $assetProperties['title'],
             $assetProperties['description'],
             $assetProperties['translations'],
-            $subDefinitions,
+            $publishedSubDefinitions,
             $clipHash,
         );
     }
 
     /**
-     * @param ExposeSubDefinition[] $published
-     * @param array<string, mixed>  $annotations
+     * @param array<string, AssetRendition> $renditions  by sub-definition name
+     * @param ExposeSubDefinition[]         $published
+     * @param array<string, mixed>          $annotations
      *
      * @return ExposeSubDefinition[] the sub-definitions of the published asset
      */
@@ -178,6 +174,7 @@ final readonly class ExposeAssetPublisher
         IntegrationToken $token,
         string $exposeAssetId,
         Asset $asset,
+        array $renditions,
         ?MediaClip $baseClip,
         array $published,
         array $annotations,
@@ -188,9 +185,10 @@ final readonly class ExposeAssetPublisher
         }
 
         $subDefinitions = [];
-        foreach (self::SUB_DEFINITIONS as $renditionName) {
-            $rendition = $this->renditionManager->getAssetRenditionUsedAs($renditionName, $asset->getId());
-            $renditionFile = $rendition?->getFile();
+        foreach ($renditions as $name => $rendition) {
+            // A numeric name is an integer key
+            $renditionName = (string) $name;
+            $renditionFile = $rendition->getFile();
             if (null === $renditionFile) {
                 continue;
             }

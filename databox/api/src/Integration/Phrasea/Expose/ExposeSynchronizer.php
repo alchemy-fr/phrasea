@@ -9,6 +9,7 @@ use App\Automation\Exception\AutomationOwnerUnavailableException;
 use App\Automation\UserContextSwitcher;
 use App\Entity\Basket\Basket;
 use App\Entity\Basket\BasketAsset;
+use App\Entity\Core\AssetRendition;
 use App\Entity\Core\AssetStatusEnum;
 use App\Entity\Integration\IntegrationData;
 use App\Integration\Auth\MissingIntegrationTokenException;
@@ -16,6 +17,7 @@ use App\Integration\IntegrationManager;
 use App\Integration\PusherTrait;
 use App\Repository\Integration\IntegrationTokenRepository;
 use App\Security\Voter\AbstractVoter;
+use App\Security\Voter\AssetVoter;
 use App\Service\Clip\ClipResolver;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
@@ -24,7 +26,9 @@ use Symfony\Component\Lock\LockInterface;
 
 /**
  * Mirrors a basket on an Expose publication: only the assets with a source file that the user
- * who set up the synchronization may read, neither trashed nor pending analysis or quarantined, are published.
+ * who set up the synchronization may read and share, neither trashed nor pending analysis or quarantined,
+ * are published, with the renditions this user may share (see ExposeRenditionSelector), checked again
+ * at each synchronization.
  */
 final class ExposeSynchronizer
 {
@@ -45,6 +49,7 @@ final class ExposeSynchronizer
         private readonly LoggerInterface $logger,
         private readonly UserContextSwitcher $userContextSwitcher,
         private readonly Security $security,
+        private readonly ExposeRenditionSelector $renditionSelector,
     ) {
     }
 
@@ -76,16 +81,17 @@ final class ExposeSynchronizer
             throw $exception;
         }
 
+        $publication = ExposeIntegration::readPublicationData($basketData);
+        ['id' => $publicationId, 'ignoreRoi' => $ignoreRoi] = $publication;
+
         /** @var BasketAsset[] $basketAssets */
         $basketAssets = $basket->getAssets()->toArray();
         // Before any call to Expose: an unavailable user leaves the publication untouched
-        $unpublishable = $this->getUnpublishableReasons(
+        [$unpublishable, $subDefinitions] = $this->resolveAssets(
             $basketData->getUserId() ?? throw new AutomationOwnerUnavailableException('The basket synchronization has no user'),
             $basketAssets,
+            $publication['renditions'],
         );
-
-        $publication = ExposeIntegration::readPublicationData($basketData);
-        ['id' => $publicationId, 'ignoreRoi' => $ignoreRoi] = $publication;
         $data = $this->exposeClient->getPublication($config, $token, $publicationId);
 
         // The assets published by other means (e.g. an automation) have no basket item: they are left untouched
@@ -153,6 +159,7 @@ final class ExposeSynchronizer
                     $token,
                     $publicationId,
                     $asset,
+                    $subDefinitions[$basketAssetId] ?? [],
                     ClipResolver::forBasketAsset($basketAsset, $ignoreRoi),
                     $basketAssetId,
                     ['basketAssetId' => $basketAssetId],
@@ -196,17 +203,23 @@ final class ExposeSynchronizer
     }
 
     /**
-     * @param BasketAsset[] $basketAssets
+     * Everything that depends on the rights of the user, in a single switch of the security context:
+     * the reason why each basket item set aside is not published, and the renditions published with
+     * the other ones (see ExposeRenditionSelector), both by basket item ID.
      *
-     * @return array<string, string> the reason why each basket item set aside is not published, by basket item ID
+     * @param BasketAsset[] $basketAssets
+     * @param string[]      $renditionIds the additional rendition definitions of the publication
+     *
+     * @return array{0: array<string, string>, 1: array<string, array<string, AssetRendition>>}
      *
      * @throws AutomationOwnerUnavailableException
      */
-    private function getUnpublishableReasons(string $userId, array $basketAssets): array
+    private function resolveAssets(string $userId, array $basketAssets, array $renditionIds): array
     {
         // Even for an empty basket: emptying the publication requires an available user too
-        return $this->userContextSwitcher->runAs($userId, function () use ($basketAssets): array {
+        return $this->userContextSwitcher->runAs($userId, function () use ($basketAssets, $renditionIds): array {
             $reasons = [];
+            $subDefinitions = [];
             foreach ($basketAssets as $basketAsset) {
                 $asset = $basketAsset->getAsset();
                 // First: nothing else is revealed about an asset the user cannot read
@@ -217,10 +230,14 @@ final class ExposeSynchronizer
                     $reasons[$basketAsset->getId()] = 'The asset is deleted';
                 } elseif (AssetStatusEnum::Accepted !== $asset->getStatus()) {
                     $reasons[$basketAsset->getId()] = 'The asset is not accepted (pending analysis or quarantined)';
+                } elseif (!$this->security->isGranted(AssetVoter::SHARE, $asset)) {
+                    $reasons[$basketAsset->getId()] = 'Not allowed to share the asset';
+                } elseif (null !== $asset->getSource()) {
+                    $subDefinitions[$basketAsset->getId()] = $this->renditionSelector->select($asset, $renditionIds);
                 }
             }
 
-            return $reasons;
+            return [$reasons, $subDefinitions];
         });
     }
 }

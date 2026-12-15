@@ -15,10 +15,12 @@ use App\Integration\IntegrationManager;
 use App\Integration\Phrasea\Expose\ExposeAssetPublisher;
 use App\Integration\Phrasea\Expose\ExposeClient;
 use App\Integration\Phrasea\Expose\ExposeIntegration;
+use App\Integration\Phrasea\Expose\ExposeRenditionSelector;
 use App\Integration\Phrasea\Expose\Sync\ExposeAsset;
 use App\Model\AutomationScopeEnum;
 use App\Repository\Integration\IntegrationTokenRepository;
 use App\Security\Voter\AbstractVoter;
+use App\Security\Voter\AssetVoter;
 use App\Security\Voter\WorkspaceIntegrationVoter;
 use App\Service\Clip\ClipResolver;
 use Doctrine\ORM\EntityManagerInterface;
@@ -30,7 +32,8 @@ use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
 /**
  * Publishes the assets to an Expose publication, with the Expose access of the owner of the saved search
  * (who must be an editor of the publication): the source file (cut to the region of interest, unless
- * ignored) and the renditions used as preview and thumbnail.
+ * ignored) and the renditions used as preview and thumbnail that the owner may share (see
+ * ExposeRenditionSelector). The owner must be allowed to read and share each asset.
  *
  * Each published asset is annotated with the automation and the asset it comes from: a run only
  * sends what changed since the previous one, and only touches the assets published by its automation.
@@ -61,6 +64,7 @@ final class ExposePublishAction extends AbstractAutomationAction implements Scop
         private readonly IntegrationTokenRepository $integrationTokenRepository,
         private readonly ExposeClient $exposeClient,
         private readonly ExposeAssetPublisher $publisher,
+        private readonly ExposeRenditionSelector $renditionSelector,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -161,6 +165,10 @@ final class ExposePublishAction extends AbstractAutomationAction implements Scop
                 $state->markSkipped($asset, 'Not allowed to read the asset');
                 continue;
             }
+            if (!$this->isGranted(AssetVoter::SHARE, $asset)) {
+                $state->markSkipped($asset, 'Not allowed to share the asset');
+                continue;
+            }
             if (null === $asset->getSource()) {
                 $state->markSkipped($asset, 'No file to publish');
                 continue;
@@ -173,6 +181,8 @@ final class ExposePublishAction extends AbstractAutomationAction implements Scop
                     $token,
                     $config['publicationId'],
                     $asset,
+                    // Run as the owner of the automation (see AutomationRunner)
+                    $this->renditionSelector->select($asset),
                     ClipResolver::forAsset($asset, $config['ignoreRoi'] ?? false),
                     $assetId,
                     $automationAnnotations + ['assetId' => $assetId],

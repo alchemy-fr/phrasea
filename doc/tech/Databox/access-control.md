@@ -207,9 +207,12 @@ same for renditions (`App\Security\Voter\AssetRenditionVoter`):
   asset;
 - creating, replacing or deleting one takes `EDIT` on the asset and an `editable` policy or
   `CHILD_EDIT` on it;
+- sharing one, in a [share link](./shares.md) or an [Expose publication](./baskets.md#expose-synchronization)
+  (`RenditionDefinitionVoter::SHARE`, given to the client as `capabilities.share` of the
+  definitions), takes `READ` on its definition and a `public` policy or `CHILD_SHARE` on it
+  (the "Share" permission of a private policy). As for `CHILD_VIEW`, only the ACE counts: the
+  workspace owner needs it too;
 - a rendition without definition follows its asset.
-
-Only the renditions of a public policy can be delivered by a [share](./shares.md).
 
 The `source` of an asset is the rendition whose definition is used as source (`useAsSource`),
 read as any rendition: its policy decides who gets the source file, the owner of the asset
@@ -288,7 +291,9 @@ the labels of the permission levels:
   quarantined", "Bypass quarantine";
 - asset: "View", "Edit attributes", "Manage", "Edit permissions / privacy", "Delete",
   "Owner";
-- attribute and rendition policies: "View", "Edit".
+- attribute policies: "View", "Edit";
+- rendition policies: "View", "Share", "Edit" ("Edit" only for a public policy, whose renditions
+  everyone may view and share).
 
 The **Privacy** field (`databox/client/src/components/form/PrivacyField.tsx`) composes the
 level from three choices:

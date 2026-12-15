@@ -15,6 +15,7 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 #[AsTaggedItem(index: RenditionDefinitionOutput::class)]
 class RenditionDefinitionOutputMapper implements OutputMapperInterface
 {
+    use GroupsHelperTrait;
     use SecurityAwareTrait;
     use UserLocaleTrait;
 
@@ -44,6 +45,11 @@ class RenditionDefinitionOutputMapper implements OutputMapperInterface
         $output->labels = $data->getLabels();
         $output->translations = $data->getTranslations();
         $output->target = $data->getTarget()->value;
+        if ($this->hasGroup([RenditionDefinition::GROUP_LIST, RenditionDefinition::GROUP_READ], $context)) {
+            $output->setCapabilities([
+                'share' => $this->isGranted(RenditionDefinitionVoter::SHARE, $data),
+            ]);
+        }
 
         if ($this->isGranted(RenditionDefinitionVoter::READ_ADMIN, $data)) {
             $output->buildMode = $data->getBuildMode();

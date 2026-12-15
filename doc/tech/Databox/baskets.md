@@ -81,20 +81,41 @@ A basket can be synchronized with one or several Expose publications, through th
 
 | Action       | Body                                 | Effect |
 |--------------|--------------------------------------|--------|
-| `sync`       | `{basketId, publication, ignoreRoi}` | Creates the publication and synchronizes it. Requires the user to have authorized the integration and to read the basket. `ignoreRoi` is fixed for the life of the publication. |
+| `sync`       | `{basketId, publication, ignoreRoi, renditions}` | Creates the publication and synchronizes it. Requires the user to have authorized the integration and to read the basket. `ignoreRoi` and `renditions` are fixed for the life of the publication. |
 | `force-sync` | `{id}`                               | Synchronizes again. |
 | `stop`       | `{id, deletePublication}`            | Stops the synchronization; the publication is kept on Expose unless `deletePublication`. |
 
+`renditions` lists the additional rendition definitions to publish (IDs, at most 20, duplicates
+ignored): each must belong to the workspace of the integration (any workspace for an
+integration without one, 400 otherwise) and be shareable by the user
+(`RenditionDefinitionVoter::SHARE`: a public policy, or the "Share" permission on a private
+one, 403 otherwise, see [access control](./access-control.md#rendition-policies)).
+
 The synchronization (`ExposeSynchronizer`, `SyncBasket` message) publishes, as the user who
-set it up, the items with a source file that this user reads, neither trashed, pending nor
-quarantined, with their extracts unless `ignoreRoi`. Assets published on the same publication
-by other means are left alone; the assets Expose refuses are reported as skipped. A missing
-authorization or an unavailable user stops it, with a notification.
+set it up, the items with a source file that this user may read **and share** (`SHARE` on the
+asset), neither trashed, pending nor quarantined, with their extracts unless `ignoreRoi`.
+Each asset is published with (`ExposeRenditionSelector`):
+
+- its source file;
+- as `preview` and `thumbnail`, the first rendition with a file used as such, by decreasing
+  priority of its definition, of a public policy, or of a private one the user may share and
+  that no [asset policy](./asset-policies.md) hides from them;
+- its renditions of the `renditions` definitions, as sub-definitions named after the definition
+  (cut to 30 characters; a name taken by `preview`, `thumbnail`, `poster` or a previous one is
+  skipped), when the user may still share them and no asset policy hides them.
+
+The rights of the user are checked again at each synchronization: an asset or a rendition they
+may no longer share is removed from the publication. Assets published on the same publication
+by other means are left alone; the assets Expose refuses and the ones the user may not read or
+share are reported as skipped. A missing authorization or an unavailable user stops it, with a
+notification.
 
 Client: basket management → **Integrations**: "Authorize", "New publication" (title, slug,
 parent publication, publication profile, "Publish the whole files (ignore the regions of
-interest and the extracts)"), "Create & sync", then per publication "Force sync" and "Stop"
-("Also delete the publication from Expose"). The progress is shown in real time.
+interest and the extracts)", "Additional renditions": the renditions the user may share of the
+workspace of the integration, none checked, the private ones marked "Private"), "Create &
+sync", then per publication its additional renditions, "Force sync" and "Stop" ("Also delete
+the publication from Expose"). The progress is shown in real time.
 
 ## Client
 

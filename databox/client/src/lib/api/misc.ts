@@ -514,7 +514,9 @@ export function unlockShare(
 /**
  * Share one or several assets (of the same workspace) under a single link.
  * Without `renditionDefinitionIds`, the link delivers every rendition of a
- * public policy.
+ * public policy. A rendition of a private policy is only delivered when
+ * selected, by a user allowed to share it (`capabilities.share` of its
+ * definition).
  */
 export function createShare(
     assetIds: string[],
