@@ -25,7 +25,7 @@ class AssetDataTemplateInput extends AbstractOwnerIdInput
      */
     public $collection;
 
-    public bool $includeCollectionChildren = false;
+    public ?bool $includeCollectionChildren = null;
 
     /**
      * @var TemplateAttributeInput[]

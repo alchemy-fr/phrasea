@@ -58,7 +58,9 @@ class AssetDataTemplateInputMapper extends AbstractInputMapper implements InputM
         if (null !== $data->collection) {
             $object->setCollection($data->collection);
         }
-        $object->setIncludeCollectionChildren($data->includeCollectionChildren);
+        if (null !== $data->includeCollectionChildren) {
+            $object->setIncludeCollectionChildren($data->includeCollectionChildren);
+        }
 
         return $this->processOwnerId($object);
     }

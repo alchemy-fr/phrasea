@@ -136,7 +136,7 @@ class AssetDataTemplate extends AbstractUuidEntity implements AuditableInterface
     /**
      * @var DoctrineCollection<int, TemplateAttribute>|null
      */
-    #[ORM\OneToMany(mappedBy: 'template', targetEntity: TemplateAttribute::class, cascade: ['persist', 'remove'])]
+    #[ORM\OneToMany(mappedBy: 'template', targetEntity: TemplateAttribute::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
     #[Groups([AssetDataTemplate::GROUP_READ])]
     private ?DoctrineCollection $attributes = null;
 

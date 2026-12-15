@@ -37,13 +37,14 @@ class PrepareDeleteAssetProcessor implements ProcessorInterface
         $assets = $this->assetRepository->findByIds($data->ids);
         $this->attributeFilterChecker->preloadForCurrentUser($assets);
 
-        $canDelete = false;
+        // Deleting the selection is denied as soon as one of its assets cannot be deleted
+        $canDelete = [] !== $assets;
         $cache = [];
         $collections = [];
         foreach ($assets as $asset) {
             $this->denyAccessUnlessGranted(AbstractVoter::READ, $asset);
-            if (!$canDelete && $this->isGranted(AbstractVoter::DELETE, $asset)) {
-                $canDelete = true;
+            if ($canDelete && !$this->isGranted(AbstractVoter::DELETE, $asset)) {
+                $canDelete = false;
             }
             foreach ($asset->getCollections() as $assetCollection) {
                 $c = $assetCollection->getCollection();

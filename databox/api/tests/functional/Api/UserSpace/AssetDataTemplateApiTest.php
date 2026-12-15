@@ -198,9 +198,6 @@ final class AssetDataTemplateApiTest extends AbstractDataboxTestCase
 
     public function testUpdateReplacesAttributes(): void
     {
-        $this->markTestIncomplete('BUG: a PUT with "attributes" appends the new attributes to the old ones instead of replacing them: the collection is cleared but the relation has no orphanRemoval, so old TemplateAttribute rows survive, see src/Api/InputTransformer/AssetDataTemplateInputTransformer.php:50 and src/Entity/Template/AssetDataTemplate.php:109');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $definition = $this->createDefinition('Title');
         $template = $this->createTemplate('T', self::USER, attributes: [[$definition, 'old']]);
 
@@ -215,9 +212,6 @@ final class AssetDataTemplateApiTest extends AbstractDataboxTestCase
 
     public function testUpdateKeepsIncludeCollectionChildrenWhenOmitted(): void
     {
-        $this->markTestIncomplete('BUG: a PUT without "includeCollectionChildren" resets it to false (the input property defaults to false and is always applied), see src/Api/InputTransformer/AssetDataTemplateInputTransformer.php:69');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $collection = $this->createCollection(['workspace' => $this->workspace, 'ownerId' => self::USER]);
         $template = $this->createTemplate('T', self::USER, collection: $collection, includeChildren: true);
 
@@ -301,9 +295,6 @@ final class AssetDataTemplateApiTest extends AbstractDataboxTestCase
 
     public function testUpdateAndDeleteTemplateAttribute(): void
     {
-        $this->markTestIncomplete('BUG: PUT/PATCH/DELETE /template-attributes/{id} answer 500 "Processor TemplateAttributeInputTransformer not found": the resource declares an input transformer (not a state processor) as its processor, and AttributeInput as input (no input transformer supports it for TemplateAttribute), see src/Entity/Template/TemplateAttribute.php:35-37');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $definition = $this->createDefinition('Title');
         $template = $this->createTemplate('T', self::USER, attributes: [[$definition, 'v']]);
         [$attr] = $this->getTemplateAttributes($template);

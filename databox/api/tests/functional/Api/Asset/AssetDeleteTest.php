@@ -398,9 +398,6 @@ final class AssetDeleteTest extends AbstractDataboxTestCase
      */
     public function testPrepareDeleteCannotDeleteAMixedSelection(): void
     {
-        $this->markTestIncomplete('BUG: PrepareDeleteAssetProcessor::process() sets canDelete as soon as ONE asset is deletable (`if (!$canDelete && isGranted(DELETE))`), whereas AssetsDeleteProcessor denies the whole batch when one asset is not (src/Api/Processor/PrepareDeleteAssetProcessor.php:40).');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createOwnedWorkspace();
         $this->addUserOnWorkspace(self::OTHER, $workspace->getId());
         $mine = $this->createAsset(['ownerId' => self::OTHER]);

@@ -449,9 +449,6 @@ final class ProfileApiTest extends AbstractDataboxTestCase
 
     public function testListItems(): void
     {
-        $this->markTestIncomplete('BUG: GET /profiles/{id}/items always returns an empty collection: the resource-level "itemId" Link (meant for the PUT item operation) also applies to the GetCollection, see src/Entity/Profile/ProfileItem.php:33-36');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $profile = $this->createProfile('P', self::USER);
         $this->addItem($profile, ProfileItem::TYPE_BUILT_IN, ProfileItem::SECTION_ATTRIBUTES, key: 'second', position: 5);
         $this->addItem($profile, ProfileItem::TYPE_BUILT_IN, ProfileItem::SECTION_FACETS, key: 'first', position: 1);

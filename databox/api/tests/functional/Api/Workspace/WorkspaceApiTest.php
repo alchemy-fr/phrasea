@@ -112,9 +112,6 @@ final class WorkspaceApiTest extends AbstractDataboxTestCase
 
     public function testWorkspaceReadableThroughOwnerAceIsListed(): void
     {
-        $this->markTestIncomplete('BUG: WorkspaceExtension only joins ACEs having the VIEW bit whereas WorkspaceVoter READ_NO_TERMS accepts VIEW or OWNER: a workspace readable through an OWNER-only ACE is missing from GET /workspaces');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $ws = $this->createWs('owner-ace-ws');
         // OWNER without the VIEW bit: the voter grants READ (VIEW or OWNER)…
         $this->grantUser(self::USER, $ws, PermissionInterface::OWNER);

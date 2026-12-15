@@ -193,9 +193,6 @@ final class WorkspaceFlushTest extends AbstractDataboxTestCase
 
     public function testFlushIgnoresPayload(): void
     {
-        $this->markTestIncomplete('BUG: the flush operation (Workspace.php, Post /workspaces/{id}/flush) does not set deserialize: false: the body is denormalized through WorkspaceInput onto the workspace before FlushWorkspaceAction duplicates it, so {"slug": "x", "name": "y"} silently renames the flushed workspace');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $ws = $this->createWs('ws', ['name' => 'Original', 'ownerId' => self::USER]);
 
         $response = static::createClient()->request('POST', self::iri($ws).'/flush', [

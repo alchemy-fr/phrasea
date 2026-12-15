@@ -394,9 +394,6 @@ final class AttributeTest extends AbstractDataboxTestCase
 
     public function testALocaleOnANonTranslatableDefinitionDoesNotHideTheValue(): void
     {
-        $this->markTestIncomplete('BUG: POST /attributes with a locale on a non-translatable definition answers 201 (locale "_") but stores the locale, so AbstractBaseAttribute::isValidValue() hides the value from every read afterwards: AttributeAssigner sets the locale whatever the definition (src/Attribute/AttributeAssigner.php:74-75)');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->setUpScene();
 
         $data = $this->postAttribute(self::USER, $this->title, 'Hello', ['locale' => 'fr']);
@@ -525,9 +522,6 @@ final class AttributeTest extends AbstractDataboxTestCase
 
     public function testUpdateWithAnEmptyValueRemovesTheAttribute(): void
     {
-        $this->markTestIncomplete('BUG: PUT /attributes/{id} with an empty value answers 200 with a "null" body but keeps the attribute: AttributeInputTransformer schedules the removal and returns null (src/Api/InputTransformer/AttributeInputTransformer.php:41-45), and nothing flushes it');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->setUpScene();
         $attribute = $this->createAttribute($this->title, 'The title');
 

@@ -94,6 +94,32 @@ final readonly class ImageSetManager
         return $imageSet;
     }
 
+    /**
+     * Gives the image to another workspace: returns a new image set sharing the same files,
+     * which the workspace now owns, so that the given image set can be deleted along with its
+     * previous owner without taking the files with it.
+     */
+    public function transferToWorkspace(ImageSet $imageSet, Workspace $workspace): ImageSet
+    {
+        $copy = new ImageSet();
+        $copy->setWorkspace($workspace);
+        $copy->setImageFile($imageSet->getImageFile());
+        $copy->setThumbnailFile($imageSet->getThumbnailFile());
+        $copy->setSvgData($imageSet->getSvgData());
+        $copy->setSourceAttributeId($imageSet->getSourceAttributeId());
+        foreach ([$imageSet->getImageFile(), $imageSet->getThumbnailFile()] as $file) {
+            $file?->setWorkspace($workspace);
+        }
+        $this->em->persist($copy);
+
+        if (!$copy->isSvg() && null !== $copy->getImageFile() && null === $copy->getThumbnailFile()) {
+            // A processing still pending for the given image set would find it deleted
+            $this->postFlushStack->addBusMessage(new ProcessImageSet($copy->getId()));
+        }
+
+        return $copy;
+    }
+
     public function resolveImageUrl(?ImageSet $imageSet): ?string
     {
         if (null === $imageSet) {

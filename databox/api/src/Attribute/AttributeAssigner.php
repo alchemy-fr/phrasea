@@ -84,7 +84,11 @@ final readonly class AttributeAssigner
         }
 
         if ($data->locale) {
-            $attribute->setLocale(LocaleUtil::normalizeLocale($data->locale));
+            // A locale on a non-translatable definition would hide the value from every read
+            $attribute->setLocale($attribute->getDefinition()->isTranslatable()
+                ? LocaleUtil::normalizeLocale($data->locale)
+                : AttributeInterface::NO_LOCALE
+            );
         }
 
         $type = $this->attributeTypeRegistry->getStrictType($attribute->getDefinition()->getType());

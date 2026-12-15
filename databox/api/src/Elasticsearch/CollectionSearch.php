@@ -253,6 +253,13 @@ class CollectionSearch extends AbstractSearch
         $parentCollections = [];
         if (!empty($parentIds = self::toIdList($options['parents'] ?? null))) {
             $parentCollections = DoctrineUtil::getFromIds($this->collectionRepository, $parentIds);
+            if ([] === $parentCollections) {
+                // Unknown parents have no children (an empty bool query would match everything)
+                $boolQuery->addFilter(new Query\MatchNone());
+
+                return [];
+            }
+
             $parentsBoolQuery = new Query\BoolQuery();
             array_map(function (Collection $parentCollection) use ($parentsBoolQuery, $deep): void {
                 $q = new Query\BoolQuery();

@@ -83,9 +83,6 @@ final class SavedSearchApiTest extends AbstractDataboxTestCase
 
     public function testUnknownPrivacyIsRejected(): void
     {
-        $this->markTestIncomplete('BUG: an unknown "privacy" answers 500 (ValueError from SavedSearchPrivacyEnum::from()): the Assert\Choice of SavedSearchInput is never evaluated since input DTOs are not validated, see src/Api/InputTransformer/SavedSearchInputTransformer.php:31');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->assertStatus(422, 'POST', '/saved-searches', self::USER, ['name' => 'N', 'data' => self::QUERY, 'privacy' => 42]);
         $search = $this->createSavedSearch('S', self::USER);
         $this->assertStatus(422, 'PATCH', '/saved-searches/'.$search->getId(), self::USER, ['privacy' => 9]);

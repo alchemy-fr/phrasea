@@ -530,9 +530,6 @@ final class PermissionAceTest extends AbstractDataboxTestCase
     #[DataProvider('getMalformedAceRequests')]
     public function testMalformedAceRequestsAreRejectedCleanly(string $method, array $payload): void
     {
-        $this->markTestIncomplete('BUG: PermissionController does not validate its input: an unknown objectType (ObjectMapping::getClassName throws \InvalidArgumentException), an unknown/missing userType (AccessControlEntry::getUserTypeFromString) or a missing userId (typed string arguments) end in a 500 instead of a 400 (vendor/alchemy/acl-bundle/src/Controller/PermissionController.php:41,68,128).');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createSharedWorkspace();
         $payload['objectId'] = $workspace->getId();
 
