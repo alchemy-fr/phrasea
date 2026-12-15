@@ -63,7 +63,7 @@ class AssetExportProcessor implements ProcessorInterface
         }
 
         $assets = array_map(
-            fn ($assetId): Asset => DoctrineUtil::findStrict($this->em, Asset::class, $assetId),
+            fn ($assetId): Asset => DoctrineUtil::findStrict($this->em, Asset::class, $assetId, throw404: true),
             $data->getAssets(),
         );
         $this->attributeFilterChecker->preloadForCurrentUser($assets);

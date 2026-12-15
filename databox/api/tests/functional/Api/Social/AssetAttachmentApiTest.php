@@ -134,9 +134,6 @@ final class AssetAttachmentApiTest extends AbstractDataboxTestCase
             'json' => ['assetId' => $this->host->getId(), 'attachmentId' => $foreign->getId()],
         ]));
         $status = $client->getResponse()->getStatusCode();
-        if (500 === $status) {
-            $this->markTestIncomplete('BUG: AssetAttachmentInputTransformer (src/Api/InputTransformer/AssetAttachmentInputTransformer.php:34) throws a plain \InvalidArgumentException for an attachment of another workspace: 500 instead of 400/422.');
-        }
         $this->assertContains($status, [400, 422]);
         $this->assertSame(0, self::getEntityManager()->getRepository(AssetAttachment::class)->count([]));
     }

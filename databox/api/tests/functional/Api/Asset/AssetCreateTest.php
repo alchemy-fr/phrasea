@@ -325,9 +325,6 @@ final class AssetCreateTest extends AbstractDataboxTestCase
 
     public function testCreateAssetInACollectionOfAnotherWorkspaceIsRejected(): void
     {
-        $this->markTestIncomplete('BUG: a collection of another workspace makes Asset::addToCollection() throw a \\InvalidArgumentException, answered as a 500 instead of a 400 (AssetInputTransformer.php:104 -> Asset.php:565).');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createOwnedWorkspace();
         $otherWorkspace = $this->createAnotherWorkspace('other-ws');
         $collection = $this->createCollection(['ownerId' => self::OWNER, 'workspace' => $otherWorkspace]);

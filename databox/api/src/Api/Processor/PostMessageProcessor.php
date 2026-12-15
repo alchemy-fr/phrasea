@@ -14,9 +14,12 @@ use App\Entity\Discussion\Message;
 use App\Entity\Discussion\Thread;
 use App\Repository\Discussion\ThreadRepository;
 use App\Security\Voter\AbstractVoter;
+use App\Service\Discussion\DiscussionManager;
 use App\Service\Discussion\DiscussionPusher;
 use App\Service\Discussion\MessageAttachmentManager;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
@@ -32,6 +35,7 @@ class PostMessageProcessor implements ProcessorInterface
         private readonly ThreadRepository $threadRepository,
         private readonly DiscussionPusher $discussionPusher,
         private readonly MessageAttachmentManager $attachmentManager,
+        private readonly DiscussionManager $discussionManager,
     ) {
     }
 
@@ -43,13 +47,15 @@ class PostMessageProcessor implements ProcessorInterface
         $user = $this->getStrictUser();
 
         if ($threadId = $data->threadId) {
-            $thread = DoctrineUtil::findStrictByRepo($this->threadRepository, $threadId);
+            $thread = DoctrineUtil::findStrictByRepo($this->threadRepository, $threadId, throw404: true);
         } else {
             $thread = $this->threadRepository->findOneBy([
                 'key' => $data->threadKey,
             ]);
 
             if (null === $thread) {
+                $this->assertThreadObjectExists((string) $data->threadKey);
+
                 $thread = new Thread();
                 $thread->setKey($data->threadKey);
                 $this->em->persist($thread);
@@ -71,5 +77,20 @@ class PostMessageProcessor implements ProcessorInterface
         $this->bus->dispatch(new PostDiscussionMessage($message->getId()));
 
         return $message;
+    }
+
+    /**
+     * The voter of a new thread resolves its object from the key: both must be valid beforehand.
+     */
+    private function assertThreadObjectExists(string $threadKey): void
+    {
+        if (!str_contains($threadKey, ':')) {
+            throw new BadRequestHttpException(sprintf('Invalid thread key "%s": expected "<objectType>:<objectId>"', $threadKey));
+        }
+
+        [$objectKey, $objectId] = explode(':', $threadKey, 2);
+        if (null === $this->discussionManager->findObject($objectKey, $objectId)) {
+            throw new NotFoundHttpException(sprintf('Object of thread key "%s" not found', $threadKey));
+        }
     }
 }

@@ -326,9 +326,6 @@ YAML;
 
     public function testSubstitutionErrorsAreClientErrors(): void
     {
-        $this->markTestIncomplete('BUG: RenditionManager::validateSubstitution() throws \InvalidArgumentException / RenditionBuildException (src/Service/Storage/RenditionManager.php:140-148), unmapped: substituting a non-substitutable or locked rendition, or overwriting a substitution without "force", answers 500 instead of 400/409.');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
         $notSubstitutable = $this->createRenditionDefinition($ws, $defaults->renditionPolicy, 'fixed', ['substitutable' => false]);
         $asset = $this->createAsset(['workspace' => $ws, 'ownerId' => self::EDITOR]);
@@ -388,9 +385,6 @@ YAML;
 
     public function testPatchWithoutFileKeepsTheCurrentFile(): void
     {
-        $this->markTestIncomplete('BUG: AssetRenditionInputTransformer passes a null $file to RenditionManager::createOrReplaceRenditionFile(File $file) when PUT/PATCH carries no file (src/Api/InputTransformer/AssetRenditionInputTransformer.php:72): TypeError, 500.');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
         $asset = $this->createAsset(['workspace' => $ws, 'ownerId' => self::EDITOR]);
         $rendition = $this->createAssetRendition($asset, $defaults->renditionDefinitions['preview'], $this->createUrlFile($ws, 'https://cdn.example.com/kept.jpg'));

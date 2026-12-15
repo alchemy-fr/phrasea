@@ -15,8 +15,10 @@ use App\Entity\Core\RenditionDefinition;
 use App\Repository\Core\AssetRenditionRepository;
 use App\Security\Voter\AbstractVoter;
 use App\Service\Asset\FileProcessingGuard;
+use App\Service\Asset\RenditionBuild\Exception\RenditionBuildException;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 #[AsTaggedItem(index: AssetRenditionInput::class)]
 class AssetRenditionInputMapper extends AbstractFileInputMapper implements InputMapperInterface
@@ -52,6 +54,17 @@ class AssetRenditionInputMapper extends AbstractFileInputMapper implements Input
 
         $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $object);
 
+        $substituted = $data->substituted ?? $object->isSubstituted();
+        $force = $data->force ?? false;
+        // Before the file is handled: completing a multipart upload writes its object on S3.
+        try {
+            $this->renditionManager->validateSubstitution($object->getAsset(), $object->getDefinition(), $substituted, $force);
+        } catch (RenditionBuildException $e) {
+            throw new ConflictHttpException($e->getMessage(), $e);
+        } catch (\InvalidArgumentException $e) {
+            throw new BadRequestHttpException($e->getMessage(), $e);
+        }
+
         $workspace = $object->getAsset()->getWorkspace();
         $file = $this->handleSource($data->sourceFile, $workspace)
             ?? $this->handleFromFile($data->sourceFileId, $workspace)
@@ -65,15 +78,20 @@ class AssetRenditionInputMapper extends AbstractFileInputMapper implements Input
             }
         }
 
+        $currentFile = $file ?? $object->getFile();
+        if (null === $currentFile) {
+            throw new BadRequestHttpException('Missing rendition file');
+        }
+
         return $this->renditionManager->createOrReplaceRenditionFile(
             $object->getAsset(),
             $object->getDefinition(),
-            $file,
+            $currentFile,
             $file ? null : $object->getBuildHash(),
             $file ? null : $object->getModuleHashes(),
-            $data->substituted ?? $object->isSubstituted(),
+            $substituted,
             $object->isLocked(),
-            $data->force ?? false,
+            $force,
             $file ? false : $object->getProjection()
         );
     }

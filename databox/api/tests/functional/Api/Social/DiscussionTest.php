@@ -200,9 +200,6 @@ final class DiscussionTest extends AbstractDataboxTestCase
         $this->setUpWorkspace();
 
         $this->post($client, self::USER, ['threadId' => self::UNKNOWN_ID, 'content' => 'Hello?']);
-        if (500 === $client->getResponse()->getStatusCode()) {
-            $this->markTestIncomplete('BUG: PostMessageProcessor (src/Api/Processor/PostMessageProcessor.php:43) uses DoctrineUtil::findStrictByRepo() without $throw404: an unknown "threadId" raises \InvalidArgumentException, i.e. a 500 instead of a 404.');
-        }
         $this->assertResponseStatusCodeSame(404);
     }
 
@@ -223,9 +220,6 @@ final class DiscussionTest extends AbstractDataboxTestCase
 
         $this->post($client, self::USER, ['threadKey' => $threadKey, 'content' => 'Hello?']);
         $status = $client->getResponse()->getStatusCode();
-        if (500 === $status) {
-            $this->markTestIncomplete('BUG: a "threadKey" without object or targeting a missing object makes DiscussionManager::getThreadObject() (src/Service/Discussion/DiscussionManager.php:26-34) throw a \RuntimeException from the ThreadVoter: 500 instead of 400/404.');
-        }
         $this->assertContains($status, [400, 404]);
     }
 

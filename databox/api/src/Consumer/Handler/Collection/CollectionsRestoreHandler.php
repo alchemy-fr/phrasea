@@ -30,14 +30,19 @@ readonly class CollectionsRestoreHandler
 
     public function __invoke(CollectionsRestore $message): void
     {
-        $entities = array_map(fn (string $id): Collection => $this->em->getRepository(Collection::class)->find($id), $message->getIds());
+        // A collection may have been deleted since the message was dispatched
+        $entities = array_values(array_filter(array_map(fn (string $id): ?Collection => $this->em->getRepository(Collection::class)->find($id), $message->getIds())));
+        if ([] === $entities) {
+            return;
+        }
+        $ids = array_map(fn (Collection $collection): string => $collection->getId(), $entities);
         $parentIds = array_values(array_unique(array_filter(array_map(fn (Collection $collection): ?string => $collection->getParent()?->getId(), $entities))));
 
         $this->em->createQueryBuilder()
             ->update(Collection::class, 'c')
             ->set('c.deletedAt', 'null')
             ->where('c.id IN (:ids)')
-            ->setParameter('ids', $message->getIds())
+            ->setParameter('ids', $ids)
             ->getQuery()
             ->execute();
 

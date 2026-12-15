@@ -68,7 +68,7 @@ class TuiPhotoEditorIntegration extends AbstractIntegration implements UserActio
 
                 break;
             default:
-                throw new \InvalidArgumentException(sprintf('Unsupported action "%s"', $action));
+                throw new BadRequestHttpException(sprintf('Unsupported action "%s"', $action));
         }
 
         return null;

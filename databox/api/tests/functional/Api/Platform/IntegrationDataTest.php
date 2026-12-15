@@ -423,9 +423,6 @@ final class IntegrationDataTest extends AbstractDataboxTestCase
     #[DataProvider('getInvalidActionCalls')]
     public function testInvalidActionCallsAreRejectedCleanly(string $target, string $action, int $expectedCode): void
     {
-        $this->markTestIncomplete('BUG: the integration action endpoint turns client errors into 500: unknown integration (IntegrationManager::loadIntegration throws \InvalidArgumentException, src/Integration/IntegrationManager.php:62), integration without user actions (src/Integration/IntegrationManager.php:49), unknown action (\InvalidArgumentException in TuiPhotoEditorIntegration::handleUserAction, src/Integration/ToastUi/TuiPhotoEditorIntegration.php:65, same in RemoveBgIntegration) and missing "fileId" (TypeError in FileUserActionsTrait::getFile, src/Integration/Action/FileUserActionsTrait.php:36).');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         [$integrationId, $fileId] = $this->createPhotoEditorSetup();
         $payload = ['fileId' => $fileId, 'id' => 'x'];
         if ('unknown-integration' === $target) {

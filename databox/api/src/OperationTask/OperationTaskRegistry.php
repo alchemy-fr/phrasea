@@ -13,9 +13,14 @@ final readonly class OperationTaskRegistry
     ) {
     }
 
+    public function hasTask(string $name): bool
+    {
+        return $this->tasks->has($name);
+    }
+
     public function getTask(string $name): OperationTaskInterface
     {
-        if (!$this->tasks->has($name)) {
+        if (!$this->hasTask($name)) {
             throw new \InvalidArgumentException(sprintf('Task "%s" not found', $name));
         }
 

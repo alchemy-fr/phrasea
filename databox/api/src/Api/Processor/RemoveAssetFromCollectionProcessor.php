@@ -11,6 +11,7 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\CollectionAsset;
 use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * @implements ProcessorInterface<Asset, void>
@@ -35,7 +36,7 @@ class RemoveAssetFromCollectionProcessor implements ProcessorInterface
         if ($assetCollection instanceof CollectionAsset) {
             $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $assetCollection->getCollection());
             if ($assetCollection->getAsset()->getReferenceCollection()?->getId() === $assetCollection->getCollection()->getId()) {
-                throw new \InvalidArgumentException('Cannot remove asset from reference collection');
+                throw new BadRequestHttpException('Cannot remove asset from reference collection');
             }
             $this->em->remove($assetCollection);
             $this->em->flush();

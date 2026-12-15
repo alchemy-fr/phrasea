@@ -26,7 +26,7 @@ class BasketAssetCollectionProvider extends AbstractCollectionProvider
 
     protected function provideCollection(Operation $operation, array $uriVariables = [], array $context = []): array|object
     {
-        $basket = DoctrineUtil::findStrictByRepo($this->repository, (string) $uriVariables['id']);
+        $basket = DoctrineUtil::findStrictByRepo($this->repository, (string) $uriVariables['id'], throw404: true);
         $this->denyAccessUnlessGranted(AbstractVoter::READ, $basket);
 
         $items = $this->collectionProvider->provide($operation, $uriVariables, $context);

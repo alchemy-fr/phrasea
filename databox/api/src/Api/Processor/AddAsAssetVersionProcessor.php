@@ -38,10 +38,10 @@ final class AddAsAssetVersionProcessor implements ProcessorInterface
      */
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): Asset
     {
-        $quarantined = DoctrineUtil::findStrict($this->em, Asset::class, (string) $uriVariables['id']);
+        $quarantined = DoctrineUtil::findStrict($this->em, Asset::class, (string) $uriVariables['id'], throw404: true);
         $this->denyAccessUnlessGranted(AssetVoter::QUARANTINE_BYPASS, $quarantined);
 
-        $target = DoctrineUtil::findStrict($this->em, Asset::class, $data->targetAssetId);
+        $target = DoctrineUtil::findStrict($this->em, Asset::class, $data->targetAssetId, throw404: true);
         $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $target);
 
         $file = $quarantined->getSource();
