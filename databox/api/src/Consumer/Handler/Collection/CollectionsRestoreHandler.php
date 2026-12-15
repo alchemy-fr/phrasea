@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Consumer\Handler\Collection;
 
+use Alchemy\CoreBundle\Util\DoctrineUtil;
 use Alchemy\ESBundle\Indexer\Operation;
 use Alchemy\ESBundle\Indexer\SearchIndexer;
 use App\Consumer\Handler\Search\IndexCollectionBranch;
@@ -31,7 +32,7 @@ readonly class CollectionsRestoreHandler
     public function __invoke(CollectionsRestore $message): void
     {
         // A collection may have been deleted since the message was dispatched
-        $entities = array_values(array_filter(array_map(fn (string $id): ?Collection => $this->em->getRepository(Collection::class)->find($id), $message->getIds())));
+        $entities = DoctrineUtil::getFromIds($this->em->getRepository(Collection::class), $message->getIds());
         if ([] === $entities) {
             return;
         }

@@ -19,7 +19,6 @@ use App\Service\Discussion\DiscussionPusher;
 use App\Service\Discussion\MessageAttachmentManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
@@ -47,7 +46,7 @@ class PostMessageProcessor implements ProcessorInterface
         $user = $this->getStrictUser();
 
         if ($threadId = $data->threadId) {
-            $thread = DoctrineUtil::findStrictByRepo($this->threadRepository, $threadId, throw404: true);
+            $thread = DoctrineUtil::findReference($this->em, Thread::class, $threadId, 'threadId');
         } else {
             $thread = $this->threadRepository->findOneBy([
                 'key' => $data->threadKey,
@@ -90,7 +89,7 @@ class PostMessageProcessor implements ProcessorInterface
 
         [$objectKey, $objectId] = explode(':', $threadKey, 2);
         if (null === $this->discussionManager->findObject($objectKey, $objectId)) {
-            throw new NotFoundHttpException(sprintf('Object of thread key "%s" not found', $threadKey));
+            throw new BadRequestHttpException(sprintf('Object of thread key "%s" not found', $threadKey));
         }
     }
 }

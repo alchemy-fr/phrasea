@@ -234,7 +234,12 @@ final class AssetQuarantineTest extends AbstractDataboxTestCase
         $this->request('POST', '/assets/'.$quarantined->getId().'/add-as-version', self::OTHER, [
             'targetAssetId' => '7b2d1d6e-0f9a-4b1c-9c41-1f0d6d0c2f11',
         ]);
-        $this->assertResponseStatusCodeSame(404);
+        $this->assertResponseStatusCodeSame(400);
+
+        $this->request('POST', '/assets/'.$quarantined->getId().'/add-as-version', self::OTHER, [
+            'targetAssetId' => 'not-a-uuid',
+        ]);
+        $this->assertResponseStatusCodeSame(400);
         $this->assertNotNull($this->reloadAsset($quarantined->getId()));
     }
 

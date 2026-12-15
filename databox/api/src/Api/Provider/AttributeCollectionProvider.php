@@ -18,6 +18,7 @@ use App\Security\Voter\AttributeDefinitionVoter;
 use App\Service\Asset\AssetPolicy\AssetPolicyManager;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The attribute values of an asset (every value the user may see, unpaginated; its suggestions
@@ -81,8 +82,9 @@ class AttributeCollectionProvider extends AbstractAssetFilteredCollectionProvide
      */
     private function provideByDefinitions(Operation $operation, array $definitionIds): object
     {
+        $definitions = DoctrineUtil::getIndexFromIds($this->em->getRepository(AttributeDefinition::class), $definitionIds);
         foreach ($definitionIds as $definitionId) {
-            $definition = DoctrineUtil::findStrict($this->em, AttributeDefinition::class, $definitionId, throw404: true);
+            $definition = $definitions[$definitionId] ?? throw new NotFoundHttpException(sprintf('Attribute definition "%s" not found', $definitionId));
             $this->denyAccessUnlessGranted(AttributeDefinitionVoter::VIEW_ATTRIBUTES, $definition);
         }
 

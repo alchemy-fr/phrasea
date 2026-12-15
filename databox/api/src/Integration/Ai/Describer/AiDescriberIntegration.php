@@ -6,7 +6,6 @@ namespace App\Integration\Ai\Describer;
 
 use Alchemy\CoreBundle\Util\DoctrineUtil;
 use Alchemy\CoreBundle\Util\LocaleUtil;
-use Alchemy\CoreBundle\Util\UuidUtil;
 use Alchemy\Workflow\Model\Workflow;
 use App\Consumer\MessageDeduplication;
 use App\Consumer\WorkerQueue;
@@ -217,7 +216,7 @@ class AiDescriberIntegration extends AbstractIntegration implements WorkflowInte
         if (null === $assetId || '' === $assetId) {
             throw new BadRequestHttpException('Missing "assetId"');
         }
-        $asset = DoctrineUtil::findStrict($this->em, Asset::class, UuidUtil::assertValid((string) $assetId, 'assetId'), throw404: true);
+        $asset = DoctrineUtil::findReference($this->em, Asset::class, (string) $assetId, 'assetId');
         $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $asset);
         if ($asset->getWorkspaceId() !== $file->getWorkspaceId() || $asset->getWorkspaceId() !== $config->getWorkspaceId()) {
             throw new BadRequestHttpException(sprintf('File "%s" and Asset "%s" are not from the workspace of the integration', $file->getId(), $asset->getId()));

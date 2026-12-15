@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Service\Discussion;
 
 use Alchemy\CoreBundle\Entity\AbstractUuidEntity;
+use Alchemy\CoreBundle\Util\UuidUtil;
 use App\Entity\Discussion\Message;
 use App\Entity\Discussion\Thread;
 use App\Repository\Discussion\MessageRepository;
 use App\Repository\Discussion\ThreadRepository;
 use Arthem\ObjectReferenceBundle\Mapper\ObjectMapper;
 use Doctrine\ORM\EntityManagerInterface;
-use Ramsey\Uuid\Uuid;
 
 final readonly class DiscussionManager
 {
@@ -44,7 +44,7 @@ final readonly class DiscussionManager
      */
     public function findObject(string $objectKey, string $objectId): ?AbstractUuidEntity
     {
-        if (!Uuid::isValid($objectId)) {
+        if (!UuidUtil::isValid($objectId)) {
             return null;
         }
 

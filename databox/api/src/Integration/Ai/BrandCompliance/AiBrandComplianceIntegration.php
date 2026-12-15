@@ -245,9 +245,10 @@ class AiBrandComplianceIntegration extends AbstractIntegration implements Workfl
         if (count($references) > self::MAX_REFERENCE_ASSETS) {
             throw self::createConfigException('referenceAssets', sprintf('%d reference assets at most', self::MAX_REFERENCE_ASSETS));
         }
-        foreach ($references as $i => $reference) {
-            $assetId = trim((string) $reference['assetId']);
-            $asset = UuidUtil::isValid($assetId) ? $this->em->find(Asset::class, $assetId) : null;
+        $referenceIds = array_map(static fn (array $reference): string => trim((string) $reference['assetId']), $references);
+        $referenceAssets = DoctrineUtil::getIndexFromIds($this->em->getRepository(Asset::class), array_values(array_filter($referenceIds, UuidUtil::isValid(...))));
+        foreach ($referenceIds as $i => $assetId) {
+            $asset = $referenceAssets[$assetId] ?? null;
             if (!$asset instanceof Asset || $asset->isDeleted() || $asset->getWorkspaceId() !== $workspaceId) {
                 throw self::createConfigException(sprintf('referenceAssets.%d.assetId', $i), sprintf('Asset "%s" not found in the workspace', $assetId));
             }
@@ -353,7 +354,7 @@ class AiBrandComplianceIntegration extends AbstractIntegration implements Workfl
         if (null === $assetId || '' === $assetId) {
             throw new BadRequestHttpException('Missing "assetId"');
         }
-        $asset = DoctrineUtil::findStrict($this->em, Asset::class, UuidUtil::assertValid((string) $assetId, 'assetId'), throw404: true);
+        $asset = DoctrineUtil::findReference($this->em, Asset::class, (string) $assetId, 'assetId');
         $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $asset);
         if ($asset->getWorkspaceId() !== $file->getWorkspaceId() || $asset->getWorkspaceId() !== $config->getWorkspaceId()) {
             throw new BadRequestHttpException(sprintf('File "%s" and Asset "%s" are not from the workspace of the integration', $file->getId(), $asset->getId()));

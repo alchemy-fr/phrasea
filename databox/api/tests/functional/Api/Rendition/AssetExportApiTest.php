@@ -89,13 +89,13 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
         $this->assertSame(0, self::getEntityManager()->getRepository(AssetExport::class)->count([]));
     }
 
-    public function testCreateWithAnUnknownAssetIsNotFound(): void
+    public function testCreateWithAnUnknownAssetIsRejected(): void
     {
         $this->jsonRequest('POST', '/asset-exports', self::OWNER, [
             'assets' => ['f1b4b4a8-0000-4000-8000-000000000000'],
             'renditions' => ['f1b4b4a8-0000-4000-8000-000000000001'],
         ]);
-        $this->assertResponseStatusCodeSame(404);
+        $this->assertResponseStatusCodeSame(400);
     }
 
     public function testCreateQueuesTheExport(): void
@@ -256,13 +256,13 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(422);
     }
 
-    public function testCreateFromAnUnknownBasketItemIsNotFound(): void
+    public function testCreateFromAnUnknownBasketItemIsRejected(): void
     {
         $this->jsonRequest('POST', '/asset-exports', self::OWNER, [
             'basketAssets' => ['f1b4b4a8-0000-4000-8000-000000000000'],
             'renditions' => ['f1b4b4a8-0000-4000-8000-000000000001'],
         ]);
-        $this->assertResponseStatusCodeSame(404);
+        $this->assertResponseStatusCodeSame(400);
     }
 
     public function testCreateFromBasketItemsRequiresToReadTheBasket(): void

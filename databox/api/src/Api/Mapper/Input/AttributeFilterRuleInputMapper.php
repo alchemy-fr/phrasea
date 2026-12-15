@@ -33,7 +33,7 @@ class AttributeFilterRuleInputMapper implements InputMapperInterface
         $attributeFilterRule = $target ?? new AttributeFilterRule();
 
         if ($data->workspaceId) {
-            $workspace = DoctrineUtil::findStrict($this->em, Workspace::class, $data->workspaceId, throw404: true);
+            $workspace = DoctrineUtil::findReference($this->em, Workspace::class, $data->workspaceId, 'workspaceId');
             $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $workspace);
             $attributeFilterRule->setWorkspace($workspace);
         } elseif ($isNew) {

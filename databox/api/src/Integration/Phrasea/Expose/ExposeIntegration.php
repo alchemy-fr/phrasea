@@ -99,7 +99,7 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
                 }
 
                 $data = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
-                $basket = DoctrineUtil::findStrict($this->em, Basket::class, UuidUtil::assertValid($data['basketId'] ?? null, 'basketId'), throw404: true);
+                $basket = DoctrineUtil::findReference($this->em, Basket::class, $data['basketId'] ?? null, 'basketId');
                 // The basket assets are published: it must be one the user can read
                 $this->denyAccessUnlessGranted(AbstractVoter::READ, $basket);
 
@@ -198,8 +198,9 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
         }
 
         $workspaceId = $config->getWorkspaceId();
+        $definitions = DoctrineUtil::getIndexFromIds($this->em->getRepository(RenditionDefinition::class), array_keys($ids));
         foreach (array_keys($ids) as $id) {
-            $definition = $this->em->find(RenditionDefinition::class, $id);
+            $definition = $definitions[$id] ?? null;
             if (!$definition instanceof RenditionDefinition || (null !== $workspaceId && $definition->getWorkspaceId() !== $workspaceId)) {
                 throw new BadRequestHttpException(sprintf('Rendition definition "%s" not found in the workspace of the integration', $id));
             }

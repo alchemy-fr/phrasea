@@ -194,13 +194,13 @@ final class DiscussionTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(422);
     }
 
-    public function testUnknownThreadIdIsNotFound(): void
+    public function testUnknownThreadIdIsRejected(): void
     {
         $client = static::createClient();
         $this->setUpWorkspace();
 
         $this->post($client, self::USER, ['threadId' => self::UNKNOWN_ID, 'content' => 'Hello?']);
-        $this->assertResponseStatusCodeSame(404);
+        $this->assertResponseStatusCodeSame(400);
     }
 
     /**
@@ -219,8 +219,7 @@ final class DiscussionTest extends AbstractDataboxTestCase
         $this->setUpWorkspace();
 
         $this->post($client, self::USER, ['threadKey' => $threadKey, 'content' => 'Hello?']);
-        $status = $client->getResponse()->getStatusCode();
-        $this->assertContains($status, [400, 404]);
+        $this->assertResponseStatusCodeSame(400);
     }
 
     /**

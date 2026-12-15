@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\File;
 
+use Alchemy\CoreBundle\Util\DoctrineUtil;
 use App\Border\FileAnalyzer\Analyzer\ChecksumAnalyzer;
 use App\Border\FileAnalyzer\Analyzer\DocUniqueIdAnalyzer;
 use App\Border\FileAnalyzer\Dto\LogLevelEnum;
@@ -41,11 +42,7 @@ final readonly class FileAnalysisReevaluator
      */
     public function reevaluateFiles(array $fileIds): void
     {
-        foreach ($fileIds as $fileId) {
-            $file = $this->em->find(File::class, $fileId);
-            if (!$file instanceof File) {
-                continue;
-            }
+        foreach (DoctrineUtil::getFromIds($this->em->getRepository(File::class), $fileIds) as $file) {
 
             $remainingByAnalyzer = [];
             foreach ($this->fileDuplicateRepository->findByFileId($file->getId()) as $link) {
@@ -128,9 +125,8 @@ final readonly class FileAnalysisReevaluator
      */
     public function restoreDuplicateLinks(array $fileIds): void
     {
-        foreach ($fileIds as $fileId) {
-            $file = $this->em->find(File::class, $fileId);
-            if (!$file instanceof File || !$this->fileRepository->isActiveSourceFile($file->getId())) {
+        foreach (DoctrineUtil::getFromIds($this->em->getRepository(File::class), $fileIds) as $file) {
+            if (!$this->fileRepository->isActiveSourceFile($file->getId())) {
                 continue;
             }
 
