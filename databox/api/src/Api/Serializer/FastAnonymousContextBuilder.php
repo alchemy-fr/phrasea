@@ -12,6 +12,7 @@ use ApiPlatform\Metadata\Util\ClassInfoTrait;
 use App\Api\Mapper\Output\OutputMapperRegistry;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * - Output DTOs are typed as the resource they were built from.
@@ -22,9 +23,17 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
  *   This decorator short-circuits that case and only emits "@type" / "@id".
  */
 #[AsDecorator('api_platform.jsonld.context_builder')]
-final class FastAnonymousContextBuilder implements AnonymousContextBuilderInterface
+final class FastAnonymousContextBuilder implements AnonymousContextBuilderInterface, ResetInterface
 {
     use ClassInfoTrait;
+
+    /**
+     * The decorated Doctrine resource metadata factory sits above the metadata cache
+     * and rebuilds every operation on each call: the short name is read once per class.
+     *
+     * @var array<string, string|null>
+     */
+    private array $shortNames = [];
 
     public function __construct(
         #[AutowireDecorated]
@@ -33,6 +42,11 @@ final class FastAnonymousContextBuilder implements AnonymousContextBuilderInterf
         private readonly ResourceMetadataCollectionFactoryInterface $resourceMetadataFactory,
         private readonly OutputMapperRegistry $outputMapperRegistry,
     ) {
+    }
+
+    public function reset(): void
+    {
+        $this->shortNames = [];
     }
 
     /**
@@ -95,8 +109,17 @@ final class FastAnonymousContextBuilder implements AnonymousContextBuilderInterf
     private function getResourceType(object $object): ?string
     {
         $source = $this->outputMapperRegistry->getSource($object);
+        if (null === $source) {
+            return null;
+        }
 
-        return null !== $source ? $this->resourceMetadataFactory->create($this->getObjectClass($source))[0]->getShortName() : null;
+        $class = $this->getObjectClass($source);
+
+        if (!\array_key_exists($class, $this->shortNames)) {
+            $this->shortNames[$class] = $this->resourceMetadataFactory->create($class)[0]->getShortName();
+        }
+
+        return $this->shortNames[$class];
     }
 
     /**
