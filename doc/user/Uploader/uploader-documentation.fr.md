@@ -137,7 +137,7 @@ Quand le lien est invalide, désactivé, expiré ou n’est plus valable, la pag
 
 - Menu **Paramètres** : thème (clair, sombre ou système, et le thème de l’organisation), langue (anglais, français, allemand, espagnol), et le consentement aux cookies quand Matomo le demande.  
 - **Tous les services** : retour au tableau de bord des services Phrasea, quand la stack l’affiche.  
-- Menu **utilisateur** : mon compte (Keycloak), déconnexion, « Gérer les groupes… » pour les utilisateurs autorisés à gérer des groupes, et « Débogage de l’utilisateur » sur une stack de développement.
+- Menu **utilisateur** : mon compte (Keycloak), déconnexion, « Gérer les groupes… » pour les utilisateurs autorisés à gérer des groupes, et « Débogage de l’utilisateur », qui affiche les informations techniques de votre session (rôles, groupes, expiration), utiles à l’équipe de support.
 
 ## Paramétrage
 

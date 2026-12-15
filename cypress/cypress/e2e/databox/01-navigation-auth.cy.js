@@ -37,6 +37,19 @@ describe('Navigation & authentication', () => {
         cy.getBySel('sign-in').should('not.exist');
     });
 
+    it('shows the decoded tokens of the user', () => {
+        login();
+        visitAssets();
+        cy.getBySel('user-menu').click();
+        cy.getBySel('user-debug').click();
+        // The closing menu would swallow the interactions with the dialog
+        cy.get('[role=menu]').should('not.exist');
+        cy.getBySel('user-debug-dialog').should('be.visible');
+        cy.getBySel('user-debug-access-token').should('contain', adminUsername);
+        cy.getBySel('user-debug-dialog').contains('button', 'Close').click();
+        cy.getBySel('user-debug-dialog').should('not.exist');
+    });
+
     it('shows the user menu and signs out', () => {
         login();
         visitAssets();

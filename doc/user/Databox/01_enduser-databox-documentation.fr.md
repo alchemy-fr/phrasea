@@ -22,7 +22,7 @@ De gauche à droite, la barre supérieure contient :
 - **Tous les services**, si votre organisation l'a configuré : la liste des autres applications de Phrasea ;
 - **Notifications** (icône de cloche), voir [Suivi et notifications](#suivi-et-notifications) ;
 - le menu des réglages (icône d'engrenage), voir [Réglages](#réglages) ;
-- votre menu utilisateur : **Mon compte** et **Se déconnecter**. Si vous n'êtes pas connecté, le bouton **Se connecter** le remplace.
+- votre menu utilisateur : **Mon compte**, **Débogage de l'utilisateur** (les informations techniques de votre session : rôles, groupes, expiration, utiles à l'équipe de support) et **Se déconnecter**. Si vous n'êtes pas connecté, le bouton **Se connecter** le remplace.
 
 Deux boutons ronds flottent au-dessus de la fenêtre : **Ajouter des assets** (en bas à droite de l'écran de recherche) ouvre la fenêtre de téléversement, et **Signaler un problème** (en bas à gauche), si votre organisation l'a activé, envoie un signalement à l'équipe de support.
 

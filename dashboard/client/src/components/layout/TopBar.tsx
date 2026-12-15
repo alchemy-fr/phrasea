@@ -18,6 +18,7 @@ import {languages} from '@/i18n';
 import {routes} from '@/lib/routes';
 import {createDataboxGroupsApi} from '@/lib/api/groups';
 import {ManageGroupsMenuItem} from '@alchemy/ui/groups/ManageGroupsMenuItem';
+import {UserDebugMenuItem} from '@alchemy/core/auth/UserDebugMenuItem';
 
 /**
  * The application header: the logo, then the settings and user menus. Not
@@ -69,6 +70,7 @@ export function TopBar() {
                 {groupsApi && user?.canManageGroups ? (
                     <ManageGroupsMenuItem api={groupsApi} />
                 ) : null}
+                <UserDebugMenuItem client={getAuthClient()} />
             </UserMenu>
         </header>
     );

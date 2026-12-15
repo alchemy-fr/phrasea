@@ -18,6 +18,7 @@ import {languages} from '@/i18n';
 import {routes} from '@/lib/routes';
 import {cn} from '@alchemy/ui/utils/cn';
 import {ManageGroupsMenuItem} from '@alchemy/ui/groups/ManageGroupsMenuItem';
+import {UserDebugMenuItem} from '@alchemy/core/auth/UserDebugMenuItem';
 import {groupsApi} from '@/lib/api/groups';
 
 export function AppLogo({linked = true}: {linked?: boolean}) {
@@ -86,6 +87,7 @@ export function TopBar({
                 {user?.canManageGroups ? (
                     <ManageGroupsMenuItem api={groupsApi} />
                 ) : null}
+                <UserDebugMenuItem client={getAuthClient()} />
             </UserMenu>
         </header>
     );

@@ -102,7 +102,6 @@ export function getServerConfig(
         },
         dashboardUrl: env.DASHBOARD_CLIENT_URL || undefined,
         displayServicesMenu: envBool(env.DISPLAY_SERVICES_MENU),
-        devMode: envBool(env.DEV_MODE),
         analytics: analyticsConfigFromEnv(env),
         sentry: sentryClientConfigFromEnv(env),
         upload: {

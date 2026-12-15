@@ -43,7 +43,6 @@ container environment and the stack configuration at request time (see
 | `MATOMO_URL`, `MATOMO_SITE_ID`, `MATOMO_DISABLE_COOKIES`, `MATOMO_COOKIE_CONSENT` | Page views sent to Matomo |
 | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TUNNEL_RATE_LIMIT_PER_IP`, `SENTRY_TUNNEL_RATE_LIMIT_GLOBAL` | Browser errors reported to Sentry (see below) |
 | `CSP_REPORT_ONLY`, `CSP_EXTRA_SOURCES` | Content Security Policy (see below) |
-| `DEV_MODE` | "Debug user" entry of the user menu |
 | `APP_ID` | Identifier of the application in the Sentry events (`app.id`, default `uploader`) |
 | `NEXT_ALLOWED_DEV_ORIGINS` | `next dev` only: hosts allowed to reach the dev server besides the host of `UPLOADER_CLIENT_URL`, comma separated (`next.config.ts`) |
 | `CONFIGURATOR_S3_*`, `CONFIG_IS_PUBLIC`, `STACK_CONFIG_SRC`, `STACK_CONFIG_REFRESH_INTERVAL` | Stack configuration, read like the Databox client does |
@@ -102,7 +101,7 @@ src/
     upload-link/  Page of an upload link (/l/[token]), without account
     form-builder/ Forms of the targets: definition, editor (editor/) and renderer (render/)
     admin/        Target editors (properties, form, data) and upload links
-    user/         Current user (`GET /me`) and the "Debug user" dialog
+    user/         Current user (`GET /me`), also shown in the "Debug user" dialog of the user menu
   lib/            Config, auth (OIDC/PKCE), API client, analytics, monitoring, privacy, security, SEO
   i18n/           Languages and translations of the uploader (en, fr, de, es)
   types/          API contracts

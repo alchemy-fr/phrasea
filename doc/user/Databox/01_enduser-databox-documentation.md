@@ -22,7 +22,7 @@ From left to right, the top bar holds:
 - **All services**, when your organization has configured it: the list of the other Phrasea applications;
 - **Notifications** (bell icon), see [Following and notifications](#following-and-notifications);
 - the settings menu (gear icon), see [Settings](#settings);
-- your user menu: **My account** and **Sign out**. If you are not signed in, the **Sign in** button replaces it.
+- your user menu: **My account**, **Debug user** (the technical information of your session: roles, groups, expiration, useful to the support team) and **Sign out**. If you are not signed in, the **Sign in** button replaces it.
 
 Two round buttons float over the window: **Add assets** (bottom right of the search screen) opens the upload dialog, and **Report an issue** (bottom left), when your organization has enabled it, sends a report to the support team.
 

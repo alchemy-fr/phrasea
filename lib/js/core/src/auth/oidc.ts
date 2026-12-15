@@ -96,9 +96,9 @@ async function sha256(input: string): Promise<string> {
     return base64url(digest);
 }
 
-export function decodeJwt<T = Record<string, unknown>>(token: string): T {
-    const [, payload] = token.split('.');
-    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+/** Decodes a base64url part of a JWT holding UTF-8 encoded JSON */
+function decodeJwtPart<T>(part: string): T {
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
 
     return JSON.parse(
         decodeURIComponent(
@@ -108,6 +108,20 @@ export function decodeJwt<T = Record<string, unknown>>(token: string): T {
                 .join('')
         )
     ) as T;
+}
+
+/** The claims of a JWT, without checking its signature */
+export function decodeJwt<T = Record<string, unknown>>(token: string): T {
+    const [, payload] = token.split('.');
+
+    return decodeJwtPart<T>(payload);
+}
+
+/** The header of a JWT (`alg`, `typ`, `kid`…) */
+export function decodeJwtHeader<T = Record<string, unknown>>(token: string): T {
+    const [header] = token.split('.');
+
+    return decodeJwtPart<T>(header);
 }
 
 function now(): number {

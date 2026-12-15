@@ -211,6 +211,5 @@
     "upload_links.title": "Enlaces de envío",
     "upload_links.unit.gb": "GB",
     "upload_links.unit.mb": "MB",
-    "upload_links.untitled": "Enlace sin nombre",
-    "user.debug": "Depurar el usuario"
+    "upload_links.untitled": "Enlace sin nombre"
 }
