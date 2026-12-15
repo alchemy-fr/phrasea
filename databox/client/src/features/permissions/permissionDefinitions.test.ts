@@ -5,7 +5,12 @@ import {
     integrationPermissions,
     renditionPolicyPermissions,
 } from './permissionDefinitions';
-import {AclPermission, aclMasks, grantMask} from './permissionTypes';
+import {
+    AclPermission,
+    aclMasks,
+    grantMask,
+    revokeMask,
+} from './permissionTypes';
 
 const t = ((_key: string, defaultValue: string) =>
     defaultValue) as unknown as TFunction;
@@ -76,5 +81,25 @@ describe('integrationPermissions', () => {
             d => d.key === AclPermission.CHILD_EDIT
         );
         expect(interact?.type === 'mask' && interact.implies).toBeUndefined();
+    });
+
+    it('revokes interacting with a private integration along with using', () => {
+        expect(
+            revokeMask(
+                aclMasks.VIEW | aclMasks.CHILD_VIEW | aclMasks.CHILD_EDIT,
+                AclPermission.CHILD_VIEW,
+                integrationPermissions(t, false)
+            )
+        ).toBe(aclMasks.VIEW);
+    });
+
+    it('keeps using a private integration when revoking interacting', () => {
+        expect(
+            revokeMask(
+                aclMasks.VIEW | aclMasks.CHILD_VIEW | aclMasks.CHILD_EDIT,
+                AclPermission.CHILD_EDIT,
+                integrationPermissions(t, false)
+            )
+        ).toBe(aclMasks.VIEW | aclMasks.CHILD_VIEW);
     });
 });

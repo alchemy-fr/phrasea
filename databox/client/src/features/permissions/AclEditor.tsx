@@ -26,6 +26,7 @@ import {
     grantMask,
     PermissionDefinition,
     PermissionObject,
+    revokeMask,
 } from './permissionTypes';
 import {cn} from '@alchemy/ui/utils/cn';
 import {
@@ -390,11 +391,11 @@ export function AclEditor({
                                                                               d.key,
                                                                               d.implies
                                                                           )
-                                                                        : ace.mask &
-                                                                              ~aclMasks[
-                                                                                  d
-                                                                                      .key
-                                                                              ],
+                                                                        : revokeMask(
+                                                                              ace.mask,
+                                                                              d.key,
+                                                                              definitions
+                                                                          ),
                                                                     metadata,
                                                                     columnKey
                                                                 );

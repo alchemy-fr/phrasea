@@ -95,3 +95,20 @@ export function grantMask(
 ): number {
     return [permission, ...implies].reduce((m, p) => m | aclMasks[p], mask);
 }
+
+/**
+ * Removes a mask permission from an ACE mask, along with the permissions of
+ * the definitions that imply it.
+ */
+export function revokeMask(
+    mask: number,
+    permission: AclPermission,
+    definitions: PermissionDefinition[]
+): number {
+    return definitions
+        .filter(d => d.type === 'mask' && d.implies?.includes(permission))
+        .reduce(
+            (m, d) => m & ~aclMasks[d.key as AclPermission],
+            mask & ~aclMasks[permission]
+        );
+}
