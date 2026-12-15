@@ -27,6 +27,7 @@ import {usePreferencesStore} from '@/features/preferences/store';
 import {useAuth} from '@/lib/auth/AuthProvider';
 import {routes} from '@/lib/routes';
 import {ProfileOwnership} from './ProfileOwnership';
+import {profileName} from './profileName';
 import {useProfileStore} from './profileStore';
 import {CreateProfileDialog, SelectProfileDialog} from './SelectProfileDialog';
 
@@ -63,7 +64,7 @@ export function ProfileMenu() {
         current && !currentIsDefault ? current.id : DEFAULT_PROFILE;
     const defaultLabel = userDefault
         ? t('profile.default_named', 'Default: {{name}}', {
-              name: userDefault.name,
+              name: profileName(userDefault, t),
           })
         : t('profile.default', 'Default display profile');
 
@@ -93,7 +94,7 @@ export function ProfileMenu() {
                     <span className="truncate">
                         {selected === DEFAULT_PROFILE
                             ? defaultLabel
-                            : current?.name}
+                            : current && profileName(current, t)}
                     </span>
                 </span>
             </DropdownMenuSubTrigger>
@@ -116,7 +117,7 @@ export function ProfileMenu() {
                             title={p.description || undefined}
                         >
                             <span className="min-w-0 flex-1 truncate">
-                                {p.name}
+                                {profileName(p, t)}
                             </span>
                             <ProfileOwnership profile={p} userId={user?.id} />
                         </DropdownMenuRadioItem>
@@ -189,7 +190,7 @@ export function ProfileMenu() {
                         <PencilIcon />
                         <span className="truncate">
                             {t('profile.menu.edit', 'Edit “{{name}}”…', {
-                                name: current.name,
+                                name: profileName(current, t),
                             })}
                         </span>
                     </DropdownMenuItem>

@@ -209,6 +209,7 @@ final class ProfileApiTest extends AbstractDataboxTestCase
             ],
         ]);
         $this->assertSame(self::USER, $data['owner']['id']);
+        $this->assertSame(Profile::DEFAULT_NAME, $data['name']);
         $this->assertCount(1, $data['items']);
         $this->assertSame('createdAt', $data['items'][0]['key']);
 
@@ -217,6 +218,39 @@ final class ProfileApiTest extends AbstractDataboxTestCase
 
         $again = $this->apiJson('POST', '/profiles/default/items', self::USER, ['items' => []]);
         $this->assertSame($data['id'], $again['id']);
+    }
+
+    public function testAddToDefaultProfileNamesTheCreatedProfileOnly(): void
+    {
+        $data = $this->apiJson('POST', '/profiles/default/items', self::USER, [
+            'name' => '  Mon profil ',
+            'items' => [],
+        ]);
+        $this->assertSame('Mon profil', $data['name']);
+
+        $again = $this->apiJson('POST', '/profiles/default/items', self::USER, [
+            'name' => 'Another name',
+            'items' => [],
+        ]);
+        $this->assertSame($data['id'], $again['id']);
+        $this->assertSame('Mon profil', $again['name']);
+
+        self::getEntityManager()->clear();
+        $this->assertSame('Mon profil', self::getEntityManager()->find(Profile::class, $data['id'])->getName());
+    }
+
+    public function testAddToDefaultProfileFallsBackToTheDefaultNameWhenBlank(): void
+    {
+        $data = $this->apiJson('POST', '/profiles/default/items', self::USER, [
+            'name' => '   ',
+            'items' => [],
+        ]);
+        $this->assertSame(Profile::DEFAULT_NAME, $data['name']);
+
+        $this->assertStatus(422, 'POST', '/profiles/default/items', self::OTHER, [
+            'name' => str_repeat('a', 256),
+            'items' => [],
+        ]);
     }
 
     public function testAddToDefaultProfileRequiresAuthentication(): void

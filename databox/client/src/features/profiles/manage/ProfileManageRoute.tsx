@@ -31,6 +31,7 @@ import {AclEditor} from '@/features/permissions/AclEditor';
 import {genericPermissions} from '@/features/permissions/permissionDefinitions';
 import {PermissionObject} from '@/features/permissions/permissionTypes';
 import {useProfileStore} from '../profileStore';
+import {profileName} from '../profileName';
 import {ProfileAttributesTab} from './ProfileAttributesTab';
 import {ProfileGridTab} from './ProfileGridTab';
 import {ProfileFiltersTab} from './ProfileFiltersTab';
@@ -114,7 +115,7 @@ export function ProfileManageShell({profileId}: {profileId: string}) {
     return (
         <TabbedRouteDialogShell
             title={t('profile.manage.title', 'Display profile')}
-            subtitle={profile?.name}
+            subtitle={profile ? profileName(profile, t) : undefined}
             tabs={tabs}
             baseProps={baseProps}
             buildTabHref={tab => routes.profileManage(profileId, tab)}
@@ -138,7 +139,7 @@ function GeneralTab(props: ProfileTabProps) {
             ) : (
                 <dl className="divide-y">
                     <InfoRow label={t('common.name', 'Name')}>
-                        {profile.name}
+                        {profileName(profile, t)}
                     </InfoRow>
                     {profile.description ? (
                         <InfoRow label={t('common.description', 'Description')}>

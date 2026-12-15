@@ -151,10 +151,11 @@ class Profile extends AbstractUuidEntity implements AuditableInterface, WithOwne
     final public const string GROUP_READ = 'profile:read';
     final public const string GROUP_LIST = 'profile:index';
     final public const string GROUP_WRITE = 'profile:w';
+    final public const string DEFAULT_NAME = 'My profile';
 
     #[Assert\NotBlank]
     #[Assert\Length(max: 255)]
-    #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
+    #[ORM\Column(type: Types::STRING, length: 255, nullable: false)]
     private ?string $name = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
