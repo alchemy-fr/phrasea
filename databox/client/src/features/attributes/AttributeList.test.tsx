@@ -178,7 +178,11 @@ describe('AttributeList format', () => {
     }
 
     beforeEach(() => {
-        useAttributeFormatStore.setState({byType: {}, byDefinition: {}});
+        useAttributeFormatStore.setState({
+            byType: {},
+            byDefinition: {},
+            profileOverrides: {},
+        });
     });
 
     afterEach(() => {
@@ -186,7 +190,7 @@ describe('AttributeList format', () => {
         useProfileStore.setState({current: undefined});
     });
 
-    it('changes the format imposed by the profile for the row only', () => {
+    it('changes the format imposed by the profile temporarily', () => {
         useProfileStore.setState({current: profile('fixed')});
         render(view(numberAsset('a1')));
         expect(displayed()).toBe('3.14');
@@ -199,14 +203,18 @@ describe('AttributeList format', () => {
         expect(displayed()).toBe('3.14159');
     });
 
-    it('comes back to the profile format on another asset', () => {
+    it('keeps the temporary format on another asset', () => {
         useProfileStore.setState({current: profile('fixed')});
-        const {rerender} = render(view(numberAsset('a1')));
+        const {rerender, unmount} = render(view(numberAsset('a1')));
         clickEye();
         expect(displayed()).toBe('3.14e+0');
 
         rerender(view(numberAsset('a2')));
-        expect(displayed()).toBe('3.14');
+        expect(displayed()).toBe('3.14e+0');
+
+        unmount();
+        render(view(numberAsset('a3')));
+        expect(displayed()).toBe('3.14e+0');
     });
 
     it('follows a change of the profile format', () => {
