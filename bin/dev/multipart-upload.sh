@@ -40,11 +40,14 @@ function getPartUrls() {
     --data-raw "{\"from\":$2}"
 }
 
+# Sends the Content-Type of the multipart upload ($3), none when the API gives none
+# (curl would send its application/x-www-form-urlencoded default)
 function putPart() {
   curl --request PUT "$1" \
     --insecure \
     --include \
     --silent \
+    --header "Content-Type:${3:+ $3}" \
     --data-binary "@$2" | grep 'ETag:' | sed -rn 's/^ETag: "([^"]+)".*/\1/p'
 }
 
@@ -62,6 +65,7 @@ function postRendition() {
   && uploadId=`echo "$upload" | jq -r '.id'` \
   && partSize=`echo "$upload" | jq -r '.chunkSize'` \
   && urls=`echo "$upload" | jq -c '.urls'` \
+  && partContentType=`echo "$upload" | jq -r '.partContentType // empty'` \
   && ((parts = ($size+$partSize-1) / partSize)) \
   && mkdir -p "$tmpDir" \
   && cp "$src" "$tmpDir/" \
@@ -79,7 +83,7 @@ function postRendition() {
           urls=`getPartUrls $uploadId $index | jq -c '.urls'`
           uploadUrl=`echo "$urls" | jq -r --arg n "$index" '.[$n]'`
         fi
-        eTag=`putPart $uploadUrl $file`
+        eTag=`putPart $uploadUrl $file "$partContentType"`
         jsonData+="{\"ETag\":\"$eTag\",\"PartNumber\":$index}"
         if (( $index == $parts )); then
           jsonData+="]}}"

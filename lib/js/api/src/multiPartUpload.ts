@@ -42,6 +42,11 @@ export type MultipartUploadInit = {
     id: string;
     chunkSize: number;
     urls: Record<string, string>;
+    /**
+     * Content-Type of the multipart upload, which every part PUT must send
+     * (absent from the answer of an API predating it).
+     */
+    partContentType?: string;
 };
 
 /** Answer of `POST /uploads/{id}/parts` */
@@ -49,6 +54,8 @@ export type MultipartUploadPlan = {
     chunkSize: number;
     partCount: number;
     urls: Record<string, string>;
+    /** See {@link MultipartUploadInit.partContentType} */
+    partContentType?: string;
 };
 
 export type MultipartUploadTransport = {
@@ -63,11 +70,21 @@ export type MultipartUploadTransport = {
         from: number,
         signal: AbortSignal
     ): Promise<MultipartUploadPlan>;
-    /** PUT a part to its presigned URL (anonymously), resolves with its ETag */
+    /**
+     * PUT a part to its presigned URL (anonymously), resolves with its ETag.
+     *
+     * The PUT sends `contentType` as is in its `Content-Type` header (a strict
+     * storage refuses a part whose type differs from the one of the multipart
+     * upload), and no `Content-Type` at all when it is undefined.
+     */
     putPart(
         url: string,
         blob: Blob,
-        options: {signal: AbortSignal; onProgress: (loaded: number) => void}
+        options: {
+            signal: AbortSignal;
+            onProgress: (loaded: number) => void;
+            contentType?: string;
+        }
     ): Promise<string>;
     /** Whether a `putPart` failure means the presigned URL expired (HTTP 403) */
     isExpiredUrlError(error: unknown): boolean;
@@ -258,6 +275,7 @@ export async function multipartUpload(
     let uploadId: string;
     let chunkSize: number;
     let partCount: number;
+    let partContentType: string | undefined;
     const urls: Record<string, string> = {};
 
     throwIfAborted();
@@ -272,6 +290,7 @@ export async function multipartUpload(
         );
         chunkSize = plan.chunkSize;
         partCount = plan.partCount;
+        partContentType = plan.partContentType;
         Object.assign(urls, plan.urls);
     } else {
         if (parts.length > 0) {
@@ -290,6 +309,7 @@ export async function multipartUpload(
         uploadId = init.id;
         chunkSize = init.chunkSize;
         partCount = getPartCount(size, chunkSize);
+        partContentType = init.partContentType;
         Object.assign(urls, init.urls);
         onUploadInit?.({uploadId});
     }
@@ -373,6 +393,7 @@ export async function multipartUpload(
 
         return transport.putPart(url, blob, {
             signal,
+            contentType: partContentType,
             onProgress: loaded => {
                 loadedByPart.set(partNumber, loaded);
                 emitProgress();

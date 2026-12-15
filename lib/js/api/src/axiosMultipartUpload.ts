@@ -56,10 +56,12 @@ export function createAxiosMultipartTransport(
                     {signal, 'axios-retry': retryConfig}
                 )
             ).data,
-        putPart: async (url, blob, {signal, onProgress}) => {
+        putPart: async (url, blob, {signal, onProgress, contentType}) => {
             const res: AxiosResponse = await apiClient.put(url, blob, {
                 signal,
                 anonymous: true,
+                // false keeps axios from adding its application/x-www-form-urlencoded default
+                headers: {'Content-Type': contentType ?? false},
                 onUploadProgress: e => onProgress(e.loaded),
             });
             const etag = (res.headers as {etag?: string}).etag;

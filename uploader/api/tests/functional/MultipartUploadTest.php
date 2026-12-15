@@ -60,6 +60,7 @@ class MultipartUploadTest extends AbstractUploaderTestCase
     private static function sendSinglePart(array $upload, string $content): array
     {
         $headers = self::getStorageClient()->request('PUT', $upload['urls'][1], [
+            'headers' => ['Content-Type' => $upload['partContentType']],
             'body' => $content,
         ])->getHeaders();
 
@@ -116,6 +117,7 @@ class MultipartUploadTest extends AbstractUploaderTestCase
             $this->assertStringContainsString('uploadId=', $url);
             $this->assertStringContainsString('X-Amz-Signature=', $url);
         }
+        $this->assertSame('application/octet-stream', $data['partContentType']);
 
         // Fresh URLs from a given part, to resume or after expiry
         $response = $client->request('POST', '/uploads/'.$data['id'].'/parts', [
@@ -127,6 +129,7 @@ class MultipartUploadTest extends AbstractUploaderTestCase
         $this->assertSame($data['chunkSize'], $plan['chunkSize']);
         $this->assertSame($partCount, $plan['partCount']);
         $this->assertSame(range(2, $partCount), array_map('intval', array_keys($plan['urls'])));
+        $this->assertSame('application/octet-stream', $plan['partContentType']);
 
         // Past the last part: nothing left to upload, not an error
         $response = $client->request('POST', '/uploads/'.$data['id'].'/parts', [

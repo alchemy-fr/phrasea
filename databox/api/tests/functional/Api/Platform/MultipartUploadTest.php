@@ -200,6 +200,8 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
             $this->assertStringContainsString('uploadId='.self::S3_UPLOAD_ID, $url);
             $this->assertStringContainsString('X-Amz-Signature=', $url);
         }
+        // The type that every part PUT must send, the one of the S3 multipart upload
+        $this->assertSame('application/octet-stream', $data['partContentType']);
 
         // One S3 multipart upload was started, with the file extension but not the declared type, unchecked
         $this->assertSame(['CreateMultipartUpload'], $this->getS3CommandNames());
@@ -236,6 +238,7 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
         $this->assertSame($data['id'], $item['id']);
         $this->assertSame($data['chunkSize'], $item['chunkSize']);
         $this->assertArrayNotHasKey('urls', $item);
+        $this->assertArrayNotHasKey('partContentType', $item);
     }
 
     public function testGettingAnUnknownUploadIs404(): void
@@ -323,6 +326,7 @@ final class MultipartUploadTest extends AbstractDataboxTestCase
         $this->assertSame(3, $data['partCount']);
         $this->assertSame([2, 3], array_map('intval', array_keys($data['urls'])));
         $this->assertStringContainsString('uploadId=existing-s3-upload', $data['urls'][2]);
+        $this->assertSame('application/octet-stream', $data['partContentType']);
         // Signing is local: S3 is not called
         $this->assertSame([], $this->s3Commands);
     }

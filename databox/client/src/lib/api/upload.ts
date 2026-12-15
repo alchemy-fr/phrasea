@@ -40,11 +40,15 @@ function putBlob(
     url: string,
     blob: Blob,
     onProgress: (loaded: number) => void,
-    signal: AbortSignal
+    signal: AbortSignal,
+    contentType: string | undefined
 ): Promise<string> {
     return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open('PUT', url, true);
+        if (contentType !== undefined) {
+            xhr.setRequestHeader('Content-Type', contentType);
+        }
         xhr.upload.onprogress = e => onProgress(e.loaded);
         xhr.onerror = () => reject(new Error('Network error during upload'));
         xhr.onabort = () => reject(new DOMException('Aborted', 'AbortError'));
@@ -90,8 +94,8 @@ const transport: MultipartUploadTransport = {
             {from},
             {signal}
         ),
-    putPart: (url, blob, {signal, onProgress}) =>
-        putBlob(url, blob, onProgress, signal),
+    putPart: (url, blob, {signal, onProgress, contentType}) =>
+        putBlob(url, blob, onProgress, signal, contentType),
     isExpiredUrlError: e => e instanceof PartUploadError && e.status === 403,
     getRetryDelay: e =>
         isApiError(e, 429)
