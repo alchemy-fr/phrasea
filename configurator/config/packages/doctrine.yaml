@@ -10,7 +10,7 @@ parameters:
     env(KEYCLOAK2_DATABASE_URL): 'pgsql://%env(POSTGRES_USER)%:%env(POSTGRES_PASSWORD)%@%env(POSTGRES_HOST)%:%env(POSTGRES_PORT)%/%env(KEYCLOAK2_DB_NAME)%'
     doctrine_commons: &doctrine_commons
         driver: 'pdo_pgsql'
-        server_version: '11.2'
+        server_version: '18'
         charset: utf8
 
 doctrine:

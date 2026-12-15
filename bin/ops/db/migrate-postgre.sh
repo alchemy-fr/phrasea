@@ -1,35 +1,164 @@
 #!/bin/bash
+#
+# Copy every database and role of the former PostgreSQL volume of the stack
+# (<project>_db) into the volume of the current POSTGRES_IMAGE
+# (<project>_db_18), through a pg_dumpall made with the new client. The former
+# volume is left in place, for a rollback: remove it by hand once the migration
+# is checked (see doc/tech/Deployment/postgre-migration.md).
+#
+# Run it with the stack stopped (`docker compose down`, volumes kept), before
+# bin/migrate.sh.
+#
+# Usage: bin/ops/db/migrate-postgre.sh [--force]
+#   --force  delete the new volume first if it already exists (asks for
+#            confirmation)
 
-set -e
+set -euo pipefail
 
-. "bin/functions.sh"
-
-load-env
-
-DATE=$(date +"%Y-%m-%d-%H-%M")
-DIR="./tmp/export/postgre/${DATE}"
-
-mkdir -p "${DIR}"
-
-. "bin/ops/db/db.sh"
-
-for d in ${DATABASES}; do
-  DUMP_FILE="${DIR}/${d}.sql"
-  echo "Export of $DUMP_FILE..."
-  exec_container db "pg_dump -U ${POSTGRES_USER} --create ${d}" > ${DUMP_FILE}
+FORCE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --force) FORCE=1; shift ;;
+    -h|--help) sed -n '3,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
+  esac
 done
 
-echo "Delete DB volumes"
+cd "$(dirname "$0")/../../.."
+
+# shellcheck source=/dev/null
+. bin/functions.sh
+# load-env re-exports the environment through `eval`: a value holding a `$`
+# (ADMIN_BASIC_AUTH_USER) looks like an unset variable to it.
+set +u
+load-env
+set -u
+
+OLD_VOLUME="${COMPOSE_PROJECT_NAME}_db"
+NEW_VOLUME="${COMPOSE_PROJECT_NAME}_db_18"
+OLD_CONTAINER="${COMPOSE_PROJECT_NAME}-pg-migrate-old"
+
+services=$(docker compose config --services)
+if ! grep -qx db <<< "${services}"; then
+  echo "The db profile is not active (external PostgreSQL): nothing to migrate." >&2
+  exit 1
+fi
+
+if ! docker volume inspect "${OLD_VOLUME}" > /dev/null 2>&1; then
+  echo "Volume ${OLD_VOLUME} not found: nothing to migrate." >&2
+  exit 1
+fi
+
+REMOVE_NEW_VOLUME=0
+if docker volume inspect "${NEW_VOLUME}" > /dev/null 2>&1; then
+  if [ "${FORCE}" != 1 ]; then
+    echo "Volume ${NEW_VOLUME} already exists: the migration has already been made." >&2
+    echo "Run again with --force to delete it and start over from ${OLD_VOLUME}." >&2
+    exit 1
+  fi
+  read -r -p "Delete volume ${NEW_VOLUME} and everything it holds? Type yes to confirm: " answer
+  if [ "${answer}" != yes ]; then
+    echo "Aborted." >&2
+    exit 1
+  fi
+  REMOVE_NEW_VOLUME=1
+fi
+
+if ! OLD_MAJOR=$(docker run --rm --entrypoint cat -v "${OLD_VOLUME}:/d:ro" "${POSTGRES_IMAGE}" /d/PG_VERSION); then
+  echo "No PG_VERSION at the root of ${OLD_VOLUME}: not a PostgreSQL data directory." >&2
+  exit 1
+fi
+NEW_MAJOR=$(docker run --rm --entrypoint printenv "${POSTGRES_IMAGE}" PG_MAJOR)
+OLD_IMAGE="${OLD_POSTGRES_IMAGE:-postgres:${OLD_MAJOR}-alpine}"
+
+echo "Migrating PostgreSQL ${OLD_MAJOR} (${OLD_VOLUME}, ${OLD_IMAGE}) to ${NEW_MAJOR} (${NEW_VOLUME}, ${POSTGRES_IMAGE})"
+
+if [ "$(printf '%s\n%s\n' "${OLD_MAJOR}" "${NEW_MAJOR}" | sort -V | tail -n1)" = "${OLD_MAJOR}" ]; then
+  echo "${OLD_VOLUME} already holds PostgreSQL ${OLD_MAJOR}, not older than ${NEW_MAJOR}: nothing to migrate." >&2
+  exit 1
+fi
+
 docker compose stop db
 docker compose rm -f db
-docker volume rm ${COMPOSE_PROJECT_NAME}_db_vol
-docker compose up -d db
 
-# Wait for PostgreSQL
+if [ "${REMOVE_NEW_VOLUME}" = 1 ]; then
+  docker volume rm "${NEW_VOLUME}"
+fi
+
+# The dump holds the password hashes of the roles.
+umask 077
+DIR="./tmp/export/postgre/$(date +"%Y-%m-%d-%H-%M-%S")"
+mkdir -p "${DIR}"
+DUMP_FILE="${DIR}/all.sql"
+RESTORE_LOG="${DIR}/restore.log"
+
+remove_old_container() {
+  docker rm -f "${OLD_CONTAINER}" > /dev/null 2>&1 || true
+}
+trap remove_old_container EXIT
+
+echo "Starting PostgreSQL ${OLD_MAJOR} on ${OLD_VOLUME}..."
+docker run -d --name "${OLD_CONTAINER}" \
+  -v "${OLD_VOLUME}:/var/lib/postgresql/data" \
+  -e POSTGRES_USER -e POSTGRES_PASSWORD \
+  "${OLD_IMAGE}" > /dev/null
+
+deadline=$((SECONDS + 120))
+until docker exec "${OLD_CONTAINER}" pg_isready -q -h 127.0.0.1 -U "${POSTGRES_USER}" > /dev/null 2>&1; do
+  if [ ${SECONDS} -ge ${deadline} ]; then
+    echo "PostgreSQL ${OLD_MAJOR} still not ready after 120s:" >&2
+    docker logs --tail 30 "${OLD_CONTAINER}" >&2
+    exit 1
+  fi
+  sleep 2
+done
+
+echo "Dumping every database and role to ${DUMP_FILE}..."
+docker run --rm --network "container:${OLD_CONTAINER}" \
+  -e PGPASSWORD="${POSTGRES_PASSWORD}" \
+  "${POSTGRES_IMAGE}" pg_dumpall -h 127.0.0.1 -U "${POSTGRES_USER}" > "${DUMP_FILE}"
+
+if [ ! -s "${DUMP_FILE}" ] || ! grep -q '^CREATE DATABASE ' "${DUMP_FILE}"; then
+  echo "${DUMP_FILE} holds no database: aborting, ${OLD_VOLUME} is left untouched." >&2
+  exit 1
+fi
+
+# A clean shutdown, so that the former volume stays usable for a rollback.
+docker stop -t 60 "${OLD_CONTAINER}" > /dev/null
+remove_old_container
+
+echo "Starting PostgreSQL ${NEW_MAJOR} on ${NEW_VOLUME}..."
+docker compose up -d db
 wait_for_services db
 
-for d in ${DATABASES}; do
-  DUMP_FILE="${DIR}/${d}.sql"
-  echo "Re-importing $DUMP_FILE..."
-  exec_container db "psql -U ${POSTGRES_USER}" < ${DUMP_FILE}
-done
+echo "Restoring ${DUMP_FILE} (output in ${RESTORE_LOG})..."
+# No ON_ERROR_STOP: the superuser role and its database, created by the image,
+# already exist.
+status=0
+exec_container db "psql -U \"${POSTGRES_USER}\" -d postgres" < "${DUMP_FILE}" > "${RESTORE_LOG}" 2>&1 || status=$?
+
+errors=$(grep 'ERROR:' "${RESTORE_LOG}" \
+  | grep -v -F \
+    -e "ERROR:  role \"${POSTGRES_USER}\" already exists" \
+    -e "ERROR:  database \"${POSTGRES_USER}\" already exists" \
+    -e "ERROR:  database \"postgres\" already exists" \
+  || true)
+
+if [ ${status} -ne 0 ] || [ -n "${errors}" ]; then
+  echo "The restore failed (psql exit code ${status}), see ${RESTORE_LOG}:" >&2
+  if [ -n "${errors}" ]; then
+    printf '%s\n' "${errors}" >&2
+  fi
+  echo "${OLD_VOLUME} is left untouched." >&2
+  exit 1
+fi
+
+cat <<EOF
+
+PostgreSQL ${NEW_MAJOR} now holds the databases and roles of ${OLD_VOLUME}.
+Next steps:
+  1. bin/migrate.sh (the configurator applies the roles and owners again)
+  2. docker compose up -d, and check the applications
+  3. once everything is checked, remove the former volume:
+       docker volume rm ${OLD_VOLUME}
+EOF
