@@ -55,6 +55,8 @@ final class AssetReadTest extends AbstractDataboxTestCase
             'share' => true,
             'delete' => true,
             'editPermissions' => false,
+            'readDiscussion' => true,
+            'postDiscussion' => true,
         ], $data['capabilities']);
     }
 
@@ -72,6 +74,8 @@ final class AssetReadTest extends AbstractDataboxTestCase
             'share' => true,
             'delete' => true,
             'editPermissions' => true,
+            'readDiscussion' => true,
+            'postDiscussion' => true,
         ], $data['capabilities']);
     }
 
@@ -118,6 +122,8 @@ final class AssetReadTest extends AbstractDataboxTestCase
                 'share' => false,
                 'delete' => false,
                 'editPermissions' => false,
+                'readDiscussion' => true,
+                'postDiscussion' => true,
             ], $response->toArray()['capabilities']);
         }
     }
@@ -233,7 +239,7 @@ final class AssetReadTest extends AbstractDataboxTestCase
      */
     public static function aclProvider(): iterable
     {
-        $none = ['edit' => false, 'editAttributes' => false, 'share' => false, 'delete' => false, 'editPermissions' => false];
+        $none = ['edit' => false, 'editAttributes' => false, 'share' => false, 'delete' => false, 'editPermissions' => false, 'readDiscussion' => true, 'postDiscussion' => true];
 
         yield 'VIEW' => [PermissionInterface::VIEW, $none];
         // EDIT only allows editing attributes, OPERATOR only the asset itself (two distinct bits)
