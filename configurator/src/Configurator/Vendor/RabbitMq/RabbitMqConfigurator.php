@@ -21,6 +21,11 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
      */
     public const string CONSUMER_TIMEOUT_POLICY = 'phrasea-consumer-timeout';
 
+    /**
+     * First version accepting "consumer-timeout" in a policy.
+     */
+    public const string MIN_VERSION = '3.12.0';
+
     public function __construct(
         private RabbitMqManager $rabbitMqManager,
         private array $symfonyApplications,
@@ -45,6 +50,7 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
         $this->rabbitMqManager->awaitService($output);
         $managementUrl = EnvHelper::getEnv('RABBITMQ_MANAGEMENT_URL') ?: EnvHelper::getEnvOrThrow('RABBITMQ_CONSOLE_URL');
         $this->serviceWaiter->waitForService($output, $managementUrl);
+        $this->assertSupportedVersion();
 
         foreach ($this->symfonyApplications as $symfonyApplication) {
             $vhost = EnvHelper::getEnvOrThrow(sprintf('%s_RABBITMQ_VHOST', strtoupper($symfonyApplication)));
@@ -81,6 +87,14 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
             $s3EventVhostName,
         );
         $output->writeln('RabbitMQ binding created for S3 events');
+    }
+
+    private function assertSupportedVersion(): void
+    {
+        $version = $this->rabbitMqManager->getVersion();
+        if (version_compare($version, self::MIN_VERSION, '<')) {
+            throw new \RuntimeException(sprintf('RabbitMQ %s is not supported: Phrasea requires RabbitMQ %s or later, whose policies accept "consumer-timeout". Upgrade the RabbitMQ server.', $version, self::MIN_VERSION));
+        }
     }
 
     /**

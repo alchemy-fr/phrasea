@@ -89,6 +89,11 @@ final readonly class RabbitMqManager
         $response->getHeaders();
     }
 
+    public function getVersion(): string
+    {
+        return $this->rabbitmqClient->request('GET', 'overview')->toArray()['rabbitmq_version'];
+    }
+
     public function awaitService(OutputInterface $output): void
     {
         HttpClientUtil::waitForHostPort($output, EnvHelper::getEnvOrThrow('RABBITMQ_HOST'), (int) EnvHelper::getEnvOrThrow('RABBITMQ_PORT'));

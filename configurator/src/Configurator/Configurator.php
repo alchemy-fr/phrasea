@@ -42,13 +42,13 @@ final readonly class Configurator
             $retry = 0;
             while (true) {
                 try {
-                    $this->process($configurator, $output, $context);
+                    $configurator->configure($output, $context);
                     break;
                 } catch (ExceptionInterface $e) {
                     if ($retry >= 3) {
-                        throw new \RuntimeException(sprintf('Failed to configure %s after %d retries: %s', $name, $retry, $e->getMessage()), 0, $e);
+                        throw new \RuntimeException(sprintf('Failed to configure %s after %d retries: %s', $name, $retry, self::describe($e)), 0, $e);
                     }
-                    $output->writeln(sprintf('Error configuring %s: %s. Retrying...', $name, $e->getMessage()));
+                    $output->writeln(sprintf('Error configuring %s: %s. Retrying...', $name, self::describe($e)));
                     sleep(1);
                     ++$retry;
                 }
@@ -56,13 +56,21 @@ final readonly class Configurator
         }
     }
 
-    private function process(ConfiguratorInterface $configurator, OutputInterface $output, ConfigureContext $context): void
+    private static function describe(ExceptionInterface $e): string
     {
-        try {
-            $configurator->configure($output, $context);
-        } catch (HttpExceptionInterface $e) {
-            echo $e->getResponse()->getContent(false);
-            throw $e;
+        if (!$e instanceof HttpExceptionInterface) {
+            return $e->getMessage();
         }
+
+        try {
+            $body = trim($e->getResponse()->getContent(false));
+        } catch (ExceptionInterface) {
+            $body = '';
+        }
+        if ('' === $body) {
+            return $e->getMessage();
+        }
+
+        return sprintf('%s Response: %s', $e->getMessage(), mb_strimwidth($body, 0, 2000, '…'));
     }
 }

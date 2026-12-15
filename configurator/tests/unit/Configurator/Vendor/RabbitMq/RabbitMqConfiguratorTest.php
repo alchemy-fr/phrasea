@@ -48,6 +48,13 @@ final class RabbitMqConfiguratorTest extends TestCase
      */
     private array $existingPolicies = [];
 
+    private string $rabbitMqVersion = '3.13.7';
+
+    /**
+     * Number of requests made by the configurator.
+     */
+    private int $requestCount = 0;
+
     /**
      * Stands for RabbitMQ, whose ports the configurator waits for.
      *
@@ -129,10 +136,32 @@ final class RabbitMqConfiguratorTest extends TestCase
         ], $exposeCalls);
     }
 
+    public function testUnsupportedVersionIsRefusedBeforeAnyChange(): void
+    {
+        $this->rabbitMqVersion = '3.11.28';
+
+        try {
+            $this->createConfigurator()->configure(new NullOutput(), new ConfigureContext());
+            $this->fail('An unsupported RabbitMQ version must be refused.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('RabbitMQ 3.11.28 is not supported', $e->getMessage());
+            $this->assertStringContainsString('3.12.0 or later', $e->getMessage());
+        }
+
+        $this->assertSame(1, $this->requestCount);
+    }
+
     private function createConfigurator(): RabbitMqConfigurator
     {
         $client = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
+            ++$this->requestCount;
             $path = substr($url, strlen(self::BASE_URI));
+            if ('overview' === $path) {
+                return new MockResponse(json_encode(['rabbitmq_version' => $this->rabbitMqVersion]), [
+                    'response_headers' => ['content-type' => 'application/json'],
+                ]);
+            }
+
             if (!str_starts_with($path, 'policies/')) {
                 return new MockResponse('', ['http_code' => 201]);
             }
