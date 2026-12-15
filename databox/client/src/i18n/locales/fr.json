@@ -1310,6 +1310,7 @@
     "integrations.action_done": "Action « {{action}} » lancée",
     "integrations.analyze": "Analyser",
     "integrations.authorize": "Autoriser",
+    "integrations.data_load_failed": "Les synchronisations de ce panier n'ont pas pu être chargées",
     "integrations.expose.cleaning": "Nettoyage des assets…",
     "integrations.expose.create_sync": "Créer et synchroniser",
     "integrations.expose.delete_publication": "Supprimer aussi la publication dans Expose",
