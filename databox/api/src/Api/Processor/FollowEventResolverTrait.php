@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Api\Processor;
 
 use App\Entity\FollowableInterface;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 trait FollowEventResolverTrait
 {
@@ -23,7 +24,7 @@ trait FollowEventResolverTrait
         }
 
         if (!in_array($key, $events, true)) {
-            throw new \InvalidArgumentException(sprintf('Invalid follow event "%s"', $key));
+            throw new BadRequestHttpException(sprintf('Invalid follow event "%s"', $key));
         }
 
         return [$key];

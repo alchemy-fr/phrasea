@@ -120,6 +120,9 @@ class AssetInputMapper extends AbstractFileInputMapper implements InputMapperInt
             }
 
             if (null !== $data->collection) {
+                if ($data->collection->getWorkspaceId() !== $workspace?->getId()) {
+                    throw new BadRequestHttpException('The collection does not belong to the workspace of the asset');
+                }
                 if (null === $object->getReferenceCollection()) {
                     $object->setReferenceCollection($data->collection);
                 }

@@ -30,7 +30,12 @@ readonly class CollectionsMoveToTrashHandler
 
     public function __invoke(CollectionsMoveToTrash $message): void
     {
-        $entities = array_map(fn (string $id): Collection => $this->em->getRepository(Collection::class)->find($id), $message->getIds());
+        // A collection may have been deleted since the message was dispatched
+        $entities = array_values(array_filter(array_map(fn (string $id): ?Collection => $this->em->getRepository(Collection::class)->find($id), $message->getIds())));
+        if ([] === $entities) {
+            return;
+        }
+        $ids = array_map(fn (Collection $collection): string => $collection->getId(), $entities);
         $collections = array_map(fn (Collection $collection): string => $collection->getAbsolutePath(), $entities);
         $parentIds = array_values(array_unique(array_filter(array_map(fn (Collection $collection): ?string => $collection->getParent()?->getId(), $entities))));
 
@@ -39,7 +44,7 @@ readonly class CollectionsMoveToTrashHandler
             ->set('c.deletedAt', ':deletedAt')
             ->where('c.id IN (:ids)')
             ->setParameter('deletedAt', new \DateTimeImmutable())
-            ->setParameter('ids', $message->getIds())
+            ->setParameter('ids', $ids)
             ->getQuery()
             ->execute();
 
@@ -87,7 +92,7 @@ readonly class CollectionsMoveToTrashHandler
         }
 
         // The assets only linked to the branch lose the rights it gave them
-        foreach ($message->getIds() as $id) {
+        foreach ($ids as $id) {
             $this->bus->dispatch(MessageDeduplication::coalesce(new IndexCollectionBranch($id, true)));
         }
     }

@@ -15,6 +15,7 @@ use App\Repository\Core\AttributeDefinitionRepository;
 use App\Repository\Profile\ProfileRepository;
 use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * @implements ProcessorInterface<AddToProfileInput, Profile>
@@ -38,7 +39,7 @@ class AddToProfileProcessor implements ProcessorInterface
         $user = $this->getStrictUser();
         if (isset($uriVariables['id'])) {
             $profileId = (string) $uriVariables['id'];
-            $profile = DoctrineUtil::findStrictByRepo($this->profileRepository, $profileId);
+            $profile = DoctrineUtil::findStrictByRepo($this->profileRepository, $profileId, throw404: true);
             $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $profile);
         } else {
             $profile = $this->profileRepository->findOneBy([
@@ -74,7 +75,10 @@ class AddToProfileProcessor implements ProcessorInterface
 
             switch ($i->type) {
                 case ProfileItem::TYPE_ATTR_DEF:
-                    $definition = DoctrineUtil::findStrictByRepo($this->attributeDefinitionRepository, $i->definition);
+                    $definition = $this->attributeDefinitionRepository->find((string) $i->definition);
+                    if (null === $definition) {
+                        throw new BadRequestHttpException(sprintf('Attribute definition "%s" not found', $i->definition));
+                    }
                     $this->denyAccessUnlessGranted(AbstractVoter::READ, $definition);
                     $item->setDefinition($definition);
                     if ($this->profileRepository->hasDefinition($profile->getId(), $definition->getId(), $i->section)) {

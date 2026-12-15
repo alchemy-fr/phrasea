@@ -22,6 +22,7 @@ use Symfony\Component\Config\Definition\Builder\NodeBuilder;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 #[AsTaggedItem(index: self::NAME)]
@@ -75,7 +76,7 @@ class RemoveBgIntegration extends AbstractIntegration implements IntegrationData
 
         match ($action) {
             self::ACTION_PROCESS => $this->bus->dispatch(new RemoveBgCall($file->getId(), $config->getIntegrationId())),
-            default => throw new \InvalidArgumentException(sprintf('Unsupported action "%s"', $action)),
+            default => throw new BadRequestHttpException(sprintf('Unsupported action "%s"', $action)),
         };
 
         return null;

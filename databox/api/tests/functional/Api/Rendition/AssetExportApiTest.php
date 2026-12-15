@@ -91,9 +91,6 @@ final class AssetExportApiTest extends AbstractDataboxTestCase
 
     public function testCreateWithAnUnknownAssetIsNotFound(): void
     {
-        $this->markTestIncomplete('BUG: AssetExportProcessor uses DoctrineUtil::findStrict() without $throw404 (src/Api/Processor/AssetExportProcessor.php:37): an unknown asset ID raises an \InvalidArgumentException, i.e. a 500.');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->jsonRequest('POST', '/asset-exports', self::OWNER, [
             'assets' => ['f1b4b4a8-0000-4000-8000-000000000000'],
             'renditions' => ['f1b4b4a8-0000-4000-8000-000000000001'],

@@ -138,9 +138,6 @@ final class AttributeFilterRuleApiTest extends AbstractDataboxTestCase
 
     public function testCreateInAnUnknownWorkspaceIsNotFound(): void
     {
-        $this->markTestIncomplete('BUG: POST /attribute-filter-rules with an unknown "workspaceId" answers 500: AttributeFilterRuleInputTransformer calls DoctrineUtil::findStrict() without $throw404 (src/Api/InputTransformer/AttributeFilterRuleInputTransformer.php:34)');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->setUpScene();
 
         $this->postRule(self::USER, ['workspaceId' => '9b2a7f5e-0000-4000-8000-000000000000']);
@@ -149,9 +146,6 @@ final class AttributeFilterRuleApiTest extends AbstractDataboxTestCase
 
     public function testCreateWithoutWorkspaceIsABadRequest(): void
     {
-        $this->markTestIncomplete('BUG: POST /attribute-filter-rules without "workspaceId" answers 500: AttributeFilterRuleInputTransformer throws a plain \InvalidArgumentException (src/Api/InputTransformer/AttributeFilterRuleInputTransformer.php:38) instead of a BadRequestHttpException');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->setUpScene();
 
         $this->postRule(self::USER, ['workspaceId' => null]);

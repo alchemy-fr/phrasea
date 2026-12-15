@@ -14,6 +14,7 @@ use App\Entity\Core\Collection;
 use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
@@ -35,8 +36,17 @@ class CollectionsRestoreProcessor implements ProcessorInterface
     public function process($data, Operation $operation, array $uriVariables = [], array $context = []): Response
     {
         $collections = DoctrineUtil::iterateIds($this->em->getRepository(Collection::class), $data->ids);
+        $found = [];
         foreach ($collections as $collection) {
             $this->denyAccessUnlessGranted(AbstractVoter::DELETE, $collection);
+            $found[] = $collection->getId();
+        }
+        $missing = array_diff(
+            array_map(static fn ($id): string => \is_scalar($id) ? strtolower((string) $id) : '', $data->ids),
+            $found,
+        );
+        if ([] !== $missing) {
+            throw new NotFoundHttpException(sprintf('Collections not found: %s', implode(', ', array_unique($missing))));
         }
 
         $this->bus->dispatch(new CollectionsRestore($data->ids));

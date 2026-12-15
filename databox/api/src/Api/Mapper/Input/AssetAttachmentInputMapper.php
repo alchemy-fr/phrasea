@@ -8,6 +8,7 @@ use App\Api\Model\Input\AssetAttachmentInput;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetAttachment;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 #[AsTaggedItem(index: AssetAttachmentInput::class)]
 class AssetAttachmentInputMapper extends AbstractFileInputMapper implements InputMapperInterface
@@ -27,7 +28,7 @@ class AssetAttachmentInputMapper extends AbstractFileInputMapper implements Inpu
             $attachment = $this->getEntity(Asset::class, $data->attachmentId);
 
             if ($attachment->getWorkspaceId() !== $asset->getWorkspaceId()) {
-                throw new \InvalidArgumentException(sprintf('Attachment "%s" does not belong to the same workspace as asset "%s"', $data->attachmentId, $data->assetId));
+                throw new BadRequestHttpException(sprintf('Attachment "%s" does not belong to the same workspace as asset "%s"', $data->attachmentId, $data->assetId));
             }
 
             $object->setAttachment($attachment);

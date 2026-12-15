@@ -467,9 +467,6 @@ final class BasketApiTest extends AbstractDataboxTestCase
 
     public function testListingAssetsOfUnknownBasketIs404(): void
     {
-        $this->markTestIncomplete('BUG: GET /baskets/{unknown}/assets answers 500 (InvalidArgumentException) instead of 404: DoctrineUtil::findStrictByRepo() is called without $throw404, see src/Api/Provider/BasketAssetCollectionProvider.php:25');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->assertStatus(404, 'GET', '/baskets/00000000-0000-4000-8000-000000000000/assets', self::USER);
     }
 

@@ -195,9 +195,6 @@ final class CollectionTrashTest extends AbstractDataboxTestCase
 
     public function testUnknownIds(): void
     {
-        $this->markTestIncomplete('BUG: unknown IDs are skipped by the permission check of CollectionsDeleteProcessor/CollectionsRestoreProcessor (DoctrineUtil::iterateIds), then CollectionsMoveToTrashHandler (src/Consumer/Handler/Collection/CollectionsMoveToTrashHandler.php:26) and CollectionsRestoreHandler (:26) call getAbsolutePath() on null: 500 (and a failing job in production)');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         foreach (['delete-multiple', 'restore-multiple'] as $action) {
             $this->request('POST', '/collections/'.$action, self::USER, [
                 'json' => ['ids' => ['00000000-0000-4000-8000-000000000000']],

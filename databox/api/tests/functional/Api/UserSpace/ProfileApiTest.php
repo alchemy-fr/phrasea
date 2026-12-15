@@ -343,9 +343,6 @@ final class ProfileApiTest extends AbstractDataboxTestCase
 
     public function testAddUnknownDefinitionIsRejected(): void
     {
-        $this->markTestIncomplete('BUG: an unknown definition id answers 500 (InvalidArgumentException from DoctrineUtil::findStrictByRepo()) instead of a 4xx, see src/Api/Processor/AddToProfileProcessor.php:84');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $profile = $this->createProfile('P', self::USER);
         $response = $this->api('POST', '/profiles/'.$profile->getId().'/items', self::USER, ['items' => [
             ['type' => ProfileItem::TYPE_ATTR_DEF, 'definition' => self::UNKNOWN_ID, 'section' => ProfileItem::SECTION_ATTRIBUTES],

@@ -176,6 +176,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             validate: false,
             name: 'collection_sync_es_document',
             processor: ItemElasticsearchDocumentSyncProcessor::class,
+            throwOnNotFound: true,
         ),
         new Post(
             uriTemplate: '/collections/{id}/follow',

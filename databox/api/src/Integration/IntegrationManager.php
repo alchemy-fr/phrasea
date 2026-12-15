@@ -23,6 +23,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 readonly class IntegrationManager
 {
@@ -56,7 +57,7 @@ readonly class IntegrationManager
 
         $integration = $this->integrationRegistry->getStrictIntegration($workspaceIntegration->getIntegration());
         if (!$integration instanceof UserActionsIntegrationInterface) {
-            throw new \InvalidArgumentException(sprintf('Integration "%s" does not support file actions', $workspaceIntegration->getIntegration()));
+            throw new BadRequestHttpException(sprintf('Integration "%s" does not support user actions', $workspaceIntegration->getIntegration()));
         }
 
         $config = $this->getConfiguration($workspaceIntegration, $integration);

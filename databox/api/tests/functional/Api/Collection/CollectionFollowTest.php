@@ -85,9 +85,6 @@ final class CollectionFollowTest extends AbstractDataboxTestCase
 
     public function testFollowAnInvalidEvent(): void
     {
-        $this->markTestIncomplete('BUG: FollowEventResolverTrait::resolveEvents() (src/Api/Processor/FollowEventResolverTrait.php:26) throws a plain \InvalidArgumentException for an unknown key: 500 instead of 400');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $collection = $this->createReadableCollection();
 
         foreach (['follow', 'unfollow'] as $action) {

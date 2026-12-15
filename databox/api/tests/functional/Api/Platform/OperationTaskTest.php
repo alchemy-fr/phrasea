@@ -202,9 +202,6 @@ final class OperationTaskTest extends AbstractDataboxTestCase
 
     public function testAnUnknownTaskIsRejected(): void
     {
-        $this->markTestIncomplete('BUG: an unknown task name makes OperationTaskRegistry::getTask() throw an \InvalidArgumentException: POST /operation-tasks answers 500 instead of 400/422 (src/OperationTask/OperationTaskRegistry.php:19).');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         static::createClient()->request('POST', '/operation-tasks', [
             'headers' => $this->headers(KeycloakClientTestMock::ADMIN_UID),
             'json' => ['task' => 'format_hard_drive'],

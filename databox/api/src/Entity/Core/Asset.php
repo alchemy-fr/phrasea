@@ -298,6 +298,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             input: false,
             name: 'quarantine_bypass',
             processor: BypassQuarantineProcessor::class,
+            throwOnNotFound: true,
         ),
         new Post(
             uriTemplate: '/assets/{id}/quarantine-rerun-analysis',
@@ -527,16 +528,19 @@ use Symfony\Component\Validator\Constraints as Assert;
             input: false,
             name: 'asset_sync_es_document',
             processor: ItemElasticsearchDocumentSyncProcessor::class,
+            throwOnNotFound: true,
         ),
         new Post(
             uriTemplate: '/assets/{id}/follow',
             input: FollowInput::class,
             processor: FollowProcessor::class,
+            throwOnNotFound: true,
         ),
         new Post(
             uriTemplate: '/assets/{id}/unfollow',
             input: FollowInput::class,
             processor: UnfollowProcessor::class,
+            throwOnNotFound: true,
         ),
     ],
     normalizationContext: [

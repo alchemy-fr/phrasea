@@ -12,6 +12,7 @@ use App\Entity\Core\Workspace;
 use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 #[AsTaggedItem(index: AttributeFilterRuleInput::class)]
 class AttributeFilterRuleInputMapper implements InputMapperInterface
@@ -32,11 +33,11 @@ class AttributeFilterRuleInputMapper implements InputMapperInterface
         $attributeFilterRule = $target ?? new AttributeFilterRule();
 
         if ($data->workspaceId) {
-            $workspace = DoctrineUtil::findStrict($this->em, Workspace::class, $data->workspaceId);
+            $workspace = DoctrineUtil::findStrict($this->em, Workspace::class, $data->workspaceId, throw404: true);
             $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $workspace);
             $attributeFilterRule->setWorkspace($workspace);
         } elseif ($isNew) {
-            throw new \InvalidArgumentException('Missing workspaceId');
+            throw new BadRequestHttpException('Missing workspaceId');
         }
 
         if (null !== $data->userIds || null !== $data->groupIds || $isNew) {

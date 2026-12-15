@@ -443,9 +443,6 @@ final class CollectionReadTest extends AbstractDataboxTestCase
 
     public function testPrivacyInfoOfUnknownCollection(): void
     {
-        $this->markTestIncomplete('BUG: CollectionPrivacyInfoProvider (src/Api/Provider/CollectionPrivacyInfoProvider.php:30) calls DoctrineUtil::findStrictByRepo() without throw404, an unknown ID gives a 500 (InvalidArgumentException) instead of a 404');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $this->request('GET', '/collections/00000000-0000-4000-8000-000000000000/privacy', self::ADMIN);
         $this->assertResponseStatusCodeSame(404);
     }
