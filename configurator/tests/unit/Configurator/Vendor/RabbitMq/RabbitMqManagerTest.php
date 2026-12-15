@@ -14,6 +14,17 @@ final class RabbitMqManagerTest extends TestCase
 {
     private const string BASE_URI = 'http://rabbitmq:15672/api/';
 
+    public function testGetVersion(): void
+    {
+        $response = new MockResponse('{"management_version":"4.1.0","rabbitmq_version":"4.1.0"}', [
+            'response_headers' => ['content-type' => 'application/json'],
+        ]);
+        $manager = new RabbitMqManager(new MockHttpClient($response, self::BASE_URI));
+
+        $this->assertSame('4.1.0', $manager->getVersion());
+        $this->assertSame(self::BASE_URI.'overview', $response->getRequestUrl());
+    }
+
     public function testSetPolicy(): void
     {
         $response = new MockResponse('', ['http_code' => 201]);

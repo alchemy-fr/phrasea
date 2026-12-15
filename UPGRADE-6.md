@@ -23,11 +23,27 @@ The applications now declare PostgreSQL 18 to Doctrine.
     bin/ops/db/migrate-postgre.sh
     ```
 
-  Then run `bin/migrate.sh`, start the stack and, once everything is checked,
-  remove the former volume: `docker volume rm <project>_db`. A `POSTGRES_IMAGE`
-  overridden in `.env.local` must be updated to a PostgreSQL 18 image, or
-  removed. See [Upgrade PostgreSQL server version](doc/tech/Deployment/postgre-migration.md).
+    Then run `bin/migrate.sh`, start the stack and, once everything is checked,
+    remove the former volume: `docker volume rm <project>_db`. A `POSTGRES_IMAGE`
+    overridden in `.env.local` must be updated to a PostgreSQL 18 image, or
+    removed. See [Upgrade PostgreSQL server version](doc/tech/Deployment/postgre-migration.md).
+
 - **External PostgreSQL:** version 12 is the minimum, 18 is recommended.
+
+### RabbitMQ 3.12
+
+The configurator now sets a delivery timeout per queue through RabbitMQ
+policies (`phrasea-consumer-timeout*` on the databox, expose and uploader
+vhosts), which RabbitMQ only accepts from 3.12: `bin/migrate.sh` stops with
+"RabbitMQ X is not supported" on an older server.
+
+- **External or managed RabbitMQ:** upgrade it to 3.12 or later before running
+  `bin/migrate.sh`.
+- **Your own policies on these vhosts:** only the policy with the highest
+  priority applies to a queue, and the configurator's have priorities 0 and 1.
+  Add `consumer-timeout` to yours, otherwise the queues they match keep the 30
+  minutes of the server default. See
+  [Delivery timeout](doc/tech/Databox/workers.md#delivery-timeout).
 
 ### Server-Timing header of the APIs
 

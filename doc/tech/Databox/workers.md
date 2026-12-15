@@ -184,7 +184,8 @@ policies of the entries set to `0` or removed are deleted on the next `configure
 - **A new transport gets its default timeout in
   `configurator/src/Configurator/Vendor/RabbitMq/ConsumerTimeouts.php`**; otherwise the catch-all
   applies.
-- The `consumer-timeout` policy key requires RabbitMQ 3.12 or later.
+- The `consumer-timeout` policy key requires RabbitMQ 3.12 or later: `configure` refuses an older
+  server before changing anything.
 - Without `CONFIGURATOR_CONFIGURE_RABBITMQ`, the configurator sets no policy: set them yourself, or
   `consumer_timeout` in `rabbitmq.conf`.
 - Only one policy applies to a queue, the one with the highest priority: a policy of your own with a
