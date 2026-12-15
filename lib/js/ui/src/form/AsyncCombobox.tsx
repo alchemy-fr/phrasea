@@ -99,6 +99,10 @@ export function AsyncCombobox<T = unknown>(
     const [search, setSearch] = useState('');
     const query = useDebouncedValue(search, 250);
     const [known, setKnown] = useState<Record<string, ComboOption<T>>>({});
+    const [creating, setCreating] = useState(false);
+    // Guards the creation before `creating` is rendered: two clicks or Enter
+    // presses within the same tick still create once
+    const creatingRef = useRef(false);
 
     const paged = !!props.loadPage;
     const listRef = useRef<HTMLDivElement>(null);
@@ -223,14 +227,25 @@ export function AsyncCombobox<T = unknown>(
     };
 
     const create = async () => {
-        if (!props.onCreate || (!search.trim() && !props.createWithoutQuery)) {
+        if (
+            creatingRef.current ||
+            !props.onCreate ||
+            (!search.trim() && !props.createWithoutQuery)
+        ) {
             return;
         }
-        const opt = await props.onCreate(search.trim());
-        if (opt) {
-            select(opt);
+        creatingRef.current = true;
+        setCreating(true);
+        try {
+            const opt = await props.onCreate(search.trim());
+            if (opt) {
+                select(opt);
+            }
+            setSearch('');
+        } finally {
+            creatingRef.current = false;
+            setCreating(false);
         }
-        setSearch('');
     };
 
     return (
@@ -324,6 +339,7 @@ export function AsyncCombobox<T = unknown>(
                                 <CommandItem
                                     key={opt.value}
                                     value={opt.value}
+                                    disabled={creating}
                                     onSelect={() => select(opt)}
                                 >
                                     <CheckIcon
@@ -351,9 +367,14 @@ export function AsyncCombobox<T = unknown>(
                                 : props.createWithoutQuery) ? (
                                 <CommandItem
                                     value={`__create_${search}`}
+                                    disabled={creating}
                                     onSelect={create}
                                 >
-                                    <PlusIcon className="size-4" />
+                                    {creating ? (
+                                        <Spinner className="size-4" />
+                                    ) : (
+                                        <PlusIcon className="size-4" />
+                                    )}
                                     {props.createLabel?.(search.trim()) ??
                                         t(
                                             'common.create_value',
