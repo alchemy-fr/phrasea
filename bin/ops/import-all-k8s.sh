@@ -73,7 +73,7 @@ metadata:
 spec:
   containers:
   - name: postgresql-client
-    image: postgres:14.4-alpine
+    image: postgres:18.7-alpine
     command: [ "/bin/sh", "-c", "--" ]
     args: [ "while true; do sleep 10; done;" ]
     env:

@@ -594,7 +594,8 @@ services:
       - POSTGRES_USER
       - POSTGRES_PASSWORD
     volumes:
-      - db:/var/lib/postgresql/data
+      # Since PostgreSQL 18, the image keeps its data in /var/lib/postgresql/<major>/docker.
+      - db_18:/var/lib/postgresql
 
   rabbitmq:
     logging: *default-logging
@@ -1558,7 +1559,9 @@ services:
       - "traefik.http.services.sockudo.loadbalancer.server.port=6001"
 
 volumes:
+  # Former PostgreSQL 14 volume, read by bin/ops/db/migrate-postgre.sh: remove it once the migration is checked.
   db:
+  db_18:
   redis:
   uploader: # rw-many
   s3:

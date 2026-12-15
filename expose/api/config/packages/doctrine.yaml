@@ -4,7 +4,7 @@ parameters:
 doctrine:
     dbal:
         driver: 'pdo_pgsql'
-        server_version: '11.2'
+        server_version: '18'
         charset: utf8
         url: '%env(resolve:DATABASE_URL)%'
         profiling_collect_backtrace: '%kernel.debug%'

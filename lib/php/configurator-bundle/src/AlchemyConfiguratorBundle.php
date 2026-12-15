@@ -63,7 +63,7 @@ class AlchemyConfiguratorBundle extends AbstractBundle
                     'configurator' => [
                         'url' => '%env(resolve:CONFIGURATOR_DATABASE_URL)%',
                         'driver' => 'pdo_pgsql',
-                        'server_version' => '11.2',
+                        'server_version' => '18',
                         'charset' => 'utf8',
                     ],
                 ],

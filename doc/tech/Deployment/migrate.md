@@ -199,7 +199,7 @@ configurator presets (`configurator.presets`) reach the Job through
   or DBAL errors; `S3Manager` swallows every 409; bucket creation sends no
   `LocationConstraint`.
 - **Hard-coded values:** the lists of apps and scopes duplicated in the Keycloak
-  migrations, the `s3events` vhost, `server_version: '11.2'`.
+  migrations, the `s3events` vhost, `server_version: '18'`.
 - **Keycloak enabled after the installation:** the migrations are marked as
   executed on a fresh install even when `CONFIGURATOR_CONFIGURE_KEYCLOAK` is
   false. Enabling it later configures Keycloak through `configure`, but without
