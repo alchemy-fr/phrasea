@@ -64,3 +64,11 @@ may only read is removed from the publication of a basket at its next
 synchronization, and skipped by the next runs of an automation. Grant the "Share assets" permission (or the
 `SHARE` bit on the assets) to these users where their publications must keep
 these assets. See [Expose publication](doc/tech/Databox/baskets.md#expose-publication).
+
+### "Use" and "Interact" permissions on integrations now apply
+
+Since 5.0, the "Use" and "Interact" permissions granted on an integration had
+no effect. `bin/migrate.sh` converts them and they now apply: the users and
+groups they were granted to can read the data of the integration ("Use") or run
+it ("Interact"). Check these grants after the upgrade. A public integration
+remains usable by everyone, and "Interact" can now be granted on it as well.

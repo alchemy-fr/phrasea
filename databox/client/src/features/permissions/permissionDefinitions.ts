@@ -162,12 +162,40 @@ export function collectionPermissions(t: TFunction): PermissionDefinition[] {
     ];
 }
 
-export function integrationPermissions(t: TFunction): PermissionDefinition[] {
+/**
+ * Using (reading the data) and interacting are checked against the CHILD_VIEW
+ * and CHILD_EDIT bits. A public integration is usable by everyone: only
+ * viewing, editing and interacting are granted.
+ */
+export function integrationPermissions(
+    t: TFunction,
+    isPublic: boolean
+): PermissionDefinition[] {
+    const interact = mask(
+        AclPermission.CHILD_EDIT,
+        t('acl.integration.interact', 'Interact'),
+        t(
+            'acl.integration.interact_desc',
+            'Run the integration, e.g. from the asset panels or a workflow.'
+        )
+    );
+
     return [
         mask(AclPermission.VIEW, t('acl.permission.view', 'View')),
         mask(AclPermission.EDIT, t('acl.permission.edit', 'Edit')),
-        mask(AclPermission.OPERATOR, t('acl.integration.use', 'Use')),
-        mask(AclPermission.CREATE, t('acl.integration.interact', 'Interact')),
+        ...(isPublic
+            ? []
+            : [
+                  mask(
+                      AclPermission.CHILD_VIEW,
+                      t('acl.integration.use', 'Use'),
+                      t(
+                          'acl.integration.use_desc',
+                          'Read the data of the integration.'
+                      )
+                  ),
+              ]),
+        interact,
     ];
 }
 

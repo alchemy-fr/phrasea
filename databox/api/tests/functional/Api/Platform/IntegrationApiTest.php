@@ -293,6 +293,19 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         $this->assertSame(['use' => true, 'interact' => false], $data['capabilities']);
     }
 
+    public function testInteractingWithAPublicIntegrationIsGrantedByChildEdit(): void
+    {
+        $workspace = $this->createSharedWorkspace();
+        $integration = $this->createIntegration($workspace, 'remove.bg', public: true);
+        $this->grantUserOnObject(self::MEMBER, $integration, PermissionInterface::CHILD_EDIT);
+
+        $response = static::createClient()->request('GET', '/integrations/'.$integration->getId(), [
+            'headers' => $this->headers(self::MEMBER),
+        ]);
+        $this->assertResponseIsSuccessful();
+        $this->assertSame(['use' => true, 'interact' => true], $response->toArray()['capabilities']);
+    }
+
     public function testThePrivateIntegrationsOfAWorkspaceAreListedToItsEditorsOnly(): void
     {
         $workspace = $this->createSharedWorkspace();

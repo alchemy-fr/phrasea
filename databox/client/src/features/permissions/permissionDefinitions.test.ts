@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest';
 import type {TFunction} from 'i18next';
 import {
     entityListPermissions,
+    integrationPermissions,
     renditionPolicyPermissions,
 } from './permissionDefinitions';
 import {AclPermission} from './permissionTypes';
@@ -31,6 +32,25 @@ describe('renditionPolicyPermissions', () => {
 
     it('only grants editing the renditions of a public policy', () => {
         expect(renditionPolicyPermissions(t, true).map(d => d.key)).toEqual([
+            AclPermission.CHILD_EDIT,
+        ]);
+    });
+});
+
+describe('integrationPermissions', () => {
+    it('grants using and interacting with a private integration', () => {
+        expect(integrationPermissions(t, false).map(d => d.key)).toEqual([
+            AclPermission.VIEW,
+            AclPermission.EDIT,
+            AclPermission.CHILD_VIEW,
+            AclPermission.CHILD_EDIT,
+        ]);
+    });
+
+    it('only grants interacting with a public integration, usable by everyone', () => {
+        expect(integrationPermissions(t, true).map(d => d.key)).toEqual([
+            AclPermission.VIEW,
+            AclPermission.EDIT,
             AclPermission.CHILD_EDIT,
         ]);
     });
