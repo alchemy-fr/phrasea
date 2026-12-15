@@ -53,11 +53,11 @@ final class AttributeEntityCrudTest extends AbstractDataboxTestCase
      *
      * @return array<string, mixed>
      */
-    private function postEntity(string $userId, array $data): array
+    private function postEntity(string $userId, array $data, bool $reuse = false): array
     {
         return $this->api('POST', '/attribute-entities', $userId, array_merge([
             'list' => '/entity-lists/'.$this->list->getId(),
-        ], $data))->toArray(false);
+        ], $data), options: $reuse ? ['query' => ['reuse' => 'true']] : [])->toArray(false);
     }
 
     private function findEntity(string $id): ?AttributeEntity
@@ -146,6 +146,26 @@ final class AttributeEntityCrudTest extends AbstractDataboxTestCase
         $this->assertSame(['Blue square', 'Dark blue', 'Light blue'], $this->listValues(self::OTHER, [
             'value' => 'BLUE',
             'order' => ['value' => 'asc'],
+        ]));
+    }
+
+    public function testListOrdersTheSiblingsByPositionThenValue(): void
+    {
+        $this->setUpScene(['isHierarchy' => true]);
+        $americas = $this->createEntity($this->list, 'Americas');
+        $parent = '/attribute-entities/'.$americas->getId();
+        // Each added at the end of the children: their positions go against the order of their values
+        $this->postEntity(self::USER, ['value' => 'Canada', 'parent' => $parent]);
+        $this->postEntity(self::USER, ['value' => 'Brazil', 'parent' => $parent]);
+
+        $this->assertSame(['Canada', 'Brazil'], $this->listValues(self::USER, [
+            'parent' => $americas->getId(),
+            'order' => ['position' => 'asc', 'value' => 'asc'],
+        ]));
+        // The query string does not change the precedence of the sorts
+        $this->assertSame(['Canada', 'Brazil'], $this->listValues(self::USER, [
+            'parent' => $americas->getId(),
+            'order' => ['value' => 'asc', 'position' => 'asc'],
         ]));
     }
 
@@ -327,6 +347,87 @@ final class AttributeEntityCrudTest extends AbstractDataboxTestCase
         $data = $this->postEntity(self::OTHER, ['value' => 'Red']);
         $this->assertResponseStatusCodeSame(201);
         $this->assertSame(AttributeEntity::STATUS_APPROVED, $data['status']);
+    }
+
+    public function testAHomonymIsCreatedUnlessReuseIsAsked(): void
+    {
+        $this->setUpScene(['allowNewValues' => true]);
+        $red = $this->createEntity($this->list, 'Red', ['no_flush' => true]);
+        $red->setExternalId('ext-1');
+        self::getEntityManager()->flush();
+
+        // An import or a synchronization tells its homonyms apart by fields the comparison ignores
+        $data = $this->postEntity(self::USER, ['value' => 'Red', 'externalId' => 'ext-2']);
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertNotSame($red->getId(), $data['id']);
+        $this->assertSame('ext-2', $this->findEntity($data['id'])->getExternalId());
+    }
+
+    public function testAValueAlreadyInTheListIsReusedWhenAsked(): void
+    {
+        $this->setUpScene(['allowNewValues' => true]);
+        $red = $this->createEntity($this->list, 'Red');
+
+        $data = $this->postEntity(self::OTHER, ['value' => '  Red '], true);
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertSame($red->getId(), $data['id']);
+        $this->assertSame($red->getId(), $this->postEntity(self::USER, ['value' => 'Red', 'color' => '#ff0000'], true)['id']);
+        $this->assertNull($this->findEntity($red->getId())->getColor(), 'the existing value is left as it is');
+
+        // The value a member proposed is shared with whoever may read it, pending as it is
+        $proposal = $this->postEntity(self::OTHER, ['value' => 'Teal'], true);
+        $this->assertSame(AttributeEntity::STATUS_PENDING, $proposal['status']);
+        $this->assertSame($proposal['id'], $this->postEntity(self::USER, ['value' => 'Teal'], true)['id']);
+
+        $this->assertCount(2, self::getEntityManager()->getRepository(AttributeEntity::class)->findBy(['list' => $this->list->getId()]));
+    }
+
+    public function testAPendingValueTheUserMayNotReadIsNotReused(): void
+    {
+        $this->setUpScene(['allowNewValues' => true]);
+        $hidden = $this->createEntity($this->list, 'Teal', ['status' => AttributeEntity::STATUS_PENDING, 'creatorId' => 'someone']);
+
+        $data = $this->postEntity(self::OTHER, ['value' => 'Teal'], true);
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertNotSame($hidden->getId(), $data['id']);
+        $this->assertSame(self::OTHER, $this->findEntity($data['id'])->getCreatorId());
+    }
+
+    public function testARejectedValueIsNotProposedAgain(): void
+    {
+        $this->setUpScene(['allowNewValues' => true]);
+        $this->createEntity($this->list, 'Spam', ['status' => AttributeEntity::STATUS_REJECTED]);
+
+        $this->postEntity(self::OTHER, ['value' => 'Spam'], true);
+        $this->assertResponseStatusCodeSame(422);
+        $this->postEntity(self::USER, ['value' => 'Spam'], true);
+        $this->assertResponseStatusCodeSame(422);
+    }
+
+    public function testAValueIsReusedAtItsLevelOfTheHierarchyOnly(): void
+    {
+        $this->setUpScene(['allowNewValues' => true, 'isHierarchy' => true]);
+        $europe = $this->createEntity($this->list, 'Europe');
+        $paris = $this->createEntity($this->list, 'Paris', ['no_flush' => true]);
+        $paris->setParent($europe);
+        $paris->setHierarchyDepth(1);
+        self::getEntityManager()->flush();
+        $parent = '/attribute-entities/'.$europe->getId();
+
+        $this->assertSame($paris->getId(), $this->postEntity(self::OTHER, ['value' => 'Paris', 'parent' => $parent], true)['id']);
+
+        // A homonym of another level is another value
+        $data = $this->postEntity(self::OTHER, ['value' => 'Paris'], true);
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertNotSame($paris->getId(), $data['id']);
+        $this->assertNull($this->findEntity($data['id'])->getParent());
+
+        // A member adds a value under the level it browses, after its siblings
+        $data = $this->postEntity(self::OTHER, ['value' => 'Lyon', 'parent' => $parent], true);
+        $this->assertResponseStatusCodeSame(201);
+        $lyon = $this->findEntity($data['id']);
+        $this->assertSame([$europe->getId(), 1, 1], [$lyon->getParentId(), $lyon->getHierarchyDepth(), $lyon->getPosition()]);
+        $this->assertSame(AttributeEntity::STATUS_PENDING, $lyon->getStatus());
     }
 
     public function testCreateValidation(): void

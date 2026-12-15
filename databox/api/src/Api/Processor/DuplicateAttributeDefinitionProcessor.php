@@ -49,6 +49,8 @@ final class DuplicateAttributeDefinitionProcessor implements ProcessorInterface
         ));
         $copy->setPolicy($data->getPolicy());
         $copy->setEntityList($data->getEntityList());
+        $copy->setEntityHierarchyDepthMin($data->getEntityHierarchyDepthMin());
+        $copy->setEntityHierarchyDepthMax($data->getEntityHierarchyDepthMax());
         $copy->setWriteMetadataRenditions($data->getWriteMetadataRenditions());
         $copy->setFileType($data->getFileType());
         $copy->setType($data->getType());

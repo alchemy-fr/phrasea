@@ -42,6 +42,12 @@ A value is **approved** (`0`), **pending** (`1`) or **rejected** (`2`).
 
 - A reader of the list may propose a value when the list accepts new values; it is pending
   unless the list approves new values automatically, or the author may manage the values.
+- `POST /attribute-entities?reuse=true` (an attribute field adding the value typed in) does not
+  duplicate a value: when the list already has one with the same `value` (trimmed), the same
+  `parent` and the same `note` that the user may read, it answers that one as it is, whatever its
+  author and the other fields sent, and refuses a rejected one (422). Without `reuse`, the value
+  is created as sent, homonyms included (an import or a synchronization tells them apart by their
+  `externalId`).
 - Only the users who manage the values change the status; the author may edit or delete their
   value while it is not approved.
 - A value that is not approved is not indexed on the assets nor suggested, and only its
@@ -117,7 +123,8 @@ keeping their ids (see `UPGRADE-5.md`). The [fixtures](./fixtures.md) and the Ph
   list, reached from the explore page ("Manage values") or the "Manage list" button of the
   attribute editor.
 - In the attribute editor, an entity field offers to create a missing value when the list
-  accepts new values.
+  accepts new values: a hierarchical field adds it under the level being browsed, and only
+  offers it at the levels the field accepts.
 
 ## Administration and templates
 

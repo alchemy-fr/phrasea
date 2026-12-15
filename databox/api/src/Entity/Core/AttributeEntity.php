@@ -20,16 +20,24 @@ use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
 use ApiPlatform\Metadata\QueryParameter;
 use App\Api\Filter\ExactSearchFilter;
+use App\Api\Filter\Hierarchy\EntityBranchFilter;
+use App\Api\Filter\Hierarchy\EntityDefinitionFilter;
+use App\Api\Filter\Hierarchy\EntityParentFilter;
+use App\Api\Filter\Hierarchy\EntityPlaceholderFilter;
 use App\Api\Filter\InIdsFilter;
 use App\Api\Filter\PartialSearchFilter;
 use App\Api\Filter\SortFilter;
 use App\Api\Model\Input\MergeAttributeEntitiesInput;
+use App\Api\Model\Output\EntityHierarchyImpactOutput;
 use App\Api\Model\Output\ResolveEntitiesOutput;
 use App\Api\Processor\AddAttributeEntityProcessor;
+use App\Api\Processor\AttributeEntityHierarchyProcessor;
 use App\Api\Processor\DeleteAttributeEntityImageProcessor;
+use App\Api\Processor\DeleteAttributeEntityProcessor;
 use App\Api\Processor\MergeAttributeEntitiesProcessor;
 use App\Api\Processor\UploadAttributeEntityImageProcessor;
 use App\Api\Provider\AttributeEntityCollectionProvider;
+use App\Api\Provider\EntityHierarchyImpactProvider;
 use App\Attribute\IndexableLocales;
 use App\Audit\AuditableInterface;
 use App\Elasticsearch\Filter\ElasticsearchFilterInterface;
@@ -39,9 +47,12 @@ use App\Repository\Core\AttributeEntityRepository;
 use App\Security\IntegrationAuthenticator;
 use App\Security\Voter\EntityListVoter;
 use App\Validator\SameWorkspaceConstraint;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Doctrine\ORM\Mapping\UniqueConstraint;
+use Ramsey\Uuid\UuidInterface;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -51,11 +62,27 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
     shortName: 'attribute-entity',
     operations: [
         new Get(security: 'is_granted("READ", object)'),
-        new Delete(security: 'is_granted("DELETE", object)'),
+        new Delete(
+            security: 'is_granted("DELETE", object)',
+            processor: DeleteAttributeEntityProcessor::class,
+        ),
         // Moving a value to another list takes the edition of both lists
         new Patch(
             security: 'is_granted("EDIT", object)',
             securityPostDenormalize: self::LIST_CHANGE_SECURITY,
+            processor: AttributeEntityHierarchyProcessor::class,
+        ),
+        // EDIT on the entity, checked by the provider
+        new Get(
+            uriTemplate: '/attribute-entities/{id}/hierarchy-impact',
+            normalizationContext: [
+                'groups' => [
+                    EntityHierarchyImpactOutput::GROUP_READ,
+                ],
+            ],
+            output: EntityHierarchyImpactOutput::class,
+            name: 'hierarchy_impact',
+            provider: EntityHierarchyImpactProvider::class,
         ),
         new GetCollection(
             normalizationContext: [
@@ -118,18 +145,59 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
                     extraProperties: [ElasticsearchFilterInterface::ES_FIELD => 'value'],
                     castToArray: false,
                 ),
+                // The sorts apply in the order declared here, whatever the order of the query string: position first,
+                // the value telling apart the siblings of equal position (never moved). position is not indexed: ORM only.
+                'order[position]' => new QueryParameter(filter: new OrmSortFilter(), property: 'position', castToArray: false),
                 'order[value]' => new QueryParameter(
                     filter: new SortFilter(),
                     property: 'value',
                     extraProperties: [ElasticsearchFilterInterface::ES_FIELD => 'value.raw'],
                     castToArray: false,
                 ),
-                // createdAt, updatedAt, status, note and position are not indexed: ORM only (ignored on a "query" search)
+                // createdAt, updatedAt, status and note are not indexed: ORM only (ignored on a "query" search)
                 'order[createdAt]' => new QueryParameter(filter: new OrmSortFilter(), property: 'createdAt', castToArray: false),
                 'order[updatedAt]' => new QueryParameter(filter: new OrmSortFilter(), property: 'updatedAt', castToArray: false),
                 'order[status]' => new QueryParameter(filter: new OrmSortFilter(), property: 'status', castToArray: false),
                 'order[note]' => new QueryParameter(filter: new OrmSortFilter(), property: 'note', castToArray: false),
-                'order[position]' => new QueryParameter(filter: new OrmSortFilter(), property: 'position', castToArray: false),
+                'order[hierarchy]' => new QueryParameter(
+                    schema: ['type' => 'string', 'enum' => ['asc']],
+                    description: 'On a "query" search only: the matches in the order of the hierarchy (each entity before its children, the siblings in their order), up to the first 10000',
+                    castToArray: false,
+                ),
+                'parent' => new QueryParameter(
+                    filter: new EntityParentFilter(),
+                    schema: ['type' => 'string'],
+                    description: 'Direct children of this entity (ID), ordered by position',
+                    castToArray: false,
+                ),
+                'depth' => new QueryParameter(
+                    filter: ExactSearchFilter::class,
+                    property: 'hierarchyDepth',
+                    schema: ['type' => 'integer'],
+                    description: 'Entities at this depth of the list hierarchy (0: the entities without parent)',
+                    extraProperties: [ElasticsearchFilterInterface::ES_FIELD => 'depth'],
+                    castToArray: false,
+                    castToNativeType: true,
+                ),
+                'branch' => new QueryParameter(
+                    filter: new EntityBranchFilter(),
+                    schema: ['type' => 'string'],
+                    description: 'Descendants of this entity (ID)',
+                    castToArray: false,
+                ),
+                'placeholder' => new QueryParameter(
+                    filter: new EntityPlaceholderFilter(),
+                    schema: ['type' => 'boolean'],
+                    description: 'Hierarchy placeholders (empty levels) only (true) or excluded (false)',
+                    castToArray: false,
+                    castToNativeType: true,
+                ),
+                'definition' => new QueryParameter(
+                    filter: EntityDefinitionFilter::class,
+                    schema: ['type' => 'string'],
+                    description: 'Entities accepted by this attribute definition (ID): its hierarchy depths when it is bound to them',
+                    castToArray: false,
+                ),
                 'limit' => new QueryParameter(
                     schema: ['type' => 'integer'],
                     description: 'Page size (max 50 on a "query" search)',
@@ -144,6 +212,14 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
         new Post(
             securityPostDenormalize: 'is_granted("CREATE", object)',
             processor: AddAttributeEntityProcessor::class,
+            parameters: [
+                'reuse' => new QueryParameter(
+                    schema: ['type' => 'boolean'],
+                    description: 'Answer the value already at that level of the list (same value, parent and note) instead of adding another one; refused (422) when it was rejected',
+                    castToNativeType: true,
+                    castToArray: false,
+                ),
+            ],
         ),
         new Put(
             uriTemplate: '/attribute-entities/{id}/merge',
@@ -177,6 +253,8 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[ORM\Entity(repositoryClass: AttributeEntityRepository::class)]
 #[ORM\Index(columns: ['list_id'], name: 'entity_list_idx')]
+#[ORM\Index(columns: ['list_id', 'parent_id', 'position'], name: 'entity_parent_idx')]
+#[ORM\Index(columns: ['list_id', 'hierarchy_depth'], name: 'entity_depth_idx')]
 #[ORM\Index(columns: ['created_at', 'id'], name: 'attribute_entity_created_at_id_idx')]
 #[SameWorkspaceConstraint(
     properties: ['workspace', 'list.workspace'],
@@ -219,7 +297,7 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
         ResolveEntitiesOutput::GROUP_READ,
         Asset::GROUP_LIST,
     ])]
-    #[Assert\NotBlank]
+    #[Assert\NotBlank(normalizer: 'trim')]
     private ?string $value = null;
 
     /**
@@ -266,8 +344,51 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
     #[ApiProperty(writable: false)]
     private ?array $usage = null;
 
+    /**
+     * Order among the siblings of the hierarchy.
+     */
     #[ORM\Column(type: Types::INTEGER, nullable: false)]
+    #[Groups([self::GROUP_LIST])]
     private int $position = 0;
+
+    /**
+     * Parent in the list hierarchy; null at the top level (depth 0).
+     * Moved by AttributeEntityHierarchyProcessor (EntityHierarchyManager).
+     */
+    #[ORM\ManyToOne(targetEntity: self::class, inversedBy: 'children')]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?self $parent = null;
+
+    /**
+     * @var Collection<int, self>
+     */
+    #[ORM\OneToMany(mappedBy: 'parent', targetEntity: self::class)]
+    #[ORM\OrderBy(['position' => 'ASC'])]
+    private Collection $children;
+
+    /**
+     * Absolute depth in the list hierarchy (0: no parent).
+     * Maintained by EntityHierarchyManager, never written from the input.
+     */
+    #[ORM\Column(type: Types::INTEGER, nullable: false, options: ['default' => 0])]
+    #[Groups([self::GROUP_LIST])]
+    #[ApiProperty(writable: false)]
+    private int $hierarchyDepth = 0;
+
+    /**
+     * Fills an empty level of the hierarchy (e.g. no district between a city and its streets):
+     * never proposed nor written in an attribute.
+     */
+    #[ORM\Column(type: Types::BOOLEAN, nullable: false, options: ['default' => false])]
+    #[Groups([self::GROUP_LIST])]
+    private bool $placeholder = false;
+
+    /**
+     * Number of direct children, computed on read by the collection provider.
+     */
+    #[Groups([self::GROUP_LIST])]
+    #[ApiProperty(writable: false)]
+    private ?int $childCount = null;
 
     /**
      * Only the list moderators (its editors) change the status: a change by anyone else is reverted.
@@ -310,6 +431,12 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
     #[ORM\Column(type: Types::STRING, length: 36, nullable: true)]
     #[ApiProperty(writable: false)]
     protected ?string $creatorId = null;
+
+    public function __construct(string|UuidInterface|null $id = null)
+    {
+        parent::__construct($id);
+        $this->children = new ArrayCollection();
+    }
 
     public function getValue(): ?string
     {
@@ -597,5 +724,143 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
     public function setExternalId(?string $externalId): void
     {
         $this->externalId = $externalId;
+    }
+
+    public function getParent(): ?self
+    {
+        return $this->parent;
+    }
+
+    public function setParent(?self $parent): void
+    {
+        $this->parent = $parent;
+    }
+
+    #[Groups([self::GROUP_LIST])]
+    public function getParentId(): ?string
+    {
+        return $this->parent?->getId();
+    }
+
+    /**
+     * From the parent up to the top level, placeholders included. Indexed by ES; the client opens
+     * the tree down to an entity with it. The collection provider preloads the ancestors of a page.
+     *
+     * @return string[]
+     */
+    #[Groups([self::GROUP_LIST])]
+    public function getAncestorIds(): array
+    {
+        $ids = [];
+        $ancestor = $this->parent;
+        while (null !== $ancestor && \count($ids) < 100) {
+            $ids[] = $ancestor->getId();
+            $ancestor = $ancestor->getParent();
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @return Collection<int, self>
+     */
+    public function getChildren(): Collection
+    {
+        return $this->children;
+    }
+
+    public function getHierarchyDepth(): int
+    {
+        return $this->hierarchyDepth;
+    }
+
+    public function setHierarchyDepth(int $hierarchyDepth): void
+    {
+        $this->hierarchyDepth = $hierarchyDepth;
+    }
+
+    public function isPlaceholder(): bool
+    {
+        return $this->placeholder;
+    }
+
+    public function setPlaceholder(bool $placeholder): void
+    {
+        $this->placeholder = $placeholder;
+    }
+
+    /**
+     * Ancestors from the top (placeholders left out): tells homonyms apart, e.g. "16e / Paris / Île-de-France".
+     * The collection provider preloads the ancestors of a page.
+     *
+     * @return list<array{id: string, value: ?string, translations: ?array<string, string>}>
+     */
+    #[Groups([self::GROUP_LIST, ResolveEntitiesOutput::GROUP_READ])]
+    public function getPath(): array
+    {
+        $path = [];
+        $ancestor = $this->parent;
+        while (null !== $ancestor && \count($path) < 100) {
+            if (!$ancestor->isPlaceholder()) {
+                array_unshift($path, [
+                    'id' => $ancestor->getId(),
+                    'value' => $ancestor->getValue(),
+                    'translations' => $ancestor->getTranslations(),
+                ]);
+            }
+            $ancestor = $ancestor->getParent();
+        }
+
+        return $path;
+    }
+
+    /**
+     * The entity and its ancestors (placeholders left out): indexed with the attribute values,
+     * so that searching an entity also finds the assets holding one of its descendants.
+     *
+     * @return string[]
+     */
+    public function getBranchIds(): array
+    {
+        return [$this->getId(), ...array_column($this->getPath(), 'id')];
+    }
+
+    public function getChildCount(): ?int
+    {
+        return $this->childCount;
+    }
+
+    public function setChildCount(?int $childCount): void
+    {
+        $this->childCount = $childCount;
+    }
+
+    #[Assert\Callback]
+    public function validateHierarchy(ExecutionContextInterface $context): void
+    {
+        if ((null !== $this->parent || $this->placeholder) && null !== $this->list && !$this->list->isHierarchy()) {
+            $context->buildViolation('The list is not a hierarchy')->atPath(null !== $this->parent ? 'parent' : 'placeholder')->addViolation();
+
+            return;
+        }
+        if (null === $this->parent) {
+            return;
+        }
+
+        if ($this->parent->getListId() !== $this->getListId()) {
+            $context->buildViolation('The parent must belong to the same list')->atPath('parent')->addViolation();
+
+            return;
+        }
+
+        $ancestor = $this->parent;
+        while (null !== $ancestor) {
+            if ($ancestor === $this) {
+                $context->buildViolation('An entity cannot be its own ancestor')->atPath('parent')->addViolation();
+
+                return;
+            }
+            $ancestor = $ancestor->getParent();
+        }
     }
 }

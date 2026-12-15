@@ -25,6 +25,11 @@ final class EntityAttributeType extends TextAttributeType
 
     public const string NAME = 'entity';
 
+    /**
+     * The entity and its ancestors (AttributeEntity::getBranchIds()).
+     */
+    public const string BRANCH_FIELD = 'branch';
+
     public function __construct(
         private readonly AttributeEntityRepository $repository,
         private readonly Security $security,
@@ -70,6 +75,7 @@ final class EntityAttributeType extends TextAttributeType
             AttributeInterface::NO_LOCALE => $entity->getValue(),
         ]);
         $entityId = $entity->getId();
+        $branch = $entity->getBranchIds();
 
         $output = [];
 
@@ -80,6 +86,7 @@ final class EntityAttributeType extends TextAttributeType
 
             $output[$locale] = [
                 'id' => $entityId,
+                'branch' => $branch,
                 'value' => $v,
             ];
         }
@@ -93,6 +100,7 @@ final class EntityAttributeType extends TextAttributeType
 
                 $output[$locale] ??= [
                     'id' => $entityId,
+                    'branch' => $branch,
                 ];
                 $output[$locale]['synonyms'] = $synonym;
             }
@@ -123,6 +131,7 @@ final class EntityAttributeType extends TextAttributeType
     public function normalizeBuckets(array $buckets): array
     {
         $entities = DoctrineUtil::getIndexFromIds($this->repository, array_map(fn ($b) => $b['key'], $buckets));
+        $buckets = $this->addAncestorBuckets($buckets, $entities);
         $this->imageSetManager->preload(array_map(fn (AttributeEntity $entity) => $entity->getImage(), array_values($entities)));
 
         return array_map(function (array $bucket) use ($entities): ?array {
@@ -133,17 +142,58 @@ final class EntityAttributeType extends TextAttributeType
 
             $translatedValue = $this->getTranslatedValue($entity);
 
+            $path = $entity->getPath();
             $bucket['key'] = [
                 'value' => $bucket['key'],
                 'label' => $translatedValue,
                 'item' => [
                     ...$this->normalizeEntity($entity),
                     'translatedValue' => $translatedValue,
+                    // Nests the buckets of a hierarchical list (placeholders left out)
+                    'parentId' => [] !== $path ? $path[\count($path) - 1]['id'] : null,
                 ],
             ];
 
             return $bucket;
         }, $buckets);
+    }
+
+    /**
+     * The values are aggregated by entity: the levels above them (placeholders left out) get their bucket here,
+     * so that the facet shows the hierarchy. A level counts the values of its branch: a document holding
+     * several of them counts once for each.
+     *
+     * @param list<array<string, mixed>>     $buckets
+     * @param array<string, AttributeEntity> $entities by ID, completed with the ancestors
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function addAncestorBuckets(array $buckets, array &$entities): array
+    {
+        $byId = array_column($buckets, null, 'key');
+        $hasAncestors = false;
+        foreach ($buckets as $bucket) {
+            $ancestor = ($entities[$bucket['key']] ?? null)?->getParent();
+            for ($level = 0; null !== $ancestor && $level < 100; ++$level) {
+                if (!$ancestor->isPlaceholder()) {
+                    $id = $ancestor->getId();
+                    $entities[$id] ??= $ancestor;
+                    $byId[$id] ??= ['key' => $id, 'doc_count' => 0];
+                    $byId[$id]['doc_count'] += $bucket['doc_count'];
+                    $hasAncestors = true;
+                }
+                $ancestor = $ancestor->getParent();
+            }
+        }
+        if (!$hasAncestors) {
+            return $buckets;
+        }
+
+        $buckets = array_values($byId);
+        $depth = static fn (array $bucket): int => ($entities[$bucket['key']] ?? null)?->getHierarchyDepth() ?? 0;
+        usort($buckets, static fn (array $a, array $b): int => [$b['doc_count'], $depth($a)] <=> [$a['doc_count'], $depth($b)]);
+
+        return $buckets;
     }
 
     /**
@@ -278,6 +328,9 @@ final class EntityAttributeType extends TextAttributeType
             'type' => 'object',
             'properties' => [
                 'id' => [
+                    'type' => 'keyword',
+                ],
+                self::BRANCH_FIELD => [
                     'type' => 'keyword',
                 ],
                 'value' => [

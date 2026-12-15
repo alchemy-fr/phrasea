@@ -87,6 +87,11 @@ class AttributeDefinitionCrudController extends AbstractAdminCrudController
         yield AssociationField::new('entityList')
             ->autocomplete()
             ->hideOnIndex();
+        // Set through the API, which checks the bounds against the list
+        yield IntegerField::new('entityHierarchyDepthMin')
+            ->hideOnForm();
+        yield IntegerField::new('entityHierarchyDepthMax')
+            ->hideOnForm();
         yield BooleanField::new('allowInvalid')
             ->hideOnIndex()
             ->renderAsSwitch(false);

@@ -131,8 +131,11 @@ class AttributeDefinitionInputMapper extends AbstractInputMapper implements Inpu
             if (null !== $data->entityList) {
                 $object->setEntityList($data->entityList);
             }
+            $this->mapHierarchyBinding($data, $object);
         } else {
             $object->setEntityList(null);
+            $object->setEntityHierarchyDepthMin(null);
+            $object->setEntityHierarchyDepthMax(null);
         }
 
         if (null !== $data->fillFromName) {
@@ -203,6 +206,16 @@ class AttributeDefinitionInputMapper extends AbstractInputMapper implements Inpu
         }
 
         return $object;
+    }
+
+    private function mapHierarchyBinding(AttributeDefinitionInput $data, AttributeDefinition $object): void
+    {
+        if ($data->isProvided('entityHierarchyDepthMin')) {
+            $object->setEntityHierarchyDepthMin($data->entityHierarchyDepthMin);
+        }
+        if ($data->isProvided('entityHierarchyDepthMax')) {
+            $object->setEntityHierarchyDepthMax($data->entityHierarchyDepthMax);
+        }
     }
 
     private function assertWritableMetadataTag(string $tag): void

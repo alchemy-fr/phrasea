@@ -160,6 +160,7 @@ collections owned by alice and bob, assets at every level of the tree.
   accession records (PDF), 6 "Specimen record" stories (front, back and label views).
 - **Attributes**: Common name (title, translatable), Scientific name, Inventory number,
   Family, Conservation status (IUCN, with colors) and Licence (entity lists),
+  Classification and Order (levels of the "Taxonomy" hierarchy),
   Collected on, Collector, Collection site, City, Country, Accession date, Keywords, On
   display, Credit line, People (faces). **Curatorial** policy: Condition report, Insurance
   value.
@@ -168,6 +169,11 @@ collections owned by alice and bob, assets at every level of the tree.
   the exports.
 - **Tags**: the "Tags" entity list (colors, translated in fr) and its multiple "Tags"
   attribute (facet): On display, In storage, On loan, Needs digitisation, Fragile.
+- **Entity hierarchy**: the "Taxonomy" entity list is a hierarchy (see
+  [entity-hierarchy.md](entity-hierarchy.md)) of kingdoms (depth 0) > classes (1) > orders (2),
+  with an empty level (placeholder) above the mosses. Two attributes (facets) are bound to its
+  depths: "Classification" takes a kingdom or a class (depths 0 to 1), "Order" an order (depth
+  2). The specimens have both, the minerals none.
 - **Integrations**: Blurhash, watermark (Credit line on the preview), visual similarity, face
   recognition (into People), AWS Rekognition (disabled, labels into Keywords, dummy AWS
   secrets).
@@ -259,6 +265,9 @@ fixtures.
   the workspace: to hide a branch from the members, keep its ancestors at privacy 0, 1 or 3
   (a private collection lists its name, not its assets) and its assets at privacy 0 or 1.
 - An entity list has emojis or colors, never both (`withEmojis` or `withColors`).
+- Nothing computes the hierarchy of an entity list at load: each entity of a hierarchical list
+  (`isHierarchy: true`) gives its `parent`, its `hierarchyDepth` (0 at the top level) and its
+  `position` among its siblings.
 - The permissions (`AccessControlEntry`) use the masks of `alchemy/acl-bundle`
   (`PermissionInterface`); `objectType` is a string (`workspace`, `collection`,
   `attribute_policy`, `rendition_policy`).
