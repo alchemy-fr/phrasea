@@ -11,7 +11,7 @@ use Mcp\Schema\ToolAnnotations;
 
 final readonly class ShareTools
 {
-    private const string RENDITIONS = 'IDs of the rendition definitions delivered by the link (their policy must be public); every public rendition when unset';
+    private const string RENDITIONS = 'IDs of the rendition definitions delivered by the link (shareable by you: a public policy, or a private one you have the share permission on); every public rendition when unset';
     private const string PASSWORD = 'Password asked to open the link (4 to 255 characters), stored hashed: the link then gives no direct URL to its files';
 
     public function __construct(

@@ -12,6 +12,11 @@ use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 class RenditionDefinitionVoter extends AbstractVoter
 {
     final public const string READ_ADMIN = 'READ_ADMIN';
+    /**
+     * Whether the renditions of the definition may leave Databox (share links, Expose
+     * publications): readable, and public or shared through CHILD_SHARE on its policy.
+     */
+    final public const string SHARE = 'SHARE';
     final public const string SCOPE_PREFIX = 'rendition-definition:';
 
     protected function supports(string $attribute, $subject): bool
@@ -50,6 +55,12 @@ class RenditionDefinitionVoter extends AbstractVoter
                     )
                     && false === $subject->getWorkspace()?->isDeleted()
                     && $this->security->isGranted(self::READ, $subject->getWorkspace())
+                ),
+            self::SHARE => $this->security->isGranted(self::READ, $subject)
+                && null !== ($policy = $subject->getPolicy())
+                && (
+                    $policy->isPublic()
+                    || $this->hasAcl(PermissionInterface::CHILD_SHARE, $policy, $token)
                 ),
             default => false,
         };

@@ -16,7 +16,7 @@ several links, each with its own audience, dates and renditions.
 |------------------------|--------------------------------------------------------------------------|
 | `name`                 | Optional; the client calls it "Name / audience".                         |
 | `assets`               | At least one, all of the same workspace.                                 |
-| `renditionDefinitions` | The shared renditions; none selected means every shareable one.          |
+| `renditionDefinitions` | The shared renditions; none selected means every rendition of a public policy. |
 | `startsAt`, `expiresAt`| Optional validity window.                                                 |
 | `enabled`              | A disabled link is refused. Default `true`.                              |
 | `token`                | 64 random characters, set at creation and never changed.                 |
@@ -33,12 +33,22 @@ The link opened by visitors is the client page `/s/{id}/{token}`.
 
 - **Assets**: the assets of the share that are neither trashed nor in [quarantine](./quarantine.md).
   The others stay in the share but are not served.
-- **Renditions**: the renditions whose definition has a **public rendition policy** (see
-  [access control](./access-control.md#rendition-policies)), within the selection of the link
-  if any, not hidden by an [asset policy](./asset-policies.md), and stored in the main
-  storage. A selection only narrows: a rendition of a private policy is never shared, and a
-  policy made private later stops being delivered. This depends only on the share, never on
-  the visitor.
+- **Renditions**: the renditions within the selection of the link if any, whose definition has
+  a **public rendition policy** (see [access control](./access-control.md#rendition-policies)),
+  or a private one **granted** to the link (see below), not
+  hidden by an [asset policy](./asset-policies.md), and stored in the main storage. This
+  depends only on the share, never on the visitor.
+
+A link without selection only delivers the renditions of a public policy. A rendition of a
+private policy must be selected explicitly, by a user allowed to share it: a definition added
+to the selection requires `RenditionDefinitionVoter::SHARE` (`READ` on the definition, and a
+public policy or the "Share" permission, `CHILD_SHARE`, on its policy; 403 otherwise, even for
+the workspace owner). A definition of a private policy added so is **granted** to the link
+(`share_granted_rendition_definition`, not exposed by the API): the right is checked when it
+is added only, the link keeps delivering it if the right is withdrawn afterwards, and removing
+it from the selection revokes it. A definition selected while its policy was public is not
+granted: the link stops delivering it once the policy is made private, and the share stays
+editable.
 - **Attachments**: a shared rendition (the main one, else the preview, else the first) of the
   attachments of the delivered assets, as long as the attached asset is delivered too and the
   share owner may still read it (`App\Service\Share\ShareAttachmentResolver`).

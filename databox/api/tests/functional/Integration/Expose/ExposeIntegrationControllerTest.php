@@ -148,6 +148,50 @@ final class ExposeIntegrationControllerTest extends AbstractDataboxTestCase
         $this->assertTrue($value['ignoreRoi']);
     }
 
+    public function testTheSyncOfABasketStoresTheAdditionalRenditions(): void
+    {
+        $workspace = $this->createWorkspace(['ownerId' => self::OWNER]);
+        $this->integration = $this->createExposeIntegration($workspace, self::OWNER);
+        $this->createExposeToken($this->integration, self::OWNER);
+        $basket = $this->createBasket(['ownerId' => self::OWNER, 'name' => 'Basket']);
+        $web = $this->createExposeRenditionDefinition($workspace, 'web', public: true);
+        $print = $this->createExposeRenditionDefinition($workspace, 'print');
+        $sync = fn (array $renditions): ResponseInterface => $this->runSync(self::OWNER, [
+            'basketId' => $basket->getId(),
+            'publication' => ['title' => 'Basket'],
+            'renditions' => $renditions,
+        ]);
+
+        // A private rendition requires the share permission on its policy
+        $response = $sync([$web->getId(), $print->getId()]);
+        $this->assertSame(403, $response->getStatusCode(), $response->getContent(false));
+        $this->assertSame([], $this->api->publications);
+
+        $otherWorkspace = $this->createWorkspace(['ownerId' => self::OWNER, 'slug' => 'other-workspace']);
+        $foreign = $this->createExposeRenditionDefinition($otherWorkspace, 'foreign', public: true);
+        $response = $sync([$foreign->getId()]);
+        $this->assertSame(400, $response->getStatusCode(), $response->getContent(false));
+        $response = $sync([Uuid::uuid4()->toString()]);
+        $this->assertSame(400, $response->getStatusCode(), $response->getContent(false));
+        $response = $sync(['not-an-id']);
+        $this->assertSame(400, $response->getStatusCode(), $response->getContent(false));
+        $this->assertSame([], $this->api->publications);
+
+        $this->grantUserOnObject(self::OWNER, $print->getPolicy(), PermissionInterface::VIEW | PermissionInterface::CHILD_SHARE);
+        $response = $sync([$print->getId(), $web->getId(), $print->getId()]);
+
+        $this->assertSame(201, $response->getStatusCode(), $response->getContent(false));
+        $this->assertSame([
+            ['id' => $print->getId(), 'name' => 'print'],
+            ['id' => $web->getId(), 'name' => 'web'],
+        ], $response->toArray()['value']['renditions']);
+        // The response transformed the stored value
+        $em = self::getEntityManager();
+        $em->clear();
+        $data = $em->find(IntegrationData::class, $response->toArray()['id']);
+        $this->assertSame([$print->getId(), $web->getId()], ExposeIntegration::readPublicationData($data)['renditions']);
+    }
+
     public function testTheSyncOfABasketRequiresATitle(): void
     {
         $this->createExposeToken($this->integration, self::OWNER);

@@ -338,7 +338,8 @@ final step fails the action. See [Notifications](./notifications.md).
 
 Publishes each asset to an Expose publication with the Expose access of the owner, who must be an
 editor of the publication: the source file (cut to the region of interest unless ignored) and the
-renditions used as preview and thumbnail. Each published asset is annotated with the automation
+renditions used as preview and thumbnail that the owner may share (a public policy, or the "Share"
+permission on a private one, see [access control](./access-control.md#rendition-policies)). Each published asset is annotated with the automation
 and the asset: a run only sends what changed since the previous one and only touches the assets of
 its automation.
 
@@ -353,8 +354,8 @@ its automation.
 of the automation that left the results are removed from the publication at the end of the run,
 unless an asset failed or the run stopped at its limit (notice on the run).
 
-At run: an asset the owner may not read, without source file, or whose region of interest cannot
-be applied, is skipped. A missing or expired Expose access of the owner, a deleted or disabled
+At run: an asset the owner may not read or share (`Not allowed to share the asset`), without source
+file, or whose region of interest cannot be applied, is skipped. A missing or expired Expose access of the owner, a deleted or disabled
 integration, a publication not found or not editable fails every remaining asset of the run
 (`Expose access missing for the automation owner: authorize the Expose integration again`); any
 other error fails the asset. The owner's Expose token is the integration user token (see

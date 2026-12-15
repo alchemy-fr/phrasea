@@ -71,13 +71,15 @@ function openMenu(trigger: HTMLElement) {
 function definition(
     id: string,
     name: string,
-    isPublic: boolean
+    isPublic: boolean,
+    shareable: boolean = isPublic
 ): RenditionDefinition {
     return {
         id,
         name,
         displayName: name,
         policy: {id: `p-${id}`, name: 'policy', public: isPublic},
+        capabilities: {share: shareable},
     } as unknown as RenditionDefinition;
 }
 
@@ -243,6 +245,66 @@ describe('ShareDialog', () => {
         await waitFor(() =>
             expect(screen.getAllByTestId('share-renditions')).toHaveLength(2)
         );
+    });
+
+    it('offers the private renditions the user may share, unchecked', async () => {
+        api.getRenditionDefinitions.mockResolvedValue({
+            items: [
+                definition('d1', 'Preview', true),
+                definition('d2', 'Thumbnail', true),
+                definition('d3', 'Original', false),
+                definition('d4', 'Print', false, true),
+            ],
+            total: 4,
+        });
+        api.getAssetShares.mockResolvedValue([share('s1'), share('s2')]);
+        renderDialog();
+        fireEvent.click(await screen.findByText('Create new share link'));
+        const list = await screen.findByTestId('share-create-renditions');
+        const boxes = [...list.querySelectorAll('button[role="checkbox"]')];
+
+        expect(list.textContent).not.toContain('Original');
+        expect(boxes).toHaveLength(3);
+        expect(boxes.map(b => b.getAttribute('data-state'))).toEqual([
+            'checked',
+            'checked',
+            'unchecked',
+        ]);
+        const badges = within(list).getAllByTestId(
+            'share-create-rendition-private'
+        );
+        expect(badges).toHaveLength(1);
+        expect(badges[0].closest('li')?.textContent).toContain('Print');
+
+        // The public renditions and a private one: the selection is sent
+        fireEvent.click(boxes[2]);
+        fireEvent.click(screen.getByText('Create'));
+        await waitFor(() => expect(api.createShare).toHaveBeenCalledTimes(1));
+        expect(api.createShare.mock.calls[0][1].renditionDefinitionIds).toEqual(
+            ['d1', 'd2', 'd4']
+        );
+    });
+
+    it('names a selected rendition the user may no longer share after the link', async () => {
+        api.getAssetShares.mockResolvedValue([
+            share('s1', {
+                renditionDefinitions: [{id: 'd3'}],
+                renditionsRestricted: true,
+                alternateUrls: [
+                    {
+                        name: 'original',
+                        displayName: 'Original HD',
+                        definitionId: 'd3',
+                        url: 'https://api/s/s1/a/a1/r/d3',
+                    },
+                ],
+            }),
+            share('s2'),
+        ]);
+        renderDialog();
+
+        const restricted = await screen.findByTestId('share-renditions');
+        expect(restricted.textContent).toContain('Original HD');
     });
 
     it('lists the links of a larger set, picks the URL to copy and manages their assets', async () => {

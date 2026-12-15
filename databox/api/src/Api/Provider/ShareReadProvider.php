@@ -129,18 +129,22 @@ final class ShareReadProvider implements ProviderInterface
     }
 
     /**
-     * Whether a share link exposes this rendition: a definition of a public
-     * policy, in the selection of the link if any. A link is opened anonymously
-     * with its token: the rule must only depend on the share and the rendition
-     * definition, never on the rights of the current user.
+     * Whether a share link exposes this rendition: a definition in the selection
+     * of the link if any, of a public policy, or of a private one granted to the
+     * link (only a selection grants it). A link is opened anonymously with its
+     * token: the rule must only depend on the share and the rendition definition,
+     * never on the rights of the current user.
      */
     public static function isRenditionShared(Share $share, AssetRendition $rendition): bool
     {
         $definition = $rendition->getDefinition();
 
         return null !== $definition
-            && true === $definition->getPolicy()?->isPublic()
-            && $share->isRenditionDefinitionShared($definition);
+            && $share->isRenditionDefinitionShared($definition)
+            && (
+                true === $definition->getPolicy()?->isPublic()
+                || ($share->isRenditionsRestricted() && $share->isRenditionDefinitionGranted($definition))
+            );
     }
 
     private function provideAttachments(Share $item): void

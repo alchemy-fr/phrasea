@@ -168,8 +168,9 @@ class Share extends AbstractUuidEntity implements AuditableInterface, OwnerPersi
 
     /**
      * The renditions the link delivers, as rendition definitions. Empty: every
-     * rendition of a public policy (the policy stays the ceiling either way,
-     * see ShareReadProvider::isRenditionShared()), unless $renditionsRestricted.
+     * rendition of a public policy, unless $renditionsRestricted. A selected
+     * definition of a private policy is only delivered when granted (see
+     * $grantedRenditionDefinitions and ShareReadProvider::isRenditionShared()).
      *
      * @var DoctrineCollection<int, RenditionDefinition>
      */
@@ -189,6 +190,21 @@ class Share extends AbstractUuidEntity implements AuditableInterface, OwnerPersi
     #[ORM\Column(type: Types::BOOLEAN, nullable: false, options: ['default' => false])]
     #[Groups([self::GROUP_READ])]
     private bool $renditionsRestricted = false;
+
+    /**
+     * The selected definitions of a private policy the link delivers: granted
+     * when a user allowed to share them added them to the selection, kept when
+     * that right is withdrawn afterwards. A definition selected while its policy
+     * was public is not granted: the link stops delivering it once the policy
+     * turns private.
+     *
+     * @var DoctrineCollection<int, RenditionDefinition>
+     */
+    #[ORM\ManyToMany(targetEntity: RenditionDefinition::class)]
+    #[ORM\JoinTable(name: 'share_granted_rendition_definition')]
+    #[ORM\JoinColumn(onDelete: 'CASCADE')]
+    #[ORM\InverseJoinColumn(onDelete: 'CASCADE')]
+    private DoctrineCollection $grantedRenditionDefinitions;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     #[Groups([self::GROUP_READ, self::GROUP_WRITE])]
@@ -243,6 +259,7 @@ class Share extends AbstractUuidEntity implements AuditableInterface, OwnerPersi
         $this->token = ByteString::fromRandom(64)->toString();
         $this->assets = new ArrayCollection();
         $this->renditionDefinitions = new ArrayCollection();
+        $this->grantedRenditionDefinitions = new ArrayCollection();
     }
 
     /**
@@ -309,6 +326,7 @@ class Share extends AbstractUuidEntity implements AuditableInterface, OwnerPersi
     {
         $this->renditionDefinitions->removeElement($definition);
         $this->renditionsRestricted = !$this->renditionDefinitions->isEmpty();
+        $this->revokeRenditionDefinition($definition);
     }
 
     public function isRenditionsRestricted(): bool
@@ -317,12 +335,38 @@ class Share extends AbstractUuidEntity implements AuditableInterface, OwnerPersi
     }
 
     /**
-     * Whether the link delivers the renditions of this definition (a selection
-     * narrows the renditions down, it never grants a non-public policy).
+     * Whether the selection of the link lets the renditions of this definition
+     * through: it narrows the renditions down, and only a granted definition
+     * (see isRenditionDefinitionGranted()) opens a non-public policy.
      */
     public function isRenditionDefinitionShared(RenditionDefinition $definition): bool
     {
         return !$this->renditionsRestricted || $this->renditionDefinitions->contains($definition);
+    }
+
+    /**
+     * @return DoctrineCollection<int, RenditionDefinition>
+     */
+    public function getGrantedRenditionDefinitions(): DoctrineCollection
+    {
+        return $this->grantedRenditionDefinitions;
+    }
+
+    public function grantRenditionDefinition(RenditionDefinition $definition): void
+    {
+        if (!$this->grantedRenditionDefinitions->contains($definition)) {
+            $this->grantedRenditionDefinitions->add($definition);
+        }
+    }
+
+    public function revokeRenditionDefinition(RenditionDefinition $definition): void
+    {
+        $this->grantedRenditionDefinitions->removeElement($definition);
+    }
+
+    public function isRenditionDefinitionGranted(RenditionDefinition $definition): bool
+    {
+        return $this->grantedRenditionDefinitions->contains($definition);
     }
 
     public function getWorkspace(): ?Workspace

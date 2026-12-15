@@ -69,7 +69,7 @@ final class ShareCrudController extends AbstractAdminCrudController
         // Through the adder and remover, which maintain renditionsRestricted
         yield AssociationField::new('renditionDefinitions', 'Shared renditions')
             ->setFormTypeOption('by_reference', false)
-            ->setHelp('Empty: every rendition of a public policy')
+            ->setHelp('Empty: every rendition of a public policy. A rendition of a private policy is only delivered when a user allowed to share it selected it from the application')
             ->hideOnIndex();
         yield BooleanField::new('renditionsRestricted', 'Restricted renditions')
             ->setHelp('Only the shared renditions are delivered, none if they were all deleted')

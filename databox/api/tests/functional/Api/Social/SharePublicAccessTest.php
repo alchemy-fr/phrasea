@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Api\Social;
 
+use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
+use ApiPlatform\Test\Client;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetAttachment;
 use App\Entity\Core\AssetStatusEnum;
@@ -288,6 +290,65 @@ final class SharePublicAccessTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(404);
     }
 
+    public function testGrantedPrivateRenditionIsDeliveredEvenOnceTheSharerLosesTheRight(): void
+    {
+        $client = static::createClient();
+        $this->setUpWorkspace();
+        $public = $this->createPublicRendition();
+        $restricted = $this->createRestrictedRendition();
+        $this->grantUserOnObject(self::USER, $restricted->getPolicy(), PermissionInterface::VIEW | PermissionInterface::CHILD_SHARE);
+        $data = $this->postShare($client, [$public, $restricted]);
+
+        $assertDelivered = function () use ($client, $data, $restricted): void {
+            $page = $client->request('GET', sprintf('/shares/%s/public?token=%s', $data['id'], $data['token']))->toArray();
+            $urls = array_column($page['alternateUrls'], null, 'name');
+            $this->assertEqualsCanonicalizing(['web', 'hd'], array_keys($urls));
+            $this->assertSame($restricted->getId(), $urls['hd']['definitionId']);
+
+            $response = $client->request('GET', sprintf('/s/%s/a/%s/r/%s?token=%s', $data['id'], $this->asset->getId(), $restricted->getId(), $data['token']));
+            $this->assertRedirectsToStoredFile($response, self::ORIGINAL_PATH);
+        };
+        $assertDelivered();
+
+        // Checked when the rendition is added to the link only
+        $this->grantUserOnObject(self::USER, $restricted->getPolicy(), PermissionInterface::VIEW);
+        $assertDelivered();
+    }
+
+    public function testAnUnrestrictedLinkNeverDeliversAPrivateRendition(): void
+    {
+        $client = static::createClient();
+        $this->setUpWorkspace();
+        $this->createPublicRendition();
+        $restricted = $this->createRestrictedRendition();
+        $this->grantUserOnObject(self::USER, $restricted->getPolicy(), PermissionInterface::VIEW | PermissionInterface::CHILD_SHARE);
+        $data = $this->postShare($client, []);
+
+        $page = $client->request('GET', sprintf('/shares/%s/public?token=%s', $data['id'], $data['token']))->toArray();
+        $this->assertSame(['web'], array_column($page['alternateUrls'], 'name'));
+        $client->request('GET', sprintf('/s/%s/a/%s/r/%s?token=%s', $data['id'], $this->asset->getId(), $restricted->getId(), $data['token']));
+        $this->assertResponseStatusCodeSame(404);
+    }
+
+    public function testASelectedRenditionWhosePolicyTurnsPrivateIsNoLongerDelivered(): void
+    {
+        $client = static::createClient();
+        $this->setUpWorkspace();
+        $public = $this->createPublicRendition();
+        $data = $this->postShare($client, [$public]);
+
+        $em = self::getEntityManager();
+        self::managed($public)->getPolicy()->setPublic(false);
+        $em->flush();
+        // The sharer may share it now, the link was not granted it
+        $this->grantUserOnObject(self::USER, self::managed($public)->getPolicy(), PermissionInterface::VIEW | PermissionInterface::CHILD_SHARE);
+
+        $page = $client->request('GET', sprintf('/shares/%s/public?token=%s', $data['id'], $data['token']))->toArray();
+        $this->assertSame([], $page['alternateUrls']);
+        $client->request('GET', sprintf('/s/%s/a/%s/r/%s?token=%s', $data['id'], $this->asset->getId(), $public->getId(), $data['token']));
+        $this->assertResponseStatusCodeSame(404);
+    }
+
     public function testAttachmentsAreListedAndDownloadable(): void
     {
         $client = static::createClient();
@@ -398,6 +459,29 @@ final class SharePublicAccessTest extends AbstractDataboxTestCase
 
         $client->request('GET', sprintf('/s/%s/a/%s?token=%s', $share->getId(), '1a2b3c4d-0000-4000-8000-000000000000', $share->getToken()));
         $this->assertResponseStatusCodeSame(404);
+    }
+
+    /**
+     * Created through the API, by the owner of the workspace: the selected renditions are checked
+     * and granted as in the application.
+     *
+     * @param RenditionDefinition[] $definitions
+     *
+     * @return array<string, mixed>
+     */
+    private function postShare(Client $client, array $definitions): array
+    {
+        $json = ['assets' => [self::assetIri($this->asset)]];
+        if (!empty($definitions)) {
+            $json['renditionDefinitions'] = array_map(
+                fn (RenditionDefinition $definition): string => '/rendition-definitions/'.$definition->getId(),
+                $definitions,
+            );
+        }
+        $data = $client->request('POST', '/shares', self::auth(self::USER, ['json' => $json]))->toArray();
+        $this->assertResponseStatusCodeSame(201);
+
+        return $data;
     }
 
     private function createPublicRendition(): RenditionDefinition

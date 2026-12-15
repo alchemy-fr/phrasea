@@ -239,7 +239,8 @@ export interface RenditionPolicy extends HydraObject, Entity {
     workspace: Workspace | string;
 }
 
-export interface RenditionDefinition extends HydraObject, Entity {
+export interface RenditionDefinition
+    extends HydraObject, WithCapabilities<{share: boolean}>, Entity {
     name: string;
     displayName: string;
     parent?: RenditionDefinition | string | null;
@@ -1266,6 +1267,23 @@ export type IntegrationData = Entity & {
     keyId: string | null;
     name: string;
     value: unknown;
+};
+
+/**
+ * The value of an Expose basket synchronization (integration data
+ * "publication").
+ */
+export type ExposePublicationData = {
+    id?: string;
+    title?: string | null;
+    url?: string;
+    editUrl?: string;
+    /** The regions of interest and the extracts are not applied */
+    ignoreRoi?: boolean;
+    /** The additional renditions published as sub-definitions, by name */
+    renditions?: {id: string; name: string}[];
+    skipped?: unknown;
+    skippedTotal?: number;
 };
 
 export type IntegrationToken = Entity & {

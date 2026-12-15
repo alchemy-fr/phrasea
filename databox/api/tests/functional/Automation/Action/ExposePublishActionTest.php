@@ -15,6 +15,7 @@ use App\Automation\UserContextSwitcher;
 use App\Entity\Core\Asset;
 use App\Entity\Core\File;
 use App\Entity\Core\Workspace;
+use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Entity\Integration\IntegrationToken;
 use App\Entity\Integration\WorkspaceIntegration;
 use App\Integration\IntegrationManager;
@@ -71,6 +72,7 @@ final class ExposePublishActionTest extends AbstractDataboxTestCase
             self::getService(IntegrationTokenRepository::class),
             $client,
             self::createPublisher($client),
+            self::getRenditionSelector(),
             new NullLogger(),
         );
         $action->setSecurity(self::getService(Security::class));
@@ -431,6 +433,21 @@ final class ExposePublishActionTest extends AbstractDataboxTestCase
         $this->assertSame(2, $state->getSkipped());
         $this->assertSame(['Not allowed to read the asset', 'No file to publish'], array_column($state->getErrors(), 'message'));
         $this->assertSame([], $this->published());
+    }
+
+    public function testUnshareableAssetsAreSkipped(): void
+    {
+        $otherWorkspace = $this->createWorkspace(['ownerId' => 'someone-else', 'name' => 'Other', 'slug' => 'other', 'public' => true]);
+        $readable = $this->createPublishableAsset($otherWorkspace, 'someone-else', 'readable.jpg');
+        $em = self::getEntityManager();
+        $em->find(Asset::class, $readable->getId())->setPrivacy(WorkspaceItemPrivacyInterface::PUBLIC);
+        $em->flush();
+
+        $state = $this->publish($this->config(), [[[$readable, $this->asset('shareable.jpg')]]]);
+
+        $this->assertSame(1, $state->getSkipped());
+        $this->assertSame(['Not allowed to share the asset'], array_column($state->getErrors(), 'message'));
+        $this->assertSame(['shareable.jpg'], array_keys($this->published()));
     }
 
     private function assertViolation(string $path, callable $fn, ?string $message = null): void

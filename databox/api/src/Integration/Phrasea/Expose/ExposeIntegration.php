@@ -8,6 +8,7 @@ use Alchemy\CoreBundle\Util\DoctrineUtil;
 use Alchemy\CoreBundle\Util\UuidUtil;
 use App\Consumer\MessageDeduplication;
 use App\Entity\Basket\Basket;
+use App\Entity\Core\RenditionDefinition;
 use App\Entity\Integration\IntegrationData;
 use App\Integration\AbstractIntegration;
 use App\Integration\Action\UserActionsTrait;
@@ -24,10 +25,12 @@ use App\Integration\Phrasea\PhraseaApiIdentifier;
 use App\Integration\Phrasea\PhraseaClientFactory;
 use App\Integration\UserActionsIntegrationInterface;
 use App\Security\Voter\AbstractVoter;
+use App\Security\Voter\RenditionDefinitionVoter;
 use Symfony\Component\Config\Definition\Builder\NodeBuilder;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -43,6 +46,7 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
     private const string DATA_PUBLICATION_ID = 'publication_id';
     private const string DATA_PUBLICATION = 'publication';
     public const string MISSING_TOKEN_MESSAGE = 'You have not authorized the Expose integration, or its authorization has expired: authorize it again from the Integrations tab, then retry.';
+    private const int MAX_RENDITIONS = 20;
 
     public function __construct(
         private readonly UrlGeneratorInterface $urlGenerator,
@@ -105,6 +109,7 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
                 }
                 // Fixed for the life of the publication
                 $ignoreRoi = filter_var($data['ignoreRoi'] ?? false, FILTER_VALIDATE_BOOL);
+                $renditionIds = $this->resolveRenditionIds($data['renditions'] ?? [], $config);
 
                 $created = $this->exposeClient->createPublicationFromInput($config, $integrationToken, $publication);
 
@@ -118,6 +123,7 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
                         'ignoreRoi' => $ignoreRoi,
                         // As created: a later renaming in Expose is not reflected
                         'title' => $created['title'],
+                        'renditions' => $renditionIds,
                     ]),
                     multiple: true,
                 );
@@ -170,6 +176,41 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
         return null;
     }
 
+    /**
+     * The additional renditions of a new synchronization: rendition definitions of the workspace of the
+     * integration (any workspace for an integration without one) the user may share. Checked here for
+     * the request, and again at each synchronization (see ExposeRenditionSelector).
+     *
+     * @return string[] the rendition definition IDs, in the given order
+     */
+    private function resolveRenditionIds(mixed $renditions, IntegrationConfig $config): array
+    {
+        if (!is_array($renditions) || !array_is_list($renditions)) {
+            throw new BadRequestHttpException('"renditions" must be a list of rendition definition IDs');
+        }
+
+        $ids = [];
+        foreach ($renditions as $id) {
+            $ids[strtolower(UuidUtil::assertValid($id, 'renditions'))] = true;
+        }
+        if (count($ids) > self::MAX_RENDITIONS) {
+            throw new BadRequestHttpException(sprintf('At most %d renditions can be published', self::MAX_RENDITIONS));
+        }
+
+        $workspaceId = $config->getWorkspaceId();
+        foreach (array_keys($ids) as $id) {
+            $definition = $this->em->find(RenditionDefinition::class, $id);
+            if (!$definition instanceof RenditionDefinition || (null !== $workspaceId && $definition->getWorkspaceId() !== $workspaceId)) {
+                throw new BadRequestHttpException(sprintf('Rendition definition "%s" not found in the workspace of the integration', $id));
+            }
+            if (!$this->isGranted(RenditionDefinitionVoter::SHARE, $definition)) {
+                throw new AccessDeniedHttpException(sprintf('You are not allowed to share rendition "%s"', $id));
+            }
+        }
+
+        return array_map(strval(...), array_keys($ids));
+    }
+
     public function handleBasketUpdate(IntegrationData $data, IntegrationConfig $config): void
     {
         $this->bus->dispatch(MessageDeduplication::coalesce(new SyncBasket($data->getId()), 900));
@@ -180,12 +221,29 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
         $publication = self::readPublicationData($data);
         $publicationId = $publication['id'];
 
+        $renditions = [];
+        if (!empty($publication['renditions'])) {
+            /** @var RenditionDefinition[] $definitions */
+            $definitions = $this->em->getRepository(RenditionDefinition::class)->findBy(['id' => $publication['renditions']]);
+            $names = [];
+            foreach ($definitions as $definition) {
+                $names[$definition->getId()] = $definition->getName();
+            }
+            // In the stored order, without the deleted definitions
+            foreach ($publication['renditions'] as $id) {
+                if (isset($names[$id])) {
+                    $renditions[] = ['id' => $id, 'name' => $names[$id]];
+                }
+            }
+        }
+
         $data->setValue([
             'id' => $publicationId,
             'title' => $publication['title'],
             'url' => $config['clientUrl'].'/'.$publicationId,
             'editUrl' => $config['clientUrl'].'/publications/'.$publicationId.'/edit',
             'ignoreRoi' => $publication['ignoreRoi'],
+            'renditions' => $renditions,
             'skipped' => $publication['skipped'],
             'skippedTotal' => $publication['skippedTotal'],
         ]);
@@ -196,10 +254,11 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
      * The publication of a basket synchronization: stored as JSON, or as the bare publication ID
      * by the synchronizations created before the option to publish the whole files.
      * The title is only known for the synchronizations created since it is stored.
+     * The additional rendition definitions published with the assets are listed in "renditions" (by ID).
      * The assets refused by Expose during the last synchronization are listed in "skipped"
      * (the first ones only, "skippedTotal" counts them all).
      *
-     * @return array{id: string, ignoreRoi: bool, title: string|null, skipped: list<array<string, mixed>>, skippedTotal: int}
+     * @return array{id: string, ignoreRoi: bool, title: string|null, renditions: list<string>, skipped: list<array<string, mixed>>, skippedTotal: int}
      */
     public static function readPublicationData(IntegrationData $data): array
     {
@@ -211,10 +270,15 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
                     ? array_values(array_filter($decoded['skipped'], is_array(...)))
                     : [];
 
+                $renditions = is_array($decoded['renditions'] ?? null)
+                    ? array_values(array_filter($decoded['renditions'], UuidUtil::isValid(...)))
+                    : [];
+
                 return [
                     'id' => $decoded['id'],
                     'ignoreRoi' => true === ($decoded['ignoreRoi'] ?? false),
                     'title' => is_string($decoded['title'] ?? null) ? $decoded['title'] : null,
+                    'renditions' => $renditions,
                     'skipped' => $skipped,
                     'skippedTotal' => max(count($skipped), is_int($decoded['skippedTotal'] ?? null) ? $decoded['skippedTotal'] : 0),
                 ];
@@ -225,13 +289,14 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
             'id' => (string) $value,
             'ignoreRoi' => false,
             'title' => null,
+            'renditions' => [],
             'skipped' => [],
             'skippedTotal' => 0,
         ];
     }
 
     /**
-     * @param array{id: string, ignoreRoi: bool, title: string|null, skipped?: list<array<string, mixed>>, skippedTotal?: int} $publication
+     * @param array{id: string, ignoreRoi: bool, title: string|null, renditions?: list<string>, skipped?: list<array<string, mixed>>, skippedTotal?: int} $publication
      */
     public static function writePublicationData(IntegrationData $data, array $publication): void
     {
@@ -239,7 +304,7 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
     }
 
     /**
-     * @param array{id: string, ignoreRoi: bool, title: string|null, skipped?: list<array<string, mixed>>, skippedTotal?: int} $publication
+     * @param array{id: string, ignoreRoi: bool, title: string|null, renditions?: list<string>, skipped?: list<array<string, mixed>>, skippedTotal?: int} $publication
      */
     private static function encodePublicationData(array $publication): string
     {
@@ -249,6 +314,7 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
             'id' => $publication['id'],
             'ignoreRoi' => $publication['ignoreRoi'],
             'title' => $publication['title'],
+            'renditions' => $publication['renditions'] ?? [],
             'skipped' => $skipped,
             'skippedTotal' => $publication['skippedTotal'] ?? count($skipped),
         ], JSON_THROW_ON_ERROR);

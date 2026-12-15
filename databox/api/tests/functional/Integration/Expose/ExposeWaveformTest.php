@@ -186,6 +186,7 @@ final class ExposeWaveformTest extends AbstractDataboxTestCase
             new NullLogger(),
             self::getService(UserContextSwitcher::class),
             self::getService(Security::class),
+            self::getRenditionSelector(),
         );
         $synchronizer->setLockFactory(new LockFactory(new InMemoryStore()));
         $synchronizer->setPusherManager(self::getService(PusherManager::class));

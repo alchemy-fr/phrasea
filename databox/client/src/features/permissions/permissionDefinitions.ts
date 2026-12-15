@@ -230,7 +230,9 @@ export function attributePolicyPermissions(
 
 /**
  * The renditions of the policy are checked against the CHILD_* bits. As for
- * {@link attributePolicyPermissions}, a public policy only grants editing.
+ * {@link attributePolicyPermissions}, a public policy only grants editing: its
+ * renditions are visible and shareable by everyone. A private one grants
+ * viewing and sharing (share links, Expose publications) as well.
  */
 export function renditionPolicyPermissions(
     t: TFunction,
@@ -254,6 +256,14 @@ export function renditionPolicyPermissions(
                   t(
                       'acl.rendition_policy.view_desc',
                       'View the renditions of this policy.'
+                  )
+              ),
+              mask(
+                  AclPermission.CHILD_SHARE,
+                  t('acl.rendition_policy.share', 'Share'),
+                  t(
+                      'acl.rendition_policy.share_desc',
+                      'Share the renditions of this policy in share links and Expose publications.'
                   )
               ),
               edit,

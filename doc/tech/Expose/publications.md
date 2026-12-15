@@ -206,18 +206,23 @@ authorizes it once (OAuth). Its configuration and its Keycloak client are descri
 ### Basket synchronization
 
 1. From the "Integrations" tab of a basket, the user creates a publication (title, slug,
-   description, parent and profile ids, enabled, "publish the whole files"): action `sync`.
+   description, parent and profile ids, enabled, "publish the whole files", additional
+   renditions): action `sync`.
 2. Databox creates the publication in Expose, keeps its id, and synchronizes the basket in the
    background (`ExposeSynchronizer`), again on every change of the basket.
-3. Each asset is published with its source file, then its `preview` and `thumbnail` renditions
-   as sub-definitions. Its title and an HTML description built from its attributes are sent,
-   with their translations. A file is sent again only when it changed.
+3. Each asset is published with its source file, then as sub-definitions its `preview` and
+   `thumbnail` renditions and the additional renditions of the publication, named after their
+   definition (see [baskets](../Databox/baskets.md#expose-publication)). A rendition of a private
+   policy is only published while the user may share it ("Share" permission on its policy), and
+   is removed at the next synchronization once they may not. Its title and an HTML description
+   built from its attributes are sent, with their translations. A file is sent again only when
+   it changed.
 4. The assets that left the basket are deleted from the publication. The assets published by
    other means (another basket, an automation) are left untouched.
 
-Not published, and listed as such on the basket: the assets the user cannot read, deleted ones,
-the ones pending analysis or in quarantine, the ones without a source file, and the ones Expose
-refuses (type, size…).
+Not published, and listed as such on the basket: the assets the user cannot read or share,
+deleted ones, the ones pending analysis or in quarantine, the ones without a source file, and
+the ones Expose refuses (type, size…).
 
 `force-sync` runs the synchronization again; `stop` ends it, and deletes the publication from
 Expose when asked to.
@@ -239,4 +244,7 @@ The saved search automations of Databox have an `expose_publish` action ("Publis
   and not when the run stopped at its limit of assets or failed some assets.
 
 Each run only sends what changed since the previous one, and only touches the assets published
-by its own automation. The assets the owner cannot read and the ones without a file are skipped.
+by its own automation. The assets the owner cannot read or share and the ones without a file are
+skipped. The `preview` and `thumbnail` sub-definitions follow the same rules as the basket
+synchronization, as the owner: a rendition of a private policy is published while the owner may
+share it. The automation publishes no additional rendition.

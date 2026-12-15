@@ -218,6 +218,38 @@ final class RenditionPolicyApiTest extends AbstractDataboxTestCase
         $this->assertEqualsCanonicalizing([$public->getId(), $hd->getId()], $listedIds(self::ADMIN));
     }
 
+    public function testRenditionsOfANonPublicPolicyAreShareableWithChildShareAcl(): void
+    {
+        [$ws, $defaults] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
+        $this->addUserOnWorkspace(self::READER, $ws->getId());
+        $restricted = $this->createRenditionPolicy($ws, 'Restricted', false, false);
+        $hdDefinition = $this->createRenditionDefinition($ws, $restricted, 'hd');
+        $publicDefinitionId = $defaults->renditionDefinitions['main']->getId();
+
+        $shareable = function (string $userId): array {
+            $shareable = [];
+            foreach ($this->jsonRequest('GET', '/rendition-definitions', $userId)->toArray()['member'] as $definition) {
+                $shareable[$definition['id']] = $definition['capabilities']['share'];
+            }
+
+            return $shareable;
+        };
+
+        $this->assertTrue($shareable(self::READER)[$publicDefinitionId], 'A public policy is always shareable');
+        $this->assertArrayNotHasKey($hdDefinition->getId(), $shareable(self::READER));
+        // Even the workspace owner needs an ACL on a non-public policy
+        $this->assertFalse($this->jsonRequest('GET', '/rendition-definitions/'.$hdDefinition->getId(), self::EDITOR)->toArray()['capabilities']['share']);
+
+        // Seeing the definitions is not enough
+        $this->grantUserOnObject(self::READER, $restricted, PermissionInterface::VIEW | PermissionInterface::CHILD_VIEW);
+        $this->assertFalse($shareable(self::READER)[$hdDefinition->getId()]);
+
+        $this->grantUserOnObject(self::READER, $restricted, PermissionInterface::VIEW | PermissionInterface::CHILD_SHARE);
+        $this->assertTrue($shareable(self::READER)[$hdDefinition->getId()]);
+        $this->grantUserOnObject(self::EDITOR, $restricted, PermissionInterface::CHILD_SHARE);
+        $this->assertTrue($this->jsonRequest('GET', '/rendition-definitions/'.$hdDefinition->getId(), self::EDITOR)->toArray()['capabilities']['share']);
+    }
+
     public function testNonEditablePolicyForbidsRenditionWritesWithoutChildEditAcl(): void
     {
         [$ws] = $this->createWorkspaceWithDefaults('ws-a', self::EDITOR);
