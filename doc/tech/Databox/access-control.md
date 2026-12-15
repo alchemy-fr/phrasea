@@ -51,6 +51,8 @@ Some rights are not bits but **metadata** of an ACE
 | `PERM_QUARANTINE`         | 3     | See the quarantined assets (see [quarantine](./quarantine.md)).      |
 | `PERM_QUARANTINE_BY_PASS` | 4     | Release them from quarantine.                                        |
 | 5 to 9                    |       | Instance capabilities, see [instance permissions](./permissions.md). |
+| `PERM_DISCUSSION_READ`    | 10    | Read the discussions (see [discussions](./discussions.md)).          |
+| `PERM_DISCUSSION_POST`    | 11    | Post in the discussions, along with 10.                              |
 
 ### Voters
 
@@ -71,7 +73,8 @@ hierarchy: `EDIT` implies `READ` and `CREATE`, `OPERATOR` implies `EDIT` and `DE
   (`CHILD_CREATE`), `ASSET_EDIT_ATTRIBUTES` (`CHILD_EDIT`), `ASSET_EDIT` (`CHILD_OPERATOR`),
   `ASSET_DELETE` (`CHILD_DELETE`), `ASSET_SHARE` (`CHILD_SHARE`), `ASSET_OWNER`
   (`CHILD_OWNER`), `ASSET_QUARANTINE` (metadata 3), `ASSET_QUARANTINE_BYPASS` (metadata 4),
-  `ASSET_EDIT_PERMISSIONS` (metadata 1). `OWNER` grants all of them; `CHILD_OWNER` grants the
+  `ASSET_EDIT_PERMISSIONS` (metadata 1), `ASSET_DISCUSSION_READ` (metadata 10),
+  `ASSET_DISCUSSION_POST` (metadata 11). `OWNER` grants all of them; `CHILD_OWNER` grants the
   view, edit and delete ones.
 
 **`CollectionVoter`** — every right first requires `READ` on the workspace. The collection
@@ -85,7 +88,8 @@ parent collection**, recursively.
 - `EDIT`, `DELETE`, `OWNER`: the matching bit or `OWNER`.
 - Asset rights: `ASSET_CREATE` (`CHILD_CREATE`), `ASSET_EDIT_ATTRIBUTES` (`CHILD_EDIT`),
   `ASSET_EDIT` (`CHILD_OPERATOR`), `ASSET_DELETE` (`DELETE`, `CHILD_DELETE`), `ASSET_SHARE`
-  (`CHILD_SHARE`), `ASSET_OWNER` (`CHILD_OWNER`), quarantine metadata 3 and 4.
+  (`CHILD_SHARE`), `ASSET_OWNER` (`CHILD_OWNER`), quarantine metadata 3 and 4, discussion
+  metadata 10 and 11 (or `OWNER`).
 - The hidden collection of a [story](./stories.md) has no ACE of its own: it follows the
   story asset (`READ` on the asset to read, `EDIT` on the asset to change its items).
 
@@ -106,6 +110,7 @@ container `ASSET_SHARE` grants.
   container).
 - `CREATE`: `ASSET_CREATE` on the reference collection, or on the workspace for an asset at
   its root.
+- `DISCUSSION_READ`, `DISCUSSION_POST`: see [discussions](./discussions.md).
 - After this, every right but `CREATE` also requires the asset to pass the
   [attribute filter rules](./attribute-filter-rules.md) (`App\Security\AssetAttributeFilterChecker`).
 
@@ -288,9 +293,9 @@ the labels of the permission levels:
   content", "Delete", "Owner", and the inherited permissions of the parents;
 - assets of a workspace or collection: "View assets", "Create assets", "Edit asset
   attributes", "Manage assets", "Delete assets", "Share assets", "Owner of assets", "View
-  quarantined", "Bypass quarantine";
+  quarantined", "Bypass quarantine", "Read discussions", "Post in discussions";
 - asset: "View", "Edit attributes", "Manage", "Edit permissions / privacy", "Delete",
-  "Owner";
+  "Owner", "Read discussions", "Post in discussions";
 - attribute policies: "View", "Edit";
 - rendition policies: "View", "Share", "Edit" ("Edit" only for a public policy, whose renditions
   everyone may view and share).

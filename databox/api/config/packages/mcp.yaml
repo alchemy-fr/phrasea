@@ -27,7 +27,9 @@ mcp:
                   workflow (list_workflows, reprocess_asset). An asset whose file analysis failed is quarantined
                   until resolved (check_quarantined_assets, resolve_quarantined_assets).
                 - Every asset has a discussion: a thread of messages keyed by the asset ("threadKey" of get_asset),
-                  read with list_thread_messages ("thread.id" of get_asset) and written with post_message.
+                  read with list_thread_messages ("thread.id" of get_asset) and written with post_message. The
+                  "discussionMode" of the workspace ("open", "restricted" or "disabled") decides who may read and
+                  post: "capabilities.readDiscussion" and "capabilities.postDiscussion" of get_asset tell it.
                 - A saved search stores the criteria of a search under a name (create_saved_search); search_assets
                   runs it with savedSearchId. Its automations apply actions to its results, on demand
                   (run_saved_search_automation) or on a schedule.

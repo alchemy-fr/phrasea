@@ -9,6 +9,7 @@ use Alchemy\AdminBundle\Field\IdField;
 use Alchemy\AdminBundle\Field\JsonField;
 use Alchemy\AdminBundle\Field\UserChoiceField;
 use Alchemy\AdminBundle\Filter\UserChoiceFilter;
+use App\Entity\Core\DiscussionModeEnum;
 use App\Entity\Core\Workspace;
 use App\Repository\Template\WorkspaceTemplateRepository;
 use App\Service\Workspace\WorkspaceCreator;
@@ -122,6 +123,10 @@ class WorkspaceCrudController extends AbstractAclAdminCrudController
         yield BooleanField::new('public')
             ->setHelp('If you need to expose a collection publicly, then its workspace has to be public.');
         yield BooleanField::new('fileAnalysisRequired')
+            ->hideOnIndex();
+        yield ChoiceField::new('discussionMode')
+            ->setChoices(DiscussionModeEnum::cases())
+            ->setHelp('Disabled: no discussion on the assets. Open: whoever reads an asset reads and posts in its discussion. Restricted: reading and posting require the "Read discussions" and "Post in discussions" permissions.')
             ->hideOnIndex();
         yield DateTimeField::new('createdAt')
             ->hideOnForm();

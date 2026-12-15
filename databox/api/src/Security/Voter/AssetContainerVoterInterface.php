@@ -16,4 +16,6 @@ interface AssetContainerVoterInterface
     final public const string ASSET_EDIT_PERMISSIONS = 'ASSET_EDIT_PERMISSIONS';
     final public const string ASSET_QUARANTINE = 'ASSET_QUARANTINE';
     final public const string ASSET_QUARANTINE_BYPASS = 'ASSET_QUARANTINE_BYPASS';
+    final public const string ASSET_DISCUSSION_READ = 'ASSET_DISCUSSION_READ';
+    final public const string ASSET_DISCUSSION_POST = 'ASSET_DISCUSSION_POST';
 }

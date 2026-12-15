@@ -21,4 +21,12 @@ interface DataboxExtraPermissionInterface
     final public const int PERM_SHARE_BASKET = 7;
     final public const int PERM_PUBLISH_SAVED_SEARCH = 8;
     final public const int PERM_ASSIGN_DEFAULT_PROFILE = 9;
+
+    /*
+     * Discussions of the assets, required when the discussion mode of their workspace is
+     * DiscussionModeEnum::Restricted: set on a workspace, a collection (and its sub-collections)
+     * or an asset.
+     */
+    final public const int PERM_DISCUSSION_READ = 10;
+    final public const int PERM_DISCUSSION_POST = 11;
 }

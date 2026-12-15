@@ -8,6 +8,7 @@ use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Security\JwtUser;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetStatusEnum;
+use App\Entity\Core\DiscussionModeEnum;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Security\AssetAttributeFilterChecker;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
@@ -20,6 +21,8 @@ class AssetVoter extends AbstractVoter
     final public const string SHARE = 'SHARE';
     final public const string QUARANTINE = 'QUARANTINE';
     final public const string QUARANTINE_BYPASS = 'QUARANTINE_BYPASS';
+    final public const string DISCUSSION_READ = 'DISCUSSION_READ';
+    final public const string DISCUSSION_POST = 'DISCUSSION_POST';
 
     final public const string SCOPE_PREFIX = 'asset:';
 
@@ -148,6 +151,18 @@ class AssetVoter extends AbstractVoter
                 || $this->voteOnCollectionOrWorkspace($subject, AssetContainerVoterInterface::ASSET_QUARANTINE),
             self::QUARANTINE_BYPASS => $this->security->isGranted(self::QUARANTINE, $subject)
                 && $this->voteOnCollectionOrWorkspace($subject, AssetContainerVoterInterface::ASSET_QUARANTINE_BYPASS),
+            self::DISCUSSION_READ => $this->canDiscuss(
+                $subject,
+                $token,
+                DataboxExtraPermissionInterface::PERM_DISCUSSION_READ,
+                AssetContainerVoterInterface::ASSET_DISCUSSION_READ,
+            ),
+            self::DISCUSSION_POST => $this->canDiscuss(
+                $subject,
+                $token,
+                DataboxExtraPermissionInterface::PERM_DISCUSSION_POST,
+                AssetContainerVoterInterface::ASSET_DISCUSSION_POST,
+            ) && $this->security->isGranted(self::DISCUSSION_READ, $subject),
             AbstractVoter::OWNER => $isOwner()
                 || $isWorkspaceOwnerFast()
                 || $this->hasAcl([
@@ -163,6 +178,41 @@ class AssetVoter extends AbstractVoter
                 || $isWorkspaceOwnerSlow(),
             default => false,
         };
+    }
+
+    /**
+     * The discussion of an asset is reserved to the authenticated users reading the asset. In a
+     * restricted workspace, they also need the extra permission, on the asset or on its workspace or
+     * reference collection, unless they own the asset or its workspace.
+     */
+    private function canDiscuss(Asset $subject, TokenInterface $token, int $extraPermission, string $containerAttribute): bool
+    {
+        $workspace = $subject->getWorkspace();
+        $user = $token->getUser();
+        if (null === $workspace || !$user instanceof JwtUser) {
+            return false;
+        }
+
+        $mode = $workspace->getDiscussionMode();
+        if (DiscussionModeEnum::Disabled === $mode) {
+            return false;
+        }
+
+        if (!$this->security->isGranted(self::READ, $subject)) {
+            return false;
+        }
+
+        if (DiscussionModeEnum::Open === $mode) {
+            return true;
+        }
+
+        $userId = $user->getId();
+
+        return $subject->getOwnerId() === $userId
+            || $workspace->getOwnerId() === $userId
+            || $this->hasAcl(PermissionInterface::OWNER, $subject, $token)
+            || $this->hasMetadata($extraPermission, $subject, $token)
+            || $this->voteOnCollectionOrWorkspace($subject, $containerAttribute);
     }
 
     private function voteOnContainer(Asset $asset, string|int $attribute): bool

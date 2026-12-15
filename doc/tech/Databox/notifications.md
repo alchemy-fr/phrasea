@@ -65,8 +65,12 @@ checkboxes follow or unfollow every event of the object.
 ## Mentions
 
 In a discussion, `@[name](userId)` mentions a user (`App\Service\Discussion\MentionExtractor`).
-The author and the mentioned users are subscribed to the thread, and get its new comments.
-The notification links to `/assets/{id}#discussion-{messageId}`.
+The author and the mentioned users who may read the discussion are subscribed to the thread,
+and get its new comments. The notification links to `/assets/{id}#discussion-{messageId}`.
+
+A new comment only notifies the subscribers (of the thread, the asset or its collections) who
+may read the discussion when it is sent (see [discussions](./discussions.md)): a user who lost
+that right after subscribing is no longer notified.
 
 ## Quiet operations
 

@@ -7,6 +7,7 @@ namespace App\Tests\Functional\Consumer\Handler\Asset;
 use Alchemy\AuthBundle\Repository\UserRepository;
 use Alchemy\AuthBundle\Security\RoleMapper;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
+use Alchemy\CoreBundle\Cache\TemporaryCacheFactory;
 use Alchemy\NotifierBundle\Manager\NotifierManager;
 use Alchemy\NotifierBundle\Manager\SubscriptionManager;
 use Alchemy\NotifierBundle\Message\SendNotification;
@@ -19,6 +20,7 @@ use App\Consumer\Handler\Collection\NotifyCollectionTopicHandler;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Service\Asset\Attribute\AssetNameResolver;
+use App\Service\Notification\UserPermissionChecker;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\InterceptedTransports;
 use Doctrine\ORM\EntityManagerInterface;
@@ -92,9 +94,13 @@ class NotifyAssetTopicHandlerTest extends AbstractDataboxTestCase
             self::getService(EntityManagerInterface::class),
             $userRepository,
             self::getService(SubscriptionManager::class),
-            self::getService(Security::class),
-            self::getService(RoleMapper::class),
-            new NullLogger(),
+            new UserPermissionChecker(
+                $userRepository,
+                self::getService(Security::class),
+                self::getService(RoleMapper::class),
+                new NullLogger(),
+                self::getService(TemporaryCacheFactory::class),
+            ),
         );
 
         $queue = InterceptedTransports::intercept(self::getContainer(), 'p2');

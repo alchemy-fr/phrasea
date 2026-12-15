@@ -67,9 +67,12 @@ const messageActionClass =
 export function Discussion({
     threadKey,
     threadId: initialThreadId,
+    canPost = true,
 }: {
     threadKey: string;
     threadId?: string;
+    /** Without it, the thread is read-only: no composer, no reply */
+    canPost?: boolean;
 }) {
     const {t, i18n} = useTranslation();
     const queryClient = useQueryClient();
@@ -391,6 +394,7 @@ export function Discussion({
                                 </Tooltip>
                                 <MessageActions
                                     message={m}
+                                    canReply={canPost}
                                     onReply={() => {
                                         // Replying to oneself quotes the
                                         // message, to others mentions them
@@ -446,57 +450,74 @@ export function Discussion({
                     </div>
                 ))}
             </div>
-            <MessageComposer
-                ref={composerRef}
-                onChange={content =>
-                    editing
-                        ? setEditing(e => (e ? {...e, content} : e))
-                        : setDraft(content)
-                }
-                onAttachmentsChange={setAttachmentCount}
-                // Writing again brings the shapes of the draft back
-                onFocus={() => {
-                    if (draftAnnotations.length > 0 && !draftTarget.active) {
-                        draftTarget.activate();
+            {canPost ? (
+                <MessageComposer
+                    ref={composerRef}
+                    onChange={content =>
+                        editing
+                            ? setEditing(e => (e ? {...e, content} : e))
+                            : setDraft(content)
                     }
-                }}
-                onSubmit={send}
-                annotations={
-                    annotationsCtx
-                        ? {
-                              annotations: draftAnnotations,
-                              selectedId: selectedAnnotationId,
-                              active: draftTarget.active,
-                              supported: draftTarget.supported,
-                              onToggle: draftTarget.toggle,
-                              onSelect: a => {
-                                  setSelectedAnnotationId(a.id);
-                                  draftTarget.activate({selectedId: a.id});
-                              },
-                              onRemove: a =>
-                                  setDraftAnnotations(p =>
-                                      p.filter(x => x.id !== a.id)
-                                  ),
-                          }
-                        : undefined
-                }
-                editing={editing}
-                onSaveEdit={saveEdit}
-                onCancelEdit={() => setEditing(null)}
-                sending={sending || savingEdit}
-                placeholder={t('discussion.placeholder', 'Write a message…')}
-            />
+                    onAttachmentsChange={setAttachmentCount}
+                    // Writing again brings the shapes of the draft back
+                    onFocus={() => {
+                        if (
+                            draftAnnotations.length > 0 &&
+                            !draftTarget.active
+                        ) {
+                            draftTarget.activate();
+                        }
+                    }}
+                    onSubmit={send}
+                    annotations={
+                        annotationsCtx
+                            ? {
+                                  annotations: draftAnnotations,
+                                  selectedId: selectedAnnotationId,
+                                  active: draftTarget.active,
+                                  supported: draftTarget.supported,
+                                  onToggle: draftTarget.toggle,
+                                  onSelect: a => {
+                                      setSelectedAnnotationId(a.id);
+                                      draftTarget.activate({selectedId: a.id});
+                                  },
+                                  onRemove: a =>
+                                      setDraftAnnotations(p =>
+                                          p.filter(x => x.id !== a.id)
+                                      ),
+                              }
+                            : undefined
+                    }
+                    editing={editing}
+                    onSaveEdit={saveEdit}
+                    onCancelEdit={() => setEditing(null)}
+                    sending={sending || savingEdit}
+                    placeholder={t(
+                        'discussion.placeholder',
+                        'Write a message…'
+                    )}
+                />
+            ) : (
+                <p className="text-sm text-muted-foreground">
+                    {t(
+                        'discussion.read_only',
+                        'You can read this discussion, but not post in it.'
+                    )}
+                </p>
+            )}
         </div>
     );
 }
 
 function MessageActions({
     message,
+    canReply,
     onReply,
     onEdit,
     onDelete,
 }: {
     message: ThreadMessage;
+    canReply: boolean;
     onReply: () => void;
     onEdit: () => void;
     onDelete: () => void;
@@ -506,17 +527,19 @@ function MessageActions({
 
     return (
         <div className="ml-auto flex items-center">
-            <Tooltip content={t('discussion.reply', 'Reply')}>
-                <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={t('discussion.reply', 'Reply')}
-                    className={messageActionClass}
-                    onClick={onReply}
-                >
-                    <ReplyIcon />
-                </Button>
-            </Tooltip>
+            {canReply ? (
+                <Tooltip content={t('discussion.reply', 'Reply')}>
+                    <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={t('discussion.reply', 'Reply')}
+                        className={messageActionClass}
+                        onClick={onReply}
+                    >
+                        <ReplyIcon />
+                    </Button>
+                </Tooltip>
+            ) : null}
             {capabilities?.edit || capabilities?.delete ? (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>

@@ -51,6 +51,9 @@ class WorkspaceInputMapper extends AbstractInputMapper implements InputMapperInt
         if (null !== $data->fileAnalysisRequired) {
             $object->setFileAnalysisRequired($data->fileAnalysisRequired);
         }
+        if (null !== $data->discussionMode) {
+            $object->setDiscussionMode($data->discussionMode);
+        }
         if (null !== $data->translations) {
             $object->setTranslations($data->translations);
         }

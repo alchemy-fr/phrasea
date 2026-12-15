@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Api\Model\Input;
 
 use App\Automation\Export\ExportPathTemplate;
+use App\Entity\Core\DiscussionModeEnum;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
@@ -27,6 +28,7 @@ class WorkspaceInput extends AbstractOwnerIdInput
     public ?array $localeFallbacks = null;
     public ?int $assetDefaultStatus = null;
     public ?bool $fileAnalysisRequired = null;
+    public ?DiscussionModeEnum $discussionMode = null;
     /**
      * @var array<string, array<string, string|null>>|null
      */

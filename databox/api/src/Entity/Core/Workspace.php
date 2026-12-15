@@ -174,6 +174,7 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
     private const string CONFIG_FILE_ANALYSIS_REQUIRED = 'fileAnalysisRequired';
     private const string CONFIG_ATTACH_TERMS_TO_EXPORTS = 'attachTermsToExports';
     private const string CONFIG_EXPORT_FILE_NAME_TEMPLATE = 'exportFileNameTemplate';
+    private const string CONFIG_DISCUSSION = 'discussion';
 
     final public const string TR_FIELD_NAME = 'name';
 
@@ -335,6 +336,26 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
         }
 
         return AssetStatusEnum::Accepted;
+    }
+
+    public function getDiscussionMode(): DiscussionModeEnum
+    {
+        if (isset($this->config[self::CONFIG_DISCUSSION])) {
+            return DiscussionModeEnum::tryFrom($this->config[self::CONFIG_DISCUSSION]) ?? DiscussionModeEnum::Open;
+        }
+
+        return DiscussionModeEnum::Open;
+    }
+
+    public function setDiscussionMode(?DiscussionModeEnum $mode): void
+    {
+        if (null === $mode || DiscussionModeEnum::Open === $mode) {
+            unset($this->config[self::CONFIG_DISCUSSION]);
+
+            return;
+        }
+
+        $this->config[self::CONFIG_DISCUSSION] = $mode->value;
     }
 
     public function isFileAnalysisRequired(): bool

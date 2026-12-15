@@ -166,6 +166,9 @@ An attachment is another asset: attaching a new file means creating its asset fi
 
 The discussion of an asset is the thread keyed by `threadKey` (`asset:<ID>`), given by `get_asset` with
 `thread.id` once a first message created it. There is no listing of the threads themselves: the API has none.
+Who reads and posts depends on the discussion mode of the workspace (see [discussions](./discussions.md)):
+`get_asset` tells it with `capabilities.readDiscussion` and `capabilities.postDiscussion`, and
+`create_workspace` / `update_workspace` set it with `discussionMode`.
 
 ### Saved searches
 

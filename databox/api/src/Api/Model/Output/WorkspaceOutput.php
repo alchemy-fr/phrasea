@@ -11,6 +11,7 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\AssetStatusEnum;
 use App\Entity\Core\AttributeDefinition;
 use App\Entity\Core\Collection;
+use App\Entity\Core\DiscussionModeEnum;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -81,6 +82,9 @@ class WorkspaceOutput extends AbstractUuidOutput
 
     #[Groups([Workspace::GROUP_READ])]
     public ?bool $fileAnalysisRequired = null;
+
+    #[Groups([Workspace::GROUP_READ])]
+    public ?DiscussionModeEnum $discussionMode = null;
 
     #[Groups([Workspace::GROUP_READ])]
     public ?string $exportFileNameTemplate = null;

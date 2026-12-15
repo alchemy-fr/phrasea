@@ -152,6 +152,18 @@ class CollectionVoter extends AbstractVoter implements AssetContainerVoterInterf
                 || $this->parentIsGranted($attribute, $subject)
                 || $isWorkspaceOwnerSlow()
             ,
+            AssetContainerVoterInterface::ASSET_DISCUSSION_READ => $isWorkspaceOwnerFast()
+                || $this->hasAcl(PermissionInterface::OWNER, $subject, $token)
+                || $this->hasMetadata(DataboxExtraPermissionInterface::PERM_DISCUSSION_READ, $subject, $token)
+                || $this->parentIsGranted($attribute, $subject)
+                || $isWorkspaceOwnerSlow()
+            ,
+            AssetContainerVoterInterface::ASSET_DISCUSSION_POST => $isWorkspaceOwnerFast()
+                || $this->hasAcl(PermissionInterface::OWNER, $subject, $token)
+                || $this->hasMetadata(DataboxExtraPermissionInterface::PERM_DISCUSSION_POST, $subject, $token)
+                || $this->parentIsGranted($attribute, $subject)
+                || $isWorkspaceOwnerSlow()
+            ,
             AssetContainerVoterInterface::ASSET_CREATE => $isWorkspaceOwnerFast()
                 || $this->hasAcl(PermissionInterface::CHILD_CREATE, $subject, $token, ownershipGrants: false)
                 || $this->parentIsGranted($attribute, $subject)
