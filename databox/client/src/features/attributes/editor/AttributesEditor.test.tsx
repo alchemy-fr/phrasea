@@ -2,7 +2,11 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {cleanup, fireEvent, render} from '@testing-library/react';
 import {I18nextProvider} from 'react-i18next';
 import {createI18n} from '@/i18n';
-import {AssetTypeFilter, type AttributeDefinition} from '@/types/api';
+import {
+    AssetTypeFilter,
+    AttributeType,
+    type AttributeDefinition,
+} from '@/types/api';
 import {NO_LOCALE} from '@/lib/utils/locale';
 import {AttributesEditor} from './AttributesEditor';
 import type {AttributeIndex, DefinitionIndex} from './attributeEditorModel';
@@ -67,6 +71,16 @@ function tab(el: HTMLElement, shiftKey = false): boolean {
     el.focus();
 
     return fireEvent.keyDown(el, {key: 'Tab', shiftKey});
+}
+
+/** Presses Enter on `el`, returns whether the browser behavior was kept */
+function enter(
+    el: HTMLElement,
+    modifiers: {ctrlKey?: boolean; shiftKey?: boolean} = {}
+): boolean {
+    el.focus();
+
+    return fireEvent.keyDown(el, {key: 'Enter', ...modifiers});
 }
 
 describe('AttributesEditor', () => {
@@ -136,5 +150,120 @@ describe('AttributesEditor', () => {
             })
         );
         expect(document.activeElement).toBe(byId('attr-d5'));
+    });
+
+    describe('Enter', () => {
+        it('goes to the next field from a single field', () => {
+            render(editor());
+
+            expect(enter(byId('attr-d1'))).toBe(false);
+            expect(document.activeElement).toBe(byId('attr-d3'));
+        });
+
+        it('adds a value after the last filled value', () => {
+            const onChange = vi.fn();
+            render(editor({onChange}));
+
+            expect(enter(byId('attr-d4-0'))).toBe(false);
+            expect(onChange).toHaveBeenCalledWith('d4', NO_LOCALE, [
+                {id: 'v1', value: 'one'},
+                {id: expect.stringMatching(/^new-/), value: ''},
+            ]);
+        });
+
+        it('goes to the next value from a filled value', () => {
+            const onChange = vi.fn();
+            render(
+                editor({
+                    attributes: {
+                        d4: {
+                            [NO_LOCALE]: [
+                                {id: 'v1', value: 'one'},
+                                {id: 'v2', value: 'two'},
+                            ],
+                        },
+                    },
+                    onChange,
+                })
+            );
+
+            expect(enter(byId('attr-d4-0'))).toBe(false);
+            expect(document.activeElement).toBe(byId('attr-d4-1'));
+            expect(onChange).not.toHaveBeenCalled();
+        });
+
+        it('goes past the "Add" button from an empty value', () => {
+            const onChange = vi.fn();
+            render(
+                editor({
+                    definitions: {...definitions, d5: definition('d5', 5)},
+                    attributes: {
+                        d4: {
+                            [NO_LOCALE]: [
+                                {id: 'v1', value: 'one'},
+                                {id: 'v2', value: ''},
+                            ],
+                        },
+                    },
+                    onChange,
+                })
+            );
+
+            expect(enter(byId('attr-d4-1'))).toBe(false);
+            expect(document.activeElement).toBe(byId('attr-d5'));
+            expect(onChange).not.toHaveBeenCalled();
+        });
+
+        it('does nothing in the last field with nothing more to load', () => {
+            render(
+                editor({
+                    attributes: {d4: {[NO_LOCALE]: [{id: 'v1', value: ''}]}},
+                })
+            );
+
+            expect(enter(byId('attr-d4-0'))).toBe(false);
+            expect(document.activeElement).toBe(byId('attr-d4-0'));
+        });
+
+        it('loads the next fields from the last field', () => {
+            const onLoadMore = vi.fn();
+            const {rerender} = render(
+                editor({
+                    attributes: {d4: {[NO_LOCALE]: [{id: 'v1', value: ''}]}},
+                    hasMore: true,
+                    onLoadMore,
+                })
+            );
+
+            expect(enter(byId('attr-d4-0'))).toBe(false);
+            expect(onLoadMore).toHaveBeenCalledTimes(1);
+
+            rerender(
+                editor({
+                    attributes: {d4: {[NO_LOCALE]: [{id: 'v1', value: ''}]}},
+                    definitions: {...definitions, d5: definition('d5', 5)},
+                    onLoadMore,
+                })
+            );
+            expect(document.activeElement).toBe(byId('attr-d5'));
+        });
+
+        it('is left to the browser in a textarea and with a modifier', () => {
+            render(
+                editor({
+                    definitions: {
+                        ...definitions,
+                        d5: definition('d5', 5, {
+                            type: AttributeType.Textarea,
+                        }),
+                    },
+                })
+            );
+
+            expect(enter(byId('attr-d5'))).toBe(true);
+            expect(enter(byId('attr-d1'), {ctrlKey: true})).toBe(true);
+            expect(enter(byId('attr-d1'), {shiftKey: true})).toBe(true);
+            expect(document.activeElement).toBe(byId('attr-d1'));
+        });
     });
 });
