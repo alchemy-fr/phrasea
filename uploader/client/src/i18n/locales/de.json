@@ -211,6 +211,5 @@
     "upload_links.title": "Upload-Links",
     "upload_links.unit.gb": "GB",
     "upload_links.unit.mb": "MB",
-    "upload_links.untitled": "Link ohne Namen",
-    "user.debug": "Benutzer debuggen"
+    "upload_links.untitled": "Link ohne Namen"
 }

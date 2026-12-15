@@ -137,7 +137,7 @@ When the link is invalid, disabled, expired or no longer valid, the page says so
 
 - **Settings** menu: theme (light, dark or system, and the theme of the organisation), language (English, French, German, Spanish), and the cookie consent when Matomo asks for it.  
 - **All services**: back to the dashboard of the Phrasea services, when the stack displays it.  
-- **User** menu: my account (Keycloak), sign out, “Manage groups…” for the users allowed to manage groups, and “Debug user” on a development stack.
+- **User** menu: my account (Keycloak), sign out, “Manage groups…” for the users allowed to manage groups, and “Debug user”, which shows the technical information of your session (roles, groups, expiration), useful to the support team.
 
 ## Configuration
 

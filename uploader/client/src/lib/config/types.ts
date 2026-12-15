@@ -33,7 +33,6 @@ export type AppConfig = {
     };
     dashboardUrl?: string;
     displayServicesMenu: boolean;
-    devMode: boolean;
     analytics: AnalyticsConfig;
     /** `SENTRY_DSN`: the browser errors are reported to Sentry */
     sentry?: SentryClientConfig;

@@ -291,6 +291,5 @@
     "upload_links.title": "Liens d'envoi",
     "upload_links.unit.gb": "Go",
     "upload_links.unit.mb": "Mo",
-    "upload_links.untitled": "Lien sans nom",
-    "user.debug": "Débogage de l'utilisateur"
+    "upload_links.untitled": "Lien sans nom"
 }

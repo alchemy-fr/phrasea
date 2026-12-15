@@ -77,7 +77,7 @@ To upload without any destination, create a target:
 
 In both cases the commits stay unacknowledged, and their files are deleted after `ASSET_DAYS_RETENTION` days. The "trigger again" action of the Commits of the admin notifies a commit again, once the target is fixed.
 
-The client shows a "Debug user" entry in the user menu when its `DEV_MODE` is on (see `uploader/client/README.md`).
+The "Debug user" entry of the user menu shows the claims of the tokens of the user, decoded in the browser, and the Uploader profile of the user (`GET /me`).
 
 ## Targets on the Private Network
 

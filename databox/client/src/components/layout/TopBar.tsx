@@ -53,6 +53,8 @@ import {getAuthClient} from '@/lib/auth/client';
 import {useOptionalSearch} from '@/features/search/SearchProvider';
 import {cn} from '@alchemy/ui/utils/cn';
 import {ManageGroupsMenuItem} from '@alchemy/ui/groups/ManageGroupsMenuItem';
+import {UserDebugMenuItem} from '@alchemy/core/auth/UserDebugMenuItem';
+import {DataboxUserDebug} from '@/features/impersonation/DataboxUserDebug';
 import {groupsApi} from '@/lib/api/groups';
 import {useShortcutLabels} from '@alchemy/ui/hooks/useShortcutLabels';
 
@@ -316,6 +318,10 @@ export function TopBar({
                 {canManageGroups ? (
                     <ManageGroupsMenuItem api={groupsApi} />
                 ) : null}
+                <UserDebugMenuItem
+                    client={getAuthClient()}
+                    Extra={DataboxUserDebug}
+                />
             </UserMenu>
         </header>
     );

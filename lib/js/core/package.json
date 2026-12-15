@@ -13,6 +13,8 @@
         "./auth/oidc": "./src/auth/oidc.ts",
         "./auth/AuthCallbackPage": "./src/auth/AuthCallbackPage.tsx",
         "./auth/SessionExpiredDialog": "./src/auth/SessionExpiredDialog.tsx",
+        "./auth/UserDebugDialog": "./src/auth/UserDebugDialog.tsx",
+        "./auth/UserDebugMenuItem": "./src/auth/UserDebugMenuItem.tsx",
         "./config/createConfig": "./src/config/createConfig.tsx",
         "./config/env": "./src/config/env.ts",
         "./config/stackConfig": "./src/config/stackConfig.ts",

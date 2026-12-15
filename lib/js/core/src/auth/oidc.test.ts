@@ -1,5 +1,11 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {OidcClient, SILENT_LOGIN_TIMEOUT_MS, type AuthEvent} from './oidc';
+import {
+    decodeJwt,
+    decodeJwtHeader,
+    OidcClient,
+    SILENT_LOGIN_TIMEOUT_MS,
+    type AuthEvent,
+} from './oidc';
 
 // Node ships its own (broken, file-backed) localStorage that shadows jsdom's
 const storage = new Map<string, string>();
@@ -420,5 +426,41 @@ describe('OidcClient.getUser', () => {
             canManageOAuthClients: false,
             canManageGroups: false,
         });
+    });
+});
+
+describe('decodeJwt', () => {
+    function utf8Base64url(value: unknown): string {
+        return base64url(
+            String.fromCharCode(
+                ...new TextEncoder().encode(JSON.stringify(value))
+            )
+        );
+    }
+
+    const token = [
+        utf8Base64url({alg: 'RS256', typ: 'JWT', kid: 'key-1'}),
+        utf8Base64url({sub: 'alice-id', name: 'Zoé Müller'}),
+        'signature',
+    ].join('.');
+
+    it('decodes the UTF-8 claims of the payload', () => {
+        expect(decodeJwt(token)).toEqual({
+            sub: 'alice-id',
+            name: 'Zoé Müller',
+        });
+    });
+
+    it('decodes the header', () => {
+        expect(decodeJwtHeader(token)).toEqual({
+            alg: 'RS256',
+            typ: 'JWT',
+            kid: 'key-1',
+        });
+    });
+
+    it('throws on a malformed token', () => {
+        expect(() => decodeJwtHeader('not-a-jwt')).toThrow();
+        expect(() => decodeJwt('not-a-jwt')).toThrow();
     });
 });

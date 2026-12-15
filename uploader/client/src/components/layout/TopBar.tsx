@@ -3,8 +3,7 @@
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {useTranslation} from 'react-i18next';
-import {BugIcon, Link2Icon, TargetIcon, UploadCloudIcon} from 'lucide-react';
-import {DropdownMenuItem} from '@alchemy/ui/ui/menu';
+import {Link2Icon, TargetIcon, UploadCloudIcon} from 'lucide-react';
 import {
     AppLogo,
     LanguageMenu,
@@ -18,11 +17,11 @@ import {getAuthClient} from '@/lib/auth/client';
 import {languages} from '@/i18n';
 import {routes} from '@/lib/routes';
 import {cn} from '@alchemy/ui/utils/cn';
-import {useModals} from '@alchemy/ui/modals/ModalProvider';
 import {ThemeMenu} from '@alchemy/theme/ThemeMenu';
 import {CookieConsentMenuItem} from '@alchemy/core/analytics/CookieConsentMenuItem';
 import {useUploaderUser} from '@/features/user/useUploaderUser';
-import {UserDebugDialog} from '@/features/user/UserDebugDialog';
+import {UploaderUserDebug} from '@/features/user/UploaderUserDebug';
+import {UserDebugMenuItem} from '@alchemy/core/auth/UserDebugMenuItem';
 import {ManageGroupsMenuItem} from '@alchemy/ui/groups/ManageGroupsMenuItem';
 import {groupsApi} from '@/lib/api/groups';
 
@@ -65,7 +64,6 @@ export function TopBar() {
     const config = useConfig();
     const pathname = usePathname();
     const {data: me} = useUploaderUser();
-    const {openModal} = useModals();
 
     return (
         <header
@@ -128,14 +126,10 @@ export function TopBar() {
                 {user?.canManageGroups ? (
                     <ManageGroupsMenuItem api={groupsApi} />
                 ) : null}
-                {config.devMode ? (
-                    <DropdownMenuItem
-                        data-testid="user-debug"
-                        onSelect={() => openModal(UserDebugDialog, {})}
-                    >
-                        <BugIcon /> {t('user.debug', 'Debug user')}
-                    </DropdownMenuItem>
-                ) : null}
+                <UserDebugMenuItem
+                    client={getAuthClient()}
+                    Extra={UploaderUserDebug}
+                />
             </UserMenu>
         </header>
     );
