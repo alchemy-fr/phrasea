@@ -132,7 +132,7 @@ actions: This collection should contain 1 element or more.', $response->toArray(
                 'actions' => [
                     [
                         'action' => 'hide_rendition',
-                        'id' => $rendition->getId(),
+                        'definitionId' => $rendition->getId(),
                     ],
                 ],
             ],
@@ -152,7 +152,7 @@ actions: This collection should contain 1 element or more.', $response->toArray(
             'actions' => [
                 [
                     'action' => 'hide_rendition',
-                    'id' => $rendition->getId(),
+                    'definitionId' => $rendition->getId(),
                 ],
             ],
         ]);
