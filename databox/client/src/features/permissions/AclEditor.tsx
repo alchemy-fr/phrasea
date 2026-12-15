@@ -23,6 +23,7 @@ import {GroupSelect, UserSelect} from '@/components/form/selects';
 import {
     AclExtraPermission,
     aclMasks,
+    grantMask,
     PermissionDefinition,
     PermissionObject,
 } from './permissionTypes';
@@ -384,11 +385,11 @@ export function AclEditor({
                                                                 void save(
                                                                     ace,
                                                                     v
-                                                                        ? ace.mask |
-                                                                              aclMasks[
-                                                                                  d
-                                                                                      .key
-                                                                              ]
+                                                                        ? grantMask(
+                                                                              ace.mask,
+                                                                              d.key,
+                                                                              d.implies
+                                                                          )
                                                                         : ace.mask &
                                                                               ~aclMasks[
                                                                                   d

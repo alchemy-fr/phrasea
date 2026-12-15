@@ -68,7 +68,14 @@ export enum PermissionObject {
 }
 
 export type PermissionDefinition =
-    | {type: 'mask'; key: AclPermission; label: string; description?: string}
+    | {
+          type: 'mask';
+          key: AclPermission;
+          label: string;
+          description?: string;
+          /** Permissions granted along with this one when it is checked */
+          implies?: AclPermission[];
+      }
     | {
           type: 'extra';
           key: AclExtraPermission;
@@ -78,4 +85,13 @@ export type PermissionDefinition =
 
 export function hasMask(mask: number, permission: AclPermission): boolean {
     return (mask & aclMasks[permission]) === aclMasks[permission];
+}
+
+/** Adds a mask permission, and the permissions it implies, to an ACE mask. */
+export function grantMask(
+    mask: number,
+    permission: AclPermission,
+    implies: AclPermission[] = []
+): number {
+    return [permission, ...implies].reduce((m, p) => m | aclMasks[p], mask);
 }

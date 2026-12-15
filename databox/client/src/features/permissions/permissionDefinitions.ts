@@ -8,8 +8,9 @@ import {
 const mask = (
     key: AclPermission,
     label: string,
-    description?: string
-): PermissionDefinition => ({type: 'mask', key, label, description});
+    description?: string,
+    implies?: AclPermission[]
+): PermissionDefinition => ({type: 'mask', key, label, description, implies});
 const extra = (
     key: AclExtraPermission,
     label: string,
@@ -177,7 +178,9 @@ export function integrationPermissions(
         t(
             'acl.integration.interact_desc',
             'Run the integration, e.g. from the asset panels or a workflow.'
-        )
+        ),
+        // Interacting without reading the data of the integration is useless
+        isPublic ? undefined : [AclPermission.CHILD_VIEW]
     );
 
     return [
