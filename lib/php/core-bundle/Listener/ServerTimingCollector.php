@@ -7,8 +7,12 @@ namespace Alchemy\CoreBundle\Listener;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * Durations spent in a backend (Elasticsearch…) during the current request, sent back in the
+ * Durations spent in a backend (Elasticsearch, SQL…) during the current request, sent back in the
  * Server-Timing header and in the slow request log by ServerTimingListener.
+ *
+ * Only the main HTTP request is recorded, and only with SERVER_TIMING_ENABLED: ServerTimingListener
+ * starts and stops the recording around it. The timers check isRecording() before measuring
+ * anything, so that nothing is timed outside of it (workers, commands).
  */
 final class ServerTimingCollector implements ResetInterface
 {
@@ -16,6 +20,27 @@ final class ServerTimingCollector implements ResetInterface
      * @var array<string, array{dur: float, count: int, desc: ?string}>
      */
     private array $entries = [];
+
+    private bool $recording = false;
+
+    /**
+     * Also clears the entries left by what ran before in the same process.
+     */
+    public function start(): void
+    {
+        $this->entries = [];
+        $this->recording = true;
+    }
+
+    public function stop(): void
+    {
+        $this->recording = false;
+    }
+
+    public function isRecording(): bool
+    {
+        return $this->recording;
+    }
 
     /**
      * @param string|null $desc what is counted, e.g. "queries" for `desc="3 queries"` (no count without it)
@@ -41,5 +66,6 @@ final class ServerTimingCollector implements ResetInterface
     public function reset(): void
     {
         $this->entries = [];
+        $this->recording = false;
     }
 }

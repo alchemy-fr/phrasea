@@ -9,9 +9,11 @@ use Alchemy\CoreBundle\Listener\ServerTimingListener;
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
 use Monolog\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\Event\TerminateEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -25,6 +27,42 @@ class ServerTimingListenerTest extends TestCase
     {
         $this->collector = new ServerTimingCollector();
         $this->logs = new TestHandler();
+    }
+
+    public function testTheMainRequestStartsTheRecording(): void
+    {
+        $this->collector->add('es', 1.0);
+
+        $this->createListener(10000)->onRequest(new RequestEvent($this->createMock(HttpKernelInterface::class), $this->createRequest(0), HttpKernelInterface::MAIN_REQUEST));
+
+        $this->assertTrue($this->collector->isRecording());
+        $this->assertSame([], $this->collector->getEntries());
+    }
+
+    public function testASubRequestDoesNotTouchTheRecording(): void
+    {
+        $this->collector->start();
+        $this->collector->add('es', 1.0);
+        $this->collector->stop();
+
+        $this->createListener(10000)->onRequest(new RequestEvent($this->createMock(HttpKernelInterface::class), $this->createRequest(0), HttpKernelInterface::SUB_REQUEST));
+
+        $this->assertFalse($this->collector->isRecording());
+        $this->assertArrayHasKey('es', $this->collector->getEntries());
+    }
+
+    public function testDisabledNothingIsRecordedNorSent(): void
+    {
+        $listener = $this->createListener(10000, false);
+        $request = $this->createRequest(0);
+        $listener->onRequest(new RequestEvent($this->createMock(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
+
+        $this->assertFalse($this->collector->isRecording());
+
+        $response = new Response();
+        $listener->onResponse(new ResponseEvent($this->createMock(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, $response));
+
+        $this->assertFalse($response->headers->has('Server-Timing'));
     }
 
     public function testTheResponseGetsAServerTimingHeader(): void
@@ -75,6 +113,17 @@ class ServerTimingListenerTest extends TestCase
         $this->assertStringNotContainsString('secret', json_encode($context, JSON_THROW_ON_ERROR));
     }
 
+    public function testDisabledASlowRequestIsLoggedWithoutTimings(): void
+    {
+        $this->createListener(10000, false)->onTerminate(new TerminateEvent($this->createMock(HttpKernelInterface::class), $this->createRequest(12), new Response()));
+
+        $records = $this->logs->getRecords();
+        $this->assertCount(1, $records);
+        $this->assertArrayNotHasKey('timings', $records[0]->context);
+        $this->assertGreaterThanOrEqual(12000, $records[0]->context['duration_ms']);
+        $this->assertIsInt($records[0]->context['memory_peak']);
+    }
+
     public function testARequestUnderTheThresholdIsNotLogged(): void
     {
         $this->createListener(10000)->onTerminate(new TerminateEvent($this->createMock(HttpKernelInterface::class), $this->createRequest(2), new Response()));
@@ -89,17 +138,39 @@ class ServerTimingListenerTest extends TestCase
         $this->assertSame([], $this->logs->getRecords());
     }
 
+    /**
+     * @return iterable<string, array{int, float}>
+     */
+    public static function provideTerminatedRequests(): iterable
+    {
+        yield 'fast request' => [10000, 2];
+        yield 'slow request' => [10000, 12];
+        yield 'log disabled' => [0, 60];
+    }
+
+    #[DataProvider('provideTerminatedRequests')]
+    public function testTheEndOfTheRequestStopsTheRecording(int $threshold, float $secondsAgo): void
+    {
+        $this->collector->start();
+
+        $this->createListener($threshold)->onTerminate(new TerminateEvent($this->createMock(HttpKernelInterface::class), $this->createRequest($secondsAgo), new Response()));
+
+        $this->assertFalse($this->collector->isRecording());
+    }
+
     public function testTheCollectorIsResettable(): void
     {
+        $this->collector->start();
         $this->collector->add('es', 1.0);
         $this->collector->reset();
 
         $this->assertSame([], $this->collector->getEntries());
+        $this->assertFalse($this->collector->isRecording());
     }
 
-    private function createListener(int $threshold): ServerTimingListener
+    private function createListener(int $threshold, bool $enabled = true): ServerTimingListener
     {
-        return new ServerTimingListener($this->collector, new Logger('test', [$this->logs]), $threshold);
+        return new ServerTimingListener($this->collector, new Logger('test', [$this->logs]), $threshold, $enabled);
     }
 
     private function createRequest(float $secondsAgo, string $uri = '/assets'): Request

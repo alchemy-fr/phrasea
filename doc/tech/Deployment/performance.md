@@ -56,10 +56,15 @@ rather than workers beyond this limit: a container over its memory limit is kill
 
 ### Server-Timing
 
-Every API response has a `Server-Timing` header, shown by the browser devtools (Network > the request > Timing):
+With `SERVER_TIMING_ENABLED=true` (default `false`: no header, and nothing is timed), every API response has a
+`Server-Timing` header, shown by the browser devtools (Network > the request > Timing):
 
 - `app`: the time PHP spent on the request, from the moment a worker got it.
 - `es` (databox): the time spent in Elasticsearch requests, with their number.
+- `db` (`SERVER_TIMING_DB_ENABLED=true`): the time spent in SQL queries (every Doctrine connection), with their number.
+
+A `db` close to `app` with many queries points to N+1 queries (one query per item of a list). Only the HTTP requests
+are timed, not the workers nor the commands.
 
 ### NGINX access log
 
@@ -76,5 +81,5 @@ is saturated. An `app` duration close to `es` means Elasticsearch is the slow pa
 
 The APIs log a `Slow request` warning for every request longer than `SLOW_REQUEST_LOG_THRESHOLD_MS` (default `10000`,
 `0` disables it), with its method, route, path (without the query string, which may hold search terms), status,
-duration, the backend timings (`es`…) and the peak memory. It goes to the logs of the PHP container only,
+duration, the backend timings (`es`, `db`, only with `SERVER_TIMING_ENABLED`) and the peak memory. It goes to the logs of the PHP container only,
 not to Sentry.

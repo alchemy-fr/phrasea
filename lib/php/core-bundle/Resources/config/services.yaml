@@ -10,6 +10,10 @@ parameters:
     alchemy_core.commit: '%env(PHRASEA_COMMIT)%'
     # Requests slower than this (in ms) are logged as a warning, 0 disables the log
     'env(SLOW_REQUEST_LOG_THRESHOLD_MS)': '10000'
+    # Server-Timing header and backend timings of the slow request log (HTTP requests only)
+    'env(SERVER_TIMING_ENABLED)': '0'
+    # Adds the SQL queries (time and number) to the Server-Timing, needs SERVER_TIMING_ENABLED
+    'env(SERVER_TIMING_DB_ENABLED)': '0'
 
 services:
     _defaults:

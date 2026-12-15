@@ -28,3 +28,11 @@ The applications now declare PostgreSQL 18 to Doctrine.
   overridden in `.env.local` must be updated to a PostgreSQL 18 image, or
   removed. See [Upgrade PostgreSQL server version](doc/tech/Deployment/postgre-migration.md).
 - **External PostgreSQL:** version 12 is the minimum, 18 is recommended.
+
+### Server-Timing header of the APIs
+
+The APIs no longer send the `Server-Timing` header by default, and their
+`Slow request` log no longer holds the Elasticsearch timings. Set
+`SERVER_TIMING_ENABLED=true` to get them back, and `SERVER_TIMING_DB_ENABLED=true`
+as well to add the SQL queries (`db`, time and number). See
+[API performance](doc/tech/Deployment/performance.md).
