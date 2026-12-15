@@ -98,7 +98,22 @@ async function resolveByIds<T>(
 }
 
 function userOption(user: User): ComboOption<User> {
-    return {value: user.id, label: getUserDisplayName(user), item: user};
+    const label = getUserDisplayName(user);
+
+    return {
+        value: user.id,
+        label,
+        renderOption:
+            user.email && user.email !== label ? (
+                <span className="flex min-w-0 flex-col">
+                    <span className="truncate">{label}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                        {user.email}
+                    </span>
+                </span>
+            ) : undefined,
+        item: user,
+    };
 }
 
 function groupOption(group: Group): ComboOption<Group> {

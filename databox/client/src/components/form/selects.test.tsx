@@ -78,4 +78,34 @@ describe('UserSelect', () => {
             )
         );
     });
+
+    it('shows the e-mail of a found user under its name', async () => {
+        misc.getUsers.mockImplementation(async ({ids}: {ids?: string[]}) =>
+            ids
+                ? []
+                : [
+                      {
+                          id: 'u1',
+                          username: 'jdupont',
+                          firstName: 'Jean',
+                          lastName: 'Dupont',
+                          email: 'jean.dupont@acme.com',
+                      },
+                      {
+                          id: 'u2',
+                          username: 'marie@acme.com',
+                          email: 'marie@acme.com',
+                      },
+                  ]
+        );
+        renderSelect([]);
+        fireEvent.click(screen.getByRole('combobox'));
+
+        const option = (await screen.findByText('Jean Dupont')).closest(
+            '[role=option]'
+        );
+        expect(option?.textContent).toContain('jean.dupont@acme.com');
+        // Not repeated when it already names the user
+        expect(screen.getAllByText('marie@acme.com')).toHaveLength(1);
+    });
 });

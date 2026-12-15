@@ -52,6 +52,8 @@ export type User = Entity & {
     username: string;
     firstName?: string | null;
     lastName?: string | null;
+    /** In the search results only, not when resolved by id */
+    email?: string | null;
     displayName?: string | null;
     removed?: boolean;
 };
