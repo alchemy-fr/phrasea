@@ -16,6 +16,7 @@ use App\Entity\Core\AttributeDefinition;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Model\AssetTypeEnum;
+use App\Repository\Core\AttributeDefinitionRepository;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\InterceptedTransports;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -128,6 +129,26 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
         ]);
 
         $this->assertSame(['Public workspace'], $this->listNames(null));
+    }
+
+    public function testAWorkspaceOwnerAceAllowsItsDefinitionsInTheSearch(): void
+    {
+        $workspace = $this->createWorkspace(['slug' => 'owner-ace', 'no_acl' => true]);
+        $definition = $this->createAttributeDefinition([
+            'name' => 'Title',
+            'workspace' => $workspace,
+            'policy' => $this->createAttributePolicy(['name' => 'Default', 'workspace' => $workspace]),
+        ]);
+        // OWNER without the VIEW bit: WorkspaceVoter grants READ
+        $this->grantUserOnObject(self::USER, $workspace, PermissionInterface::OWNER);
+
+        $allowed = [];
+        foreach (self::getService(AttributeDefinitionRepository::class)->getAttributesWithPermission(self::USER, []) as $row) {
+            if ((string) $row['id'] === $definition->getId()) {
+                $allowed[] = $row['allowed'];
+            }
+        }
+        $this->assertContains(true, $allowed);
     }
 
     public function testListFilters(): void
