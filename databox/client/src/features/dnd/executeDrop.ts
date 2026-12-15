@@ -8,7 +8,10 @@ import {addToBasket} from '@/lib/api/misc';
 import {moveCollection} from '@/lib/api/collections';
 import {useBasketStore} from '@/features/baskets/basketStore';
 import {invalidateBasket} from '@/features/baskets/basketQueries';
-import {useCollectionStore} from '@/features/collections/collectionStore';
+import {
+    type CollectionNode,
+    useCollectionStore,
+} from '@/features/collections/collectionStore';
 import {
     type AssetOp,
     type DragPayload,
@@ -29,10 +32,14 @@ export type DropDeps = {
     queryClient: QueryClient;
     /** Reloads the search results, when a list is displayed */
     reloadResults?: () => Promise<void> | void;
-    /** Asks the user before a duplication into another workspace */
+    /**
+     * Asks the user before a duplication into another workspace or the move
+     * of a collection
+     */
     confirm: (options: {
         title: string;
         description?: string;
+        confirmLabel?: string;
     }) => Promise<boolean>;
 };
 
@@ -49,7 +56,7 @@ export async function executeDrop(
     try {
         let done: boolean;
         if (payload.type === 'collection') {
-            done = await dropCollection(payload.collection.id, target, deps);
+            done = await dropCollection(payload.collection, target, deps);
         } else if (op === 'move-collection') {
             return false;
         } else {
@@ -73,15 +80,48 @@ export async function executeDrop(
     }
 }
 
+/**
+ * A collection is easily dragged by mistake in the tree: its move is
+ * confirmed, the sub-collections and assets going with it.
+ */
 async function dropCollection(
-    id: string,
+    collection: CollectionNode,
     target: DropTarget,
-    {t}: DropDeps
+    {t, confirm}: DropDeps
 ): Promise<boolean> {
+    const id = collection.id;
     let parentId: string | undefined;
     if (target.type === 'collection') {
         parentId = target.collection.id;
     } else if (target.type !== 'workspace') {
+        return false;
+    }
+    const name =
+        collection.displayName ??
+        collection.name ??
+        t('dnd.untitled', 'untitled');
+    const targetLabel = targetName(target) || t('dnd.untitled', 'untitled');
+    if (
+        !(await confirm({
+            title:
+                target.type === 'collection'
+                    ? t(
+                          'collection.move.confirm_title',
+                          'Move "{{name}}" into "{{target}}"?',
+                          {name, target: targetLabel}
+                      )
+                    : t(
+                          'collection.move.confirm_root_title',
+                          'Move "{{name}}" to the root of "{{target}}"?',
+                          {name, target: targetLabel}
+                      ),
+            description: t(
+                'collection.move.confirm_description',
+                'Its sub-collections and assets move with it.'
+            ),
+            confirmLabel: t('collection.move.confirm', 'Move'),
+        }))
+    ) {
         return false;
     }
     await moveCollection(id, parentId);
