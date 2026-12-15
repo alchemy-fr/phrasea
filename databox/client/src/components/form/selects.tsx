@@ -103,15 +103,14 @@ function userOption(user: User): ComboOption<User> {
     return {
         value: user.id,
         label,
-        renderOption:
-            user.email && user.email !== label ? (
-                <span className="flex min-w-0 flex-col">
-                    <span className="truncate">{label}</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                        {user.email}
-                    </span>
+        renderOption: user.email ? (
+            <span className="flex min-w-0 flex-col">
+                <span className="truncate">{label}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                    {user.email}
                 </span>
-            ) : undefined,
+            </span>
+        ) : undefined,
         item: user,
     };
 }
