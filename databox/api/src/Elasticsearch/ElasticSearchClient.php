@@ -43,8 +43,9 @@ final readonly class ElasticSearchClient
 
     /**
      * @param array<string, mixed> $query
+     * @param bool                 $proceedOnConflicts skips the documents changed or already deleted meanwhile, instead of failing
      */
-    public function deleteByQuery(string $indexName, array $query): void
+    public function deleteByQuery(string $indexName, array $query, bool $proceedOnConflicts = false): void
     {
         $index = $this->getIndexName($indexName);
         $data = [
@@ -53,7 +54,7 @@ final readonly class ElasticSearchClient
 
         $this->populateWriteJournal->recordQuery(self::getLogicalIndexName($indexName), PopulateWriteJournal::QUERY_DELETE, $data);
 
-        $this->request($index.'/_delete_by_query', $data);
+        $this->request($index.'/_delete_by_query'.($proceedOnConflicts ? '?conflicts=proceed' : ''), $data);
     }
 
     /**

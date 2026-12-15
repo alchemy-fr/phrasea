@@ -3,6 +3,8 @@
 import {Fragment, ReactNode, useEffect, useMemo, useRef} from 'react';
 import {useTranslation} from 'react-i18next';
 import {
+    ArrowLeftIcon,
+    ChevronRightIcon,
     ClockIcon,
     CornerDownLeftIcon,
     FilterIcon,
@@ -17,7 +19,12 @@ import {
 } from 'lucide-react';
 import {cn} from '@alchemy/ui/utils/cn';
 import {Highlight} from '@/components/ui/highlight';
-import type {AQLQuery, RecentSearch, SearchSuggestion} from '@/types/api';
+import type {
+    AQLQuery,
+    AttributeEntity,
+    RecentSearch,
+    SearchSuggestion,
+} from '@/types/api';
 import {AttributeType} from '@/types/api';
 import {isEntityField, SuggestionItem} from './suggest/filterSuggestions';
 import {parseAQL} from './aql/parser';
@@ -50,6 +57,7 @@ export function SearchMenu({
     optionId,
     onHover,
     onSelect,
+    onOpen,
     onRemoveRecent,
     onClearRecent,
 }: {
@@ -59,6 +67,8 @@ export function SearchMenu({
     optionId: (index: number) => string;
     onHover: (index: number) => void;
     onSelect: (item: SearchMenuItem) => void;
+    /** Opens the level of a hierarchy value */
+    onOpen: (entity: AttributeEntity) => void;
     onRemoveRecent: (search: RecentSearch) => void;
     onClearRecent: () => void;
 }) {
@@ -165,6 +175,7 @@ export function SearchMenu({
                                     );
                                 case 'suggestion': {
                                     const previous = items[index - 1];
+                                    const suggestion = item.item;
 
                                     return (
                                         <SuggestionRow
@@ -176,6 +187,17 @@ export function SearchMenu({
                                                 previous?.kind ===
                                                     'suggestion' &&
                                                 previous.item.kind === 'field'
+                                            }
+                                            onOpen={
+                                                suggestion.kind === 'value' &&
+                                                suggestion.hierarchy?.canOpen
+                                                    ? () =>
+                                                          onOpen(
+                                                              suggestion
+                                                                  .hierarchy!
+                                                                  .entity
+                                                          )
+                                                    : undefined
                                             }
                                         />
                                     );
@@ -361,6 +383,8 @@ function itemKey(item: SuggestionItem): string {
             return `value-${item.field}-${String(item.value)}`;
         case 'raw':
             return `raw-${item.field}`;
+        case 'up':
+            return `up-${item.field}`;
     }
 }
 
@@ -371,9 +395,12 @@ function SuggestionRow({
     separated,
     onHover,
     onSelect,
+    onOpen,
 }: RowProps & {
     item: SuggestionItem;
     separated: boolean;
+    /** Opens the level of a hierarchy value */
+    onOpen?: () => void;
 }) {
     const {t} = useTranslation();
     const ref = useScrollIntoView<HTMLLIElement>(active);
@@ -418,6 +445,49 @@ function SuggestionRow({
                 );
             main = <Highlight text={item.hl || item.label} />;
             aside = item.definition.displayName;
+            if (item.hierarchy) {
+                const {path, selectable} = item.hierarchy;
+                main = (
+                    <span
+                        className={cn(!selectable && 'text-muted-foreground')}
+                    >
+                        {main}
+                        {path ? (
+                            <span className="ml-2 text-xs text-muted-foreground">
+                                {path}
+                            </span>
+                        ) : null}
+                    </span>
+                );
+                title = path ? `${item.label} (${path})` : item.label;
+                if (onOpen) {
+                    const openLabel = t(
+                        'form.entity.hierarchy_open',
+                        'Show the values under {{value}}',
+                        {value: item.label}
+                    );
+                    aside = (
+                        <button
+                            type="button"
+                            className="rounded-sm p-0.5 hover:bg-foreground/10"
+                            aria-label={openLabel}
+                            title={openLabel}
+                            onClick={e => {
+                                e.stopPropagation();
+                                onOpen();
+                            }}
+                        >
+                            <ChevronRightIcon className="size-4" />
+                        </button>
+                    );
+                }
+            }
+            break;
+        case 'up':
+            icon = <ArrowLeftIcon className={ICON_CLASS} />;
+            main = <span className="text-muted-foreground">{item.label}</span>;
+            title = t('form.entity.hierarchy_up', 'Upper level');
+            aside = title;
             break;
         case 'raw':
             icon = <CornerDownLeftIcon className={ICON_CLASS} />;

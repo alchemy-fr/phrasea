@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Search;
 
+use App\Attribute\Type\EntityAttributeType;
 use App\Entity\Core\AttributeEntity;
 use App\Entity\Core\EntityList;
 use App\Entity\Core\Workspace;
@@ -13,7 +14,7 @@ use App\Tests\Functional\Api\Attribute\AttributeApiTestTrait;
 /**
  * /attribute-entities?query=…: the Elasticsearch search-as-you-type listing.
  *
- * The parameters declared on the collection (list, value, order[value], workspace) apply
+ * The parameters declared on the collection (list, value, order[value], workspace, hierarchy) apply
  * to this search exactly as they apply to the plain ORM listing, and so does the visibility
  * of the pending and rejected values.
  */
@@ -103,6 +104,77 @@ final class AttributeEntitySearchTest extends AbstractSearchTestCase
         $last = $this->api('GET', $first['view']['next'], self::OTHER)->toArray();
         $this->assertSame(['Light blue'], array_column($last['member'], 'value'));
         $this->assertArrayNotHasKey('next', $last['view']);
+    }
+
+    public function testQueryInTheOrderOfTheHierarchy(): void
+    {
+        $this->setUpScene();
+        $tree = $this->createEntityList(['name' => 'Tree', 'isHierarchy' => true]);
+        $node = function (string $value, ?AttributeEntity $parent, int $position) use ($tree): AttributeEntity {
+            $entity = $this->createEntity($tree, $value, ['no_flush' => true]);
+            $entity->setParent($parent);
+            $entity->setHierarchyDepth(null === $parent ? 0 : $parent->getHierarchyDepth() + 1);
+            $entity->setPosition($position);
+
+            return $entity;
+        };
+        // Neither the relevance nor the value order: each entity before its children, the siblings by position
+        $sky = $node('Blue sky', null, 0);
+        $node('Blue', null, 1);
+        $node('Baby blue', $sky, 1);
+        $navy = $node('Navy blue', $sky, 0);
+        $node('Blue whale', $navy, 0);
+        self::getEntityManager()->flush();
+        self::forceNewEntitiesToBeIndexed();
+        self::waitForESIndex('attribute_entity');
+
+        $query = ['query' => 'blu', 'list' => $tree->getId(), 'order' => ['hierarchy' => 'asc']];
+        $this->assertSame(['Blue sky', 'Navy blue', 'Blue whale', 'Baby blue', 'Blue'], $this->searchValues(self::OTHER, $query));
+
+        $page = $this->api('GET', '/attribute-entities', self::OTHER, options: ['query' => [...$query, 'limit' => 2, 'page' => 2]])->toArray();
+        $this->assertSame(['Blue whale', 'Baby blue'], array_column($page['member'], 'value'));
+        $this->assertSame(5, $page['totalItems']);
+    }
+
+    public function testQueryAppliesTheHierarchyFilters(): void
+    {
+        $this->setUpScene();
+        $tree = $this->createEntityList(['name' => 'Tree', 'isHierarchy' => true]);
+        $node = function (string $value, ?AttributeEntity $parent, bool $placeholder = false) use ($tree): AttributeEntity {
+            $entity = $this->createEntity($tree, $value, ['no_flush' => true]);
+            $entity->setParent($parent);
+            $entity->setHierarchyDepth(null === $parent ? 0 : $parent->getHierarchyDepth() + 1);
+            $entity->setPlaceholder($placeholder);
+
+            return $entity;
+        };
+        $sky = $node('Blue sky', null);
+        $navy = $node('Navy blue', $sky);
+        $node('Blue whale', $navy);
+        $node('Blue gap', $sky, placeholder: true);
+        $definition = $this->createAttributeDefinition([
+            'name' => 'Level',
+            'type' => EntityAttributeType::NAME,
+            'list' => $tree,
+            'no_flush' => true,
+        ]);
+        $definition->setEntityHierarchyDepthMin(1);
+        $definition->setEntityHierarchyDepthMax(1);
+        $text = $this->createAttributeDefinition(['name' => 'Text', 'no_flush' => true]);
+        self::getEntityManager()->flush();
+        self::forceNewEntitiesToBeIndexed();
+        self::waitForESIndex('attribute_entity');
+
+        $search = fn (array $query): array => $this->searchValues(self::OTHER, ['query' => 'blu', 'list' => $tree->getId(), ...$query]);
+        $this->assertEqualsCanonicalizing(['Navy blue', 'Blue gap'], $search(['parent' => $sky->getId()]));
+        $this->assertEqualsCanonicalizing(['Navy blue', 'Blue whale', 'Blue gap'], $search(['branch' => '/attribute-entities/'.$sky->getId()]));
+        $this->assertEqualsCanonicalizing(['Navy blue', 'Blue gap'], $search(['depth' => 1]));
+        $this->assertSame(['Blue gap'], $search(['placeholder' => 'true']));
+        $this->assertEqualsCanonicalizing(['Blue sky', 'Navy blue', 'Blue whale'], $search(['placeholder' => 'false']));
+
+        // Within the depths of the definition, without the placeholders, in its list only
+        $this->assertSame(['Navy blue'], $this->searchValues(self::OTHER, ['query' => 'blu', 'definition' => $definition->getId()]));
+        $this->assertSame([], $this->searchValues(self::OTHER, ['query' => 'blu', 'definition' => $text->getId()]));
     }
 
     public function testQueryIgnoresTheOrmOnlySorts(): void

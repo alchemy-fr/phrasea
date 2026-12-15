@@ -89,6 +89,12 @@ App\Entity\Core\EntityList:
         name: Tags
         withTranslations: true
         withColors: true
+    # A hierarchy: kingdom (0) > class (1) > order (2), drawn above its entities
+    fh_el_taxonomy:
+        workspace: '@w_fernhollow'
+        name: Taxonomy
+        withTranslations: true
+        isHierarchy: true
 
 App\Entity\Core\AttributeEntity:
     fh_tpl_tag (template):
@@ -144,6 +150,46 @@ App\Entity\Core\AttributeEntity:
     fh_lic_arr (extends fh_tpl_lic):
         value: All rights reserved
         translations: { fr: Tous droits réservés }
+
+    # Taxonomy. Nothing computes the hierarchy at load: each entity gives its depth and its position
+    # among its siblings. The mosses are filed without class: a placeholder fills their empty level.
+    #   Plantae (0)
+    #     Polypodiopsida (1)
+    #       Polypodiales (2)
+    #       Hymenophyllales (2)
+    #     Liliopsida (1)
+    #       Asparagales (2)
+    #     Magnoliopsida (1)
+    #       Caryophyllales (2)
+    #     [empty level] (1)
+    #       Bryales (2)
+    #   Animalia (0)
+    #     Insecta (1)
+    #       Lepidoptera (2)
+    #       Coleoptera (2)
+    #     Aves (1)
+    #       Strigiformes (2)
+    fh_tpl_tx (template):
+        list: '@fh_el_taxonomy'
+        workspace: '@w_fernhollow'
+    fh_tx_plantae (extends fh_tpl_tx): { value: Plantae, translations: { fr: Plantes }, hierarchyDepth: 0, position: 0 }
+    fh_tx_animalia (extends fh_tpl_tx): { value: Animalia, translations: { fr: Animaux }, hierarchyDepth: 0, position: 1 }
+
+    fh_tx_polypodiopsida (extends fh_tpl_tx): { value: Polypodiopsida, translations: { fr: Fougères }, parent: '@fh_tx_plantae', hierarchyDepth: 1, position: 0 }
+    fh_tx_liliopsida (extends fh_tpl_tx): { value: Liliopsida, translations: { fr: Monocotylédones }, parent: '@fh_tx_plantae', hierarchyDepth: 1, position: 1 }
+    fh_tx_magnoliopsida (extends fh_tpl_tx): { value: Magnoliopsida, translations: { fr: Dicotylédones }, parent: '@fh_tx_plantae', hierarchyDepth: 1, position: 2 }
+    fh_tx_plantae_noclass (extends fh_tpl_tx): { value: '—', placeholder: true, parent: '@fh_tx_plantae', hierarchyDepth: 1, position: 3 }
+    fh_tx_insecta (extends fh_tpl_tx): { value: Insecta, translations: { fr: Insectes }, parent: '@fh_tx_animalia', hierarchyDepth: 1, position: 0 }
+    fh_tx_aves (extends fh_tpl_tx): { value: Aves, translations: { fr: Oiseaux }, parent: '@fh_tx_animalia', hierarchyDepth: 1, position: 1 }
+
+    fh_tx_polypodiales (extends fh_tpl_tx): { value: Polypodiales, parent: '@fh_tx_polypodiopsida', hierarchyDepth: 2, position: 0 }
+    fh_tx_hymenophyllales (extends fh_tpl_tx): { value: Hymenophyllales, parent: '@fh_tx_polypodiopsida', hierarchyDepth: 2, position: 1 }
+    fh_tx_asparagales (extends fh_tpl_tx): { value: Asparagales, parent: '@fh_tx_liliopsida', hierarchyDepth: 2, position: 0 }
+    fh_tx_caryophyllales (extends fh_tpl_tx): { value: Caryophyllales, parent: '@fh_tx_magnoliopsida', hierarchyDepth: 2, position: 0 }
+    fh_tx_bryales (extends fh_tpl_tx): { value: Bryales, parent: '@fh_tx_plantae_noclass', hierarchyDepth: 2, position: 0 }
+    fh_tx_lepidoptera (extends fh_tpl_tx): { value: Lepidoptera, translations: { fr: Lépidoptères }, parent: '@fh_tx_insecta', hierarchyDepth: 2, position: 0 }
+    fh_tx_coleoptera (extends fh_tpl_tx): { value: Coleoptera, translations: { fr: Coléoptères }, parent: '@fh_tx_insecta', hierarchyDepth: 2, position: 1 }
+    fh_tx_strigiformes (extends fh_tpl_tx): { value: Strigiformes, translations: { fr: Rapaces nocturnes }, parent: '@fh_tx_aves', hierarchyDepth: 2, position: 0 }
 
 App\Entity\Core\AttributeDefinition:
     fh_tpl_ad (template):
@@ -282,6 +328,24 @@ App\Entity\Core\AttributeDefinition:
         target: '<(App\Model\AssetTypeEnum::Both)>'
         position: 20
         translations: { name: { fr: Étiquettes } }
+    # Bound to the hierarchy of the taxonomy: the kingdom or the class (depths 0 to 1), and the order (depth 2)
+    fh_ad_classification (extends fh_tpl_ad):
+        name: Classification
+        type: entity
+        entityList: '@fh_el_taxonomy'
+        entityHierarchyDepthMin: 0
+        entityHierarchyDepthMax: 1
+        facetEnabled: true
+        position: 21
+    fh_ad_order (extends fh_tpl_ad):
+        name: Order
+        type: entity
+        entityList: '@fh_el_taxonomy'
+        entityHierarchyDepthMin: 2
+        entityHierarchyDepthMax: 2
+        facetEnabled: true
+        position: 22
+        translations: { name: { fr: Ordre } }
 
 # Collections (privacy). A collection is at least as visible as its parent: the branches that
 # hide their assets from the members (0 and 1) are under parents of privacy 0 or 1.
@@ -557,6 +621,24 @@ App\Entity\Core\Attribute:
     fh_at_family{31..34} (extends fh_tpl_at): { definition: '@fh_ad_family', asset: '@fh_a_v_s<current()>', value: '@fh_fam_lucanidae->id' }
     fh_at_family{35..42} (extends fh_tpl_at): { definition: '@fh_ad_family', asset: '@fh_a_v_s<current()>', value: '@fh_fam_strigidae->id' }
     fh_at_family_story_{@fh_story*} (extends fh_tpl_at): { definition: '@fh_ad_family', asset: <current()>, value: '@fh_fam_lucanidae->id' }
+
+    # Taxonomy of the same groups: the class, and the order under it
+    fh_at_class{1..3} (extends fh_tpl_at): { definition: '@fh_ad_classification', asset: '@fh_a_v_s<current()>', value: '@fh_tx_magnoliopsida->id' }
+    fh_at_class{4..11} (extends fh_tpl_at): { definition: '@fh_ad_classification', asset: '@fh_a_v_s<current()>', value: '@fh_tx_liliopsida->id' }
+    fh_at_class{12..17} (extends fh_tpl_at): { definition: '@fh_ad_classification', asset: '@fh_a_v_s<current()>', value: '@fh_tx_polypodiopsida->id' }
+    fh_at_class{18..21} (extends fh_tpl_at): { definition: '@fh_ad_classification', asset: '@fh_a_v_s<current()>', value: '@fh_tx_polypodiopsida->id' }
+    fh_at_class{22..30} (extends fh_tpl_at): { definition: '@fh_ad_classification', asset: '@fh_a_v_s<current()>', value: '@fh_tx_insecta->id' }
+    fh_at_class{31..34} (extends fh_tpl_at): { definition: '@fh_ad_classification', asset: '@fh_a_v_s<current()>', value: '@fh_tx_insecta->id' }
+    fh_at_class{35..42} (extends fh_tpl_at): { definition: '@fh_ad_classification', asset: '@fh_a_v_s<current()>', value: '@fh_tx_aves->id' }
+    fh_at_class_story_{@fh_story*} (extends fh_tpl_at): { definition: '@fh_ad_classification', asset: <current()>, value: '@fh_tx_insecta->id' }
+    fh_at_order{1..3} (extends fh_tpl_at): { definition: '@fh_ad_order', asset: '@fh_a_v_s<current()>', value: '@fh_tx_caryophyllales->id' }
+    fh_at_order{4..11} (extends fh_tpl_at): { definition: '@fh_ad_order', asset: '@fh_a_v_s<current()>', value: '@fh_tx_asparagales->id' }
+    fh_at_order{12..17} (extends fh_tpl_at): { definition: '@fh_ad_order', asset: '@fh_a_v_s<current()>', value: '@fh_tx_polypodiales->id' }
+    fh_at_order{18..21} (extends fh_tpl_at): { definition: '@fh_ad_order', asset: '@fh_a_v_s<current()>', value: '@fh_tx_hymenophyllales->id' }
+    fh_at_order{22..30} (extends fh_tpl_at): { definition: '@fh_ad_order', asset: '@fh_a_v_s<current()>', value: '@fh_tx_lepidoptera->id' }
+    fh_at_order{31..34} (extends fh_tpl_at): { definition: '@fh_ad_order', asset: '@fh_a_v_s<current()>', value: '@fh_tx_coleoptera->id' }
+    fh_at_order{35..42} (extends fh_tpl_at): { definition: '@fh_ad_order', asset: '@fh_a_v_s<current()>', value: '@fh_tx_strigiformes->id' }
+    fh_at_order_story_{@fh_story*} (extends fh_tpl_at): { definition: '@fh_ad_order', asset: <current()>, value: '@fh_tx_coleoptera->id' }
 
     # The rare ferns are endangered or critically endangered, the other species get a random status
     fh_at_status{1..17} (extends fh_tpl_at): { definition: '@fh_ad_conservationstatus', asset: '@fh_a_v_s<current()>', value: '@fh_cs_*->id' }

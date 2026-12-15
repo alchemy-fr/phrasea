@@ -250,6 +250,12 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
     private const string OPT_MAX_LENGTH = 'max-length';
     private const string OPT_REQUIRED = 'req';
     private const string OPT_ANNOTATIONS = 'annotations';
+    /**
+     * Depths of the entity list hierarchy whose entities this attribute accepts (0: the entities without parent),
+     * bounds included. A missing bound is open; both missing: any entity of the list (no hierarchy binding).
+     */
+    private const string OPT_HIERARCHY_DEPTH_MIN = 'hierarchy-depth-min';
+    private const string OPT_HIERARCHY_DEPTH_MAX = 'hierarchy-depth-max';
 
     final public const string TR_FIELD_NAME = 'name';
 
@@ -811,6 +817,60 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
         $this->suggest = $suggest;
     }
 
+    public function getEntityHierarchyDepthMin(): ?int
+    {
+        return $this->options[self::OPT_HIERARCHY_DEPTH_MIN] ?? null;
+    }
+
+    public function setEntityHierarchyDepthMin(?int $entityHierarchyDepthMin): void
+    {
+        $this->setIntOption(self::OPT_HIERARCHY_DEPTH_MIN, $entityHierarchyDepthMin);
+    }
+
+    public function getEntityHierarchyDepthMax(): ?int
+    {
+        return $this->options[self::OPT_HIERARCHY_DEPTH_MAX] ?? null;
+    }
+
+    public function setEntityHierarchyDepthMax(?int $entityHierarchyDepthMax): void
+    {
+        $this->setIntOption(self::OPT_HIERARCHY_DEPTH_MAX, $entityHierarchyDepthMax);
+    }
+
+    /**
+     * Options of a definition unbound from its list hierarchy.
+     *
+     * @param array<string, mixed>|null $options
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function withoutHierarchyDepths(?array $options): ?array
+    {
+        unset($options[self::OPT_HIERARCHY_DEPTH_MIN], $options[self::OPT_HIERARCHY_DEPTH_MAX]);
+
+        return empty($options) ? null : $options;
+    }
+
+    private function setIntOption(string $key, ?int $value): void
+    {
+        if (null === $value) {
+            unset($this->options[$key]);
+        } else {
+            $this->options[$key] = $value;
+        }
+    }
+
+    /**
+     * Whether an entity at this depth is accepted (always when the attribute is not bound to the hierarchy).
+     */
+    public function acceptsHierarchyDepth(int $depth): bool
+    {
+        $min = $this->getEntityHierarchyDepthMin();
+        $max = $this->getEntityHierarchyDepthMax();
+
+        return (null === $min || $depth >= $min) && (null === $max || $depth <= $max);
+    }
+
     public function getEntityList(): ?EntityList
     {
         return $this->entityList;
@@ -976,6 +1036,33 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
         if ($this->translatable && EntityAttributeType::NAME === $this->type) {
             $context->buildViolation('An entity attribute cannot be translatable: translations come from the entity list.')
                 ->atPath('translatable')
+                ->addViolation();
+        }
+    }
+
+    #[Assert\Callback]
+    public function validateHierarchyBinding(ExecutionContextInterface $context): void
+    {
+        $min = $this->getEntityHierarchyDepthMin();
+        $max = $this->getEntityHierarchyDepthMax();
+        if (null === $min && null === $max) {
+            return;
+        }
+
+        $path = null !== $min ? 'entityHierarchyDepthMin' : 'entityHierarchyDepthMax';
+        if (null === $this->entityList) {
+            $context->buildViolation('A hierarchy depth needs an entity list.')
+                ->atPath($path)
+                ->addViolation();
+        } elseif (!$this->entityList->isHierarchy()) {
+            $context->buildViolation('A hierarchy depth needs an entity list flagged as a hierarchy.')
+                ->atPath($path)
+                ->addViolation();
+        }
+
+        if (null !== $min && null !== $max && $min > $max) {
+            $context->buildViolation('The minimum hierarchy depth must not exceed the maximum one.')
+                ->atPath('entityHierarchyDepthMin')
                 ->addViolation();
         }
     }

@@ -2,7 +2,7 @@
 
 namespace App\OperationTask;
 
-use Alchemy\AuthBundle\Security\JwtUser;
+use Alchemy\AuthBundle\Security\JwtInterface;
 use App\Consumer\Handler\RunOperationTask;
 use App\Entity\Admin\OperationTask;
 use Doctrine\DBAL\Types\Types;
@@ -23,10 +23,11 @@ final readonly class OperationTaskManager
     }
 
     /**
+     * @param JwtInterface         $user    the user, or the OAuth client, the task is run for
      * @param array<string, mixed> $payload
      */
     public function createTask(
-        JwtUser $user,
+        JwtInterface $user,
         string $taskName,
         array $payload = [],
     ): OperationTask {

@@ -32,6 +32,7 @@ const api = vi.hoisted(() => ({
     getSearchSuggestions: vi.fn(async () => ({items: []})),
     getPopularTerms: vi.fn(async (): Promise<SearchSuggestion[]> => []),
     getAttributeDefinitionsPage: vi.fn(async () => ({items: [], total: 0})),
+    getAttributeEntities: vi.fn(),
     getAsset: vi.fn(),
 }));
 const recentApi = vi.hoisted(() => ({
@@ -68,6 +69,7 @@ vi.mock('@/features/assets/useAssetOpener', () => ({
 vi.mock('@/lib/api/metadata', async importOriginal => ({
     ...(await importOriginal<typeof import('@/lib/api/metadata')>()),
     getAttributeDefinitionsPage: api.getAttributeDefinitionsPage,
+    getAttributeEntities: api.getAttributeEntities,
 }));
 vi.mock('./SearchMoreMenu', () => ({SearchMoreMenu: () => null}));
 vi.mock('./sort/SortByButton', () => ({SortByButton: () => null}));
@@ -651,5 +653,133 @@ describe('SearchBar menu', () => {
         type(input, '@isStory:');
         expect(options()).toEqual(['Yes', 'No']);
         expect(screen.queryByTestId('search-recent')).toBeNull();
+    });
+});
+
+describe('SearchBar hierarchical entity values', () => {
+    const entity = (
+        id: string,
+        depth: number,
+        childCount = 0,
+        extra: Record<string, unknown> = {}
+    ) => ({
+        id,
+        value: id,
+        translations: {},
+        hierarchyDepth: depth,
+        childCount,
+        ...extra,
+    });
+    /**
+     *   animal (0)
+     *   ├─ [placeholder] (1) ─ mammal (2)
+     *   └─ bird (1)
+     *   plant (0)
+     */
+    const levels: Record<string, unknown[]> = {
+        root: [entity('animal', 0, 2), entity('plant', 0)],
+        animal: [entity('none', 1, 1, {placeholder: true}), entity('bird', 1)],
+        none: [entity('mammal', 2)],
+    };
+
+    beforeEach(() => {
+        search.upsertCondition.mockReset();
+        api.getAttributeEntities.mockReset();
+        api.getAttributeEntities.mockImplementation(
+            async (o: {parent?: string; query?: string}) => ({
+                items: o.query
+                    ? [
+                          entity('animal', 0, 2),
+                          entity('mammal', 2, 0, {
+                              path: [{id: 'animal', value: 'animal'}],
+                          }),
+                      ]
+                    : levels[o.parent ?? 'root'],
+                total: 2,
+            })
+        );
+        seedDefinitions({
+            builtIn: [],
+            definitions: [
+                {
+                    id: 'd2',
+                    name: 'Place',
+                    slug: 'place',
+                    searchSlug: 'place',
+                    displayName: 'Place',
+                    type: AttributeType.Entity,
+                    entityList: {id: 'l1', isHierarchy: true},
+                    enabled: true,
+                    searchable: true,
+                },
+            ] as any,
+        });
+    });
+
+    it('browses the levels of the hierarchy without a value typed', async () => {
+        const input = renderBar();
+        type(input, 'place:');
+        await screen.findByText('plant');
+        expect(options()).toEqual(['animal', 'plant']);
+        expect(api.getAttributeEntities).toHaveBeenCalledWith(
+            expect.objectContaining({list: 'l1', depth: 0})
+        );
+
+        act(() => {
+            fireEvent.click(
+                screen.getByRole('button', {
+                    name: 'Show the values under animal',
+                })
+            );
+        });
+        await screen.findByText('bird');
+        // The upper level first, then the level opened
+        expect(options()).toEqual(['animal', 'none', 'bird']);
+
+        // An empty level is only opened
+        act(() => {
+            fireEvent.click(screen.getByText('none'));
+        });
+        await screen.findByText('mammal');
+        expect(search.upsertCondition).not.toHaveBeenCalled();
+
+        // Left: back to the upper level
+        act(() => {
+            fireEvent.keyDown(input, {key: 'ArrowLeft'});
+        });
+        await screen.findByText('bird');
+        act(() => {
+            fireEvent.click(screen.getByText('bird'));
+        });
+        expect(search.upsertCondition).toHaveBeenCalledWith(
+            expect.objectContaining({
+                id: 'place',
+                query: expect.stringContaining('bird'),
+            })
+        );
+    });
+
+    it('lists the matches in the order of the hierarchy, with their path', async () => {
+        const input = renderBar();
+        type(input, 'place:a');
+        await screen.findByText('mammal');
+        await waitFor(() =>
+            expect(api.getAttributeEntities).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    list: 'l1',
+                    query: 'a',
+                    placeholder: false,
+                    order: {hierarchy: 'asc'},
+                })
+            )
+        );
+        expect(options()).toEqual(['animal', 'mammalanimal']);
+        // A parent is a value too: it matches its descendants
+        act(() => {
+            fireEvent.click(screen.getAllByRole('option')[0]);
+        });
+        expect(search.upsertCondition).toHaveBeenCalledWith(
+            expect.objectContaining({query: expect.stringContaining('animal')})
+        );
     });
 });

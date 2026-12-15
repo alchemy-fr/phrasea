@@ -74,7 +74,8 @@ export function EntityChip({
     return (
         <span
             className={cn(
-                'inline-flex items-center gap-1',
+                // Cut when its container is too narrow
+                'inline-flex max-w-full min-w-0 items-center gap-1',
                 pending && 'italic text-warning-foreground'
             )}
         >
@@ -92,12 +93,14 @@ export function EntityChip({
             ) : null}
             {entity.color ? (
                 <span
-                    className="inline-block size-2.5 rounded-full"
+                    className="inline-block size-2.5 shrink-0 rounded-full"
                     style={{backgroundColor: entity.color}}
                 />
             ) : null}
-            {entity.emoji ? <span>{entity.emoji}</span> : null}
-            <span className={size === 'xs' ? 'text-xs' : undefined}>
+            {entity.emoji ? (
+                <span className="shrink-0">{entity.emoji}</span>
+            ) : null}
+            <span className={cn('truncate', size === 'xs' && 'text-xs')}>
                 {label}
             </span>
             {entity.note ? (

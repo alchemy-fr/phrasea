@@ -148,7 +148,7 @@ final class ExactSearchFilter implements FilterInterface, OpenApiParameterFilter
     public function getOpenApiParameters(Parameter $parameter): array
     {
         $schema = $parameter->getSchema() ?? ['type' => 'string'];
-        $description = sprintf('Exact match on "%s" (ID or IRI for a relation)', $parameter->getProperty());
+        $description = $parameter->getDescription() ?? sprintf('Exact match on "%s" (ID or IRI for a relation)', $parameter->getProperty());
 
         return [
             new OpenApiParameter(name: $parameter->getKey(), in: 'query', description: $description, schema: $schema, explode: false),
