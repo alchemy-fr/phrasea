@@ -336,7 +336,7 @@ function IntegrationForm({
                     label={t('common.public', 'Public')}
                     description={t(
                         'integration.public_help',
-                        'Usable by everyone; otherwise grant access below.'
+                        'Usable by everyone; grant interacting below.'
                     )}
                 >
                     <Switch
@@ -520,7 +520,7 @@ function IntegrationForm({
                     <SaveIcon /> {t('common.save', 'Save')}
                 </Button>
             </div>
-            {i && !form.public ? (
+            {i ? (
                 <div className="border-t pt-4">
                     <h4 className="mb-2 text-sm font-semibold">
                         {t('collection.manage.permissions', 'Permissions')}
@@ -528,7 +528,7 @@ function IntegrationForm({
                     <AclEditor
                         objectType={PermissionObject.WorkspaceIntegration}
                         objectId={i.id}
-                        definitions={integrationPermissions(t)}
+                        definitions={integrationPermissions(t, form.public)}
                     />
                 </div>
             ) : null}
