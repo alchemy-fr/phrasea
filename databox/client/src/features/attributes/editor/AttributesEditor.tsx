@@ -31,6 +31,42 @@ export type OnAttributeChange = (
     value: AttrValue | AttrValue[] | undefined
 ) => void;
 
+// Single-line inputs where Enter submits the surrounding form
+const SUBMITTING_INPUT_TYPES = [
+    'text',
+    'search',
+    'url',
+    'tel',
+    'email',
+    'password',
+    'number',
+    'date',
+    'month',
+    'week',
+    'time',
+    'datetime-local',
+];
+
+/**
+ * Enter without modifier in a single-line input of the editor, out of an IME
+ * composition and of a combobox (which picks its option with it).
+ */
+function isPlainEnterInInput(e: React.KeyboardEvent): boolean {
+    const target = e.target;
+
+    return (
+        e.key === 'Enter' &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        !e.nativeEvent.isComposing &&
+        target instanceof HTMLInputElement &&
+        SUBMITTING_INPUT_TYPES.includes(target.type) &&
+        target.getAttribute('role') !== 'combobox'
+    );
+}
+
 type Props = {
     attributes: AttributeIndex;
     definitions: DefinitionIndex;
@@ -118,36 +154,77 @@ export function AttributesEditor({
         }
     }, [list.length, loadingMore]);
 
+    // Moves to the field after `from`, loading the next definitions when
+    // `from` is in the last loaded one. Returns whether it did either.
+    const toNextField = (root: HTMLElement, from: Element): boolean => {
+        const next = nextFieldStop(root, from, false);
+        if (next) {
+            focusableIn(next)?.focus();
+
+            return true;
+        }
+        if (hasMore && onLoadMore) {
+            tabbedPastEnd.current = from;
+            if (!loadingMore) {
+                onLoadMore();
+            }
+
+            return true;
+        }
+
+        return false;
+    };
+
     // Tab goes from a field to the next one, over the secondary buttons
-    // (annotations, locales, removal…). Events from portals (combobox
-    // popover, menus) bubble here through React but are left to the browser.
+    // (annotations, locales, removal…), and so does Enter in a single-line
+    // input, which would otherwise submit the surrounding form. Events from
+    // portals (combobox popover, menus) bubble here through React but are
+    // left to the browser.
     const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
         const root = rootRef.current;
         const target = e.target as Element;
+        if (
+            e.defaultPrevented ||
+            e.nativeEvent.isComposing ||
+            !root ||
+            !root.contains(target)
+        ) {
+            return;
+        }
+
+        if (isPlainEnterInInput(e)) {
+            e.preventDefault();
+            // From an empty value of a multi-valued field (`data-attr-values`),
+            // past its "Add" button (`data-attr-add`)
+            const from =
+                (target as HTMLInputElement).value === ''
+                    ? (target
+                          .closest('[data-attr-values]')
+                          ?.querySelector('[data-attr-add]') ?? target)
+                    : target;
+            toNextField(root, from);
+
+            return;
+        }
+
         if (
             e.key !== 'Tab' ||
             e.ctrlKey ||
             e.altKey ||
             e.metaKey ||
-            e.defaultPrevented ||
-            e.nativeEvent.isComposing ||
-            !root ||
-            !root.contains(target) ||
             hasFocusableInStop(root, target, e.shiftKey)
         ) {
             return;
         }
 
-        const next = nextFieldStop(root, target, e.shiftKey);
-        if (next) {
-            e.preventDefault();
-            focusableIn(next)?.focus();
-        } else if (!e.shiftKey && hasMore && onLoadMore) {
-            e.preventDefault();
-            tabbedPastEnd.current = target;
-            if (!loadingMore) {
-                onLoadMore();
+        if (e.shiftKey) {
+            const previous = nextFieldStop(root, target, true);
+            if (previous) {
+                e.preventDefault();
+                focusableIn(previous)?.focus();
             }
+        } else if (toNextField(root, target)) {
+            e.preventDefault();
         }
     };
 
@@ -285,8 +362,20 @@ export function AttributeField({
     if (definition.multiple) {
         const list = (value as AttrValue[] | undefined) ?? [];
 
+        // Enter in the last value, when filled, adds the next one (an empty
+        // value is dropped on save; Enter in it goes to the next field)
+        const onValueKeyDown = (e: React.KeyboardEvent) => {
+            if (
+                isPlainEnterInInput(e) &&
+                (e.target as HTMLInputElement).value !== ''
+            ) {
+                e.preventDefault();
+                onChange([...list, {id: `new-${shortId()}`, value: ''}]);
+            }
+        };
+
         return (
-            <div className="space-y-2">
+            <div className="space-y-2" data-attr-values>
                 {list.map((item, i) => (
                     <div key={item.id} className="flex items-start gap-2">
                         <div className="min-w-0 flex-1" data-attr-stop>
@@ -323,6 +412,11 @@ export function AttributeField({
                                         item.id.startsWith('new-') &&
                                         i === list.length - 1
                                     }
+                                    onKeyDown={
+                                        i === list.length - 1
+                                            ? onValueKeyDown
+                                            : undefined
+                                    }
                                 />
                             </InvalidWrapper>
                         </div>
@@ -351,6 +445,7 @@ export function AttributeField({
                 ))}
                 <Button
                     data-attr-stop
+                    data-attr-add
                     variant="outline"
                     size="sm"
                     disabled={disabled}
