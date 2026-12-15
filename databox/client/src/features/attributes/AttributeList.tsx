@@ -166,7 +166,12 @@ export function AttributeList({
                                 p.definition === def.id ||
                                 p.key === def.searchSlug
                         )}
-                        onTogglePin={() => toggleDefinition(def)}
+                        onTogglePin={() =>
+                            toggleDefinition(
+                                def,
+                                t('profile.default_name', 'My profile')
+                            )
+                        }
                         dense={dense}
                     />
                 );

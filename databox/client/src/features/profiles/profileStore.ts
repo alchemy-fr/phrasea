@@ -43,8 +43,15 @@ type State = {
     remove: (id: string) => Promise<void>;
     /** Resolves the user default again (e.g. a default flag changed) */
     reloadUserDefault: () => Promise<void>;
-    toggleDefinition: (definition: BaseAttributeDefinition) => Promise<void>;
-    addItems: (items: ProfileItem[]) => Promise<void>;
+    /**
+     * `newProfileName` names the profile created when the user has none
+     * applied and owns none
+     */
+    toggleDefinition: (
+        definition: BaseAttributeDefinition,
+        newProfileName?: string
+    ) => Promise<void>;
+    addItems: (items: ProfileItem[], newProfileName?: string) => Promise<void>;
     removeItems: (ids: string[]) => Promise<void>;
     updateItem: (itemId: string, data: Partial<ProfileItem>) => Promise<void>;
     sortItems: (ids: string[]) => Promise<void>;
@@ -213,7 +220,7 @@ export const useProfileStore = create<State>((set, get) => ({
         }
     },
 
-    toggleDefinition: async definition => {
+    toggleDefinition: async (definition, newProfileName) => {
         const {current} = get();
         const isBuiltIn = !!definition.builtIn;
         const existing = current?.items?.find(
@@ -226,26 +233,33 @@ export const useProfileStore = create<State>((set, get) => ({
         if (existing && current) {
             await get().removeItems([existing.id]);
         } else {
-            await get().addItems([
-                {
-                    id: '',
-                    section: ProfileItemSection.Attributes,
-                    type: isBuiltIn
-                        ? ProfileItemType.BuiltIn
-                        : ProfileItemType.Definition,
-                    key: isBuiltIn ? definition.searchSlug : undefined,
-                    definition: isBuiltIn ? undefined : definition.id,
-                },
-            ]);
+            await get().addItems(
+                [
+                    {
+                        id: '',
+                        section: ProfileItemSection.Attributes,
+                        type: isBuiltIn
+                            ? ProfileItemType.BuiltIn
+                            : ProfileItemType.Definition,
+                        key: isBuiltIn ? definition.searchSlug : undefined,
+                        definition: isBuiltIn ? undefined : definition.id,
+                    },
+                ],
+                newProfileName
+            );
         }
     },
 
-    addItems: async items => {
+    addItems: async (items, newProfileName) => {
         const {current} = get();
         if (isReadOnly(current)) {
             return;
         }
-        const profile = await addToProfile(current?.id, items);
+        const profile = await addToProfile(
+            current?.id,
+            items,
+            current ? undefined : newProfileName
+        );
         get().upsert(profile);
         if (!current) {
             await get().setCurrent(profile);

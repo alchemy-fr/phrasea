@@ -52,6 +52,7 @@ class AddToProfileProcessor implements ProcessorInterface
         if (null === $profile) {
             $profile = new Profile();
             $profile->setOwnerId($user->getId());
+            $profile->setName(trim($data->name ?? '') ?: Profile::DEFAULT_NAME);
             $this->denyAccessUnlessGranted(AbstractVoter::CREATE, $profile);
             $this->em->persist($profile);
             $position = 0;

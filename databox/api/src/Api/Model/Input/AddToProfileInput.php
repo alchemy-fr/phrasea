@@ -14,4 +14,10 @@ class AddToProfileInput
     #[Assert\NotNull]
     #[Assert\Valid]
     public ?array $items = null;
+
+    /**
+     * Name of the profile when it is created (no profile owned yet), else ignored.
+     */
+    #[Assert\Length(max: 255)]
+    public ?string $name = null;
 }

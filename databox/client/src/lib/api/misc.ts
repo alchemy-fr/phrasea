@@ -196,13 +196,18 @@ export function deleteProfile(id: string): Promise<void> {
     return api.delete(`/${EntityName.Profile}/${id}`);
 }
 
+/**
+ * Without profile, the items go to the oldest profile of the user, created
+ * with `name` if they own none.
+ */
 export function addToProfile(
     profileId: string | undefined,
-    items: ProfileItem[]
+    items: ProfileItem[],
+    name?: string
 ): Promise<DisplayProfile> {
     return api.post<DisplayProfile>(
         `/${EntityName.Profile}/${profileId ?? 'default'}/items`,
-        {items}
+        profileId || !name ? {items} : {items, name}
     );
 }
 

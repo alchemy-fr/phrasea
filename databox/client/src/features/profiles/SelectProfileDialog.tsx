@@ -27,6 +27,7 @@ import {
 import {ConfirmDialog} from '@alchemy/ui/ui/confirm';
 import {Tooltip} from '@alchemy/ui/ui/overlays';
 import {ProfileOwnership} from './ProfileOwnership';
+import {profileName} from './profileName';
 import {useProfileStore} from './profileStore';
 import {usePreferencesStore} from '@/features/preferences/store';
 import {postProfile} from '@/lib/api/misc';
@@ -160,19 +161,17 @@ function ProfileRow({
                         <CheckIcon className="size-4 text-primary" />
                     ) : null}
                     <span className="truncate">
-                        {profile?.name ??
-                            (userDefault
-                                ? t(
-                                      'profile.default_named',
-                                      'Default: {{name}}',
-                                      {
-                                          name: userDefault.name,
-                                      }
-                                  )
-                                : t(
-                                      'profile.default',
-                                      'Default display profile'
-                                  ))}
+                        {profile
+                            ? profileName(profile, t)
+                            : userDefault
+                              ? t(
+                                    'profile.default_named',
+                                    'Default: {{name}}',
+                                    {
+                                        name: profileName(userDefault, t),
+                                    }
+                                )
+                              : t('profile.default', 'Default display profile')}
                     </span>
                     {profile ? (
                         <ProfileOwnership profile={profile} userId={userId} />
@@ -247,7 +246,7 @@ function ProfileRow({
                                             title: t(
                                                 'profile.delete.title',
                                                 'Delete profile "{{name}}"?',
-                                                {name: profile.name}
+                                                {name: profileName(profile, t)}
                                             ),
                                             destructive: true,
                                             onConfirm: () =>

@@ -46,8 +46,8 @@ The items of definitions the user cannot read are left out of the output.
   current profile when the user may edit it; otherwise "Save current preferences to profile"
   does it on demand.
 - **Pinning** an attribute from the asset view adds it to the Attributes section; without a
-  current profile, the user's first profile is created and selected
-  (`POST /profiles/default/items`).
+  current profile, it goes to the oldest profile the user owns, or one is created, named
+  "My profile" (translated), and selected (`POST /profiles/default/items`).
 - **Pinned filters** show in the search; their default value applies to every search that
   does not set the field, the home page and a reset search included, until the user picks
   another value or clears it. Only searchable attributes and built-in attributes can be
@@ -70,7 +70,7 @@ The items of definitions the user cannot read are left out of the output.
 | `PUT /profiles/{id}/items/{itemId}`   | `EDIT` |
 | `POST /profiles/{id}/remove`          | `EDIT`; `{items}` (ids) |
 | `POST /profiles/{id}/sort`            | `EDIT`; the item ids in order |
-| `POST /profiles/default/items`        | authenticated |
+| `POST /profiles/default/items`        | authenticated; `{items, name?}`, `name` naming the profile created when the user owns none ("My profile" if blank) |
 
 `App\Security\Voter\ProfileVoter`: `READ` to a public profile, its owner and `VIEW`; `EDIT`
 and `DELETE` to the owner and the matching bit; `SHARE` and `EDIT_PERMISSIONS` to the owner

@@ -309,3 +309,56 @@ describe('profile store: default profile of the user', () => {
         expect(api.putProfile).not.toHaveBeenCalled();
     });
 });
+
+describe('profile store: items added without profile', () => {
+    const item = {
+        id: '',
+        section: ProfileItemSection.Attributes,
+        type: ProfileItemType.BuiltIn,
+        key: 'createdAt',
+    };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        useProfileStore.setState({
+            profiles: [],
+            current: undefined,
+            userDefault: undefined,
+            currentIsDefault: false,
+            loaded: true,
+            loading: false,
+        });
+        usePreferencesStore.getState().applyFallback({});
+        usePreferencesStore.setState({
+            preferences: {},
+            authenticated: true,
+        });
+    });
+
+    it('names the profile created on the fly', async () => {
+        api.addToProfile.mockResolvedValue(profile('new', {}, true));
+
+        await useProfileStore.getState().addItems([item], 'My profile');
+
+        expect(api.addToProfile).toHaveBeenCalledWith(
+            undefined,
+            [item],
+            'My profile'
+        );
+        expect(useProfileStore.getState().current?.id).toBe('new');
+    });
+
+    it('does not rename the applied profile', async () => {
+        const current = profile('mine', {}, true);
+        useProfileStore.setState({current, profiles: [current]});
+        api.addToProfile.mockResolvedValue(current);
+
+        await useProfileStore.getState().addItems([item], 'My profile');
+
+        expect(api.addToProfile).toHaveBeenCalledWith(
+            'mine',
+            [item],
+            undefined
+        );
+    });
+});
