@@ -12,7 +12,8 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
 /**
  * Adds the time spent in Elasticsearch (round trip of every request of the FOS Elastica
- * clients) to the Server-Timing of the request.
+ * clients) to the Server-Timing of the request, only while the collector records (main HTTP
+ * request, with SERVER_TIMING_ENABLED).
  */
 final class EsTimingSubscriber
 {
@@ -27,6 +28,10 @@ final class EsTimingSubscriber
     #[AsEventListener]
     public function onPreRequest(PreElasticaRequestEvent $event): void
     {
+        if (!$this->collector->isRecording()) {
+            return;
+        }
+
         $this->start = hrtime(true);
     }
 
