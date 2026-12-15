@@ -101,19 +101,47 @@ class WorkspaceRepository extends ServiceEntityRepository
         }
 
         $queryBuilder->addGroupBy('t.id');
-        AccessControlEntryRepository::joinAcl(
-            $queryBuilder,
-            $userId,
-            $groupIds,
-            Workspace::OBJECT_TYPE,
-            't',
-            PermissionInterface::VIEW,
-            false,
-        );
+        $aclCondition = self::joinReadAcl($queryBuilder, $userId, $groupIds ?? [], 't');
 
-        $queryBuilder->andWhere('t.public = true OR ace.id IS NOT NULL OR t.ownerId = :uid');
+        $queryBuilder->andWhere(sprintf('t.public = true OR %s OR t.ownerId = :uid', $aclCondition));
 
         return $queryBuilder;
+    }
+
+    /**
+     * Joins the ACEs through which the user may read the workspace, as WorkspaceVoter::READ_NO_TERMS
+     * grants it (VIEW or OWNER), and returns the condition matching one of them. The query must be
+     * grouped by its root entity. The user ID is bound as ":{$paramPrefix}uid".
+     *
+     * @param string[] $groupIds
+     */
+    public static function joinReadAcl(
+        QueryBuilder $queryBuilder,
+        string $userId,
+        array $groupIds,
+        string $workspaceAlias,
+        string $aceAlias = 'ace',
+        string $paramPrefix = '',
+    ): string {
+        $ownerAceAlias = $aceAlias.'_owner';
+        foreach ([
+            [PermissionInterface::VIEW, $aceAlias, $paramPrefix],
+            [PermissionInterface::OWNER, $ownerAceAlias, $paramPrefix.'owner_'],
+        ] as [$permission, $alias, $prefix]) {
+            AccessControlEntryRepository::joinAcl(
+                $queryBuilder,
+                $userId,
+                $groupIds,
+                Workspace::OBJECT_TYPE,
+                $workspaceAlias,
+                $permission,
+                false,
+                $alias,
+                $prefix,
+            );
+        }
+
+        return sprintf('(%s.id IS NOT NULL OR %s.id IS NOT NULL)', $aceAlias, $ownerAceAlias);
     }
 
     /**

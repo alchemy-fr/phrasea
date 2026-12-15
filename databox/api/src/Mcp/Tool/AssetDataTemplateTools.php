@@ -110,7 +110,7 @@ final readonly class AssetDataTemplateTools
      */
     #[McpTool(
         name: 'update_asset_data_template',
-        description: 'Update a data template. Only the given fields are changed, except includeCollectionChildren (false when not given); the given attributes replace all those of the template.',
+        description: 'Update a data template. Only the given fields are changed; the given attributes replace all those of the template.',
         annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, idempotentHint: true),
     )]
     public function update(
@@ -123,8 +123,8 @@ final readonly class AssetDataTemplateTools
         ?string $privacy = null,
         #[Schema(description: 'Offer the template in this collection only')]
         ?string $collectionId = null,
-        #[Schema(description: self::INCLUDE_CHILDREN)]
-        bool $includeCollectionChildren = false,
+        #[Schema(description: 'With a collection: also offer the template in its sub-collections. Unchanged when not given')]
+        ?bool $includeCollectionChildren = null,
         #[Schema(description: 'Offer the template to every user of the workspace, not only to its owner')]
         ?bool $public = null,
     ): array {

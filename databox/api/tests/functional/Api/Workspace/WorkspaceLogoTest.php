@@ -15,6 +15,7 @@ use App\Entity\Core\Workspace;
 use App\Service\Workspace\TermsPdfGenerator;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\Api\ImageUploadTestTrait;
+use App\Tests\Functional\InterceptedTransports;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -391,5 +392,41 @@ final class WorkspaceLogoTest extends AbstractDataboxTestCase
         $this->assertResponseIsSuccessful();
 
         $this->assertNotEmpty($response->toArray()['logo'] ?? null);
+    }
+
+    public function testFlushWhileTheLogoIsProcessedKeepsIt(): void
+    {
+        $ws = $this->createWs('ws', ['ownerId' => self::USER]);
+        $client = static::createClient();
+        $client->disableReboot();
+        self::interceptImageMessages();
+
+        $client->request('POST', self::iri($ws).'/logo', [
+            'headers' => self::authHeaders(self::USER),
+            'json' => ['multipart' => self::multipartPayload($this->createPngUpload())],
+        ]);
+        $this->assertResponseStatusCodeSame(201);
+        $oldLogoId = $this->findLogo($ws)->getId();
+
+        // The old workspace is not hard-deleted yet
+        InterceptedTransports::intercept(self::getContainer(), 'task');
+        $response = $client->request('POST', self::iri($ws).'/flush', [
+            'headers' => self::authHeaders(self::USER),
+            'json' => [],
+        ]);
+        $this->assertResponseIsSuccessful();
+        InterceptedTransports::stop(self::getContainer(), 'task');
+        self::stopInterceptingImageMessages();
+        $newWs = self::getEntityManager()->find(Workspace::class, $response->toArray()['id']);
+
+        // The processing queued by the upload runs after the flush
+        $handler = self::getService(ProcessImageSetHandler::class);
+        $handler(new ProcessImageSet($oldLogoId));
+
+        $logo = $this->findLogo($newWs);
+        $this->assertSame('image/png', $logo?->getImageFile()?->getType());
+
+        $handler(new ProcessImageSet($logo->getId()));
+        $this->assertSame('image/webp', $this->findLogo($newWs)->getImageFile()?->getType());
     }
 }

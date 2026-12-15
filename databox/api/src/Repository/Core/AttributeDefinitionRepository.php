@@ -11,7 +11,6 @@ use Alchemy\CoreBundle\Cache\TemporaryCacheFactory;
 use App\Attribute\Type\EntityAttributeType;
 use App\Entity\Core\AttributeDefinition;
 use App\Entity\Core\AttributePolicy;
-use App\Entity\Core\Workspace;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
@@ -57,7 +56,8 @@ class AttributeDefinitionRepository extends ServiceEntityRepository
                 ->addGroupBy('acl_w.id')
                 ->addGroupBy('acl_c.id')
                 ->addGroupBy('ap_ace.id')
-                ->addGroupBy('w_ace.id');
+                ->addGroupBy('w_ace.id')
+                ->addGroupBy('w_ace_owner.id');
             AccessControlEntryRepository::joinAcl(
                 $queryBuilder,
                 $userId,
@@ -68,21 +68,11 @@ class AttributeDefinitionRepository extends ServiceEntityRepository
                 false,
                 'ap_ace'
             );
-            AccessControlEntryRepository::joinAcl(
-                $queryBuilder,
-                $userId,
-                $groupIds,
-                Workspace::OBJECT_TYPE,
-                'acl_w',
-                PermissionInterface::VIEW,
-                false,
-                'w_ace',
-                paramPrefix: 'w',
-            );
+            $workspaceAclCondition = WorkspaceRepository::joinReadAcl($queryBuilder, $userId, $groupIds, 'acl_w', 'w_ace', 'w');
             $queryBuilder->setParameter('uid', $userId);
             if ($withConditions) {
                 $queryBuilder->andWhere('acl_c.public = true OR ap_ace.id IS NOT NULL');
-                $queryBuilder->andWhere('acl_w.public = true OR acl_w.ownerId = :uid OR w_ace.id IS NOT NULL');
+                $queryBuilder->andWhere('acl_w.public = true OR acl_w.ownerId = :uid OR '.$workspaceAclCondition);
             }
         } else {
             if ($withConditions) {

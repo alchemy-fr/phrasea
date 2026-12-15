@@ -95,9 +95,9 @@ final readonly class ImageSetManager
     }
 
     /**
-     * Gives the image to another workspace: returns a new image set sharing the same files,
-     * which the workspace now owns, so that the given image set can be deleted along with its
-     * previous owner without taking the files with it.
+     * Gives the image to another workspace: returns a new image set holding the files, which
+     * the workspace now owns. The given image set is left without files, so that deleting it
+     * along with its previous owner does not take them with it.
      */
     public function transferToWorkspace(ImageSet $imageSet, Workspace $workspace): ImageSet
     {
@@ -110,10 +110,14 @@ final readonly class ImageSetManager
         foreach ([$imageSet->getImageFile(), $imageSet->getThumbnailFile()] as $file) {
             $file?->setWorkspace($workspace);
         }
+        // A processing still pending for the given image set would otherwise replace the
+        // original it shares with the copy, and delete it
+        $imageSet->setImageFile(null);
+        $imageSet->setThumbnailFile(null);
         $this->em->persist($copy);
 
         if (!$copy->isSvg() && null !== $copy->getImageFile() && null === $copy->getThumbnailFile()) {
-            // A processing still pending for the given image set would find it deleted
+            // The processing pending for the given image set now finds it without image
             $this->postFlushStack->addBusMessage(new ProcessImageSet($copy->getId()));
         }
 

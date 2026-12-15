@@ -10,6 +10,7 @@ use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use App\Entity\Core\Workspace;
 use App\Entity\Integration\WorkspaceIntegration;
 use App\Integration\Core\Similarity\SimilarityIntegration;
+use App\Repository\Core\WorkspaceRepository;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -127,6 +128,10 @@ final class WorkspaceApiTest extends AbstractDataboxTestCase
             'headers' => self::authHeaders(self::USER),
         ]);
         $this->assertSame(['owner-ace-ws'], self::listedSlugs($response->toArray()));
+
+        // …and so do the workspaces the searches are restricted to
+        $readable = self::getContainer()->get(WorkspaceRepository::class)->getReadableWorkspaceIds(self::USER, [], false);
+        $this->assertContains($ws->getId(), $readable);
     }
 
     public function testAdminListsEveryWorkspace(): void

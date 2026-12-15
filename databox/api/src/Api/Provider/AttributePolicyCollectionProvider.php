@@ -41,16 +41,24 @@ class AttributePolicyCollectionProvider extends AbstractCollectionProvider
 
         if (!$this->isAdmin()) {
             $queryBuilder->addGroupBy('t.id');
-            AccessControlEntryRepository::joinAcl(
-                $queryBuilder,
-                $user->getId(),
-                $user->getGroups(),
-                Workspace::OBJECT_TYPE,
-                'w',
-                PermissionInterface::EDIT,
-                false
-            );
-            $queryBuilder->andWhere('ace.id IS NOT NULL OR w.ownerId = :uid');
+            // Same rule as WorkspaceVoter::EDIT: owner, or EDIT or OWNER permission
+            foreach ([
+                '' => PermissionInterface::EDIT,
+                'owner_' => PermissionInterface::OWNER,
+            ] as $prefix => $permission) {
+                AccessControlEntryRepository::joinAcl(
+                    $queryBuilder,
+                    $user->getId(),
+                    $user->getGroups(),
+                    Workspace::OBJECT_TYPE,
+                    'w',
+                    $permission,
+                    false,
+                    $prefix.'ace',
+                    $prefix,
+                );
+            }
+            $queryBuilder->andWhere('ace.id IS NOT NULL OR owner_ace.id IS NOT NULL OR w.ownerId = :uid');
         }
 
         return $queryBuilder

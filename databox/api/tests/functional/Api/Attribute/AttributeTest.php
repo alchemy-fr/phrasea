@@ -399,6 +399,8 @@ final class AttributeTest extends AbstractDataboxTestCase
         $data = $this->postAttribute(self::USER, $this->title, 'Hello', ['locale' => 'fr']);
         $this->assertResponseStatusCodeSame(201);
         $this->assertSame('_', $data['locale']);
+        // Stored as the values written without locale
+        $this->assertNull(self::getEntityManager()->find(Attribute::class, $data['id'])?->getLocale());
 
         $this->assertSame(['Hello'], $this->listValues(self::USER));
     }

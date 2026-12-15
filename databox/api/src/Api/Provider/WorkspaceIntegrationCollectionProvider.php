@@ -16,6 +16,7 @@ use App\Entity\Integration\WorkspaceIntegration;
 use App\Integration\IntegrationContext;
 use App\Integration\IntegrationInterface;
 use App\Integration\IntegrationRegistry;
+use App\Repository\Core\WorkspaceRepository;
 use App\Security\Voter\AbstractVoter;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
@@ -105,18 +106,8 @@ class WorkspaceIntegrationCollectionProvider extends AbstractCollectionProvider
             $user = $this->security->getUser();
             if ($user instanceof JwtUser) {
                 $queryBuilder->addGroupBy('t.id');
-                AccessControlEntryRepository::joinAcl(
-                    $queryBuilder,
-                    $user->getId(),
-                    $user->getGroups(),
-                    Workspace::OBJECT_TYPE,
-                    'w',
-                    PermissionInterface::VIEW,
-                    false,
-                    aceAlias: 'wace',
-                    paramPrefix: 'w',
-                );
-                $queryBuilder->andWhere(sprintf('wace.id IS NOT NULL OR %1$s.ownerId = :uid OR %1$s.public = true OR t.workspace IS NULL', 'w'))
+                $aclCondition = WorkspaceRepository::joinReadAcl($queryBuilder, $user->getId(), $user->getGroups(), 'w', 'wace', 'w');
+                $queryBuilder->andWhere(sprintf('%2$s OR %1$s.ownerId = :uid OR %1$s.public = true OR t.workspace IS NULL', 'w', $aclCondition))
                     ->setParameter('uid', $user->getId());
             } else {
                 $queryBuilder->andWhere('t.workspace IS NULL');

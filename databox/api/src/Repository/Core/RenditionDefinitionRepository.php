@@ -9,7 +9,6 @@ use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\RenditionPolicy;
-use App\Entity\Core\Workspace;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
@@ -47,7 +46,8 @@ class RenditionDefinitionRepository extends ServiceEntityRepository
                 ->addGroupBy('acl_w.id')
                 ->addGroupBy('rp_ace.id')
                 ->addGroupBy('rp_child_ace.id')
-                ->addGroupBy('w_ace.id');
+                ->addGroupBy('w_ace.id')
+                ->addGroupBy('w_ace_owner.id');
             AccessControlEntryRepository::joinAcl(
                 $queryBuilder,
                 $userId,
@@ -69,21 +69,11 @@ class RenditionDefinitionRepository extends ServiceEntityRepository
                 'rp_child_ace',
                 paramPrefix: 'rpc',
             );
-            AccessControlEntryRepository::joinAcl(
-                $queryBuilder,
-                $userId,
-                $groupIds,
-                Workspace::OBJECT_TYPE,
-                'acl_w',
-                PermissionInterface::VIEW,
-                false,
-                'w_ace',
-                paramPrefix: 'w',
-            );
+            $workspaceAclCondition = WorkspaceRepository::joinReadAcl($queryBuilder, $userId, $groupIds, 'acl_w', 'w_ace', 'w');
             $queryBuilder->setParameter('uid', $userId);
             if ($withConditions) {
                 $queryBuilder->andWhere('acl_c.public = true OR rp_ace.id IS NOT NULL OR rp_child_ace.id IS NOT NULL');
-                $queryBuilder->andWhere('acl_w.public = true OR acl_w.ownerId = :uid OR w_ace.id IS NOT NULL');
+                $queryBuilder->andWhere('acl_w.public = true OR acl_w.ownerId = :uid OR '.$workspaceAclCondition);
             }
         } else {
             if ($withConditions) {

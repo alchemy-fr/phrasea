@@ -210,6 +210,18 @@ final class AssetDataTemplateApiTest extends AbstractDataboxTestCase
         $this->assertSame(1, self::getEntityManager()->getRepository(TemplateAttribute::class)->count([]));
     }
 
+    public function testUpdateWithNoAttributesRemovesThemAll(): void
+    {
+        $definition = $this->createDefinition('Title');
+        $template = $this->createTemplate('T', self::USER, attributes: [[$definition, 'a'], [$definition, 'b']]);
+
+        $this->apiJson('PATCH', '/asset-data-templates/'.$template->getId(), self::USER, ['attributes' => []]);
+        $this->assertResponseIsSuccessful();
+
+        self::getEntityManager()->clear();
+        $this->assertSame(0, self::getEntityManager()->getRepository(TemplateAttribute::class)->count([]));
+    }
+
     public function testUpdateKeepsIncludeCollectionChildrenWhenOmitted(): void
     {
         $collection = $this->createCollection(['workspace' => $this->workspace, 'ownerId' => self::USER]);
