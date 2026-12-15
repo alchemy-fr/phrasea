@@ -1,9 +1,15 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {I18nextProvider} from 'react-i18next';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {createI18n} from '@/i18n';
-import type {Asset, AssetAnnotation, WorkspaceIntegration} from '@/types/api';
+import type {
+    Asset,
+    AssetAnnotation,
+    AttributeEntity,
+    WorkspaceIntegration,
+} from '@/types/api';
+import {AttributeEntityStatus} from '@/types/api';
 import {useFaceAnnotationControl} from './FaceAnnotationControl';
 
 const {api, integrations} = vi.hoisted(() => ({
@@ -11,6 +17,7 @@ const {api, integrations} = vi.hoisted(() => ({
         patchAssetAttribute: vi.fn(),
         getAttributeEntities: vi.fn(),
         loadAttributeEntity: vi.fn(),
+        putAttributeEntity: vi.fn(),
     },
     integrations: {items: [] as WorkspaceIntegration[]},
 }));
@@ -33,6 +40,7 @@ vi.mock('@/lib/api/metadata', async importOriginal => {
         ...actual,
         getAttributeEntities: api.getAttributeEntities,
         loadAttributeEntity: api.loadAttributeEntity,
+        putAttributeEntity: api.putAttributeEntity,
     };
 });
 
@@ -127,6 +135,39 @@ describe('useFaceAnnotationControl', () => {
                 value: 'bob',
             })
         );
+    });
+
+    it('names the unknown person once when its creation entry is clicked twice', async () => {
+        api.getAttributeEntities.mockResolvedValue({items: []});
+        let resolve!: (entity: AttributeEntity) => void;
+        api.putAttributeEntity.mockReturnValue(
+            new Promise<AttributeEntity>(r => (resolve = r))
+        );
+        renderHarness(face);
+
+        fireEvent.click(screen.getByRole('combobox'));
+        fireEvent.change(
+            await screen.findByPlaceholderText('Search or type a name…'),
+            {target: {value: 'Alice'}}
+        );
+        const entry = await screen.findByText('New person « Alice »');
+        fireEvent.click(entry);
+        fireEvent.click(entry);
+
+        await act(async () =>
+            resolve({
+                id: 'unknown-1',
+                value: 'Alice',
+                status: AttributeEntityStatus.Approved,
+            } as AttributeEntity)
+        );
+
+        expect(api.putAttributeEntity).toHaveBeenCalledTimes(1);
+        expect(api.putAttributeEntity).toHaveBeenCalledWith('unknown-1', {
+            value: 'Alice',
+            status: AttributeEntityStatus.Approved,
+        });
+        expect(api.patchAssetAttribute).not.toHaveBeenCalled();
     });
 
     it('leaves the other shapes their name', () => {

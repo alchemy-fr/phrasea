@@ -101,6 +101,76 @@ describe('AsyncCombobox', () => {
         );
     });
 
+    it('creates once, with the entries disabled while creating', async () => {
+        const created: ComboOption = {value: 'x', label: 'x'};
+        let resolve!: (opt: ComboOption) => void;
+        const onCreate = vi.fn(
+            () => new Promise<ComboOption>(r => (resolve = r))
+        );
+        const {onChange} = renderCombobox({onCreate});
+        await openList();
+        fireEvent.change(screen.getByPlaceholderText('Search…'), {
+            target: {value: 'x'},
+        });
+
+        const entry = (await screen.findByText('Create "x"')).closest(
+            '[cmdk-item]'
+        )!;
+        fireEvent.click(entry);
+        fireEvent.click(entry);
+
+        expect(onCreate).toHaveBeenCalledTimes(1);
+        expect(entry.getAttribute('aria-disabled')).toBe('true');
+        expect(
+            screen
+                .getByText('Sizes')
+                .closest('[cmdk-item]')!
+                .getAttribute('aria-disabled')
+        ).toBe('true');
+
+        await act(async () => resolve(created));
+
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledWith('x', created);
+    });
+
+    it('lets the creation be retried with the same term after a failure', async () => {
+        // The failure still propagates out of the combobox, unhandled
+        const unhandled = vi.fn();
+        const listeners = process.listeners('unhandledRejection');
+        process.removeAllListeners('unhandledRejection');
+        process.on('unhandledRejection', unhandled);
+        try {
+            const onCreate = vi.fn(async () => {
+                throw new Error('Nope');
+            });
+            renderCombobox({onCreate});
+            await openList();
+            fireEvent.change(screen.getByPlaceholderText('Search…'), {
+                target: {value: 'x'},
+            });
+
+            fireEvent.click(await screen.findByText('Create "x"'));
+            await waitFor(() => expect(unhandled).toHaveBeenCalledTimes(1));
+
+            const entry = screen
+                .getByText('Create "x"')
+                .closest('[cmdk-item]')!;
+            expect(entry.getAttribute('aria-disabled')).toBe('false');
+            expect(
+                (screen.getByPlaceholderText('Search…') as HTMLInputElement)
+                    .value
+            ).toBe('x');
+
+            fireEvent.click(entry);
+            await waitFor(() => expect(unhandled).toHaveBeenCalledTimes(2));
+            expect(onCreate).toHaveBeenCalledTimes(2);
+        } finally {
+            process.removeAllListeners('unhandledRejection');
+            listeners.forEach(l => process.on('unhandledRejection', l));
+        }
+    });
+
     it('shows renderOption in the open list and render as the selected value', async () => {
         const option: ComboOption = {
             value: 'sizes',
