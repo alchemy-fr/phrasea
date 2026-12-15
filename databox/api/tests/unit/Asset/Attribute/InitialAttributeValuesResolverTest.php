@@ -203,7 +203,7 @@ class InitialAttributeValuesResolverTest extends TestCase
             if (is_array($value)) {
                 if ($this->isNumericArray($value)) {
                     // a simple list of values
-                    $normalized[$attributeName] = ['_' => $value];
+                    $normalized[$attributeName] = ['' => $value];
                 } else {
                     // an array with key=locale
                     $normalized[$attributeName] = array_map(
@@ -213,7 +213,7 @@ class InitialAttributeValuesResolverTest extends TestCase
                 }
             } else {
                 // a single value
-                $normalized[$attributeName] = ['_' => [trim($value)]];
+                $normalized[$attributeName] = ['' => [trim($value)]];
             }
         }
 

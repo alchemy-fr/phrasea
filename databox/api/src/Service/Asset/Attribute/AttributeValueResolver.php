@@ -2,6 +2,7 @@
 
 namespace App\Service\Asset\Attribute;
 
+use App\Attribute\AttributeInterface;
 use App\Attribute\AttributeTypeRegistry;
 use App\Attribute\Type\AttributeTypeInterface;
 use App\Entity\Core\Asset;
@@ -175,7 +176,7 @@ final class AttributeValueResolver implements ResetInterface
         $now = new \DateTimeImmutable();
         $attribute->setCreatedAt($now);
         $attribute->setUpdatedAt($now);
-        $attribute->setLocale($locale);
+        $attribute->setLocale(AttributeInterface::NO_LOCALE === $locale ? null : $locale);
         $attribute->setDefinition($definition);
         $attribute->setAsset($asset);
         $attribute->setOrigin($origin);
