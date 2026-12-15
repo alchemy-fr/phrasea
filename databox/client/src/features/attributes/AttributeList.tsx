@@ -1,6 +1,6 @@
 'use client';
 
-import {Fragment, useMemo, useState} from 'react';
+import {Fragment, useMemo} from 'react';
 import {useTranslation} from 'react-i18next';
 import {EyeIcon, PinIcon, PinOffIcon} from 'lucide-react';
 import type {
@@ -147,9 +147,7 @@ export function AttributeList({
 
                 return (
                     <AttributeRow
-                        // Per asset: a format chosen temporarily from the eye
-                        // does not follow to the next asset
-                        key={`${asset.id}:${item.id}`}
+                        key={item.id}
                         definition={def}
                         attribute={item.attribute}
                         builtInValue={item.builtInValue}
@@ -299,23 +297,20 @@ function AttributeRow({
 }) {
     const {t} = useTranslation();
     const ctx = useFormatContext();
-    const {getFormat, setDefinitionFormat} = useAttributeFormats();
+    const {
+        getFormat,
+        setDefinitionFormat,
+        getProfileOverride,
+        setProfileOverride,
+    } = useAttributeFormats();
     const type = definition.builtIn
         ? (builtInTypes[definition.searchSlug as BuiltInAttribute] ??
           definition.type)
         : definition.type;
     const typeDef = getAttributeType(type);
     const formats = typeDef.formats(ctx.t);
-    // A format imposed by the profile is only overridden for this row, until
-    // the profile format changes
-    const [temporary, setTemporary] = useState<{
-        base: string;
-        value: string;
-    }>();
-    const temporaryFormat =
-        format && temporary?.base === format ? temporary.value : undefined;
     const current =
-        temporaryFormat ??
+        (format ? getProfileOverride(definition.id, format) : undefined) ??
         format ??
         getFormat(type, definition.id) ??
         formats[0]?.name;
@@ -327,9 +322,7 @@ function AttributeRow({
         const idx = formats.findIndex(f => f.name === current);
         const next = formats[(idx + 1) % formats.length].name;
         if (format) {
-            setTemporary(
-                next === format ? undefined : {base: format, value: next}
-            );
+            setProfileOverride(definition.id, format, next);
         } else {
             setDefinitionFormat(definition.id, next);
         }
