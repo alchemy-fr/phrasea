@@ -6,9 +6,34 @@ namespace App\Tests\Functional\Api;
 
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use App\Tests\Functional\AbstractSearchTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class BasketTest extends AbstractSearchTestCase
 {
+    #[DataProvider('getUnknownParentUris')]
+    public function testUnknownParentIsNotFound(string $uri): void
+    {
+        $client = static::createClient();
+
+        $client->request('GET', $uri, [
+            'headers' => [
+                'Authorization' => 'Bearer '.KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::USER_UID),
+            ],
+        ]);
+        $this->assertResponseStatusCodeSame(404);
+    }
+
+    public static function getUnknownParentUris(): array
+    {
+        $id = '00000000-0000-0000-0000-000000000000';
+
+        return [
+            'basket assets' => ['/baskets/'.$id.'/assets'],
+            'collection privacy' => ['/collections/'.$id.'/privacy'],
+            'import errors' => ['/asset-imports/'.$id.'/errors'],
+        ];
+    }
+
     public function testBasketIsNotVisibleToOtherUsers(): void
     {
         self::enableFixtures();
