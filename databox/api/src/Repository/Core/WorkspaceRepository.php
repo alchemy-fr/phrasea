@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Repository\Core;
 
+use Alchemy\AclBundle\Entity\AccessControlEntry;
 use Alchemy\AclBundle\Entity\AccessControlEntryRepository;
+use Alchemy\AclBundle\Model\AccessControlEntryInterface;
 use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\CoreBundle\Cache\TemporaryCacheFactory;
 use App\Entity\Core\TermsSignature;
 use App\Entity\Core\TermsVersion;
 use App\Entity\Core\Workspace;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Contracts\Cache\CacheInterface;
@@ -113,6 +116,9 @@ class WorkspaceRepository extends ServiceEntityRepository
      * grants it (VIEW or OWNER), and returns the condition matching one of them. The query must be
      * grouped by its root entity. The user ID is bound as ":{$paramPrefix}uid".
      *
+     * Same join as {@see AccessControlEntryRepository::joinAcl()}, except that an ACE matches when it has
+     * any of the permissions, not all of them.
+     *
      * @param string[] $groupIds
      */
     public static function joinReadAcl(
@@ -123,25 +129,35 @@ class WorkspaceRepository extends ServiceEntityRepository
         string $aceAlias = 'ace',
         string $paramPrefix = '',
     ): string {
-        $ownerAceAlias = $aceAlias.'_owner';
-        foreach ([
-            [PermissionInterface::VIEW, $aceAlias, $paramPrefix],
-            [PermissionInterface::OWNER, $ownerAceAlias, $paramPrefix.'owner_'],
-        ] as [$permission, $alias, $prefix]) {
-            AccessControlEntryRepository::joinAcl(
-                $queryBuilder,
-                $userId,
-                $groupIds,
-                Workspace::OBJECT_TYPE,
-                $workspaceAlias,
-                $permission,
-                false,
-                $alias,
-                $prefix,
-            );
+        $hasGroups = !empty($groupIds);
+
+        $queryBuilder
+            ->leftJoin(
+                AccessControlEntry::class,
+                $aceAlias,
+                Join::WITH,
+                sprintf(
+                    '%1$s.objectType = :%3$sot AND (%1$s.objectId = %2$s.id OR %1$s.objectId IS NULL) AND BIT_AND(%1$s.mask, :%3$sperm) <> 0'
+                    .' AND (%1$s.userId IS NULL OR (%1$s.userType = :%3$suty AND %1$s.userId = :%3$suid)'
+                    .($hasGroups ? ' OR (%1$s.userType = :%3$sgty AND %1$s.userId IN (:%3$sgids))' : '')
+                    .')',
+                    $aceAlias,
+                    $workspaceAlias,
+                    $paramPrefix,
+                ),
+            )
+            ->setParameter($paramPrefix.'ot', Workspace::OBJECT_TYPE)
+            ->setParameter($paramPrefix.'perm', PermissionInterface::VIEW | PermissionInterface::OWNER)
+            ->setParameter($paramPrefix.'uty', AccessControlEntryInterface::TYPE_USER_VALUE)
+            ->setParameter($paramPrefix.'uid', $userId);
+
+        if ($hasGroups) {
+            $queryBuilder
+                ->setParameter($paramPrefix.'gty', AccessControlEntryInterface::TYPE_GROUP_VALUE)
+                ->setParameter($paramPrefix.'gids', $groupIds);
         }
 
-        return sprintf('(%s.id IS NOT NULL OR %s.id IS NOT NULL)', $aceAlias, $ownerAceAlias);
+        return sprintf('%s.id IS NOT NULL', $aceAlias);
     }
 
     /**

@@ -46,8 +46,7 @@ class RenditionDefinitionRepository extends ServiceEntityRepository
                 ->addGroupBy('acl_w.id')
                 ->addGroupBy('rp_ace.id')
                 ->addGroupBy('rp_child_ace.id')
-                ->addGroupBy('w_ace.id')
-                ->addGroupBy('w_ace_owner.id');
+                ->addGroupBy('w_ace.id');
             AccessControlEntryRepository::joinAcl(
                 $queryBuilder,
                 $userId,

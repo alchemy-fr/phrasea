@@ -56,8 +56,7 @@ class AttributeDefinitionRepository extends ServiceEntityRepository
                 ->addGroupBy('acl_w.id')
                 ->addGroupBy('acl_c.id')
                 ->addGroupBy('ap_ace.id')
-                ->addGroupBy('w_ace.id')
-                ->addGroupBy('w_ace_owner.id');
+                ->addGroupBy('w_ace.id');
             AccessControlEntryRepository::joinAcl(
                 $queryBuilder,
                 $userId,
