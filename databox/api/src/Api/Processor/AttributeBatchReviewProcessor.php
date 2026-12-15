@@ -56,7 +56,7 @@ final class AttributeBatchReviewProcessor implements ProcessorInterface
         $repository = $this->em->getRepository(Attribute::class);
 
         if (null !== $assetId) {
-            $asset = DoctrineUtil::findStrict($this->em, Asset::class, $assetId, throw404: true);
+            $asset = DoctrineUtil::findReference($this->em, Asset::class, $assetId, 'assetId');
             $this->denyAccessUnlessGranted(AssetVoter::EDIT_ATTRIBUTES, $asset);
 
             $suggestions = $repository->getAssetAttributeSuggestions($assetId);

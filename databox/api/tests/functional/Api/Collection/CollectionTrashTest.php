@@ -199,7 +199,12 @@ final class CollectionTrashTest extends AbstractDataboxTestCase
             $this->request('POST', '/collections/'.$action, self::USER, [
                 'json' => ['ids' => ['00000000-0000-4000-8000-000000000000']],
             ]);
-            $this->assertResponseStatusCodeSame(404, $action);
+            $this->assertResponseStatusCodeSame(400, $action);
+
+            $this->request('POST', '/collections/'.$action, self::USER, [
+                'json' => ['ids' => ['not-a-uuid']],
+            ]);
+            $this->assertResponseStatusCodeSame(400, $action);
         }
     }
 }

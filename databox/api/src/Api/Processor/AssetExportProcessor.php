@@ -46,11 +46,7 @@ class AssetExportProcessor implements ProcessorInterface
         $basketIds = [];
         if (null !== $basketAssetIds = $data->getBasketAssets()) {
             $assetIds = [];
-            /** @var BasketAsset[] $basketAssets */
-            $basketAssets = array_map(
-                fn ($basketAssetId): BasketAsset => DoctrineUtil::findStrict($this->em, BasketAsset::class, $basketAssetId, throw404: true),
-                $basketAssetIds,
-            );
+            $basketAssets = DoctrineUtil::findReferences($this->em->getRepository(BasketAsset::class), $basketAssetIds, 'basketAssets');
             $this->attributeFilterChecker->preloadForCurrentUser(array_map(static fn (BasketAsset $basketAsset): Asset => $basketAsset->getAsset(), $basketAssets));
             foreach ($basketAssets as $basketAsset) {
                 $this->denyAccessUnlessGranted(AbstractVoter::READ, $basketAsset->getBasket());
@@ -58,14 +54,11 @@ class AssetExportProcessor implements ProcessorInterface
                 $assetIds[$basketAsset->getAsset()->getId()] = true;
                 $basketIds[$basketAsset->getBasket()->getId()] = true;
             }
-            $data->setBasketAssets(array_values(array_unique($basketAssetIds)));
+            $data->setBasketAssets(array_map(static fn (BasketAsset $basketAsset): string => $basketAsset->getId(), $basketAssets));
             $data->setAssets(array_keys($assetIds));
         }
 
-        $assets = array_map(
-            fn ($assetId): Asset => DoctrineUtil::findStrict($this->em, Asset::class, $assetId, throw404: true),
-            $data->getAssets(),
-        );
+        $assets = DoctrineUtil::findReferences($this->em->getRepository(Asset::class), $data->getAssets() ?? [], 'assets');
         $this->attributeFilterChecker->preloadForCurrentUser($assets);
         foreach ($assets as $asset) {
             $this->denyAccessUnlessGranted(AbstractVoter::READ, $asset);

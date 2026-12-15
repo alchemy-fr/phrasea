@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Alchemy\CoreBundle\Util;
 
+use Alchemy\CoreBundle\Entity\AbstractUuidEntity;
 use Doctrine\DBAL\Logging\Middleware as LoggingMiddleware;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final readonly class DoctrineUtil
@@ -55,6 +57,69 @@ final readonly class DoctrineUtil
         $object = $repo->find($id);
 
         return $object ?? self::throwNotFound($repo->getClassName(), $id, $throw404);
+    }
+
+    /**
+     * Loads an entity referenced by a field of the request body: a malformed or
+     * unknown ID is a bad request (400), 404 being kept for the resource of the URI.
+     *
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return T
+     */
+    public static function findReference(
+        EntityManagerInterface $entityManager,
+        string $class,
+        mixed $id,
+        string $name,
+    ): object {
+        $id = UuidUtil::assertValid($id, $name);
+
+        return $entityManager->find($class, $id)
+            ?? throw new BadRequestHttpException(sprintf('%s "%s" not found', $name, $id));
+    }
+
+    /**
+     * Loads in one query every entity referenced by a list of IDs of the request
+     * body, in the order of the IDs, without duplicates: a malformed or unknown ID
+     * is a bad request (400).
+     *
+     * @template T of AbstractUuidEntity
+     *
+     * @param EntityRepository<T> $repo
+     * @param array<mixed>        $ids
+     *
+     * @return list<T>
+     */
+    public static function findReferences(EntityRepository $repo, array $ids, string $name): array
+    {
+        $ids = array_values(array_unique(array_map(
+            static fn (mixed $id): string => UuidUtil::assertValid($id, $name),
+            $ids,
+        )));
+        if ([] === $ids) {
+            return [];
+        }
+
+        $index = [];
+        /** @var T $object */
+        foreach ($repo->createQueryBuilder('o')
+            ->select('o')
+            ->where('o.id IN (:ids)')
+            ->setParameter('ids', $ids)
+            ->getQuery()
+            ->getResult() as $object) {
+            $index[$object->getId()] = $object;
+        }
+
+        $missing = array_diff($ids, array_keys($index));
+        if ([] !== $missing) {
+            throw new BadRequestHttpException(sprintf('%s not found: %s', $name, implode(', ', $missing)));
+        }
+
+        return array_map(static fn (string $id): AbstractUuidEntity => $index[$id], $ids);
     }
 
     private static function throwNotFound(string $class, string $id, bool $throw404): never
@@ -117,8 +182,13 @@ final readonly class DoctrineUtil
         EntityRepository $repo,
         array $ids,
     ): array {
+        $ids = array_values(array_filter($ids, fn ($v) => !empty($v)));
+        if ([] === $ids) {
+            return [];
+        }
+
         return $repo->findBy([
-            'id' => array_filter($ids, fn ($v) => !empty($v)),
+            'id' => $ids,
         ]);
     }
 }

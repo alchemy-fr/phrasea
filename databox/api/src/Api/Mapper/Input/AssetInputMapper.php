@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Api\Mapper\Input;
 
+use Alchemy\CoreBundle\Util\DoctrineUtil;
 use App\Api\Model\Input\AssetInput;
 use App\Api\Model\Input\AssetRelationshipInput;
 use App\Api\Processor\WithOwnerIdProcessorTrait;
@@ -204,11 +205,8 @@ class AssetInputMapper extends AbstractFileInputMapper implements InputMapperInt
         }
 
         $storyCollection = $story->getStoryCollection();
-        foreach (array_values(array_unique($assetIds)) as $assetId) {
-            $asset = $this->em->find(Asset::class, $assetId);
-            if (!$asset instanceof Asset) {
-                throw new BadRequestHttpException(sprintf('Asset "%s" not found', $assetId));
-            }
+        foreach (DoctrineUtil::findReferences($this->em->getRepository(Asset::class), $assetIds, 'storyAssets') as $asset) {
+            $assetId = $asset->getId();
             if (!$this->isGranted(AbstractVoter::READ, $asset)) {
                 throw new AccessDeniedHttpException(sprintf('Cannot read asset "%s"', $assetId));
             }

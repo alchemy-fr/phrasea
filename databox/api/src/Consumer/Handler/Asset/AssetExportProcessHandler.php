@@ -695,9 +695,9 @@ class AssetExportProcessHandler
      */
     private function exportTermsPdf(array $workspaceIds, string $archiveDir, ArchivePathRegistry $registry): void
     {
-        foreach ($workspaceIds as $workspaceId) {
-            $workspace = $this->em->find(Workspace::class, $workspaceId);
-            if (!$workspace instanceof Workspace || !$workspace->isAttachTermsToExports()) {
+        foreach (DoctrineUtil::getFromIds($this->em->getRepository(Workspace::class), $workspaceIds) as $workspace) {
+            $workspaceId = $workspace->getId();
+            if (!$workspace->isAttachTermsToExports()) {
                 continue;
             }
 

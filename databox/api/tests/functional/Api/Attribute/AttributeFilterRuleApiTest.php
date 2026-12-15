@@ -141,7 +141,7 @@ final class AttributeFilterRuleApiTest extends AbstractDataboxTestCase
         $this->setUpScene();
 
         $this->postRule(self::USER, ['workspaceId' => '9b2a7f5e-0000-4000-8000-000000000000']);
-        $this->assertResponseStatusCodeSame(404);
+        $this->assertResponseStatusCodeSame(400);
     }
 
     public function testCreateWithoutWorkspaceIsABadRequest(): void

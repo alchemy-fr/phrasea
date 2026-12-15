@@ -14,6 +14,7 @@ use App\Entity\Core\Workspace;
 use App\Security\Voter\AssetContainerVoterInterface;
 use App\Security\Voter\EntityListVoter;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Resolves the visibility of the entity list values for the current user and the "list" and "workspace"
@@ -54,10 +55,10 @@ final class AttributeEntityVisibilityResolver
         $editableWorkspaces = [];
         $workspaceIds = null !== $operation ? (array) self::getParameterValue($operation, 'workspace', []) : [];
         $workspaceIds = array_filter($workspaceIds, static fn (mixed $id): bool => null !== $id && '' !== $id);
-        foreach (array_unique(array_map(static fn (mixed $id): string => UuidUtil::assertValid(\is_string($id) ? basename($id) : $id, 'workspace'), $workspaceIds)) as $workspaceId) {
-            $workspace = $this->em->find(Workspace::class, $workspaceId);
-            if ($workspace instanceof Workspace && $this->isGranted(AssetContainerVoterInterface::ASSET_EDIT_ATTRIBUTES, $workspace)) {
-                $editableWorkspaces[] = $workspaceId;
+        $workspaceIds = array_values(array_unique(array_map(static fn (mixed $id): string => UuidUtil::assertValid(\is_string($id) ? basename($id) : $id, 'workspace'), $workspaceIds)));
+        foreach (DoctrineUtil::getFromIds($this->em->getRepository(Workspace::class), $workspaceIds) as $workspace) {
+            if ($this->isGranted(AssetContainerVoterInterface::ASSET_EDIT_ATTRIBUTES, $workspace)) {
+                $editableWorkspaces[] = $workspace->getId();
             }
         }
 
@@ -84,14 +85,14 @@ final class AttributeEntityVisibilityResolver
             }
         }
 
-        $listIds = [];
+        $listIds = array_values(array_unique(array_map(static fn (string $value): string => UuidUtil::assertValid(basename($value), 'list'), $values)));
+        $lists = DoctrineUtil::getIndexFromIds($this->em->getRepository(EntityList::class), $listIds);
         $editsEveryList = true;
-        foreach ($values as $value) {
-            $list = DoctrineUtil::findStrict($this->em, EntityList::class, UuidUtil::assertValid(basename($value), 'list'), throw404: true);
+        foreach ($listIds as $listId) {
+            $list = $lists[$listId] ?? throw new NotFoundHttpException(sprintf('List "%s" not found', $listId));
             $editsEveryList = $editsEveryList && $this->isGranted(EntityListVoter::EDIT_VALUES, $list);
-            $listIds[] = $list->getId();
         }
 
-        return $editsEveryList ? array_values(array_unique($listIds)) : null;
+        return $editsEveryList ? $listIds : null;
     }
 }

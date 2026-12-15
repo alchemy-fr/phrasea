@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Automation\Action;
 
+use Alchemy\CoreBundle\Util\DoctrineUtil;
 use Alchemy\CoreBundle\Util\StringUtil;
 use App\Attribute\AttributeInterface;
 use App\Attribute\AttributeTypeRegistry;
@@ -143,15 +144,17 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
         }
 
         $violations = [];
+        $renditionDefinitions = DoctrineUtil::getIndexFromIds($this->em->getRepository(RenditionDefinition::class), $config['renditionIds'] ?? []);
         foreach ($config['renditionIds'] ?? [] as $id) {
-            $definition = $this->em->find(RenditionDefinition::class, $id);
+            $definition = $renditionDefinitions[$id] ?? null;
             if (null === $definition || $definition->getWorkspaceId() !== $workspaceId || !$this->isGranted(AbstractVoter::READ, $definition)) {
                 $violations['renditionIds'] = sprintf('Rendition "%s" not found in the workspace.', $id);
                 break;
             }
         }
+        $attributeDefinitions = DoctrineUtil::getIndexFromIds($this->em->getRepository(AttributeDefinition::class), $config['attributeIds'] ?? []);
         foreach ($config['attributeIds'] ?? [] as $id) {
-            $definition = $this->em->find(AttributeDefinition::class, $id);
+            $definition = $attributeDefinitions[$id] ?? null;
             if (null === $definition || $definition->getWorkspaceId() !== $workspaceId || !$this->isGranted(AttributeDefinitionVoter::VIEW_ATTRIBUTES, $definition)) {
                 $violations['attributeIds'] = sprintf('Attribute "%s" not found in the workspace.', $id);
                 break;
@@ -355,8 +358,9 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
     {
         if (!isset($state->data[self::STATE_DEFINITIONS])) {
             $ids = [];
+            $definitions = DoctrineUtil::getIndexFromIds($this->em->getRepository(RenditionDefinition::class), $config['renditionIds']);
             foreach ($config['renditionIds'] as $id) {
-                $definition = $this->em->find(RenditionDefinition::class, $id);
+                $definition = $definitions[$id] ?? null;
                 if (null === $definition || $definition->getWorkspaceId() !== $workspace->getId()) {
                     $state->addNotice(sprintf('Rendition %s no longer exists', $id));
                 } elseif (true === $definition->getPolicy()?->isPublic()) {
@@ -373,8 +377,10 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
             $state->data[self::STATE_DEFINITIONS] = $ids;
         }
 
+        $definitions = DoctrineUtil::getIndexFromIds($this->em->getRepository(RenditionDefinition::class), $state->data[self::STATE_DEFINITIONS]);
+
         return array_values(array_filter(array_map(
-            fn (string $id): ?RenditionDefinition => $this->em->find(RenditionDefinition::class, $id),
+            static fn (string $id): ?RenditionDefinition => $definitions[$id] ?? null,
             $state->data[self::STATE_DEFINITIONS],
         )));
     }
@@ -386,12 +392,14 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
      */
     private function getHeaders(array $config): array
     {
+        $renditionDefinitions = DoctrineUtil::getIndexFromIds($this->em->getRepository(RenditionDefinition::class), $config['renditionIds']);
         $renditions = array_map(
-            fn (string $id): string => (string) ($this->em->find(RenditionDefinition::class, $id)?->getName() ?? $id),
+            static fn (string $id): string => (string) (($renditionDefinitions[$id] ?? null)?->getName() ?? $id),
             $config['renditionIds'],
         );
-        $attributes = array_map(function (string $id): string {
-            $definition = $this->em->find(AttributeDefinition::class, $id);
+        $attributeDefinitions = DoctrineUtil::getIndexFromIds($this->em->getRepository(AttributeDefinition::class), $config['attributeIds']);
+        $attributes = array_map(function (string $id) use ($attributeDefinitions): string {
+            $definition = $attributeDefinitions[$id] ?? null;
 
             return null !== $definition && $this->isGranted(AttributeDefinitionVoter::VIEW_ATTRIBUTES, $definition)
                 ? (string) $definition->getName()

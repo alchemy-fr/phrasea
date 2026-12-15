@@ -41,7 +41,7 @@ final class AddAsAssetVersionProcessor implements ProcessorInterface
         $quarantined = DoctrineUtil::findStrict($this->em, Asset::class, (string) $uriVariables['id'], throw404: true);
         $this->denyAccessUnlessGranted(AssetVoter::QUARANTINE_BYPASS, $quarantined);
 
-        $target = DoctrineUtil::findStrict($this->em, Asset::class, $data->targetAssetId, throw404: true);
+        $target = DoctrineUtil::findReference($this->em, Asset::class, $data->targetAssetId, 'targetAssetId');
         $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $target);
 
         $file = $quarantined->getSource();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Asset;
 
+use Alchemy\CoreBundle\Util\DoctrineUtil;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetRendition;
 use App\Entity\Core\CollectionAsset;
@@ -44,8 +45,10 @@ final readonly class StoryContactSheetInputResolver
 
         $files = [];
         $pending = false;
-        foreach ($repository->findStoryContactSheetItemIds($storyCollection, $limit) as $itemId) {
-            $item = $this->em->find(Asset::class, $itemId);
+        $itemIds = $repository->findStoryContactSheetItemIds($storyCollection, $limit);
+        $items = DoctrineUtil::getIndexFromIds($this->em->getRepository(Asset::class), $itemIds);
+        foreach ($itemIds as $itemId) {
+            $item = $items[$itemId] ?? null;
             if (!$item instanceof Asset) {
                 continue;
             }

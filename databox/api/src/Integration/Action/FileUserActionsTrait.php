@@ -39,7 +39,7 @@ trait FileUserActionsTrait
         if (null === $fileId || '' === $fileId) {
             throw new BadRequestHttpException('Missing "fileId"');
         }
-        $file = DoctrineUtil::findStrict($this->em, File::class, UuidUtil::assertValid($fileId, 'fileId'), throw404: true);
+        $file = DoctrineUtil::findReference($this->em, File::class, $fileId, 'fileId');
         $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $file);
 
         return $file;
