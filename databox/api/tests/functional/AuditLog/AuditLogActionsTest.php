@@ -160,6 +160,7 @@ class AuditLogActionsTest extends AbstractDataboxTestCase
             'slug' => 'name',
         ]);
         $name->setTranslatable(true);
+        $em->persist($name);
         $em->flush();
         $asset = $this->createAsset([
             'attributes' => [
