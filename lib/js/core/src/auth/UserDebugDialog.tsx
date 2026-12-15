@@ -20,6 +20,7 @@ import {
     type OidcClient,
     type Tokens,
 } from './oidc';
+import {DebugJson} from './DebugJson';
 
 type Claims = Record<string, unknown>;
 
@@ -123,17 +124,6 @@ function Section({
     );
 }
 
-function Json({value, testId}: {value: Claims; testId?: string}) {
-    return (
-        <pre
-            data-testid={testId}
-            className="max-h-[40vh] overflow-auto rounded-md bg-muted p-3 text-xs"
-        >
-            {JSON.stringify(value, null, 2)}
-        </pre>
-    );
-}
-
 function DecodedToken({token, testId}: {token: string; testId: string}) {
     const {t} = useTranslation();
     const decoded = decode(token);
@@ -155,11 +145,11 @@ function DecodedToken({token, testId}: {token: string; testId: string}) {
             <div className="text-xs font-medium text-muted-foreground">
                 {t('user.debug.header', 'Header')}
             </div>
-            <Json value={decoded.header} testId={`${testId}-header`} />
+            <DebugJson value={decoded.header} testId={`${testId}-header`} />
             <div className="text-xs font-medium text-muted-foreground">
                 {t('user.debug.payload', 'Payload')}
             </div>
-            <Json value={decoded.payload} testId={testId} />
+            <DebugJson value={decoded.payload} testId={testId} />
         </>
     );
 }

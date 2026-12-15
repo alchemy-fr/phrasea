@@ -12,6 +12,7 @@
         "./api/isApiUrl": "./src/api/isApiUrl.ts",
         "./auth/oidc": "./src/auth/oidc.ts",
         "./auth/AuthCallbackPage": "./src/auth/AuthCallbackPage.tsx",
+        "./auth/DebugJson": "./src/auth/DebugJson.tsx",
         "./auth/SessionExpiredDialog": "./src/auth/SessionExpiredDialog.tsx",
         "./auth/UserDebugDialog": "./src/auth/UserDebugDialog.tsx",
         "./auth/UserDebugMenuItem": "./src/auth/UserDebugMenuItem.tsx",
