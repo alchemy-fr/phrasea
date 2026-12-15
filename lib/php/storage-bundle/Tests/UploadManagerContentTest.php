@@ -134,7 +134,8 @@ class UploadManagerContentTest extends TestCase
 
         $this->createManager()->prepareMultipartUpload('aa/page.jpg', 'image/jpeg');
 
-        $this->assertSame('application/octet-stream', $this->commands[0]['ContentType']);
+        $this->assertSame('application/octet-stream', UploadManager::PART_CONTENT_TYPE);
+        $this->assertSame(UploadManager::PART_CONTENT_TYPE, $this->commands[0]['ContentType']);
     }
 
     private function createManager(string $allowedTypes = ''): UploadManager

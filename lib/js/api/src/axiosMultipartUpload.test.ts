@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import axios, {AxiosError} from 'axios';
+import axios, {AxiosError, AxiosHeaders} from 'axios';
 import {
     getPendingPartNumbers,
     getResumeFrom,
@@ -10,6 +10,8 @@ import {axiosMultipartUpload as multipartUpload} from './axiosMultipartUpload';
 import {HttpClient} from './types';
 
 const CHUNK = 10;
+
+const PART_CONTENT_TYPE = 'application/octet-stream';
 
 function createFile(size: number): File {
     return new File([new Uint8Array(size)], 'file.bin', {
@@ -42,11 +44,14 @@ function createClient(
         failPut,
         failPost,
         pageSize,
+        partContentType = PART_CONTENT_TYPE,
     }: {
         failPut?: (url: string, callIndex: number) => Error | undefined;
         failPost?: (path: string, callIndex: number) => Error | undefined;
         /** URLs signed per answer */
         pageSize?: number;
+        /** null for an API predating the field */
+        partContentType?: string | null;
     } = {}
 ): FakeClient {
     const partCount = Math.max(1, Math.ceil(size / CHUNK));
@@ -64,6 +69,7 @@ function createClient(
                     id: 'upload-1',
                     chunkSize: CHUNK,
                     urls: urlsFrom(1, partCount, pageSize),
+                    ...(partContentType !== null ? {partContentType} : {}),
                 },
             };
         }
@@ -73,6 +79,7 @@ function createClient(
                     chunkSize: CHUNK,
                     partCount,
                     urls: urlsFrom(body.from, partCount, pageSize),
+                    ...(partContentType !== null ? {partContentType} : {}),
                 },
             };
         }
@@ -91,6 +98,10 @@ function createClient(
     });
 
     return {client: {post, put} as unknown as HttpClient, post, put};
+}
+
+function putContentTypes(put: ReturnType<typeof vi.fn>): unknown[] {
+    return put.mock.calls.map(([, , config]) => config.headers['Content-Type']);
 }
 
 function forbidden(): AxiosError {
@@ -186,7 +197,64 @@ describe('multipartUpload', () => {
         expect(onUploadInit).toHaveBeenCalledWith({uploadId: 'upload-1'});
         expect(onPartUploaded).toHaveBeenCalledTimes(5);
         expect(progress[progress.length - 1]).toBe(size);
+        expect(putContentTypes(put)).toEqual(Array(5).fill(PART_CONTENT_TYPE));
     });
+
+    it('sends no Content-Type with the parts when the API gives none', async () => {
+        const size = 25;
+        const {client, put} = createClient(size, {partContentType: null});
+
+        await multipartUpload(client, createFile(size));
+
+        expect(putContentTypes(put)).toEqual([false, false, false]);
+    });
+
+    it.each([
+        [undefined, undefined],
+        [PART_CONTENT_TYPE, PART_CONTENT_TYPE],
+    ])(
+        'sends the parts through axios with the Content-Type %s given by the API',
+        async (partContentType, expected) => {
+            const sent: (string | undefined)[] = [];
+            const client = axios.create({
+                adapter: async config => {
+                    if (config.method === 'post') {
+                        return {
+                            data: {
+                                id: 'upload-1',
+                                chunkSize: CHUNK,
+                                urls: urlsFrom(1, 2),
+                                partContentType,
+                            },
+                            status: 200,
+                            statusText: 'OK',
+                            headers: {},
+                            config,
+                        };
+                    }
+                    const headers = AxiosHeaders.from(config.headers).toJSON();
+                    sent.push(
+                        Object.entries(headers).find(
+                            ([name]) => name.toLowerCase() === 'content-type'
+                        )?.[1] as string | undefined
+                    );
+
+                    return {
+                        data: '',
+                        status: 200,
+                        statusText: 'OK',
+                        headers: {etag: '"etag"'},
+                        config,
+                    };
+                },
+            }) as unknown as HttpClient;
+
+            await multipartUpload(client, createFile(15));
+
+            // Never the application/x-www-form-urlencoded default of axios
+            expect(sent).toEqual([expected, expected]);
+        }
+    );
 
     it('uploads an empty file as a single empty part', async () => {
         const {client, put} = createClient(0);
@@ -239,6 +307,10 @@ describe('multipartUpload', () => {
         expect(post.mock.calls[0][1]).toEqual({from: 3});
         expect(put).toHaveBeenCalledTimes(2);
         expect(result.parts.map(p => p.PartNumber)).toEqual([1, 2, 3, 4, 5]);
+        expect(putContentTypes(put)).toEqual([
+            PART_CONTENT_TYPE,
+            PART_CONTENT_TYPE,
+        ]);
     });
 
     it('refreshes the URLs and retries when a presigned URL expired', async () => {

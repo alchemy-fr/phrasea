@@ -68,6 +68,8 @@ final readonly class MultipartUploader
         }
         /** @var array<int, string> $urls JSON keys "1", "2"... become integer keys */
         $urls = $upload['urls'] ?? [];
+        // Absent from the response of an API predating it: the parts are then sent without any Content-Type
+        $partContentType = $upload['partContentType'] ?? null;
         // An empty file still needs one (empty) part
         $partCount = max(1, (int) ceil($size / $chunkSize));
 
@@ -86,6 +88,7 @@ final readonly class MultipartUploader
                         $apiClient,
                         $uploadId,
                         $urls,
+                        $partContentType,
                         $partNumber,
                         $handle,
                         $offset,
@@ -108,13 +111,15 @@ final readonly class MultipartUploader
     }
 
     /**
-     * @param array<int, string> $urls   presigned URLs, renewed in place when needed
+     * @param array<int, string> $urls            presigned URLs, renewed in place when needed
+     * @param string|null        $partContentType Content-Type of the multipart upload, which every part must send
      * @param resource           $handle
      */
     private function putPart(
         HttpClientInterface $apiClient,
         string $uploadId,
         array &$urls,
+        ?string $partContentType,
         int $partNumber,
         $handle,
         int $offset,
@@ -126,19 +131,22 @@ final readonly class MultipartUploader
             $refreshed = true;
         }
 
+        $headers = ['Content-Length' => $length];
+        if (null !== $partContentType) {
+            $headers['Content-Type'] = $partContentType;
+        }
+
         $attempt = 0;
         while (true) {
             ++$attempt;
             fseek($handle, $offset);
             try {
-                $headers = $this->storageClient->request('PUT', $urls[$partNumber] ?? throw new \UnexpectedValueException(sprintf('No upload URL for part %d', $partNumber)), [
-                    'headers' => [
-                        'Content-Length' => $length,
-                    ],
+                $responseHeaders = $this->storageClient->request('PUT', $urls[$partNumber] ?? throw new \UnexpectedValueException(sprintf('No upload URL for part %d', $partNumber)), [
+                    'headers' => $headers,
                     'body' => self::createBodyReader($handle, $length),
                 ])->getHeaders();
 
-                return $headers['etag'][0] ?? throw new \UnexpectedValueException(sprintf('Missing ETag in the response of part %d', $partNumber));
+                return $responseHeaders['etag'][0] ?? throw new \UnexpectedValueException(sprintf('Missing ETag in the response of part %d', $partNumber));
             } catch (HttpExceptionInterface $e) {
                 $status = $e->getResponse()->getStatusCode();
                 if (403 === $status && !$refreshed) {

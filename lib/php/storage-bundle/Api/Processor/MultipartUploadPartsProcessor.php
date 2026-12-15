@@ -61,6 +61,7 @@ final readonly class MultipartUploadPartsProcessor implements ProcessorInterface
             urls: $from <= $partCount
                 ? $this->uploadManager->getSignedUrls($data->getUploadId(), $data->getPath(), $from, min($partCount, $from + MultipartUploadListener::MAX_SIGNED_URLS - 1))
                 : [],
+            partContentType: UploadManager::PART_CONTENT_TYPE,
         );
     }
 }

@@ -8,6 +8,7 @@ use Alchemy\StorageBundle\Api\Dto\MultipartUploadPartsOutput;
 use Alchemy\StorageBundle\Api\Processor\MultipartUploadCancelProcessor;
 use Alchemy\StorageBundle\Api\Processor\MultipartUploadCreateProcessor;
 use Alchemy\StorageBundle\Api\Processor\MultipartUploadPartsProcessor;
+use Alchemy\StorageBundle\Upload\UploadManager;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
@@ -34,7 +35,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             processor: MultipartUploadCreateProcessor::class,
             openapi: new OpenApiOperation(
                 summary: 'Create a multi part upload.',
-                description: 'The server decides the part size ("chunkSize") from the file size and returns the presigned PUT URLs of the first 1000 parts at most ("urls", keyed by part number); ask "/uploads/{id}/parts" for the following ones. URLs are valid for 3 hours; ask "/uploads/{id}/parts" for fresh ones. A file above the maximum size of the application is refused (400). Answers 429 when the user sends too many upload requests (see the Retry-After header) or has too many uploads in progress.',
+                description: 'The server decides the part size ("chunkSize") from the file size and returns the presigned PUT URLs of the first 1000 parts at most ("urls", keyed by part number); ask "/uploads/{id}/parts" for the following ones. URLs are valid for 3 hours; ask "/uploads/{id}/parts" for fresh ones. Every part PUT must send the header "Content-Type: <partContentType>", which a strict storage checks against the multipart upload. A file above the maximum size of the application is refused (400). Answers 429 when the user sends too many upload requests (see the Retry-After header) or has too many uploads in progress.',
             ),
         ),
         new Post(
@@ -48,7 +49,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             processor: MultipartUploadPartsProcessor::class,
             openapi: new OpenApiOperation(
                 summary: 'Get the presigned upload URLs of all the remaining parts.',
-                description: 'Returns the part size, the number of parts and the presigned PUT URLs of the parts from "from" (default 1), 1000 at most. Used to resume an upload, to refresh expired URLs or to get the URLs following the ones already received. Answers 429 when the user sends too many upload requests (see the Retry-After header).',
+                description: 'Returns the part size, the number of parts and the presigned PUT URLs of the parts from "from" (default 1), 1000 at most. Used to resume an upload, to refresh expired URLs or to get the URLs following the ones already received. Every part PUT must send the header "Content-Type: <partContentType>". Answers 429 when the user sends too many upload requests (see the Retry-After header).',
                 parameters: [
                     new OpenApiParameter(
                         name: 'id',
@@ -317,5 +318,15 @@ class MultipartUpload
     public function setUrls(array $urls): void
     {
         $this->urls = $urls;
+    }
+
+    /**
+     * Content-Type that every part PUT must send.
+     */
+    #[ApiProperty(writable: false)]
+    #[Groups(['upload:urls'])]
+    public function getPartContentType(): string
+    {
+        return UploadManager::PART_CONTENT_TYPE;
     }
 }

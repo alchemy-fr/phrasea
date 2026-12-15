@@ -42,6 +42,12 @@ final readonly class UploadManager
      */
     public const int PUT_URL_TTL = 1800;
 
+    /**
+     * Content-Type of the multipart uploads: a strict S3 refuses a part whose PUT
+     * does not send exactly the one given when the upload was created.
+     */
+    public const string PART_CONTENT_TYPE = InlineContentTypePolicy::ATTACHMENT_CONTENT_TYPE;
+
     public function __construct(
         private S3Client $client,
         private string $uploadBucket,
@@ -62,7 +68,7 @@ final readonly class UploadManager
             'Key' => $this->pathPrefix.$path,
             // Never the declared type, which nothing checked yet: the signed URLs force the
             // served type (InlineContentTypePolicy), a CDN dropping "response-content-type" falls back to this one.
-            'ContentType' => InlineContentTypePolicy::ATTACHMENT_CONTENT_TYPE,
+            'ContentType' => self::PART_CONTENT_TYPE,
         ]);
     }
 

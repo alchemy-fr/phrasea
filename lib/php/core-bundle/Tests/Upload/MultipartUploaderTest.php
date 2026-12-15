@@ -17,7 +17,7 @@ class MultipartUploaderTest extends TestCase
 
     /** @var list<string> */
     private array $apiCalls = [];
-    /** @var list<array{url: string, body: string}> */
+    /** @var list<array{url: string, body: string, contentType: ?string}> */
     private array $puts = [];
     private string $file;
 
@@ -50,11 +50,11 @@ class MultipartUploaderTest extends TestCase
      * @param int         $rateLimited number of API calls refused by the rate limit first
      * @param string|null $retryAfter  Retry-After header of these refusals
      */
-    private function createApiClient(int $size, int $rateLimited = 0, ?string $retryAfter = '0'): MockHttpClient
+    private function createApiClient(int $size, int $rateLimited = 0, ?string $retryAfter = '0', ?string $partContentType = 'application/octet-stream'): MockHttpClient
     {
         $partCount = max(1, (int) ceil($size / self::CHUNK));
 
-        return new MockHttpClient(function (string $method, string $url, array $options) use ($partCount, &$rateLimited, $retryAfter): ResponseInterface {
+        return new MockHttpClient(function (string $method, string $url, array $options) use ($partCount, &$rateLimited, $retryAfter, $partContentType): ResponseInterface {
             $path = parse_url($url, PHP_URL_PATH);
             $this->apiCalls[] = $method.' '.$path.(isset($options['body']) && is_string($options['body']) && '' !== $options['body'] ? ' '.$options['body'] : '');
 
@@ -68,16 +68,18 @@ class MultipartUploaderTest extends TestCase
             }
 
             return match (true) {
-                'POST' === $method && '/uploads' === $path => new MockResponse(json_encode([
+                'POST' === $method && '/uploads' === $path => new MockResponse(json_encode(array_filter([
                     'id' => 'up-1',
                     'chunkSize' => self::CHUNK,
                     'urls' => self::urls(1, $partCount),
-                ])),
-                'POST' === $method && '/uploads/up-1/parts' === $path => new MockResponse(json_encode([
+                    'partContentType' => $partContentType,
+                ], fn (mixed $value): bool => null !== $value))),
+                'POST' === $method && '/uploads/up-1/parts' === $path => new MockResponse(json_encode(array_filter([
                     'chunkSize' => self::CHUNK,
                     'partCount' => $partCount,
                     'urls' => self::urls(json_decode($options['body'], true)['from'], $partCount, 'v2'),
-                ])),
+                    'partContentType' => $partContentType,
+                ], fn (mixed $value): bool => null !== $value))),
                 'DELETE' === $method => new MockResponse('', ['http_code' => 204]),
                 default => throw new \LogicException(sprintf('Unexpected %s %s', $method, $url)),
             };
@@ -100,7 +102,13 @@ class MultipartUploaderTest extends TestCase
                 }
                 $body = $content;
             }
-            $this->puts[] = ['url' => $url, 'body' => $body];
+            $this->puts[] = [
+                'url' => $url,
+                'body' => $body,
+                'contentType' => isset($options['normalized_headers']['content-type'][0])
+                    ? substr($options['normalized_headers']['content-type'][0], strlen('Content-Type: '))
+                    : null,
+            ];
 
             $status = $failWith?->__invoke($url, $call++);
             if (null !== $status) {
@@ -129,6 +137,18 @@ class MultipartUploaderTest extends TestCase
         ], $result);
         $this->assertSame(['POST /uploads {"filename":"file.bin","type":"application\/octet-stream","size":25}'], $this->apiCalls);
         $this->assertSame(['0123456789', 'abcdefghij', 'KLMNO'], array_column($this->puts, 'body'));
+        $this->assertSame(array_fill(0, 3, 'application/octet-stream'), array_column($this->puts, 'contentType'));
+    }
+
+    public function testPartsAreSentWithoutContentTypeWhenTheApiGivesNone(): void
+    {
+        $this->writeFile('0123456789abc');
+        $uploader = new MultipartUploader($this->createStorageClient());
+
+        $result = $uploader->upload($this->createApiClient(13, partContentType: null), $this->file, 'file.bin', 'image/jpeg');
+
+        $this->assertCount(2, $result['parts']);
+        $this->assertSame([null, null], array_column($this->puts, 'contentType'));
     }
 
     public function testEmptyFileIsUploadedAsASingleEmptyPart(): void
@@ -161,6 +181,7 @@ class MultipartUploaderTest extends TestCase
         ], array_column($this->puts, 'url'));
         // The retried part is re-sent from its start
         $this->assertSame('xxxxxxxxxx', $this->puts[2]['body']);
+        $this->assertSame(array_fill(0, 4, 'application/octet-stream'), array_column($this->puts, 'contentType'));
     }
 
     public function testServerErrorsAreRetried(): void

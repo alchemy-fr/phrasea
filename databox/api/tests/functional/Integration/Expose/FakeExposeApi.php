@@ -263,6 +263,7 @@ final class FakeExposeApi
             'id' => $id,
             'chunkSize' => 5 * 1024 * 1024,
             'urls' => ['1' => self::STORAGE_URL.'/uploads/'.$id.'/1'],
+            'partContentType' => 'application/octet-stream',
         ], 201);
     }
 

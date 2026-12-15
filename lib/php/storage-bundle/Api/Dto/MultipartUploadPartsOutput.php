@@ -9,7 +9,8 @@ use Symfony\Component\Serializer\Attribute\Groups;
 final readonly class MultipartUploadPartsOutput
 {
     /**
-     * @param array<int, string> $urls Presigned PUT URL of each part, keyed by part number
+     * @param array<int, string> $urls            Presigned PUT URL of each part, keyed by part number
+     * @param string             $partContentType Content-Type that every part PUT must send
      */
     public function __construct(
         #[Groups(['upload:parts'])]
@@ -18,6 +19,8 @@ final readonly class MultipartUploadPartsOutput
         public int $partCount,
         #[Groups(['upload:parts'])]
         public array $urls,
+        #[Groups(['upload:parts'])]
+        public string $partContentType,
     ) {
     }
 }
