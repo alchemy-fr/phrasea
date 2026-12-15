@@ -83,6 +83,15 @@ class AssetDataTemplateToolsTest extends AbstractToolTestCase
         $this->assertLastRequest('PATCH', '/asset-data-templates/t1', body: ['name' => 'Renamed', 'includeCollectionChildren' => true]);
     }
 
+    public function testUpdateLeavesIncludeCollectionChildrenUnchangedWhenNotGiven(): void
+    {
+        $this->kernel->willRespond(['id' => 't1']);
+
+        $this->tools->update('t1', name: 'Renamed');
+
+        $this->assertLastRequest('PATCH', '/asset-data-templates/t1', body: ['name' => 'Renamed']);
+    }
+
     public function testDelete(): void
     {
         $this->kernel->willRespond(null, 204);

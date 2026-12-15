@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Api\Extension;
 
-use Alchemy\AclBundle\Entity\AccessControlEntryRepository;
-use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Security\JwtUser;
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use ApiPlatform\Doctrine\Orm\Extension\QueryCollectionExtensionInterface;
@@ -13,6 +11,7 @@ use ApiPlatform\Doctrine\Orm\Extension\QueryItemExtensionInterface;
 use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
 use ApiPlatform\Metadata\Operation;
 use App\Entity\Core\Workspace;
+use App\Repository\Core\WorkspaceRepository;
 use App\Security\Voter\AbstractVoter;
 use Doctrine\ORM\QueryBuilder;
 
@@ -72,28 +71,8 @@ final class WorkspaceExtension implements QueryCollectionExtensionInterface, Que
         $user = $this->security->getUser();
         if ($user instanceof JwtUser) {
             $queryBuilder->addGroupBy($rootAlias.'.id');
-            AccessControlEntryRepository::joinAcl(
-                $queryBuilder,
-                $user->getId(),
-                $user->getGroups(),
-                Workspace::OBJECT_TYPE,
-                $rootAlias,
-                PermissionInterface::VIEW,
-                false
-            );
-            // Same rule as WorkspaceVoter::READ_NO_TERMS: VIEW or OWNER
-            AccessControlEntryRepository::joinAcl(
-                $queryBuilder,
-                $user->getId(),
-                $user->getGroups(),
-                Workspace::OBJECT_TYPE,
-                $rootAlias,
-                PermissionInterface::OWNER,
-                false,
-                'owner_ace',
-                'owner_',
-            );
-            $queryBuilder->andWhere(sprintf('ace.id IS NOT NULL OR owner_ace.id IS NOT NULL OR %1$s.ownerId = :uid OR %1$s.public = true', $rootAlias));
+            $aclCondition = WorkspaceRepository::joinReadAcl($queryBuilder, $user->getId(), $user->getGroups(), $rootAlias);
+            $queryBuilder->andWhere(sprintf('%2$s OR %1$s.ownerId = :uid OR %1$s.public = true', $rootAlias, $aclCondition));
         } else {
             $queryBuilder->andWhere(sprintf('%1$s.public = true', $rootAlias));
         }

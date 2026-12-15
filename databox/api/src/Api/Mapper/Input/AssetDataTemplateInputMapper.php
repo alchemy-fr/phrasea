@@ -41,7 +41,7 @@ class AssetDataTemplateInputMapper extends AbstractInputMapper implements InputM
             $object->setWorkspace($workspace);
         }
 
-        if (!empty($data->attributes)) {
+        if (null !== $data->attributes) {
             $object->getAttributes()->clear();
             $this->assignAttributes($object->getWorkspaceId(), $this->templateAttributeInputProcessor, $object, $data->attributes, $context);
         }

@@ -87,7 +87,7 @@ final readonly class AttributeAssigner
             // A locale on a non-translatable definition would hide the value from every read
             $attribute->setLocale($attribute->getDefinition()->isTranslatable()
                 ? LocaleUtil::normalizeLocale($data->locale)
-                : AttributeInterface::NO_LOCALE
+                : null
             );
         }
 
