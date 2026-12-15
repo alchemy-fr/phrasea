@@ -595,12 +595,26 @@ final class PermissionAceTest extends AbstractDataboxTestCase
             'query' => ['query' => 'jo', 'limit' => 5, 'offset' => 10],
         ]);
         $this->assertResponseIsSuccessful();
+        // Keycloak matches the user search as a prefix: each word is wrapped to match anywhere
         $this->assertSame([
-            'search' => 'jo',
+            'search' => '*jo*',
             'first' => 10,
             'max' => 5,
             'briefRepresentation' => 'true',
         ], self::lastKeycloakQuery('/admin/realms/phrasea/users'));
+
+        // The group search is passed as is
+        $client->request('GET', '/permissions/groups', [
+            'headers' => $this->headers(self::MEMBER),
+            'query' => ['query' => 'jo', 'limit' => 5],
+        ]);
+        $this->assertResponseIsSuccessful();
+        $this->assertSame([
+            'search' => 'jo',
+            'first' => 0,
+            'max' => 5,
+            'briefRepresentation' => 'true',
+        ], self::lastKeycloakQuery('/admin/realms/phrasea/groups'));
 
         // The page size is capped, a negative offset starts at the first item
         $client->request('GET', '/permissions/groups', [

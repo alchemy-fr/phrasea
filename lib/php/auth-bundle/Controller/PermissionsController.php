@@ -6,6 +6,7 @@ namespace Alchemy\AuthBundle\Controller;
 
 use Alchemy\AuthBundle\Repository\GroupRepositoryInterface;
 use Alchemy\AuthBundle\Repository\IdentityProjection;
+use Alchemy\AuthBundle\Repository\KeycloakSearch;
 use Alchemy\AuthBundle\Repository\UserRepositoryInterface;
 use Alchemy\AuthBundle\Security\Token\JwtToken;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -30,7 +31,8 @@ class PermissionsController extends AbstractController
     }
 
     /**
-     * A page of the users matching "query" ("limit" and "offset"), or the users of "ids[]" (unknown ones are left out).
+     * A page of the users matching "query" anywhere in the username, e-mail, first or last name ("limit" and "offset"),
+     * or the users of "ids[]" (unknown ones are left out).
      */
     #[Route(path: '/users', name: 'users', methods: ['GET'])]
     public function getUsers(Request $request): Response
@@ -47,7 +49,7 @@ class PermissionsController extends AbstractController
 
         return new JsonResponse($this->userRepository->getUsers([
             'access_token' => $accessToken,
-            'query' => $this->getPageQuery($request),
+            'query' => $this->getPageQuery($request, KeycloakSearch::infix($request->query->getString('query'))),
         ]));
     }
 
@@ -69,17 +71,20 @@ class PermissionsController extends AbstractController
 
         return new JsonResponse($this->groupRepository->getGroups([
             'access_token' => $accessToken,
-            'query' => $this->getPageQuery($request),
+            // The Keycloak group search already matches anywhere in the name
+            'query' => $this->getPageQuery($request, $request->query->getString('query')),
         ]));
     }
 
     /**
      * Keycloak pages with "first" and "max".
+     *
+     * @return array<string, string|int>
      */
-    private function getPageQuery(Request $request): array
+    private function getPageQuery(Request $request, ?string $search): array
     {
         return array_filter([
-            'search' => $request->query->get('query'),
+            'search' => $search,
             'first' => max(0, $request->query->getInt('offset')),
             'max' => min(100, max(1, $request->query->getInt('limit', 30))),
             'briefRepresentation' => 'true',
