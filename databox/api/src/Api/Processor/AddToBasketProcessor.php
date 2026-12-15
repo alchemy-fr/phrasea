@@ -51,6 +51,7 @@ class AddToBasketProcessor implements ProcessorInterface
         } else {
             $basket = $this->basketRepository->findOneBy([
                 'ownerId' => $user->getUserIdentifier(),
+                'archivedAt' => null,
             ], [
                 'createdAt' => 'ASC',
             ]);
@@ -65,27 +66,33 @@ class AddToBasketProcessor implements ProcessorInterface
             $position = $this->basketRepository->getMaxPosition($basket->getId()) + 1;
         }
 
-        $mapping = [];
-        $ids = array_map(function (AssetToBasketInput $input) use (&$mapping): string {
-            $mapping[$input->id] = $input;
-
-            return $input->id;
-        }, $data->assets);
+        $ids = array_map(static fn (AssetToBasketInput $input): string => $input->id, $data->assets);
 
         /** @var AssetRepository $assetRepository */
         $assetRepository = $this->em->getRepository(Asset::class);
-        $assets = $assetRepository->findByIds($ids);
-        $this->attributeFilterChecker->preloadForCurrentUser($assets);
+        $assets = [];
+        foreach ($assetRepository->findByIds($ids) as $asset) {
+            $assets[strtolower($asset->getId())] = $asset;
+        }
+        $this->attributeFilterChecker->preloadForCurrentUser(array_values($assets));
 
-        foreach ($assets as $asset) {
+        // Items are positioned in the requested order
+        foreach ($data->assets as $input) {
+            $key = strtolower($input->id);
+            $asset = $assets[$key] ?? null;
+            if (null === $asset) {
+                continue;
+            }
+            // An asset requested twice is added once
+            unset($assets[$key]);
+
             $this->denyAccessUnlessGranted(AbstractVoter::READ, $asset);
             $basketItem = new BasketAsset();
             $basketItem->setBasket($basket);
             $basketItem->setOwnerId($user->getId());
             $basketItem->setAsset($asset);
             $basketItem->setPosition($position++);
-            $input = $mapping[$asset->getId()] ?? null;
-            if ($input instanceof AssetToBasketInput && null !== $input->clip) {
+            if (null !== $input->clip) {
                 BasketAssetInputMapper::applyClip($basketItem, $input->clip);
             }
             $this->em->persist($basketItem);

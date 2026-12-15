@@ -27,9 +27,6 @@ class CollectionInputMapper extends AbstractInputMapper implements InputMapperIn
         $isNew = null === $target;
         /** @var Collection $object */
         $object = $target ?? new Collection();
-        if (self::hasKey('name', $data->name, $context)) {
-            $object->setName($data->name);
-        }
 
         $workspace = null;
         if ($data->workspace) {
@@ -59,6 +56,10 @@ class CollectionInputMapper extends AbstractInputMapper implements InputMapperIn
                     $object = $collection;
                 }
             }
+        }
+
+        if (self::hasKey('name', $data->name, $context)) {
+            $object->setName($data->name);
         }
 
         if ($isNew) {

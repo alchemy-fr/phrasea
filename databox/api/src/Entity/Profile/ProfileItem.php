@@ -25,17 +25,20 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
     uriTemplate: '/profiles/{id}/items',
     operations: [
         new GetCollection(
+            uriVariables: [
+                'id' => new Link(toProperty: 'profile', fromClass: Profile::class),
+            ],
             provider: ProfileItemCollectionProvider::class,
         ),
         new Put(
             uriTemplate: '/profiles/{id}/items/{itemId}',
+            uriVariables: [
+                'id' => new Link(toProperty: 'profile', fromClass: Profile::class),
+                'itemId' => new Link(fromClass: ProfileItem::class),
+            ],
             security: 'is_granted("'.AbstractVoter::EDIT.'", object.getProfile())',
             processor: PutProfileItemProcessor::class,
         ),
-    ],
-    uriVariables: [
-        'id' => new Link(toProperty: 'profile', fromClass: Profile::class),
-        'itemId' => new Link(fromClass: ProfileItem::class),
     ],
     normalizationContext: [
         'groups' => [

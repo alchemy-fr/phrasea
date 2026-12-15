@@ -81,7 +81,19 @@ final class WorkspaceExtension implements QueryCollectionExtensionInterface, Que
                 PermissionInterface::VIEW,
                 false
             );
-            $queryBuilder->andWhere(sprintf('ace.id IS NOT NULL OR %1$s.ownerId = :uid OR %1$s.public = true', $rootAlias));
+            // Same rule as WorkspaceVoter::READ_NO_TERMS: VIEW or OWNER
+            AccessControlEntryRepository::joinAcl(
+                $queryBuilder,
+                $user->getId(),
+                $user->getGroups(),
+                Workspace::OBJECT_TYPE,
+                $rootAlias,
+                PermissionInterface::OWNER,
+                false,
+                'owner_ace',
+                'owner_',
+            );
+            $queryBuilder->andWhere(sprintf('ace.id IS NOT NULL OR owner_ace.id IS NOT NULL OR %1$s.ownerId = :uid OR %1$s.public = true', $rootAlias));
         } else {
             $queryBuilder->andWhere(sprintf('%1$s.public = true', $rootAlias));
         }

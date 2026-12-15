@@ -240,9 +240,6 @@ final class BasketApiTest extends AbstractDataboxTestCase
 
     public function testAssetsAddedInOneRequestKeepTheRequestedOrder(): void
     {
-        $this->markTestIncomplete('BUG: AddToBasketProcessor assigns positions in the order returned by AssetRepository::findByIds(), not in the requested order (the $mapping built for that purpose is unused), see src/Api/Processor/AddToBasketProcessor.php:62-80');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $assets = [];
         for ($i = 0; $i < 6; ++$i) {
             $assets[] = $this->createReadableAsset(self::USER, 'A'.$i);
@@ -356,9 +353,6 @@ final class BasketApiTest extends AbstractDataboxTestCase
 
     public function testDefaultBasketSkipsArchivedBaskets(): void
     {
-        $this->markTestIncomplete('BUG: POST /baskets/default/assets picks the oldest basket of the user even when it is archived (hidden from GET /baskets by default), see AddToBasketProcessor::process()');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $asset = $this->createReadableAsset(self::USER);
         $archived = $this->createBasket(['name' => 'Archived', 'ownerId' => self::USER, 'createdAt' => '2020-01-01 10:00:00']);
         $archived->archive();

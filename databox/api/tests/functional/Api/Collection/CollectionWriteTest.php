@@ -352,9 +352,6 @@ final class CollectionWriteTest extends AbstractDataboxTestCase
 
     public function testCreateWithKeyUpdatesExistingCollection(): void
     {
-        $this->markTestIncomplete('BUG: CollectionInputTransformer (src/Api/InputTransformer/CollectionInputTransformer.php:30) sets the name on the new Collection before swapping it for the one found by key: the upsert updates privacy, translations or extraMetadata, but never the name');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createTestWorkspace(['ownerId' => self::USER]);
         $collection = $this->createCollection(['workspace' => $workspace, 'name' => 'First']);
         $collection->setKey('my-key');
@@ -508,9 +505,6 @@ final class CollectionWriteTest extends AbstractDataboxTestCase
 
     public function testPatchIsPartial(): void
     {
-        $this->markTestIncomplete('BUG: PATCH is not partial: CollectionInputTransformer (src/Api/InputTransformer/CollectionInputTransformer.php:30) always calls setName($data->name), so a PATCH without "name" resets it and fails with a 422');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $workspace = $this->createTestWorkspace(['ownerId' => self::USER]);
         $collection = $this->createCollection(['workspace' => $workspace, 'name' => 'Kept']);
 

@@ -380,9 +380,6 @@ final class WorkspaceLogoTest extends AbstractDataboxTestCase
 
     public function testFlushKeepsTheLogo(): void
     {
-        $this->markTestIncomplete('BUG: flushing a workspace drops its logo: WorkspaceDuplicateManager/WorkspaceTemplater (WorkspaceSection) do not copy the logo, and the old logo image is hard-deleted with the old workspace');
-
-        // @phpstan-ignore deadCode.unreachable (reproduction of the bug, runs once it is fixed)
         $ws = $this->createWs('ws', ['ownerId' => self::USER]);
         $this->uploadLogo($ws, self::USER);
         $this->assertResponseIsSuccessful();
