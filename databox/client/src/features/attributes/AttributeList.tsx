@@ -1,6 +1,6 @@
 'use client';
 
-import {Fragment, useMemo} from 'react';
+import {Fragment, useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {EyeIcon, PinIcon, PinOffIcon} from 'lucide-react';
 import type {
@@ -147,7 +147,9 @@ export function AttributeList({
 
                 return (
                     <AttributeRow
-                        key={item.id}
+                        // Per asset: a format chosen temporarily from the eye
+                        // does not follow to the next asset
+                        key={`${asset.id}:${item.id}`}
                         definition={def}
                         attribute={item.attribute}
                         builtInValue={item.builtInValue}
@@ -299,18 +301,33 @@ function AttributeRow({
         : definition.type;
     const typeDef = getAttributeType(type);
     const formats = typeDef.formats(ctx.t);
+    // A format imposed by the profile is only overridden for this row, until
+    // the profile format changes
+    const [temporary, setTemporary] = useState<{
+        base: string;
+        value: string;
+    }>();
+    const temporaryFormat =
+        format && temporary?.base === format ? temporary.value : undefined;
     const current =
-        format ?? getFormat(type, definition.id) ?? formats[0]?.name;
+        temporaryFormat ??
+        format ??
+        getFormat(type, definition.id) ??
+        formats[0]?.name;
 
     const rotateFormat = () => {
         if (formats.length === 0) {
             return;
         }
         const idx = formats.findIndex(f => f.name === current);
-        setDefinitionFormat(
-            definition.id,
-            formats[(idx + 1) % formats.length].name
-        );
+        const next = formats[(idx + 1) % formats.length].name;
+        if (format) {
+            setTemporary(
+                next === format ? undefined : {base: format, value: next}
+            );
+        } else {
+            setDefinitionFormat(definition.id, next);
+        }
     };
 
     // Copied as displayed: in the format currently chosen
