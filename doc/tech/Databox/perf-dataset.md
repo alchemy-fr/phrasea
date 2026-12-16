@@ -110,7 +110,7 @@ dump and the size of the database, and stops when the directory has not enough f
 | `--resume`                            |                                    | Keeps the parts already written in the directory, with the options of the first run         |
 | `--users`, `--groups`                 | `40`, `8`                          | Accounts created in Keycloak                                                                |
 | `--user-prefix`                       | `perf-`                            | Prefix of their names                                                                       |
-| `--user-password`                     | none                               | Password of the users; without it they exist but cannot log in                              |
+| `--user-password`                     | none                               | Password given to the users it creates (an existing account keeps its own); without it they cannot log in                              |
 | `--no-keycloak`                       |                                    | No call to Keycloak: the owners and the subjects of the permissions get made-up identifiers |
 | `--import`, `--populate`              |                                    | Answer "yes" to the two questions asked in `dev`                                            |
 
