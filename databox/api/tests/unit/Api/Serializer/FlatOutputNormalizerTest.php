@@ -207,6 +207,36 @@ class FlatOutputNormalizerTest extends TestCase
         }
     }
 
+    public function testAClassIsNotReplayedBeforeAReplayMatchedTheApiNormalizer(): void
+    {
+        $this->apiNormalizer->renamedValue = 'val';
+        $context = self::createContext();
+
+        // Its own replay fails: nothing tells yet that the class is normalized another way
+        $this->normalizer->normalize($this->createOutput('a', new \stdClass(), null), 'jsonld', $context);
+        $this->assertSame(1, $this->apiNormalizer->calls);
+
+        foreach (['b', 'c'] as $i => $id) {
+            $normalized = $this->normalizer->normalize($this->createOutput($id, 'two', null), 'jsonld', $context);
+            $this->assertSame(2 + $i, $this->apiNormalizer->calls);
+            $this->assertSame('two', $normalized['val']);
+        }
+    }
+
+    public function testAClassIsReplayedOnceAReplayMatchedTheApiNormalizer(): void
+    {
+        $context = self::createContext();
+        $this->normalizer->normalize($this->createOutput('a', new \stdClass(), null), 'jsonld', $context);
+        $this->normalizer->normalize($this->createOutput('b', 'two', null), 'jsonld', $context);
+        $this->assertSame(2, $this->apiNormalizer->calls);
+
+        $this->assertSame(
+            ['@type' => 'flat', '@id' => '/flats/c', 'id' => 'c', 'value' => 'three'],
+            $this->normalizer->normalize($this->createOutput('c', 'three', null), 'jsonld', $context),
+        );
+        $this->assertSame(2, $this->apiNormalizer->calls);
+    }
+
     public function testNothingIsReplayedFromAnotherResponse(): void
     {
         $definition = new FlatTestDefinition('d1');

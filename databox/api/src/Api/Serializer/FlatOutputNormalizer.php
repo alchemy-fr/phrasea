@@ -31,9 +31,10 @@ use Symfony\Contracts\Service\ResetInterface;
  * (the definition of an attribute...) goes through the API Platform normalizer, and
  * what it answered is replayed on the next ones: the "@type", the normalized relation,
  * and the properties allowed by the serialization groups, read as they are. That first
- * result is also compared with its own replay: on any difference (name converter,
- * unreadable property, new context option...), the class is left to the API Platform
- * normalizer for the rest of the response. What is decided object by object cannot be
+ * result is also compared with its own replay: nothing is replayed before such a comparison
+ * has matched, and on any difference (name converter, unreadable property, new context
+ * option...), the class is left to the API Platform normalizer for the rest of the
+ * response. What is decided object by object cannot be
  * checked that way: a class with a secured property is never replayed.
  *
  * A DTO holding a value that cannot be replayed (an object that is neither a date, an
@@ -99,7 +100,7 @@ final class FlatOutputNormalizer implements NormalizerInterface, NormalizerAware
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $plan = $this->getPlan($data, $format, $context);
-        if (null !== $normalized = $this->replay($plan, $data, $format, $context)) {
+        if ($plan->verified && null !== $normalized = $this->replay($plan, $data, $format, $context)) {
             return $normalized;
         }
 
@@ -264,10 +265,16 @@ final class FlatOutputNormalizer implements NormalizerInterface, NormalizerAware
         }
 
         $replayed = $this->replay($plan, $data, $format, $context);
-        if (null !== $replayed && $replayed !== $normalized) {
+        if (null === $replayed) {
+            return;
+        }
+        if ($replayed !== $normalized) {
             $plan->properties = null;
             $plan->relations = [];
+
+            return;
         }
+        $plan->verified = true;
     }
 
     /**

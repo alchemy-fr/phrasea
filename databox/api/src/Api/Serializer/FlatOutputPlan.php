@@ -18,6 +18,12 @@ final class FlatOutputPlan
     public ?string $type = null;
 
     /**
+     * Whether a replay has given what the API Platform normalizer answered for the same DTO:
+     * the class is only replayed once it has.
+     */
+    public bool $verified = false;
+
+    /**
      * The normalized relations, by property then by related object.
      *
      * @var array<string, \WeakMap<object, mixed>>
