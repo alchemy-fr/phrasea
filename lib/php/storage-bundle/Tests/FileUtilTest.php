@@ -16,6 +16,27 @@ class FileUtilTest extends TestCase
         $this->assertEquals($expectedExtension, FileUtil::getExtensionFromPath($path));
     }
 
+    #[DataProvider('getUrlCases')]
+    public function testGetExtensionFromUrl(?string $expectedExtension, string $expectedPath, string $url): void
+    {
+        $this->assertSame($expectedPath, FileUtil::getPathFromUrl($url));
+        $this->assertSame($expectedExtension, FileUtil::getExtensionFromUrl($url));
+    }
+
+    public static function getUrlCases(): array
+    {
+        return [
+            ['jpg', '/baz.jpg', 'https://foo.bar/baz.jpg'],
+            ['jpg', '/baz.jpg', 'https://foo.bar/baz.jpg?token=secret.value'],
+            ['jpg', '/baz.jpg', 'https://foo.bar/baz.jpg#page.two'],
+            ['tar.gz', '/baz.tar.gz', 'https://foo.bar/baz.tar.gz?token=secret.value'],
+            ['jpg', '/a/Flower Ros? and flûtes.jpg', 'https://foo.bar/a/Flower%20Ros%3F%20and%20fl%C3%BBtes.jpg?v=2'],
+            [null, '/download', 'https://foo.bar/download?file=baz.jpg'],
+            [null, '', 'https://foo.bar'],
+            [null, '', 'https:///baz.jpg'],
+        ];
+    }
+
     #[DataProvider('getTypeCases')]
     public function testGetTypeFromExtension(?string $expectedType, ?string $extension): void
     {
@@ -71,7 +92,9 @@ class FileUtilTest extends TestCase
             ['jpeg', '/path/to/foo.jpeg'],
             ['prproj', 'foo.prproj'],
             [null, 'foo.toolong'],
-            ['jpg', 'https://foo.bar/baz.jpg?token=secret.value'],
+            ['jpg', 'Flower Ros? and fl?tes.jpg'],
+            ['jpg', 'what?.jpg'],
+            [null, 'foo.jpg?token=abc'],
             [null, 'foo'],
             [null, '/path/to/foo'],
             [null, 'foo.'],
@@ -79,7 +102,6 @@ class FileUtilTest extends TestCase
             [null, 'foo.tar.gz.thisistoolong'],
             ['tar.gz', 'foo.tar.gz'],
             ['tar.gz', '/path/to/foo.tar.gz'],
-            ['tar.gz', 'https://foo.bar/baz.tar.gz?token=secret.value'],
             ['tar.gz', 'FOO.TAR.GZ'],
             ['tar.bz2', 'foo.tar.bz2'],
             ['tar.xz', 'foo.tar.xz'],

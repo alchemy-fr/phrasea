@@ -44,7 +44,7 @@ readonly class UriDownloaderMock extends UriDownloader
      */
     public static function getContent(string $uri): string
     {
-        $type = FileUtil::getTypeFromExtension(FileUtil::getExtensionFromPath($uri)) ?? '';
+        $type = FileUtil::getTypeFromExtension(FileUtil::getExtensionFromUrl($uri)) ?? '';
 
         return match (true) {
             str_starts_with($type, 'image/') => self::PNG,

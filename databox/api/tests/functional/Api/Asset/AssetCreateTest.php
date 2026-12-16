@@ -78,6 +78,39 @@ final class AssetCreateTest extends AbstractDataboxTestCase
         $this->assertSame($workspace->getId(), $asset->getSource()->getWorkspaceId());
     }
 
+    #[DataProvider('sourceFileNameProvider')]
+    public function testSourceFileTypeIsReadFromTheNameOrTheUrlPath(string $url, ?string $originalName, string $expectedType): void
+    {
+        $workspace = $this->createOwnedWorkspace();
+
+        $data = $this->request('POST', '/assets', self::OWNER, [
+            'workspace' => '/workspaces/'.$workspace->getId(),
+            'sourceFile' => array_filter([
+                'url' => $url,
+                'originalName' => $originalName,
+            ]),
+        ])->toArray(false);
+
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertSame($expectedType, $data['source']['file']['type']);
+
+        $source = $this->reloadAsset($data['id'])->getSource();
+        $this->assertSame($originalName, $source->getOriginalName());
+        $this->assertSame($url, $source->getPath());
+    }
+
+    /**
+     * @return array<string, array{string, string|null, string}>
+     */
+    public static function sourceFileNameProvider(): array
+    {
+        return [
+            'a "?" belongs to the file name' => ['https://example.com/permalink/v1/1/42/document/', 'Flower Ros? and fl?tes.jpg', 'image/jpeg'],
+            'the query string of the URL is not its file name' => ['https://example.com/files/photo.png?token=secret.pdf', null, 'image/png'],
+            'the name wins over the URL' => ['https://example.com/files/photo.png?token=secret', 'what?.pdf', 'application/pdf'],
+        ];
+    }
+
     #[DataProvider('sourceUrlProvider')]
     public function testSourceUrlScheme(string $url, int $expectedStatus): void
     {

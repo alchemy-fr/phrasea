@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Asset;
 
 use Alchemy\StorageBundle\Upload\FileValidator;
+use Alchemy\StorageBundle\Util\FileUtil;
 use App\Border\Exception\UnsupportedUriException;
 use App\Entity\Core\File;
 use App\Service\Asset\Exception\FileImportRefusedException;
@@ -94,7 +95,7 @@ readonly class FileImporter
             try {
                 $contentType = $this->fileValidator->validateFileContent(
                     $src,
-                    $file->getOriginalName() ?? $file->getPath(),
+                    $file->getOriginalName() ?? FileUtil::getPathFromUrl($file->getPath()),
                     $mimeType ?? $file->getType(),
                 );
             } catch (BadRequestHttpException $e) {
