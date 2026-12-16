@@ -90,7 +90,8 @@ final readonly class KeycloakScript
         #                       OVERWRITE: it is deleted, then created with the identifier of the dump
         # CURL_OPTIONS          extra options of curl, e.g. --insecure
         #
-        # Needs curl and awk. Running it again changes nothing.
+        # Needs curl and awk. Running it again changes nothing, unless IF_EXISTS=OVERWRITE: the accounts are then
+        # created again.
 
         set -eu
 
