@@ -252,6 +252,7 @@ The Databox client has its own admin screens, under `/admin` of the client
 | `alchemy_admin.worker.inspect_limit`                            | messages read by **Inspect** per queue (1000)                                                   |
 | `DISPLAY_SERVICES_MENU`, `DASHBOARD_CLIENT_URL`                 | show the Phrasea services menu of the Dashboard in the admin layout                             |
 | `KC_THEME_CSS_URL` (Keycloak service)                           | stylesheet of the Keycloak login pages and Account console, `/api/keycloak-theme` of the Dashboard client by default: palette (light and dark, after the system appearance), font, radius and logo of the organization theme and of the stack configuration, else the base Databox look and the Phrasea Identity logo; the theme (preset, base palette or organization theme) and the appearance chosen in the clients instead, when `PHRASEA_COOKIE_DOMAIN` covers the domain of Keycloak |
+| `KC_LOGIN_CSS_BACKGROUND`, `KC_LOGIN_CSS_LOGO_BACKGROUND` (Keycloak service) | CSS `background` of the Keycloak login pages and of their logo, override those of `KC_THEME_CSS_URL` when set |
 
 The Traefik IP allowlist of the technical consoles does not apply to `/admin`: it is protected by
 the Keycloak sign-in and `ROLE_ADMIN` only (see
