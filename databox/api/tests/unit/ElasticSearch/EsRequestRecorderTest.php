@@ -25,8 +25,9 @@ class EsRequestRecorderTest extends TestCase
     public function testTheRequestsSentWhileRecordingAreTimed(): void
     {
         [$value, $timings] = $this->recorder->record(function (): string {
-            $this->sendRequest('{"took": 3, "profile": {"shards": []}}', 20_000);
+            $this->sendRequest('{"took": 3, "profile": {"shards": [{"id": "hits"}]}}', 20_000);
             $this->sendRequest('{"took": 4}');
+            $this->sendRequest('{"took": 5, "profile": {"shards": [{"id": "facets"}]}}');
             $this->recorder->onPreRequest(new PreElasticaRequestEvent('asset/_search', 'POST', [], []));
             $this->recorder->onRequestException(new ElasticaRequestExceptionEvent(new Request('POST', 'http://es/asset/_search'), new ServerResponseException('timeout')));
             usleep(10_000);
@@ -35,8 +36,8 @@ class EsRequestRecorderTest extends TestCase
         });
 
         $this->assertSame('result', $value);
-        $this->assertSame(7, $timings->took);
-        $this->assertSame(['shards' => []], $timings->profile);
+        $this->assertSame(12, $timings->took);
+        $this->assertSame(['shards' => [['id' => 'hits'], ['id' => 'facets']]], $timings->profile);
         $this->assertGreaterThanOrEqual(20.0, $timings->es);
         $this->assertGreaterThanOrEqual($timings->es + 10.0, $timings->search);
     }

@@ -52,7 +52,10 @@ final class EsRequestRecorder implements ResetInterface
             if (null !== $record['took']) {
                 $took = ($took ?? 0) + $record['took'];
             }
-            $profile ??= $record['profile'];
+            if (null !== $record['profile']) {
+                $profile ??= ['shards' => []];
+                $profile['shards'] = [...$profile['shards'], ...($record['profile']['shards'] ?? [])];
+            }
         }
 
         return [$value, new SearchTimings(

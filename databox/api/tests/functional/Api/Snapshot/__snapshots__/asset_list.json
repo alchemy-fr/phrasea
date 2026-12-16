@@ -537,7 +537,7 @@
     },
     "totalItems": 2,
     "view": {
-        "@id": "/assets?order%5B%40createdAt%5D=asc&workspaces%5B%5D=<workspace>",
+        "@id": "/assets?facets=true&order%5B%40createdAt%5D=asc&workspaces%5B%5D=<workspace>",
         "@type": "PartialCollectionView"
     }
 }

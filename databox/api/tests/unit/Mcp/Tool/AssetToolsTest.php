@@ -59,6 +59,7 @@ class AssetToolsTest extends AbstractToolTestCase
             'order' => ['@createdAt' => 'desc'],
             'page' => '2',
             'limit' => '50',
+            'facets' => 'true',
         ]);
         $this->assertSame(['f' => ['buckets' => []]], $result['facets']);
         $this->assertArrayNotHasKey('debug:es', $result);

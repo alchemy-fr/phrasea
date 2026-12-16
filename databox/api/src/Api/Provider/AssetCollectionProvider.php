@@ -52,7 +52,9 @@ class AssetCollectionProvider extends AbstractCollectionProvider
         $this->assetListPreloader->preload($result->getCurrentPageResults());
 
         $response = new ApiMetaWrapperOutput(new PagerFantaApiPlatformPaginator($result));
-        $response->setMeta('facets', $facets);
+        if (null !== $facets) {
+            $response->setMeta('facets', $facets);
+        }
         if (null !== $scores) {
             $response->setMeta('scores', $scores);
         }

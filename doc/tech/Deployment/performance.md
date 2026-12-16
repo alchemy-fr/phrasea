@@ -83,3 +83,24 @@ The APIs log a `Slow request` warning for every request longer than `SLOW_REQUES
 `0` disables it), with its method, route, path (without the query string, which may hold search terms), status,
 duration, the backend timings (`es`, `db`, only with `SERVER_TIMING_ENABLED`) and the peak memory. It goes to the logs of the PHP container only,
 not to Sentry.
+
+## Asset search
+
+`GET /assets` sends two requests to Elasticsearch:
+
+- the **hits**: the IDs of the page, sorted and highlighted. The assets are then loaded from the database.
+- the **facets**: the aggregations over every matching asset, without any hit. They are the expensive half of a search
+  (one aggregation per facet, each walking every matching document), and do not depend on the page nor on the sort.
+
+Elasticsearch keeps the response of the facets request in its
+[shard request cache](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/shard-request-cache-settings)
+until the index changes: the same search by the same user (or by users with the same rights) is then answered from
+the cache. The cache takes 1% of the heap by default (`indices.requests.cache.size`).
+
+The facets request is only sent when the client asks for it with `facets=true`: without it, the response has no
+`facets` key. The databox client asks for the facets of the first page of a search, not of the next ones.
+
+The CPU limit of the Elasticsearch container must match what the JVM believes it has: set
+[`node.processors`](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/thread-pool-settings#node.processors)
+to the number of CPUs granted, otherwise its thread pools are sized for every core of the host and the searches
+fight for the quota.

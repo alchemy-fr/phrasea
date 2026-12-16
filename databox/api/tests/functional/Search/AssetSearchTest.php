@@ -573,6 +573,34 @@ class AssetSearchTest extends AbstractSearchTestCase
         $this->assertResponseStatusCodeSame(400);
     }
 
+    public function testFacetsAreOnlyComputedOnDemand(): void
+    {
+        $workspace = $this->createWorkspace([
+            'no_acl' => true,
+            'public' => true,
+            'no_flush' => true,
+        ]);
+        foreach (['A', 'B'] as $name) {
+            $this->createAsset([
+                'public' => true,
+                'workspace' => $workspace,
+                'name' => $name,
+            ]);
+        }
+        self::releaseIndex();
+
+        $client = self::createClient();
+        $withFacets = $this->getDataFromResponse($client->request('GET', '/assets', ['query' => ['facets' => 'true']]), 200);
+        $this->assertSame([$workspace->getId()], array_column(array_column($withFacets['facets']['@workspace']['buckets'], 'key'), 'value'));
+        $this->assertSame(2, $withFacets['facets']['@workspace']['buckets'][0]['doc_count']);
+        $this->assertSame(0, $withFacets['facets']['@workspace']['missing_count']);
+
+        $withoutFacets = $this->getDataFromResponse($client->request('GET', '/assets'), 200);
+        $this->assertArrayNotHasKey('facets', $withoutFacets);
+        $this->assertSame($withFacets['totalItems'], $withoutFacets['totalItems']);
+        $this->assertSame(array_column($withFacets['member'], 'id'), array_column($withoutFacets['member'], 'id'));
+    }
+
     /**
      * @param array<string, string> $order
      * @param list<string|null>     $expectedNames
