@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3da5b15d82aeb2dd20ad327c9985deb3",
+    "content-hash": "b733e606602aab3360d3a5af04df1f2d",
     "packages": [
         {
             "name": "alchemy/acl-bundle",
