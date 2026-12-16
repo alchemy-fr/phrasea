@@ -49,7 +49,7 @@ class StoryThumbnailsProvider implements ProviderInterface
 
         [$result] = $this->assetSearch->search($userId, $groupIds, [
             'story' => $storyAsset->getId(),
-        ]);
+        ], withTotal: false);
         $thumbnails = [];
         foreach ($result as $asset) {
             $renditions = StoryRenditionPreference::sort($asset, 'thumbnail', $this->renditionManager->getAssetRenditionsUsedAs('thumbnail', $asset->getId()));

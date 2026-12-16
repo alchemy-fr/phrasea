@@ -7,7 +7,10 @@ namespace App\Tests\Functional\Search;
 use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use App\Attribute\Type\DateTimeAttributeType;
+use App\Elasticsearch\AssetSearch;
 use App\Tests\Functional\AbstractSearchTestCase;
+use FOS\ElasticaBundle\Event\PostElasticaRequestEvent;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 class AssetSearchTest extends AbstractSearchTestCase
 {
@@ -602,6 +605,45 @@ class AssetSearchTest extends AbstractSearchTestCase
 
         $byDefault = $this->getDataFromResponse($client->request('GET', '/assets'), 200);
         $this->assertEquals($withFacets['facets'], $byDefault['facets']);
+    }
+
+    public function testTheTotalIsNotCountedForACallerThatOnlyReadsThePage(): void
+    {
+        $workspace = $this->createWorkspace([
+            'no_acl' => true,
+            'public' => true,
+            'no_flush' => true,
+        ]);
+        foreach (['A', 'B'] as $name) {
+            $this->createAsset([
+                'public' => true,
+                'workspace' => $workspace,
+                'name' => $name,
+            ]);
+        }
+        self::releaseIndex();
+
+        $requests = 0;
+        self::getContainer()->get(EventDispatcherInterface::class)->addListener(
+            PostElasticaRequestEvent::class,
+            static function () use (&$requests): void {
+                ++$requests;
+            },
+        );
+        /** @var AssetSearch $assetSearch */
+        $assetSearch = self::getContainer()->get(AssetSearch::class);
+
+        [$counted] = $assetSearch->search(null, []);
+        $this->assertSame(2, $requests);
+        $this->assertSame(2, $counted->getNbResults());
+
+        $requests = 0;
+        [$page] = $assetSearch->search(null, [], withTotal: false);
+        $this->assertSame(1, $requests);
+        $this->assertCount(2, [...$page]);
+
+        $this->expectException(\LogicException::class);
+        $page->getNbResults();
     }
 
     /**
