@@ -1130,6 +1130,8 @@ services:
       - cluster.name=docker-cluster
       - bootstrap.memory_lock=true
       - ES_JAVA_OPTS=${ELASTICSEARCH_JAVA_OPTS}
+      # The JVM sees every core of the host: its thread pools must be sized for the CPU limit
+      - node.processors=${ELASTICSEARCH_CPU_LIMIT}
 
   # Creates or updates the user of the applications (ELASTICSEARCH_USERNAME) and
   # its role, restricted to the ELASTICSEARCH_INDEX_PREFIX indices, then exits.

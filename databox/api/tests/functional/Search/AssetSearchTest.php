@@ -602,6 +602,52 @@ class AssetSearchTest extends AbstractSearchTestCase
     }
 
     /**
+     * The request of the hits does not count the matches: the total comes from the request of the
+     * facets, or from a request of its own. Without words to search, the score does not order them.
+     */
+    public function testTheTotalIsCountedApartFromTheHits(): void
+    {
+        $workspace = $this->createWorkspace([
+            'public' => true,
+            'no_flush' => true,
+        ]);
+        $description = $this->createAttributeDefinition([
+            'workspace' => $workspace,
+            'name' => 'Description',
+            'no_flush' => true,
+        ]);
+        $this->getEntityManager()->flush();
+        foreach (['Lake A', 'Lake B', 'Lake C'] as $name) {
+            $this->createAsset([
+                'public' => true,
+                'workspace' => $workspace,
+                'name' => $name,
+                'attributes' => [
+                    ['definition' => $description, 'value' => $name],
+                ],
+            ]);
+        }
+        self::releaseIndex();
+
+        $client = self::createClient();
+        foreach (['false', 'true'] as $facets) {
+            $data = $this->getDataFromResponse($client->request('GET', '/assets', ['query' => ['limit' => 2, 'facets' => $facets]]), 200);
+            $this->assertCount(2, $data['member']);
+            $this->assertSame(3, $data['totalItems']);
+            $this->assertSame(['createdAt' => 'DESC'], $data['debug:es']['query']['sort'][0]);
+            $this->assertArrayNotHasKey('highlight', $data['debug:es']['query']);
+        }
+
+        $data = $this->getDataFromResponse($client->request('GET', '/assets', ['query' => ['limit' => 2, 'page' => 2, 'query' => 'lake']]), 200);
+        $this->assertCount(1, $data['member']);
+        $this->assertSame(3, $data['totalItems']);
+        $query = $data['debug:es']['query'];
+        $this->assertSame(['_score' => 'DESC', 'createdAt' => 'DESC'], $query['sort'][0]);
+        // The access filters of the search are not matched again against the highlighted fields
+        $this->assertArrayNotHasKey('filter', $query['highlight']['highlight_query']['bool']);
+    }
+
+    /**
      * @param array<string, string> $order
      * @param list<string|null>     $expectedNames
      */

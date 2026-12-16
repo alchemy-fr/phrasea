@@ -166,7 +166,7 @@ class AssetSearch extends AbstractSearch
         array $options = [],
         bool $profile = false,
     ): array {
-        [$query, $maxLimit, $options] = $this->buildQuery($userId, $groupIds, $options);
+        [$query, $maxLimit, $options, $criteria] = $this->buildQuery($userId, $groupIds, $options);
         [$limit, $page] = self::resolvePagination($options, $maxLimit);
 
         $groupByKey = $options['group'][0] ?? null;
@@ -186,9 +186,19 @@ class AssetSearch extends AbstractSearch
             ];
         }
 
-        $this->applySort($query, $options);
+        // Without one, the total is counted by a request without hits, which the shard request cache can answer
+        $totalQuery = $facetQuery;
+        if (null === $totalQuery) {
+            $totalQuery = new Query($query->getQuery());
+            $totalQuery->setSize(0);
+            $totalQuery->setTrackTotalHits();
+        }
+        // Counting every match keeps Elasticsearch from skipping the documents that cannot reach the page
+        $query->setTrackTotalHits(false);
 
-        $highlight = $this->assetHighlight->create($query->getQuery()->toArray());
+        $this->applySort($query, $options, null !== $criteria && $criteria->hasParam('must'));
+
+        $highlight = $this->assetHighlight->create($criteria?->toArray());
         if (null !== $highlight) {
             $query->setHighlight($highlight);
         }
@@ -198,11 +208,12 @@ class AssetSearch extends AbstractSearch
 
         if ($profile) {
             $query->setParam('profile', true);
-            $facetQuery?->setParam('profile', true);
+            $totalQuery->setParam('profile', true);
         }
 
-        /** @var FantaPaginatorAdapter<Asset> $adapter */
-        $adapter = $this->finder->findPaginated($query)->getAdapter();
+        /** @var FantaPaginatorAdapter<Asset> $hitsAdapter */
+        $hitsAdapter = $this->finder->findPaginated($query)->getAdapter();
+        $adapter = new SeparatelyCountedPager($hitsAdapter);
         // Without a locale, the query applied the attribute filter rules of the user as AssetVoter::READ does
         $rulesApplied = null === ($options['locale'] ?? null);
         $result = new Pagerfanta(new FilteredPager(function (Asset $asset) use ($userId, $groupIds, $rulesApplied): bool {
@@ -217,20 +228,22 @@ class AssetSearch extends AbstractSearch
             $result->setAllowOutOfRangePages(true);
             $result->setCurrentPage($page);
         }
-        [$facetResult, $timings] = $this->esRequestRecorder->record(function () use ($result, $facetQuery): ?ResultSet {
+        [$totalResult, $timings] = $this->esRequestRecorder->record(function () use ($result, $totalQuery): ResultSet {
             // Force query to ensure adapter will run it just once.
             $this->executeSearch($result->getCurrentPageResults(...));
 
-            return null !== $facetQuery ? $this->executeSearch(fn (): ResultSet => $this->index->search($facetQuery)) : null;
+            return $this->executeSearch(fn (): ResultSet => $this->index->search($totalQuery));
         });
+        $adapter->setNbResults($totalResult->getTotalHits());
 
         $facets = null;
-        if (null !== $facetResult) {
-            $facets = $this->facetHandler->normalizeBuckets($facetResult->getAggregations(), $deducedMissing, $facetResult->getTotalHits());
+        if (null !== $facetQuery) {
+            $facets = $this->facetHandler->normalizeBuckets($totalResult->getAggregations(), $deducedMissing, $totalResult->getTotalHits());
         }
 
-        // The two requests as the single one they amount to, for a technical user to replay
+        // The requests as the single one they amount to, for a technical user to replay
         $esQuery = $query->toArray();
+        $esQuery['track_total_hits'] = true;
         if (null !== $facetQuery && [] !== $aggs = $facetQuery->toArray()['aggs'] ?? []) {
             $esQuery['aggs'] = $aggs;
         }
@@ -506,7 +519,9 @@ class AssetSearch extends AbstractSearch
      * @param string[]             $groupIds
      * @param array<string, mixed> $options
      *
-     * @return array{Query, int, array<string, mixed>} the query, the maximum page size and the resolved options
+     * @return array{Query, int, array<string, mixed>, Query\BoolQuery|null} the query, the maximum page size, the resolved
+     *                                                                       options and the criteria of the user (conditions and
+     *                                                                       query string, without the access filters), null when none
      */
     private function buildQuery(
         ?string $userId,
@@ -563,6 +578,8 @@ class AssetSearch extends AbstractSearch
         $hasDeletedFilter = false;
         $hasStatusFilter = false;
         $scoreConditions = [];
+        $criteria = new Query\BoolQuery();
+        $hasCriteria = false;
         if (null !== $conditions = ($options['conditions'] ?? null)) {
             foreach ($conditions as $condition) {
                 if (is_array($condition)) {
@@ -584,8 +601,11 @@ class AssetSearch extends AbstractSearch
                 if ($this->isScoreBasedCondition((string) $condition)) {
                     $scoreConditions[] = (string) $condition;
                 } else {
-                    $filterQueries[] = $this->buildUserConditionQuery($userId, $groupIds, (string) $condition, $options);
+                    $conditionQuery = $this->buildUserConditionQuery($userId, $groupIds, (string) $condition, $options);
+                    $filterQueries[] = $conditionQuery;
+                    $criteria->addFilter($conditionQuery);
                 }
+                $hasCriteria = true;
             }
         }
 
@@ -595,6 +615,9 @@ class AssetSearch extends AbstractSearch
             fn (string $condition): Query\AbstractQuery => $this->buildUserConditionQuery($userId, $groupIds, $condition, $options, $filterQueries),
             $scoreConditions,
         );
+        foreach ($mustQueries as $mustQuery) {
+            $criteria->addMust($mustQuery);
+        }
 
         $filterQueries = array_merge($this->createBaseFilterQueries(
             $userId,
@@ -631,6 +654,8 @@ class AssetSearch extends AbstractSearch
                 $multiMatch = $uuidQuery;
             }
             $filterQuery->addMust($multiMatch);
+            $criteria->addMust($multiMatch);
+            $hasCriteria = true;
         }
         foreach ($parsed['must'] as $must) {
             $multiMatch = $this->attributeSearch->buildAttributeQuery(
@@ -638,13 +663,15 @@ class AssetSearch extends AbstractSearch
                     AttributeSearch::OPT_STRICT_PHRASE => true,
                 ]));
             $filterQuery->addMust($multiMatch);
+            $criteria->addMust($multiMatch);
+            $hasCriteria = true;
         }
 
         $query = new Query();
         $query->setTrackTotalHits();
         $query->setQuery($filterQuery);
 
-        return [$query, $maxLimit, $options];
+        return [$query, $maxLimit, $options, $hasCriteria ? $criteria : null];
     }
 
     /**
@@ -881,8 +908,9 @@ class AssetSearch extends AbstractSearch
 
     /**
      * @param array<string, mixed> $options
+     * @param bool                 $scoring whether the query ranks the assets: the default order starts with the score
      */
-    private function applySort(Query $query, array $options): void
+    private function applySort(Query $query, array $options, bool $scoring): void
     {
         // A saved search must stay usable once a field it sorts on is gone: its invalid fields are skipped
         $lenient = $options[self::OPT_SAVED_SORT] ?? false;
@@ -984,8 +1012,12 @@ class AssetSearch extends AbstractSearch
         }
 
         if (!isset($options['order']) || ($lenient && empty($sort))) {
-            $sort[] = [
+            // Every asset has the same score without one: sorting on it would keep Elasticsearch from
+            // skipping the documents that cannot reach the page.
+            $sort[] = $scoring ? [
                 '_score' => 'DESC',
+                'createdAt' => 'DESC',
+            ] : [
                 'createdAt' => 'DESC',
             ];
         }
