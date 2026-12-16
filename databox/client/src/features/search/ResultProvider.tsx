@@ -179,7 +179,8 @@ export function ResultProvider({
                     next: result.next,
                     total: result.total,
                     facets: nextUrl ? prev.facets : result.facets,
-                    debug: result.debug,
+                    // The requests of the first page, which computed the facets shown
+                    debug: nextUrl ? prev.debug : result.debug,
                     scores:
                         nextUrl && prev.scores && result.scores
                             ? {...prev.scores, ...result.scores}
