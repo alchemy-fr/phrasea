@@ -25,10 +25,14 @@ final class FlatOutputPlan
     public array $relations = [];
 
     /**
-     * @param list<string>|null $properties the serialized properties, in order; null when the class cannot be replayed
+     * @param array<string, string|null>|null $properties how to read each serialized property, in order: the name of
+     *                                                    its getter, an empty string for a public property, null for
+     *                                                    the property accessor; null when the class cannot be replayed
+     * @param array<string, true>             $nullOnly   the properties replayed only when null
      */
     public function __construct(
         public ?array $properties,
+        public array $nullOnly = [],
     ) {
     }
 }
