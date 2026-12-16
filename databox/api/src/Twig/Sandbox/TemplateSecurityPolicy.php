@@ -10,6 +10,7 @@ use App\File\FileMetadataAccessorWrapper;
 use App\File\StringableMetadataValue;
 use App\Integration\Core\Rendition\AssetAttributeAccessor;
 use App\Service\Asset\Attribute\DynamicAttributeBag;
+use App\Service\Asset\Attribute\TemplateEntityValue;
 use Twig\Markup;
 use Twig\Sandbox\SecurityNotAllowedFunctionError;
 use Twig\Sandbox\SecurityNotAllowedMethodError;
@@ -60,6 +61,7 @@ final readonly class TemplateSecurityPolicy implements SecurityPolicyInterface
         AssetAttributeAccessor::class,
         DynamicAttributeBag::class,
         StringableMetadataValue::class,
+        TemplateEntityValue::class,
     ];
 
     /**

@@ -8,10 +8,13 @@ use App\Attribute\Type\AttributeTypeInterface;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
+use App\Entity\Core\AttributeEntity;
 use App\File\FileMetadataAccessorWrapper;
 use App\Notification\EntityDisableNotifyableException;
 use App\Repository\Core\AttributeDefinitionRepository;
+use App\Repository\Core\AttributeEntityRepository;
 use App\Service\Asset\Attribute\Index\AttributeIndex;
+use Ramsey\Uuid\Uuid;
 use Symfony\Contracts\Service\ResetInterface;
 
 final class AttributeValueResolver implements ResetInterface
@@ -25,6 +28,7 @@ final class AttributeValueResolver implements ResetInterface
         private readonly TemplateResolver $templateResolver,
         private readonly AttributeTypeRegistry $attributeTypeRegistry,
         private readonly AttributeDefinitionRepository $attributeDefinitionRepository,
+        private readonly AttributeEntityRepository $attributeEntityRepository,
     ) {
     }
 
@@ -105,6 +109,7 @@ final class AttributeValueResolver implements ResetInterface
                             ),
                             $locale,
                             $parentDefinitions,
+                            fn (string $id): ?AttributeEntity => Uuid::isValid($id) ? $this->attributeEntityRepository->find($id) : null,
                         ),
                     ]);
                 } catch (\Throwable $e) {

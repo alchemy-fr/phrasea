@@ -285,6 +285,40 @@ template is resolved on the fly; circular references are detected and raise an e
 `attr.<slug>` returns a string for a mono-value definition, and an array of strings for a
 multi-value one.
 
+For an **entity** definition, each value prints as the entity ID (the value an entity attribute
+stores). `value` gives its label: the translation of the entity in the locale of the template
+(or its language, `fr` for `fr_FR`), otherwise its base value — always the base value for a
+template without locale (`_`). `{{ attr.myentity.value }}`.
+
+The path of a hierarchical entity is reached with two functions, which return an entity value too:
+
+- `ancestor(n, cap=false)`: `n` levels above the entity (`1`: its parent, `2`: its grand-parent…;
+  `0`: the entity itself);
+- `level(n, cap=false)`: the absolute level `n` of its path (`0`: the top level; the depth of the
+  entity: the entity itself).
+
+Out of the path (above the top level, deeper than the entity, or a negative `n`), they return
+nothing, or with `cap=true` the nearest end of the path: `ancestor(2, cap=true)` gives the
+grand-parent, or the top level of a shallower entity; `level(2, cap=true)` gives the level 2, or the
+entity itself when it is shallower.
+
+They return nothing on an empty level (placeholder), and can be chained
+(`ancestor(1).level(0)`). Levels are the `hierarchyDepth` of the entities, empty levels included
+(see [Entity hierarchy](./entity-hierarchy.md)). A value whose entity no longer exists is returned
+as is (a string).
+
+For example, the fallback of a "Country" entity attribute taking the parent of the "City" value,
+and of a multi-value "Continents" from a multi-value "Countries":
+```
+{{ attr.city.ancestor(1) }}
+```
+```
+{% for country in attr.countries %}{{ country.level(0) }}
+{% endfor %}
+```
+
+and a text attribute giving the label of the country of the city: `{{ attr.city.ancestor(1).value }}`.
+
 For example, to fill a "warning" attribute if the Title or Credit is missing:
 ```
 {% if attr.title is empty %}Missing Title

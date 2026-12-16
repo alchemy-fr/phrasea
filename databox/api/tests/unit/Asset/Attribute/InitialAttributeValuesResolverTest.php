@@ -19,6 +19,7 @@ use App\Entity\Core\Workspace;
 use App\Integration\IntegrationRegistry;
 use App\Notification\ExceptionNotifier;
 use App\Repository\Core\AttributeDefinitionRepository;
+use App\Repository\Core\AttributeEntityRepository;
 use App\Repository\Core\AttributeRepository;
 use App\Service\Asset\Attribute\AttributeValueResolver;
 use App\Service\Asset\Attribute\InitialAttributeValuesResolver;
@@ -147,6 +148,7 @@ class InitialAttributeValuesResolverTest extends TestCase
             $templateResolver,
             $attributeTypeRegistry,
             $adr,
+            $this->createMock(AttributeEntityRepository::class),
         );
 
         $iavr = new InitialAttributeValuesResolver(

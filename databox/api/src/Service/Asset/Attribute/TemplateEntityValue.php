@@ -42,23 +42,39 @@ final readonly class TemplateEntityValue implements \Stringable
     }
 
     /**
-     * An ancestor of the entity: a positive (or zero) depth is absolute in its path (0: the top
-     * level), a negative one is relative to the entity (-1: the parent). A depth outside the path
-     * (above the top level, the entity itself or deeper) gives null, or with $cap the top level or
-     * the entity. Null on an empty level (placeholder), which is never the value of an attribute.
+     * The entity $levels levels above this one (1: the parent, 2: the grand-parent…; 0: the entity
+     * itself). Above the top level gives null, or with $cap the top level.
      */
-    public function parentEntity(int $depth, bool $cap = false): ?self
+    public function ancestor(int $levels, bool $cap = false): ?self
+    {
+        return $this->atDepth($this->entity->getHierarchyDepth() - $levels, $cap);
+    }
+
+    /**
+     * The entity of the absolute level $depth in the path of this one (0: the top level; its own
+     * depth: the entity itself). Deeper than the entity gives null, or with $cap the entity itself.
+     */
+    public function level(int $depth, bool $cap = false): ?self
+    {
+        return $this->atDepth($depth, $cap);
+    }
+
+    /**
+     * The entity of the path at a depth, the entity itself included; a depth outside the path is
+     * capped to its ends with $cap. Null on an empty level (placeholder), which is never the value of
+     * an attribute.
+     */
+    private function atDepth(int $target, bool $cap): ?self
     {
         $entityDepth = $this->entity->getHierarchyDepth();
-        $target = $depth >= 0 ? $depth : $entityDepth + $depth;
-        if ($target >= $entityDepth) {
-            return $cap ? $this : null;
-        }
-        if ($target < 0) {
+        if ($target > $entityDepth || $target < 0) {
             if (!$cap) {
                 return null;
             }
-            $target = 0;
+            $target = max(0, min($target, $entityDepth));
+        }
+        if ($target === $entityDepth) {
+            return $this;
         }
 
         $ancestor = $this->entity->getParent();

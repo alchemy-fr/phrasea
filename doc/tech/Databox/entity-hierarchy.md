@@ -38,6 +38,9 @@ placed at most once (it has a single `parent` column).
 
 A flat list is a forest of single entities at depth 0: lists can be organized progressively.
 
+A fallback or initial value template can take an ancestor of another entity attribute:
+`{{ attr.city.ancestor(1) }}`, or `{{ attr.city.level(0) }}` (see [Referencing other attributes](./metadata.md#referencing-other-attributes)).
+
 ### The `isHierarchy` flag
 
 `EntityList.isHierarchy` (false by default, stored in its `options`) allows the hierarchy:

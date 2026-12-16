@@ -6,19 +6,23 @@ namespace App\Tests\Unit\Asset\Attribute;
 
 use App\Attribute\AttributeTypeRegistry;
 use App\Attribute\Type\AttributeTypeInterface;
+use App\Attribute\Type\EntityAttributeType;
 use App\Attribute\Type\IpAttributeType;
 use App\Attribute\Type\TextAttributeType;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
+use App\Entity\Core\AttributeEntity;
 use App\Entity\Core\File;
 use App\Entity\Core\Workspace;
 use App\Notification\EntityDisableNotifyableException;
 use App\Repository\Core\AttributeDefinitionRepository;
+use App\Repository\Core\AttributeEntityRepository;
 use App\Service\Asset\Attribute\AttributeValueResolver;
 use App\Service\Asset\Attribute\FallbackResolver;
 use App\Service\Asset\Attribute\Index\AttributeIndex;
 use App\Service\Asset\Attribute\TemplateResolver;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\Uuid;
 
@@ -32,9 +36,15 @@ class FallbackResolverTest extends TestCase
      */
     private array $definitions = [];
 
+    /**
+     * @var array<string, AttributeEntity> entities of the lists, indexed by ID
+     */
+    private array $entities = [];
+
     protected function setUp(): void
     {
         $this->definitions = [];
+        $this->entities = [];
     }
 
     public function testMonoValueFallbackIsResolvedFromFileMetadata(): void
@@ -331,6 +341,187 @@ class FallbackResolverTest extends TestCase
     }
 
     /**
+     * Europe (0) / France (1) / an empty level (2) / Paris (3): the fallback of "country" is an
+     * ancestor of the "city" value.
+     *
+     * @return array<string, AttributeEntity> indexed by value
+     */
+    private function createCityScene(string $fallback, bool $cityIsSet = true): array
+    {
+        $europe = $this->createEntity('Europe', null);
+        $france = $this->createEntity('France', $europe);
+        $placeholder = $this->createEntity(null, $france);
+        $paris = $this->createEntity('Paris', $placeholder);
+
+        $this->createDefinition('city', [
+            'type' => EntityAttributeType::NAME,
+            'fallback' => $cityIsSet ? null : ['en' => $paris->getId()],
+        ]);
+        $this->createDefinition('country', [
+            'type' => EntityAttributeType::NAME,
+            'fallback' => ['en' => $fallback],
+        ]);
+
+        return ['Europe' => $europe, 'France' => $france, 'Paris' => $paris];
+    }
+
+    /**
+     * @return string[]
+     */
+    private function resolveCountry(bool $cityIsSet = true): array
+    {
+        $asset = $this->createAsset($this->createFile());
+        $index = new AttributeIndex();
+        if ($cityIsSet) {
+            $paris = array_find($this->entities, fn (AttributeEntity $e): bool => 'Paris' === $e->getValue());
+            $index->addAttribute($this->createAttribute($this->definitions['city'], $asset, 'en', $paris->getId()));
+        }
+
+        return $this->values($this->createResolver()->resolveAttrFallback($asset, 'en', $this->definitions['country'], $index));
+    }
+
+    public function testAncestorReachesAnAncestorOfAnEntityValue(): void
+    {
+        $entities = $this->createCityScene('{{ attr.city.ancestor(2) }}');
+
+        $this->assertSame([$entities['France']->getId()], $this->resolveCountry());
+    }
+
+    #[DataProvider('provideAncestorsAndLevels')]
+    public function testAncestorsAndLevels(string $template, ?string $expected): void
+    {
+        $entities = $this->createCityScene($template);
+
+        $this->assertSame(null !== $expected ? [$entities[$expected]->getId()] : [], $this->resolveCountry());
+    }
+
+    /**
+     * @return array<string, array{string, ?string}>
+     */
+    public static function provideAncestorsAndLevels(): array
+    {
+        return [
+            'level, top level' => ['{{ attr.city.level(0) }}', 'Europe'],
+            'level' => ['{{ attr.city.level(1) }}', 'France'],
+            'level, the entity itself' => ['{{ attr.city.level(3) }}', 'Paris'],
+            'level, beyond the entity' => ['{{ attr.city.level(4) }}', null],
+            'level, negative' => ['{{ attr.city.level(-1) }}', null],
+            'level, empty level' => ['{{ attr.city.level(2) }}', null],
+            'level, capped within the path' => ['{{ attr.city.level(1, true) }}', 'France'],
+            'level, capped beyond the entity' => ['{{ attr.city.level(10, cap=true) }}', 'Paris'],
+            'level, not capped' => ['{{ attr.city.level(10, cap=false) }}', null],
+            'level, capped empty level' => ['{{ attr.city.level(2, cap=true) }}', null],
+            'ancestor' => ['{{ attr.city.ancestor(2) }}', 'France'],
+            'ancestor, top level' => ['{{ attr.city.ancestor(3) }}', 'Europe'],
+            'ancestor, the entity itself' => ['{{ attr.city.ancestor(0) }}', 'Paris'],
+            'ancestor, above the top level' => ['{{ attr.city.ancestor(4) }}', null],
+            'ancestor, negative' => ['{{ attr.city.ancestor(-1) }}', null],
+            'ancestor, empty level' => ['{{ attr.city.ancestor(1) }}', null],
+            'ancestor, capped within the path' => ['{{ attr.city.ancestor(2, true) }}', 'France'],
+            'ancestor, capped above the top level' => ['{{ attr.city.ancestor(10, cap=true) }}', 'Europe'],
+            'ancestor, not capped' => ['{{ attr.city.ancestor(10, cap=false) }}', null],
+            'ancestor, capped empty level' => ['{{ attr.city.ancestor(1, cap=true) }}', null],
+            'chained ancestors' => ['{{ attr.city.ancestor(2).ancestor(1) }}', 'Europe'],
+            'chained level and ancestor' => ['{{ attr.city.level(1).ancestor(1) }}', 'Europe'],
+            'the value itself' => ['{{ attr.city }}', 'Paris'],
+        ];
+    }
+
+    public function testLevelOfAValueResolvedOnTheFly(): void
+    {
+        $entities = $this->createCityScene('{{ attr.city.level(0) }}', cityIsSet: false);
+
+        $this->assertSame([$entities['Europe']->getId()], $this->resolveCountry(cityIsSet: false));
+    }
+
+    public function testAncestorOfEachValueOfAMultiValueEntityAttribute(): void
+    {
+        $europe = $this->createEntity('Europe', null);
+        $asia = $this->createEntity('Asia', null);
+        $france = $this->createEntity('France', $europe);
+        $japan = $this->createEntity('Japan', $asia);
+        $cities = $this->createDefinition('cities', [
+            'type' => EntityAttributeType::NAME,
+            'multiple' => true,
+        ]);
+        $definition = $this->createDefinition('continents', [
+            'type' => EntityAttributeType::NAME,
+            'multiple' => true,
+            'fallback' => ['en' => "{% for city in attr.cities %}{{ city.ancestor(1) }}\n{% endfor %}"],
+        ]);
+        $asset = $this->createAsset($this->createFile());
+        $index = new AttributeIndex();
+        $index->addAttribute($this->createAttribute($cities, $asset, 'en', $france->getId()));
+        $index->addAttribute($this->createAttribute($cities, $asset, 'en', $japan->getId()));
+
+        $attributes = $this->createResolver()->resolveAttrFallback($asset, 'en', $definition, $index);
+
+        $this->assertSame([$europe->getId(), $asia->getId()], $this->values($attributes));
+    }
+
+    public function testAnUnknownEntityValueIsKeptAsIs(): void
+    {
+        $city = $this->createDefinition('city', ['type' => EntityAttributeType::NAME]);
+        $definition = $this->createDefinition('label', [
+            'fallback' => ['en' => '[{{ attr.city }}]'],
+        ]);
+        $asset = $this->createAsset($this->createFile());
+        $index = new AttributeIndex();
+        $index->addAttribute($this->createAttribute($city, $asset, 'en', 'not-an-entity'));
+
+        $attributes = $this->createResolver()->resolveAttrFallback($asset, 'en', $definition, $index);
+
+        $this->assertSame(['[not-an-entity]'], $this->values($attributes));
+    }
+
+    #[DataProvider('provideEntityValueLocales')]
+    public function testEntityValueIsTranslatedInTheLocaleOfTheTemplate(string $locale, string $expected): void
+    {
+        $europe = $this->createEntity('Europe', null, ['fr' => 'Europe (fr)', 'de' => '']);
+        $paris = $this->createEntity('Paris', $europe, ['fr' => 'Paris (fr)']);
+        $city = $this->createDefinition('city', ['type' => EntityAttributeType::NAME]);
+        $definition = $this->createDefinition('label', [
+            'fallback' => [$locale => '{{ attr.city.value }} / {{ attr.city.ancestor(1).value }}'],
+        ]);
+        $asset = $this->createAsset($this->createFile());
+        $index = new AttributeIndex();
+        $index->addAttribute($this->createAttribute($city, $asset, '_', $paris->getId()));
+
+        $attributes = $this->createResolver()->resolveAttrFallback($asset, $locale, $definition, $index);
+
+        $this->assertSame([$expected], $this->values($attributes));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function provideEntityValueLocales(): array
+    {
+        return [
+            'translated' => ['fr', 'Paris (fr) / Europe (fr)'],
+            'language of the locale' => ['fr_FR', 'Paris (fr) / Europe (fr)'],
+            'no translation' => ['en', 'Paris / Europe'],
+            'empty translation' => ['de', 'Paris / Europe'],
+            'no locale' => ['_', 'Paris / Europe'],
+        ];
+    }
+
+    /**
+     * @param array<string, string>|null $translations
+     */
+    private function createEntity(?string $value, ?AttributeEntity $parent, ?array $translations = null): AttributeEntity
+    {
+        $entity = new AttributeEntity(Uuid::uuid4()->toString());
+        $entity->setValue($value);
+        $entity->setTranslations($translations);
+        $entity->setParent($parent);
+        $entity->setHierarchyDepth(null !== $parent ? $parent->getHierarchyDepth() + 1 : 0);
+        $entity->setPlaceholder(null === $value);
+
+        return $this->entities[$entity->getId()] = $entity;
+    }
+
+    /**
      * @param Attribute[] $attributes
      *
      * @return string[]
@@ -353,10 +544,15 @@ class FallbackResolverTest extends TestCase
                 default => new TextAttributeType(),
             });
 
+        $entityRepository = $this->createMock(AttributeEntityRepository::class);
+        $entityRepository->method('find')
+            ->willReturnCallback(fn (string $id): ?AttributeEntity => $this->entities[$id] ?? null);
+
         return new FallbackResolver(new AttributeValueResolver(
             new TemplateResolver(),
             $typeRegistry,
             $repository,
+            $entityRepository,
         ));
     }
 
