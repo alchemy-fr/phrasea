@@ -110,6 +110,11 @@ final class PerfDatasetGenerateCommand extends Command
 
                 return Command::INVALID;
             }
+            if (!DatasetConfig::hasCurrentColumns($directory)) {
+                $io->error(sprintf('The dump in "%s" was started before a change of the database schema: its parts cannot be completed. Generate it again without --resume.', $directory));
+
+                return Command::INVALID;
+            }
             $io->note('Resuming: the options and the Keycloak accounts of the first run are kept.');
         } else {
             $presetName = $preset ?? DatasetConfig::presetFor($assets);
