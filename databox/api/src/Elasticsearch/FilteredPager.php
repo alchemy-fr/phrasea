@@ -14,10 +14,11 @@ use Pagerfanta\Adapter\AdapterInterface;
 final readonly class FilteredPager implements AdapterInterface
 {
     /**
-     * @param \Closure(T): bool   $filter
-     * @param AdapterInterface<T> $decorated
+     * @param \Closure(T): bool          $filter
+     * @param AdapterInterface<T>        $decorated
+     * @param (\Closure(T[]): void)|null $preload   called with the whole slice before it is filtered
      */
-    public function __construct(private \Closure $filter, private AdapterInterface $decorated)
+    public function __construct(private \Closure $filter, private AdapterInterface $decorated, private ?\Closure $preload = null)
     {
     }
 
@@ -31,6 +32,10 @@ final readonly class FilteredPager implements AdapterInterface
         $arr = $this->decorated->getSlice($offset, $length);
         if (!is_array($arr)) {
             $arr = iterator_to_array($arr);
+        }
+
+        if (null !== $this->preload) {
+            ($this->preload)($arr);
         }
 
         // A list: a page embedded in another resource (e.g. the children of a collection) is

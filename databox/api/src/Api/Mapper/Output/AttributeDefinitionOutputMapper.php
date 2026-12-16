@@ -66,10 +66,6 @@ class AttributeDefinitionOutputMapper implements OutputMapperInterface
         $output->fallback = $data->getFallback() ?: null;
         $output->initialValues = $data->getInitialValues();
         $output->readFromMetadata = $data->getReadFromMetadata();
-        $output->writeMetadataRenditions = array_map(
-            fn (RenditionDefinition $renditionDefinition): string => $this->iriConverter->getIriFromResource($renditionDefinition),
-            $data->getWriteMetadataRenditions()->getValues(),
-        );
         $output->writeMetadata = $data->getWriteMetadata();
         $output->translations = $data->getTranslations();
         $output->target = $data->getTarget()->value;
@@ -87,6 +83,10 @@ class AttributeDefinitionOutputMapper implements OutputMapperInterface
             $output->maxLength = $data->getMaxLength();
             $output->editableInGui = $data->isEditableInGui();
             $output->aiPrompt = $data->getAiPrompt();
+            $output->writeMetadataRenditions = array_map(
+                fn (RenditionDefinition $renditionDefinition): string => $this->iriConverter->getIriFromResource($renditionDefinition),
+                $data->getWriteMetadataRenditions()->getValues(),
+            );
             if ($this->isGranted(AbstractVoter::EDIT, $data)) {
                 $output->lastErrors = $data->getLastErrors();
             }
