@@ -126,6 +126,7 @@ migration that adds or renames a column, generate it again.
 
 ```
 manifest.json               options, Keycloak identifiers, columns of each table, row counts
+                            (none when --resume kept parts)
 00-header.sql.gz            every row that references no asset
 10-assets-000000.sql.gz …   one part per 250 000 assets
 90-footer.sql.gz            tables hanging off assets with a fixed size, then ANALYZE
