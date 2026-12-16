@@ -100,6 +100,11 @@ the cache. The cache takes 1% of the heap by default (`indices.requests.cache.si
 The facets request is only sent when the client asks for it with `facets=true`: without it, the response has no
 `facets` key. The databox client asks for the facets of the first page of a search, not of the next ones.
 
+Once Elasticsearch has answered, the time is spent in PHP, building the response: a page of 50 assets is about 1,900
+objects to normalize, two thirds of them attributes. That time grows with the page size (`limit`) and with the number
+of attributes each asset exposes, not with the size of the index. What the assets of a page share is loaded in batches
+(attributes, renditions, collection hierarchies, permissions), so the number of SQL queries does not grow with the page.
+
 The CPU limit of the Elasticsearch container must match what the JVM believes it has: set
 [`node.processors`](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/thread-pool-settings#node.processors)
 to the number of CPUs granted, otherwise its thread pools are sized for every core of the host and the searches

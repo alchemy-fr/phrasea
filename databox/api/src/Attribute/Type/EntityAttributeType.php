@@ -131,6 +131,7 @@ final class EntityAttributeType extends TextAttributeType
     public function normalizeBuckets(array $buckets): array
     {
         $entities = DoctrineUtil::getIndexFromIds($this->repository, array_map(fn ($b) => $b['key'], $buckets));
+        $this->preloadAncestors($entities);
         $buckets = $this->addAncestorBuckets($buckets, $entities);
         $this->imageSetManager->preload(array_map(fn (AttributeEntity $entity) => $entity->getImage(), array_values($entities)));
 
@@ -156,6 +157,29 @@ final class EntityAttributeType extends TextAttributeType
 
             return $bucket;
         }, $buckets);
+    }
+
+    /**
+     * Loads at once the ancestors that addAncestorBuckets() and AttributeEntity::getPath() walk.
+     *
+     * @param array<string, AttributeEntity> $entities
+     */
+    private function preloadAncestors(array $entities): void
+    {
+        $childIds = [];
+        foreach ($entities as $entity) {
+            if (null !== $entity->getParentId()) {
+                $childIds[] = $entity->getId();
+            }
+        }
+        if ([] === $childIds) {
+            return;
+        }
+
+        $ancestorIds = array_values(array_unique(array_merge(...array_values($this->repository->getAncestorIds($childIds)))));
+        if ([] !== $ancestorIds) {
+            $this->repository->findBy(['id' => $ancestorIds]);
+        }
     }
 
     /**

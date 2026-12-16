@@ -29,6 +29,7 @@ use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Entity\SavedSearch\SavedSearch;
 use App\Repository\Core\CollectionRepository;
 use App\Repository\SavedSearch\SavedSearchRepository;
+use App\Security\Acl\AssetPermissionPreloader;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\AttributeFilterManager;
 use App\Security\Voter\AbstractVoter;
@@ -126,6 +127,7 @@ class AssetSearch extends AbstractSearch
         private readonly AssetAttributeFilterChecker $attributeFilterChecker,
         private readonly EsRequestRecorder $esRequestRecorder,
         private readonly AssetHighlight $assetHighlight,
+        private readonly AssetPermissionPreloader $assetPermissionPreloader,
     ) {
     }
 
@@ -209,7 +211,7 @@ class AssetSearch extends AbstractSearch
             }
 
             return $this->isGranted(AbstractVoter::READ, $asset);
-        }, $adapter));
+        }, $adapter, $this->assetPermissionPreloader->preload(...)));
         $result->setMaxPerPage($limit);
         if ($page > 1) {
             $result->setAllowOutOfRangePages(true);
