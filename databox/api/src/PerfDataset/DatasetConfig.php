@@ -55,8 +55,8 @@ final readonly class DatasetConfig
         if ($assets < 1) {
             throw new \InvalidArgumentException('At least one asset is required');
         }
-        if (0 !== $partSize % 1000) {
-            throw new \InvalidArgumentException('The part size must be a multiple of 1000');
+        if ($partSize < 1000 || 0 !== $partSize % 1000) {
+            throw new \InvalidArgumentException('The part size must be a positive multiple of 1000');
         }
         if (count($users) < 4 || count($groups) < 2) {
             throw new \InvalidArgumentException('At least 4 users and 2 groups are required');

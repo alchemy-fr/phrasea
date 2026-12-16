@@ -6,6 +6,7 @@ namespace App\Command\PerfDataset;
 
 use App\PerfDataset\AssetPartGenerator;
 use App\PerfDataset\DatasetConfig;
+use App\PerfDataset\ImportFlow;
 use App\PerfDataset\PgImporter;
 use App\PerfDataset\Skeleton;
 use App\PerfDataset\WorkerPool;
@@ -23,6 +24,7 @@ final class PerfDatasetWorkerCommand extends Command
 {
     public function __construct(
         private readonly PgImporter $importer,
+        private readonly ImportFlow $importFlow,
     ) {
         parent::__construct();
     }
@@ -38,6 +40,13 @@ final class PerfDatasetWorkerCommand extends Command
         #[Option('Load without checking the foreign keys', name: 'replica')]
         bool $replica = false,
     ): int {
+        // Run by hand, the command would write into the database where the import itself is refused
+        if ('load' === $action && !$this->importFlow->isAllowed()) {
+            $output->writeln('Loading a dump into the database is only allowed in the dev environment.');
+
+            return Command::FAILURE;
+        }
+
         $config = DatasetConfig::read($directory);
         $counts = match ($action) {
             'generate' => new AssetPartGenerator(Skeleton::build($config))->generate($part, $directory),

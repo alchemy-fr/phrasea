@@ -120,41 +120,49 @@ final class PerfDatasetGenerateCommand extends Command
             }
             $density = DatasetConfig::PRESETS[$presetName];
 
-            $io->section($noKeycloak ? 'Users and groups (made up)' : 'Users and groups in Keycloak');
-            if ($noKeycloak) {
-                $accounts = KeycloakProvisioner::synthetic($users, $groups, $userPrefix, $seed);
-            } else {
-                $bar = new ProgressBar($io, $users + $groups);
-                $accounts = $this->keycloakProvisioner->provision($users, $groups, $userPrefix, $userPassword, static fn () => $bar->advance());
-                $bar->finish();
-                $io->newLine(2);
+            try {
+                $endAt = null !== $endDate
+                    ? (new \DateTimeImmutable($endDate.' 12:00:00', new \DateTimeZone('UTC')))->getTimestamp()
+                    : intdiv(time(), 3600) * 3600;
+            } catch (\DateMalformedStringException) {
+                $io->error(sprintf('Invalid end date "%s": expected YYYY-MM-DD.', $endDate));
+
+                return Command::INVALID;
             }
 
-            $endAt = null !== $endDate
-                ? (new \DateTimeImmutable($endDate.' 12:00:00', new \DateTimeZone('UTC')))->getTimestamp()
-                : intdiv(time(), 3600) * 3600;
+            /** @param array{users: list<array{id: string, username: string}>, groups: list<array{id: string, name: string}>} $accounts */
+            $createConfig = static fn (array $accounts): DatasetConfig => new DatasetConfig(
+                $assets,
+                $seed,
+                $presetName,
+                $density['tier'],
+                max(0.0, min(1.0, (float) ($attributeFill ?? 1))),
+                max(1, min(4, $renditions ?? $density['renditions'])),
+                max(0.0, min(1.0, (float) ($metadataRatio ?? $density['metadata']))),
+                $density['storyEvery'],
+                $partSize,
+                max(0, min(9, $gzipLevel)),
+                max(0.0, (float) $capScale),
+                $endAt,
+                $accounts['users'],
+                $accounts['groups'],
+            );
 
             try {
-                $config = new DatasetConfig(
-                    $assets,
-                    $seed,
-                    $presetName,
-                    $density['tier'],
-                    max(0.0, min(1.0, (float) ($attributeFill ?? 1))),
-                    max(1, min(4, $renditions ?? $density['renditions'])),
-                    max(0.0, min(1.0, (float) ($metadataRatio ?? $density['metadata']))),
-                    $density['storyEvery'],
-                    $partSize,
-                    max(0, min(9, $gzipLevel)),
-                    max(0.0, (float) $capScale),
-                    $endAt,
-                    $accounts['users'],
-                    $accounts['groups'],
-                );
+                // The options are checked on made-up accounts, as many as asked: nothing is created in Keycloak for a dataset that cannot be generated
+                $config = $createConfig(KeycloakProvisioner::synthetic($users, $groups, $userPrefix, $seed));
             } catch (\InvalidArgumentException $e) {
                 $io->error($e->getMessage());
 
                 return Command::INVALID;
+            }
+
+            $io->section($noKeycloak ? 'Users and groups (made up)' : 'Users and groups in Keycloak');
+            if (!$noKeycloak) {
+                $bar = new ProgressBar($io, $users + $groups);
+                $config = $createConfig($this->keycloakProvisioner->provision($users, $groups, $userPrefix, $userPassword, static fn () => $bar->advance()));
+                $bar->finish();
+                $io->newLine(2);
             }
 
             foreach (glob($directory.'/*.sql*') ?: [] as $stale) {

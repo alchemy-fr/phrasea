@@ -7,6 +7,7 @@ namespace App\Tests\Unit\PerfDataset;
 use App\PerfDataset\DatasetConfig;
 use App\PerfDataset\KeycloakProvisioner;
 use App\PerfDataset\PgImporter;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class DatasetConfigTest extends TestCase
@@ -48,10 +49,21 @@ final class DatasetConfigTest extends TestCase
         $this->assertEquals($config, DatasetConfig::fromArray(json_decode(json_encode($config->toArray(), JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR)));
     }
 
-    public function testPartSizeKeepsStoriesInsideAPart(): void
+    #[DataProvider('provideInvalidPartSizes')]
+    public function testPartSizeKeepsStoriesInsideAPart(int $partSize): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        self::config(5000, partSize: 1500);
+        self::config(5000, partSize: $partSize);
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function provideInvalidPartSizes(): iterable
+    {
+        yield 'not a multiple of 1000' => [1500];
+        yield 'no asset per part' => [0];
+        yield 'negative' => [-1000];
     }
 
     public function testUsersAreSpreadOverTheGroups(): void
