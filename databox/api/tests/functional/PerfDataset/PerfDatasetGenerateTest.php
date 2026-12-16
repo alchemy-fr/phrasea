@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\PerfDataset;
 
+use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\Workflow\State\JobState as JobStateModel;
 use Alchemy\Workflow\State\WorkflowState as WorkflowStateModel;
 use Alchemy\WorkflowBundle\Entity\JobState;
@@ -18,6 +19,7 @@ use App\PerfDataset\DatasetConfig;
 use App\PerfDataset\DatasetSchema;
 use App\PerfDataset\DumpReader;
 use App\PerfDataset\Skeleton;
+use App\PerfDataset\WorkerPool;
 use App\Service\Workspace\TermsManager;
 use App\Service\Workspace\WorkspaceCreator;
 use App\Tests\Functional\AbstractDataboxTestCase;
@@ -179,6 +181,29 @@ final class PerfDatasetGenerateTest extends AbstractDataboxTestCase
         $this->assertSame(Command::INVALID, $tester->getStatusCode());
     }
 
+    public function testInvalidOptionsAreRefusedBeforeAnyKeycloakAccountIsCreated(): void
+    {
+        KeycloakClientTestMock::resetUsers();
+        KeycloakClientTestMock::resetGroups();
+
+        foreach ([
+            ['--groups' => 0],
+            ['--groups' => 1],
+            ['--users' => 3],
+            ['--part-size' => 0],
+            ['--part-size' => 1500],
+            ['--end-date' => 'not-a-date'],
+        ] as $options) {
+            $tester = $this->generate($options + ['--no-keycloak' => false]);
+
+            $this->assertSame(Command::INVALID, $tester->getStatusCode(), json_encode($options, JSON_THROW_ON_ERROR));
+        }
+
+        $this->assertSame([], KeycloakClientTestMock::$createdUsers);
+        $this->assertSame([], KeycloakClientTestMock::$createdGroups);
+        $this->assertFileDoesNotExist($this->directory.'/'.DatasetConfig::MANIFEST);
+    }
+
     public function testImportIsRefusedOutsideDev(): void
     {
         $tester = $this->generate(['--import' => true]);
@@ -189,6 +214,12 @@ final class PerfDatasetGenerateTest extends AbstractDataboxTestCase
         $import->execute(['directory' => $this->directory, '--force' => true]);
         $this->assertSame(Command::FAILURE, $import->getStatusCode());
         $this->assertStringContainsString('only runs in the dev environment', (string) preg_replace('/\s+/', ' ', $import->getDisplay()));
+
+        // The worker of a parallel import is refused as well when run by hand
+        $worker = new CommandTester(new Application(self::$kernel)->find(WorkerPool::WORKER_COMMAND));
+        $worker->execute(['action' => 'load', 'directory' => $this->directory, 'part' => 0]);
+        $this->assertSame(Command::FAILURE, $worker->getStatusCode());
+        $this->assertStringContainsString('only allowed in the dev environment', $worker->getDisplay());
     }
 
     /**
