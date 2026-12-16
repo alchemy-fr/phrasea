@@ -10,6 +10,9 @@ the database. FOS Elastica creates a new physical index (`<prefix><index>_<env>_
 copies the entities into it page by page, then switches the alias (`<prefix><index>_<env>`)
 to it and deletes the old one. On a large instance, this takes hours.
 
+To measure a populate on a large database without a production copy, generate one with
+[`app:perf-dataset:generate`](./perf-dataset.md).
+
 ## Order of the documents
 
 Every index is filled from the most recent items to the oldest (`created_at DESC, id ASC`, the
