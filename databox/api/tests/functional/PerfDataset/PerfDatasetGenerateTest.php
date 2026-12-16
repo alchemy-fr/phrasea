@@ -121,6 +121,14 @@ final class PerfDatasetGenerateTest extends AbstractDataboxTestCase
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function readManifest(): array
+    {
+        return json_decode((string) file_get_contents($this->directory.'/'.DatasetConfig::MANIFEST), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
      * Hash of a file of the dump, without the workspace secrets: they are sealed with a random nonce.
      */
     private function fingerprint(string $file): string
@@ -159,6 +167,7 @@ final class PerfDatasetGenerateTest extends AbstractDataboxTestCase
     public function testResumeKeepsThePartsAlreadyWritten(): void
     {
         $this->generate(['--part-size' => 1000]);
+        $this->assertArrayHasKey('rows', $this->readManifest());
         $part = $this->directory.'/10-assets-000000.sql';
         $footer = $this->directory.'/90-footer.sql';
         file_put_contents($part, "-- kept\n");
@@ -169,6 +178,9 @@ final class PerfDatasetGenerateTest extends AbstractDataboxTestCase
         $this->assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
         $this->assertSame("-- kept\n", file_get_contents($part));
         $this->assertFileExists($footer);
+        $manifest = $this->readManifest();
+        $this->assertArrayNotHasKey('rows', $manifest);
+        $this->assertArrayHasKey('bytes', $manifest);
 
         $tester = $this->generate(['--seed' => 9, '--resume' => true]);
         $this->assertSame(Command::INVALID, $tester->getStatusCode());

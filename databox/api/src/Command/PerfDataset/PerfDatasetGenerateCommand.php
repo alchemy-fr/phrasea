@@ -238,8 +238,13 @@ final class PerfDatasetGenerateCommand extends Command
         foreach ($config->files() as $file) {
             $size += (int) filesize($directory.'/'.$file);
         }
-        ksort($counts);
-        $config->write($directory, ['rows' => $counts, 'bytes' => $size, 'seconds' => round($elapsed, 1)]);
+        $stats = ['bytes' => $size, 'seconds' => round($elapsed, 1)];
+        if (count($pending) === $config->partCount()) {
+            ksort($counts);
+            // The rows of a part kept by --resume are not counted: a partial count would pass for the one of the dump
+            $stats = ['rows' => $counts, ...$stats];
+        }
+        $config->write($directory, $stats);
 
         $written = 0;
         foreach ($pending as $part) {
