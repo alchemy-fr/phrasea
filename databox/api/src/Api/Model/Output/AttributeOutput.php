@@ -6,6 +6,7 @@ namespace App\Api\Model\Output;
 
 use App\Api\Model\Output\Traits\CreatedAtDTOTrait;
 use App\Api\Model\Output\Traits\UpdatedAtDTOTrait;
+use App\Api\Serializer\FlatOutputInterface;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
@@ -13,7 +14,7 @@ use App\Entity\Core\Share;
 use App\Entity\Template\AssetDataTemplate;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-class AttributeOutput extends AbstractUuidOutput
+class AttributeOutput extends AbstractUuidOutput implements FlatOutputInterface
 {
     use CreatedAtDTOTrait;
     use UpdatedAtDTOTrait;
