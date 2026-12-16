@@ -112,8 +112,12 @@ describe('Search', () => {
             cy.contains('button', 'Select a field').click();
         });
         cy.get('[cmdk-item], [role=option]').contains('Keywords').click();
+        // The picker gives the focus back to its button once its close
+        // animation is over: typing before steals the following keystrokes
+        cy.get('[cmdk-item]').should('not.exist');
         cy.dialog('first').within(() => {
-            cy.get('input[type=text]').last().type('odd');
+            cy.contains('button', 'Keywords');
+            cy.get('input[type=text]').last().type('odd').should('have.value', 'odd');
             cy.contains('button', /^Add$/).click();
         });
         waitForResults(2);
