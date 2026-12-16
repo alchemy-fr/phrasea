@@ -10,6 +10,7 @@ use App\PerfDataset\FooterWriter;
 use App\PerfDataset\HeaderWriter;
 use App\PerfDataset\ImportFlow;
 use App\PerfDataset\KeycloakProvisioner;
+use App\PerfDataset\KeycloakScript;
 use App\PerfDataset\Skeleton;
 use App\PerfDataset\WorkerPool;
 use App\Security\Secrets\SecretsManager;
@@ -175,6 +176,7 @@ final class PerfDatasetGenerateCommand extends Command
             }
             $config->write($directory);
         }
+        KeycloakScript::write($config, $directory);
 
         $estimate = $config->estimate();
         $io->section('Dataset');
@@ -265,7 +267,14 @@ final class PerfDatasetGenerateCommand extends Command
         ));
 
         if (!$this->importFlow->isAllowed()) {
-            $io->note(sprintf("To load it into an empty Databox schema:\n%s %s/*.sql%s | psql \"\$DATABASE_URL\"", $config->gzipLevel > 0 ? 'zcat' : 'cat', $directory, $config->gzipLevel > 0 ? '.gz' : ''));
+            $io->note(sprintf(
+                "To load it into an empty Databox schema:\n%s %s/*.sql%s | psql \"\$DATABASE_URL\"\nOn a stack with another Keycloak, create its users and groups first with %s/%s (see its header).",
+                $config->gzipLevel > 0 ? 'zcat' : 'cat',
+                $directory,
+                $config->gzipLevel > 0 ? '.gz' : '',
+                $directory,
+                KeycloakScript::FILE,
+            ));
 
             return Command::SUCCESS;
         }

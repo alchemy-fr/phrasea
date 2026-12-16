@@ -36,14 +36,7 @@ final readonly class KeycloakProvisioner
 
         $users = [];
         foreach (self::usernames($userCount, $prefix) as $index => $username) {
-            $data = [
-                'username' => $username,
-                'email' => $username.'@phrasea.local',
-                'firstName' => 'Perf',
-                'lastName' => ucfirst(substr($username, strlen($prefix))),
-                'emailVerified' => true,
-                'enabled' => true,
-            ];
+            $data = self::userRepresentation($username, $prefix);
             if (null !== $password) {
                 $data['credentials'] = [['type' => 'password', 'value' => $password, 'temporary' => false]];
             }
@@ -59,6 +52,31 @@ final readonly class KeycloakProvisioner
         }
 
         return ['users' => $users, 'groups' => $groups];
+    }
+
+    /**
+     * @return array{username: string, email: string, firstName: string, lastName: string, emailVerified: bool, enabled: bool}
+     */
+    public static function userRepresentation(string $username, string $prefix): array
+    {
+        return [
+            'username' => $username,
+            'email' => $username.'@phrasea.local',
+            'firstName' => 'Perf',
+            'lastName' => ucfirst(substr($username, strlen($prefix))),
+            'emailVerified' => true,
+            'enabled' => true,
+        ];
+    }
+
+    /**
+     * The prefix the users were created with: the first one is always "<prefix>owner".
+     *
+     * @param list<array{id: string, username: string}> $users
+     */
+    public static function prefixOf(array $users): string
+    {
+        return substr($users[0]['username'], 0, -strlen('owner'));
     }
 
     /**
