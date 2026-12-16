@@ -10,12 +10,12 @@ use ApiPlatform\Metadata\Operation;
 use App\Api\Traits\ParameterValuesTrait;
 use App\Elasticsearch\AssetSearch;
 use App\Elasticsearch\BuiltInAttribute\PositionBuiltInAttribute;
-use App\Elasticsearch\MappedPager;
 use App\Elasticsearch\NoWorkspaceAllowedException;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Entity\Core\CollectionAsset;
 use App\Security\Voter\AbstractVoter;
+use Pagerfanta\Adapter\FixedAdapter;
 use Pagerfanta\Pagerfanta;
 use Symfony\Contracts\Service\Attribute\Required;
 
@@ -62,9 +62,10 @@ abstract class AbstractCollectionAssetCollectionProvider extends AbstractCollect
             return [];
         }
 
-        $pager = new Pagerfanta(new MappedPager(
-            fn (array $assets): array => $this->attachRelations($collection->getId(), $assets),
-            $result->getAdapter(),
+        // The page the search already loaded: a pager on its adapter would run the search again
+        $pager = new Pagerfanta(new FixedAdapter(
+            $result->getNbResults(),
+            $this->attachRelations($collection->getId(), [...$result->getCurrentPageResults()]),
         ));
         $pager->setMaxPerPage($result->getMaxPerPage());
         $pager->setAllowOutOfRangePages(true);

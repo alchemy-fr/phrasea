@@ -11,6 +11,7 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Entity\Core\Workspace;
 use App\Tests\Functional\AbstractSearchTestCase;
+use FOS\ElasticaBundle\Logger\ElasticaLogger;
 
 class CollectionAssetPositionTest extends AbstractSearchTestCase
 {
@@ -187,6 +188,35 @@ class CollectionAssetPositionTest extends AbstractSearchTestCase
             $this->listOrder($client, '/collections/'.$this->getId($collectionIri).'/assets'),
             0,
         ));
+    }
+
+    public function testListingRunsTheSearchOfThePageOnce(): void
+    {
+        self::enableFixtures();
+
+        $client = static::createClient();
+        $collectionIri = $this->findIriBy(Collection::class, ['name' => 'Collection #1']);
+        $assetIds = $this->seedCollection($client, $collectionIri, 3);
+
+        $client->disableReboot();
+        $response = $client->request('GET', '/collections/'.$this->getId($collectionIri).'/assets?limit=2&page=2', [
+            'headers' => [
+                'Authorization' => 'Bearer '.$this->adminJwt(),
+            ],
+        ]);
+        $this->assertResponseStatusCodeSame(200);
+        $data = $response->toArray();
+        $this->assertSame(3, $data['totalItems']);
+        $this->assertSame([[$assetIds[2], 2]], array_map(
+            fn (array $relation): array => [$this->getId($relation['asset']['@id']), $relation['position']],
+            $data['member'],
+        ));
+
+        /** @var ElasticaLogger $logger */
+        $logger = static::getContainer()->get('fos_elastica.logger');
+        $searches = array_filter($logger->getQueries(), static fn (array $query): bool => str_ends_with($query['path'], '/_search'));
+        // The page, then its total
+        $this->assertCount(2, $searches);
     }
 
     public function testListingAnUnreadableCollection(): void
