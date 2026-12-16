@@ -38,6 +38,7 @@ use Elastica\Aggregation;
 use Elastica\Index;
 use Elastica\Query;
 use Elastica\Result;
+use Elastica\ResultSet;
 use FOS\ElasticaBundle\Finder\PaginatedFinderInterface;
 use FOS\ElasticaBundle\Paginator\FantaPaginatorAdapter;
 use Pagerfanta\Pagerfanta;
@@ -146,11 +147,16 @@ class AssetSearch extends AbstractSearch
      * Returns the results, the facets, the ES query, the search timings and, for a `@similar`
      * search, the similarity score of each asset of the page by asset ID (null otherwise).
      *
+     * The hits and the facets are two Elasticsearch requests. The facets one returns no hit: the
+     * shard request cache answers it until the index changes, whatever the page and the sort of
+     * the search, whereas a request returning hits is never cached. It is only sent when the
+     * `facets` option asks for it (the first page of a search, whose facets are displayed).
+     *
      * @param string[]             $groupIds
      * @param array<string, mixed> $options
-     * @param bool                 $profile  whether Elasticsearch profiles the query, returned in the timings
+     * @param bool                 $profile  whether Elasticsearch profiles the requests, returned in the timings
      *
-     * @return array{0: Pagerfanta<Asset>, 1: array<string, mixed>, 2: array<string, mixed>, 3: SearchTimings, 4: array<string, float>|null}
+     * @return array{0: Pagerfanta<Asset>, 1: array<string, mixed>|null, 2: array<string, mixed>, 3: SearchTimings, 4: array<string, float>|null} the facets are null when not asked for
      */
     public function search(
         ?string $userId,
@@ -166,6 +172,18 @@ class AssetSearch extends AbstractSearch
             throw new BadRequestHttpException(sprintf('Cannot group by "%s": it does not exist or you are not allowed to read it', is_scalar($groupByKey) ? $groupByKey : get_debug_type($groupByKey)));
         }
 
+        $facetQuery = null;
+        $deducedMissing = [];
+        if (filter_var($options['facets'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $facetQuery = new Query($query->getQuery());
+            $facetQuery->setSize(0);
+            $facetQuery->setTrackTotalHits();
+            $deducedMissing = [
+                ...$this->facetHandler->addBuiltInFacets($facetQuery),
+                ...$this->attributeSearch->buildFacets($facetQuery, $userId, $groupIds, $options),
+            ];
+        }
+
         $this->applySort($query, $options);
 
         $highlight = $this->assetHighlight->create($query->getQuery()->toArray());
@@ -173,11 +191,12 @@ class AssetSearch extends AbstractSearch
             $query->setHighlight($highlight);
         }
 
-        $this->facetHandler->addBuiltInFacets($query);
-        $this->attributeSearch->buildFacets($query, $userId, $groupIds, $options);
+        // The assets are loaded from the database by their IDs
+        $query->setSource(false);
 
         if ($profile) {
             $query->setParam('profile', true);
+            $facetQuery?->setParam('profile', true);
         }
 
         /** @var FantaPaginatorAdapter<Asset> $adapter */
@@ -196,13 +215,23 @@ class AssetSearch extends AbstractSearch
             $result->setAllowOutOfRangePages(true);
             $result->setCurrentPage($page);
         }
-        // Force query to ensure adapter will run it just once.
-        [, $timings] = $this->esRequestRecorder->record(fn () => $this->executeSearch($result->getCurrentPageResults(...)));
+        [$facetResult, $timings] = $this->esRequestRecorder->record(function () use ($result, $facetQuery): ?ResultSet {
+            // Force query to ensure adapter will run it just once.
+            $this->executeSearch($result->getCurrentPageResults(...));
 
-        $facets = $adapter->getAggregations();
-        $facets = $this->facetHandler->normalizeBuckets($facets);
+            return null !== $facetQuery ? $this->executeSearch(fn (): ResultSet => $this->index->search($facetQuery)) : null;
+        });
 
+        $facets = null;
+        if (null !== $facetResult) {
+            $facets = $this->facetHandler->normalizeBuckets($facetResult->getAggregations(), $deducedMissing, $facetResult->getTotalHits());
+        }
+
+        // The two requests as the single one they amount to, for a technical user to replay
         $esQuery = $query->toArray();
+        if (null !== $facetQuery && [] !== $aggs = $facetQuery->toArray()['aggs'] ?? []) {
+            $esQuery['aggs'] = $aggs;
+        }
 
         if (null !== $groupByKey) {
             $this->assetSortGroupMapper->resolveSortGroups($result, $groupByKey);

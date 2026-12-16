@@ -53,7 +53,7 @@ final class JsonLdSnapshotTest extends AbstractSearchTestCase
     public static function getEndpoints(): iterable
     {
         yield 'asset item' => ['/assets/{asset}'];
-        yield 'asset list' => ['/assets?workspaces[]={workspace}&order[@createdAt]=asc'];
+        yield 'asset list' => ['/assets?workspaces[]={workspace}&order[@createdAt]=asc&facets=true'];
         yield 'collection item' => ['/collections/{child}'];
         yield 'collection children' => ['/collections?parent={root}'];
         yield 'basket item' => ['/baskets/{basket}'];

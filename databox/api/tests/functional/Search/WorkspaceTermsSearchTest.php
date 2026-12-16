@@ -44,11 +44,11 @@ class WorkspaceTermsSearchTest extends AbstractSearchTestCase
 
         self::populateSearchIndices();
 
-        $assets = $this->getAsUser('/assets');
+        $assets = $this->getAsUser('/assets?facets=true');
         $this->assertSame(1, $assets['totalItems']);
         $this->assertSame(['Open asset'], array_column($assets['member'], 'name'));
-        $this->assertStringNotContainsString($gatedId, json_encode($assets['facets'] ?? [], JSON_THROW_ON_ERROR));
-        $this->assertStringNotContainsString('Gated collection', json_encode($assets['facets'] ?? [], JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString($gatedId, json_encode($assets['facets'], JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('Gated collection', json_encode($assets['facets'], JSON_THROW_ON_ERROR));
 
         $this->assertSame(['Open collection'], array_column($this->getAsUser('/collections')['member'], 'name'));
         $this->assertSame([], $this->getAsUser('/collections?query=Gated')['member']);
@@ -60,9 +60,9 @@ class WorkspaceTermsSearchTest extends AbstractSearchTestCase
         $this->assertNotNull($terms);
         $termsManager->sign($terms, KeycloakClientTestMock::USER_UID);
 
-        $assets = $this->getAsUser('/assets');
+        $assets = $this->getAsUser('/assets?facets=true');
         $this->assertSame(2, $assets['totalItems']);
-        $this->assertStringContainsString($gatedId, json_encode($assets['facets'] ?? [], JSON_THROW_ON_ERROR));
+        $this->assertStringContainsString($gatedId, json_encode($assets['facets'], JSON_THROW_ON_ERROR));
 
         $collections = array_column($this->getAsUser('/collections')['member'], 'name');
         sort($collections);

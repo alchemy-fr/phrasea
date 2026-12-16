@@ -141,7 +141,12 @@ export function ResultProvider({
 
             try {
                 const result = await searchAssets(
-                    {url: nextUrl, ...searchOptions},
+                    {
+                        url: nextUrl,
+                        ...searchOptions,
+                        // Those of the first page stand for the whole search
+                        facets: !nextUrl,
+                    },
                     ctrl.signal
                 );
                 if (ctrl.signal.aborted) {
@@ -173,7 +178,7 @@ export function ResultProvider({
                     checksum,
                     next: result.next,
                     total: result.total,
-                    facets: result.facets,
+                    facets: nextUrl ? prev.facets : result.facets,
                     debug: result.debug,
                     scores:
                         nextUrl && prev.scores && result.scores
