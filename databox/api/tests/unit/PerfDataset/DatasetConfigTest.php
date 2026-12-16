@@ -42,6 +42,23 @@ final class DatasetConfigTest extends TestCase
         $this->assertSame(1, self::config(1_000_000, capScale: 0.0)->cap(200));
     }
 
+    public function testBytesToWriteLeaveOutThePartsAlreadyWritten(): void
+    {
+        $config = self::config(600_001, partSize: 250_000);
+        $directory = sys_get_temp_dir().'/perf-dataset-'.bin2hex(random_bytes(4));
+        mkdir($directory);
+        try {
+            $this->assertSame($config->estimate()['gz'], $config->bytesToWrite($directory));
+
+            file_put_contents($directory.'/'.$config->partFile(1), str_repeat('x', 1000));
+            file_put_contents($directory.'/'.$config->headerFile(), str_repeat('x', 500));
+            $this->assertSame($config->estimate()['gz'] - 1000, $config->bytesToWrite($directory));
+        } finally {
+            array_map(unlink(...), glob($directory.'/*') ?: []);
+            rmdir($directory);
+        }
+    }
+
     public function testManifestRoundTrip(): void
     {
         $config = self::config(5000);

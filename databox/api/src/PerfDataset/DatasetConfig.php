@@ -155,6 +155,24 @@ final readonly class DatasetConfig
     }
 
     /**
+     * Bytes the dump still needs on the disk: its estimated size, less the parts already in the
+     * directory (kept by --resume).
+     */
+    public function bytesToWrite(string $directory): int
+    {
+        $estimate = $this->estimate();
+        $bytes = $this->gzipLevel > 0 ? $estimate['gz'] : $estimate['raw'];
+        for ($part = 0; $part < $this->partCount(); ++$part) {
+            $path = $directory.'/'.$this->partFile($part);
+            if (is_file($path)) {
+                $bytes -= (int) filesize($path);
+            }
+        }
+
+        return max(0, $bytes);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(): array
