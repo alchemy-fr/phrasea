@@ -42,6 +42,8 @@ class AssetCollectionProvider extends AbstractCollectionProvider
 
         $options = self::getParameterValues($operation);
         unset($options[self::PROFILE_PARAMETER]);
+        // Deprecated default: from 6.0, the facets are only computed with facets=true
+        $options['facets'] ??= true;
 
         try {
             [$result, $facets, $queryJson, $timings, $scores] = $this->assetSearch->search($userId, $groupIds, $options, $profile);

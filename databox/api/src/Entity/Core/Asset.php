@@ -411,7 +411,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 ),
                 'facets' => new QueryParameter(
                     schema: ['type' => 'boolean'],
-                    description: 'Whether to compute the facets, returned in "facets" (default: false). They cost a second, heavier Elasticsearch request: ask for them only when they are displayed, on the first page of a search',
+                    description: 'Whether to compute the facets, returned in "facets". They cost a second, heavier Elasticsearch request: ask for them only when they are displayed, on the first page of a search, and pass false otherwise. Deprecated: without this parameter the facets are computed, from 6.0 they will not be',
                     castToArray: false,
                     castToNativeType: true,
                 ),

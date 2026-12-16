@@ -27,10 +27,13 @@ describe('searchAssets', () => {
         get.mockResolvedValue({totalItems: 0, member: []});
     });
 
-    it('does not ask for the facets unless told to', async () => {
+    it('refuses the facets unless told to ask for them', async () => {
         const result = await searchAssets({query: 'foo'});
 
-        expect(get.mock.calls[0][1].params).toEqual({query: 'foo'});
+        expect(get.mock.calls[0][1].params).toEqual({
+            query: 'foo',
+            facets: false,
+        });
         expect(result.facets).toEqual({});
     });
 
@@ -43,19 +46,21 @@ describe('searchAssets', () => {
         });
     });
 
-    it('leaves the facets out of a next page, whose URL carries the search', async () => {
+    it('refuses the facets of a next page, whose URL carries the search', async () => {
         await searchAssets({url: '/assets?query=foo&facets=true&page=2'});
         await searchAssets({url: '/assets?facets=true'});
         await searchAssets({url: '/assets?facets=true&page=3', facets: false});
         await searchAssets({url: '/assets?page=2'});
         await searchAssets({url: '/assets'});
+        await searchAssets({url: '/assets?facets=false&page=2', facets: true});
 
         expect(get.mock.calls.map(c => c[0])).toEqual([
-            '/assets?query=foo&page=2',
-            '/assets',
-            '/assets?page=3',
-            '/assets?page=2',
-            '/assets',
+            '/assets?query=foo&page=2&facets=false',
+            '/assets?facets=false',
+            '/assets?page=3&facets=false',
+            '/assets?page=2&facets=false',
+            '/assets?facets=false',
+            '/assets?page=2&facets=true',
         ]);
     });
 });

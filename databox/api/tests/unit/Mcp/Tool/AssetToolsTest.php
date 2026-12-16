@@ -24,7 +24,7 @@ class AssetToolsTest extends AbstractToolTestCase
 
         $result = $this->tools->search();
 
-        $this->assertLastRequest('GET', '/assets', ['page' => '1', 'limit' => '20']);
+        $this->assertLastRequest('GET', '/assets', ['page' => '1', 'limit' => '20', 'facets' => 'false']);
         $this->assertSame('application/ld+json', $this->kernel->lastRequest()->headers->get('Accept'));
         $this->assertArrayNotHasKey('facets', $result);
         $this->assertArrayNotHasKey('debug:es', $result);

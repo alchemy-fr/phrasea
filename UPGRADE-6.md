@@ -44,3 +44,11 @@ vhosts), which RabbitMQ only accepts from 3.12: `bin/migrate.sh` stops with
   Add `consumer-timeout` to yours, otherwise the queues they match keep the 30
   minutes of the server default. See
   [Delivery timeout](doc/tech/Databox/workers.md#delivery-timeout).
+
+## API
+
+### `GET /assets` only returns the facets on demand
+
+The databox API no longer computes the facets of a search by default: the
+response of `GET /assets` only has its `facets` key with `facets=true`. Add
+this parameter to the requests whose facets you read.
