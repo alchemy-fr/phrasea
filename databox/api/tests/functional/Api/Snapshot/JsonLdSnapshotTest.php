@@ -137,8 +137,10 @@ final class JsonLdSnapshotTest extends AbstractSearchTestCase
         $em->persist($file);
         $em->flush();
 
-        // Distinct creation dates: the asset list is sorted by createdAt, whose ties have no stable order
-        $now = floor(microtime(true));
+        // Distinct creation dates: the asset list is sorted by createdAt, whose ties have no stable order.
+        // Both in the same minute: the createdAt facet has one bucket per minute at most.
+        $minute = (float) (intdiv(time(), 60) * 60);
+        $now = $minute + 1;
         $asset = $this->createPinnedAsset('asset', 'Photo', $workspace, $em->find(Collection::class, self::IDS['child']), $now);
         $asset->setSource($file);
         $this->addAttribute($asset, $title, 'Hello');
