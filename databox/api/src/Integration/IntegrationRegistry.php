@@ -4,37 +4,30 @@ declare(strict_types=1);
 
 namespace App\Integration;
 
-use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
+use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
+use Symfony\Contracts\Service\ServiceProviderInterface;
 
 class IntegrationRegistry
 {
     /**
-     * @var array<string, IntegrationInterface>
-     */
-    private array $integrations;
-
-    /**
-     * @param iterable<string, IntegrationInterface> $integrations
+     * @param ServiceProviderInterface<IntegrationInterface> $integrations a locator: an integration is only built
+     *                                                                     when asked for, the serializer and the
+     *                                                                     firewall depend on this registry
      */
     public function __construct(
-        #[AutowireIterator(tag: 'app.integration', indexAttribute: 'key')]
-        iterable $integrations,
+        #[AutowireLocator(services: 'app.integration', indexAttribute: 'key')]
+        private readonly ServiceProviderInterface $integrations,
     ) {
-        $this->integrations = $integrations instanceof \Traversable ? iterator_to_array($integrations) : $integrations;
     }
 
     public function getIntegration(string $type): ?IntegrationInterface
     {
-        return $this->integrations[$type] ?? null;
+        return $this->integrations->has($type) ? $this->integrations->get($type) : null;
     }
 
     public function getStrictIntegration(string $integration): IntegrationInterface
     {
-        if (!isset($this->integrations[$integration])) {
-            throw new \InvalidArgumentException(sprintf('Integration "%s" not found', $integration));
-        }
-
-        return $this->getIntegration($integration);
+        return $this->getIntegration($integration) ?? throw new \InvalidArgumentException(sprintf('Integration "%s" not found', $integration));
     }
 
     /**
@@ -43,7 +36,7 @@ class IntegrationRegistry
     public function getSupportingIntegrations(IntegrationContext $context): array
     {
         $result = [];
-        foreach ($this->integrations as $integration) {
+        foreach ($this->getIntegrations() as $integration) {
             if ($integration instanceof UserActionsIntegrationInterface
                 && in_array($context, $integration->getSupportedContexts(), true)
             ) {
@@ -59,6 +52,11 @@ class IntegrationRegistry
      */
     public function getIntegrations(): array
     {
-        return $this->integrations;
+        $integrations = [];
+        foreach (array_keys($this->integrations->getProvidedServices()) as $type) {
+            $integrations[$type] = $this->integrations->get($type);
+        }
+
+        return $integrations;
     }
 }
