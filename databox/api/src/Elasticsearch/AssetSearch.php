@@ -156,7 +156,9 @@ class AssetSearch extends AbstractSearch
      *
      * @param string[]             $groupIds
      * @param array<string, mixed> $options
-     * @param bool                 $profile  whether Elasticsearch profiles the requests, returned in the timings
+     * @param bool                 $profile   whether Elasticsearch profiles the requests, returned in the timings
+     * @param bool                 $withTotal false for a caller that only reads the page: without facets, the matching assets are
+     *                                        then not counted, and the pager throws when asked for its number of results
      *
      * @return array{0: Pagerfanta<Asset>, 1: array<string, mixed>|null, 2: array<string, mixed>, 3: SearchTimings, 4: array<string, float>|null} the facets are null when not asked for
      */
@@ -165,6 +167,7 @@ class AssetSearch extends AbstractSearch
         array $groupIds,
         array $options = [],
         bool $profile = false,
+        bool $withTotal = true,
     ): array {
         [$query, $maxLimit, $options, $criteria] = $this->buildQuery($userId, $groupIds, $options);
         [$limit, $page] = self::resolvePagination($options, $maxLimit);
@@ -188,7 +191,7 @@ class AssetSearch extends AbstractSearch
 
         // Without one, the total is counted by a request without hits, which the shard request cache can answer
         $totalQuery = $facetQuery;
-        if (null === $totalQuery) {
+        if (null === $totalQuery && $withTotal) {
             $totalQuery = new Query($query->getQuery());
             $totalQuery->setSize(0);
             $totalQuery->setTrackTotalHits();
@@ -208,7 +211,7 @@ class AssetSearch extends AbstractSearch
 
         if ($profile) {
             $query->setParam('profile', true);
-            $totalQuery->setParam('profile', true);
+            $totalQuery?->setParam('profile', true);
         }
 
         /** @var FantaPaginatorAdapter<Asset> $hitsAdapter */
@@ -228,16 +231,18 @@ class AssetSearch extends AbstractSearch
             $result->setAllowOutOfRangePages(true);
             $result->setCurrentPage($page);
         }
-        [$totalResult, $timings] = $this->esRequestRecorder->record(function () use ($result, $totalQuery): ResultSet {
+        [$totalResult, $timings] = $this->esRequestRecorder->record(function () use ($result, $totalQuery): ?ResultSet {
             // Force query to ensure adapter will run it just once.
             $this->executeSearch($result->getCurrentPageResults(...));
 
-            return $this->executeSearch(fn (): ResultSet => $this->index->search($totalQuery));
+            return null !== $totalQuery ? $this->executeSearch(fn (): ResultSet => $this->index->search($totalQuery)) : null;
         });
-        $adapter->setNbResults($totalResult->getTotalHits());
+        if (null !== $totalResult) {
+            $adapter->setNbResults($totalResult->getTotalHits());
+        }
 
         $facets = null;
-        if (null !== $facetQuery) {
+        if (null !== $totalResult && null !== $facetQuery) {
             $facets = $this->facetHandler->normalizeBuckets($totalResult->getAggregations(), $deducedMissing, $totalResult->getTotalHits());
         }
 
