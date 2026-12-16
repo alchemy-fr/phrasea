@@ -156,18 +156,7 @@ export function SettingsMenu({
                     <SettingsIcon />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent
-                align="end"
-                className={className}
-                // An item opened a dialog, which took the focus: giving it
-                // back to the trigger once the menu has faded out would
-                // steal it (and the next key reopen the menu)
-                onCloseAutoFocus={e => {
-                    if (document.activeElement?.closest('[role=dialog]')) {
-                        e.preventDefault();
-                    }
-                }}
-            >
+            <DropdownMenuContent align="end" className={className}>
                 {children}
             </DropdownMenuContent>
         </DropdownMenu>
