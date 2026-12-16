@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace App\Api\Serializer;
 
+use ApiPlatform\Metadata\Exception\PropertyNotFoundException;
 use ApiPlatform\Metadata\IriConverterInterface;
+use ApiPlatform\Metadata\Property\Factory\PropertyMetadataFactoryInterface;
 use App\Api\Mapper\Output\OutputMapperRegistry;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Symfony\Component\PropertyAccess\Exception\UninitializedPropertyException;
 use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
+use Symfony\Component\PropertyInfo\PropertyReadInfo;
+use Symfony\Component\PropertyInfo\PropertyReadInfoExtractorInterface;
 use Symfony\Component\Serializer\Mapping\AttributeMetadata;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
+use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\NormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
@@ -19,19 +24,21 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * Normalizes the FlatOutputInterface DTOs of a response without running the API
  * Platform item normalizer on each of them: on a page of 50 assets, it spends most of
- * the serialization time resolving, for each of the ~1300 attributes, the same
- * properties, groups and relation contexts.
+ * the serialization time resolving, for each of the ~1300 attributes and ~300 files,
+ * collections and workspaces, the same properties, groups and relation contexts.
  *
  * Nothing of its behaviour is reimplemented. The first DTO holding a given relation
  * (the definition of an attribute...) goes through the API Platform normalizer, and
  * what it answered is replayed on the next ones: the "@type", the normalized relation,
  * and the properties allowed by the serialization groups, read as they are. That first
  * result is also compared with its own replay: on any difference (name converter,
- * secured property, new context option...), the class is left to the API Platform
- * normalizer for the rest of the response.
+ * unreadable property, new context option...), the class is left to the API Platform
+ * normalizer for the rest of the response. What is decided object by object cannot be
+ * checked that way: a class with a secured property is never replayed.
  *
- * A DTO holding a value that cannot be replayed (an object that is neither a date nor
- * a learned relation) goes through the API Platform normalizer as well.
+ * A DTO holding a value that cannot be replayed (an object that is neither a date, an
+ * enum nor a learned relation, any value in a property with its own context or
+ * depth) goes through the API Platform normalizer as well.
  *
  * Runs right before EmbeddedOutputNormalizer, which hands over the mapped DTOs.
  */
@@ -80,6 +87,8 @@ final class FlatOutputNormalizer implements NormalizerInterface, NormalizerAware
     public function __construct(
         private readonly ClassMetadataFactoryInterface $classMetadataFactory,
         private readonly PropertyAccessorInterface $propertyAccessor,
+        private readonly PropertyReadInfoExtractorInterface $readInfoExtractor,
+        private readonly PropertyMetadataFactoryInterface $propertyMetadataFactory,
         private readonly IriConverterInterface $iriConverter,
         private readonly OutputMapperRegistry $outputMapperRegistry,
     ) {
@@ -175,10 +184,11 @@ final class FlatOutputNormalizer implements NormalizerInterface, NormalizerAware
         }
 
         $skipNull = true === ($context['skip_null_values'] ?? false);
-        foreach ($plan->properties as $property) {
+        foreach ($plan->properties as $property => $access) {
             try {
-                $value = $this->propertyAccessor->getValue($data, $property);
-            } catch (UninitializedPropertyException) {
+                $value = $this->read($data, $property, $access);
+            } catch (UninitializedPropertyException|\Error) {
+                // Left to the object normalizers, which skip or report it
                 return null;
             }
 
@@ -186,9 +196,11 @@ final class FlatOutputNormalizer implements NormalizerInterface, NormalizerAware
                 if (!$skipNull) {
                     $normalized[$property] = null;
                 }
+            } elseif (isset($plan->nullOnly[$property])) {
+                return null;
             } elseif (\is_scalar($value)) {
                 $normalized[$property] = $value;
-            } elseif ($value instanceof \DateTimeInterface) {
+            } elseif ($value instanceof \DateTimeInterface || $value instanceof \BackedEnum) {
                 $normalized[$property] = $this->normalizer->normalize($value, $format, $context);
             } elseif (\is_array($value)) {
                 if (null === $value = $this->normalizeArray($value, $format, $context)) {
@@ -232,10 +244,10 @@ final class FlatOutputNormalizer implements NormalizerInterface, NormalizerAware
             $plan->type = $normalized['@type'];
         }
 
-        foreach ($plan->properties as $property) {
+        foreach ($plan->properties as $property => $access) {
             try {
-                $value = $this->propertyAccessor->getValue($data, $property);
-            } catch (UninitializedPropertyException) {
+                $value = $this->read($data, $property, $access);
+            } catch (UninitializedPropertyException|\Error) {
                 continue;
             }
 
@@ -270,7 +282,20 @@ final class FlatOutputNormalizer implements NormalizerInterface, NormalizerAware
         $groups = \is_scalar($groups) ? [(string) $groups] : $groups;
         $key = $data::class.'|'.$format.'|'.implode(',', $groups);
 
-        return $plans[$key] ??= new FlatOutputPlan($this->getProperties($data::class, $groups));
+        return $plans[$key] ??= $this->createPlan($data::class, $groups);
+    }
+
+    /**
+     * Reads a property as the property accessor of the object normalizers does, without
+     * resolving again how on each object.
+     */
+    private function read(object $data, string $property, ?string $access): mixed
+    {
+        if (null === $access) {
+            return $this->propertyAccessor->getValue($data, $property);
+        }
+
+        return '' === $access ? $data->{$property} : $data->{$access}();
     }
 
     /**
@@ -279,18 +304,17 @@ final class FlatOutputNormalizer implements NormalizerInterface, NormalizerAware
      *
      * @param class-string $class
      * @param string[]     $groups
-     *
-     * @return list<string>|null
      */
-    private function getProperties(string $class, array $groups): ?array
+    private function createPlan(string $class, array $groups): FlatOutputPlan
     {
         // Without groups, the properties come from the reflection of the object
         if ([] === $groups) {
-            return null;
+            return new FlatOutputPlan(null);
         }
 
         $all = \in_array('*', $groups, true);
         $properties = [];
+        $nullOnly = [];
         foreach ($this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata() as $metadata) {
             if ($metadata->isIgnored() || (!$all && [] === array_intersect($metadata->getGroups(), $groups))) {
                 continue;
@@ -300,16 +324,69 @@ final class FlatOutputNormalizer implements NormalizerInterface, NormalizerAware
                 !$metadata instanceof AttributeMetadata
                 || [] !== $metadata->getSerializedNames()
                 || [] !== $metadata->getSerializedPaths()
-                || null !== $metadata->getMaxDepth()
-                || [] !== $metadata->getNormalizationContexts()
+                || $this->isSecured($class, $metadata->getName())
             ) {
-                return null;
+                return new FlatOutputPlan(null);
             }
 
-            $properties[] = $metadata->getName();
+            $property = $metadata->getName();
+            $contexts = $metadata->getNormalizationContexts();
+            foreach ($contexts as $context) {
+                if (\array_key_exists(AbstractObjectNormalizer::SKIP_NULL_VALUES, $context)) {
+                    return new FlatOutputPlan(null);
+                }
+            }
+
+            // Its context and its depth only matter to a value that gets normalized
+            if ([] !== $contexts || null !== $metadata->getMaxDepth()) {
+                $nullOnly[$property] = true;
+            }
+
+            $properties[$property] = $this->getAccess($class, $property);
         }
 
-        return $properties;
+        return new FlatOutputPlan($properties, $nullOnly);
+    }
+
+    /**
+     * API Platform grants a secured property object by object.
+     *
+     * @param class-string $class
+     */
+    private function isSecured(string $class, string $property): bool
+    {
+        try {
+            $metadata = $this->propertyMetadataFactory->create($class, $property);
+        } catch (PropertyNotFoundException) {
+            return false;
+        }
+
+        return null !== $metadata->getSecurity() || null !== $metadata->getPolicy();
+    }
+
+    /**
+     * How the property accessor reads a property: the name of its getter, an empty
+     * string for a public property, null when only the accessor can tell.
+     *
+     * @param class-string $class
+     */
+    private function getAccess(string $class, string $property): ?string
+    {
+        $info = $this->readInfoExtractor->getReadInfo($class, $property, [
+            'enable_getter_setter_extraction' => true,
+            'enable_magic_methods_extraction' => 0,
+            'enable_constructor_extraction' => false,
+        ]);
+
+        if (null === $info || $info->isStatic() || PropertyReadInfo::VISIBILITY_PUBLIC !== $info->getVisibility()) {
+            return null;
+        }
+
+        return match ($info->getType()) {
+            PropertyReadInfo::TYPE_METHOD => $info->getName(),
+            PropertyReadInfo::TYPE_PROPERTY => $info->getName() === $property ? '' : null,
+            default => null,
+        };
     }
 
     /**

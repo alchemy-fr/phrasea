@@ -7,6 +7,7 @@ namespace App\Api\Model\Output;
 use Alchemy\WebhookBundle\Normalizer\WebhookSerializationInterface;
 use App\Api\Model\Output\Traits\CapabilitiesDTOTrait;
 use App\Api\Model\Output\Traits\CreatedAtDTOTrait;
+use App\Api\Serializer\FlatOutputInterface;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetStatusEnum;
 use App\Entity\Core\AttributeDefinition;
@@ -16,7 +17,7 @@ use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-class WorkspaceOutput extends AbstractUuidOutput
+class WorkspaceOutput extends AbstractUuidOutput implements FlatOutputInterface
 {
     use CapabilitiesDTOTrait;
     use CreatedAtDTOTrait;

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Api\Serializer;
 
+use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\IriConverterInterface;
+use ApiPlatform\Metadata\Property\Factory\PropertyMetadataFactoryInterface;
 use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
 use ApiPlatform\Metadata\Resource\ResourceMetadataCollection;
 use ApiPlatform\State\ResourceList;
@@ -17,7 +19,10 @@ use App\Api\Serializer\FlatOutputNormalizer;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\PropertyAccess\PropertyAccess;
+use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
+use Symfony\Component\Serializer\Attribute\Context;
 use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\MaxDepth;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
@@ -27,6 +32,7 @@ class FlatOutputNormalizerTest extends TestCase
     private FlatOutputNormalizer $normalizer;
     private FlatTestApiNormalizer $apiNormalizer;
     private OutputMapperRegistry $registry;
+    private ?string $securedProperty = null;
 
     protected function setUp(): void
     {
@@ -60,10 +66,17 @@ class FlatOutputNormalizerTest extends TestCase
         $iriConverter = $this->createStub(IriConverterInterface::class);
         $iriConverter->method('getIriFromResource')->willReturnCallback(static fn (object $resource): string => '/flats/'.$resource->id);
 
+        $propertyMetadataFactory = $this->createStub(PropertyMetadataFactoryInterface::class);
+        $propertyMetadataFactory->method('create')->willReturnCallback(
+            fn (string $class, string $property): ApiProperty => new ApiProperty(security: $property === $this->securedProperty ? 'is_granted("READ", object)' : null),
+        );
+
         $this->apiNormalizer = new FlatTestApiNormalizer();
         $this->normalizer = new FlatOutputNormalizer(
             new ClassMetadataFactory(new AttributeLoader()),
             PropertyAccess::createPropertyAccessor(),
+            new ReflectionExtractor(),
+            $propertyMetadataFactory,
             $iriConverter,
             $this->registry,
         );
@@ -134,6 +147,51 @@ class FlatOutputNormalizerTest extends TestCase
         // The class is still replayed
         $this->normalizer->normalize($this->createOutput('c', 'three', $definition), 'jsonld', $context);
         $this->assertSame(3, $this->apiNormalizer->calls);
+    }
+
+    public function testEnumsAndPropertiesReadThroughAGetterAreReplayed(): void
+    {
+        $context = self::createContext();
+        $this->normalizer->normalize($this->createOutput('a', 'one', null), 'jsonld', $context);
+
+        $second = $this->createOutput('b', 'two', null);
+        $second->state = FlatTestState::Done;
+        $second->setLabel('Second');
+
+        $this->assertSame(
+            ['@type' => 'flat', '@id' => '/flats/b', 'id' => 'b', 'value' => 'two', 'state' => 'done', 'label' => 'SECOND'],
+            $this->normalizer->normalize($second, 'jsonld', $context),
+        );
+        $this->assertSame(1, $this->apiNormalizer->calls);
+    }
+
+    public function testAPropertyWithItsOwnContextOrDepthIsOnlyReplayedWhenNull(): void
+    {
+        $context = self::createContext();
+        $this->normalizer->normalize($this->createOutput('a', 'one', null), 'jsonld', $context);
+
+        foreach (['deep', 'contextual'] as $i => $property) {
+            $output = $this->createOutput('b'.$i, 'two', null);
+            $output->{$property} = 'set';
+
+            $normalized = $this->normalizer->normalize($output, 'jsonld', $context);
+            $this->assertSame(2 + $i, $this->apiNormalizer->calls);
+            $this->assertSame('set', $normalized[$property]);
+        }
+
+        $this->normalizer->normalize($this->createOutput('c', 'three', null), 'jsonld', $context);
+        $this->assertSame(3, $this->apiNormalizer->calls);
+    }
+
+    public function testAClassWithASecuredPropertyIsNeverReplayed(): void
+    {
+        $this->securedProperty = 'value';
+        $context = self::createContext();
+
+        foreach (['a', 'b', 'c'] as $i => $id) {
+            $this->normalizer->normalize($this->createOutput($id, 'one', null), 'jsonld', $context);
+            $this->assertSame($i + 1, $this->apiNormalizer->calls);
+        }
     }
 
     public function testAClassNormalizedAnotherWayIsLeftToTheApiNormalizer(): void
@@ -250,8 +308,37 @@ final class FlatTestOutput implements FlatOutputInterface
     #[Groups(['g'])]
     public ?FlatTestDefinition $definition = null;
 
+    #[Groups(['g'])]
+    public ?FlatTestState $state = null;
+
+    #[Groups(['g'])]
+    private ?string $label = null;
+
+    #[Groups(['g'])]
+    #[MaxDepth(1)]
+    public ?string $deep = null;
+
+    #[Groups(['g'])]
+    #[Context(normalizationContext: ['groups' => ['other']])]
+    public ?string $contextual = null;
+
     #[Groups(['other'])]
     public string $hidden = 'hidden';
+
+    public function getLabel(): ?string
+    {
+        return null === $this->label ? null : strtoupper($this->label);
+    }
+
+    public function setLabel(?string $label): void
+    {
+        $this->label = $label;
+    }
+}
+
+enum FlatTestState: string
+{
+    case Done = 'done';
 }
 
 final readonly class FlatTestDefinition
@@ -281,7 +368,17 @@ final class FlatTestApiNormalizer implements NormalizerInterface
 
         ++$this->calls;
         $normalized = 'jsonld' === $format ? ['@type' => 'flat', '@id' => '/flats/'.$data->id] : [];
-        foreach (['id' => $data->id, 'value' => $data->value, 'createdAt' => $data->createdAt, 'definition' => $data->definition] as $property => $value) {
+        $values = [
+            'id' => $data->id,
+            'value' => $data->value,
+            'createdAt' => $data->createdAt,
+            'definition' => $data->definition,
+            'state' => $data->state,
+            'label' => $data->getLabel(),
+            'deep' => $data->deep,
+            'contextual' => $data->contextual,
+        ];
+        foreach ($values as $property => $value) {
             if (null !== $value) {
                 $normalized['value' === $property ? $this->renamedValue ?? $property : $property] = $this->normalizeValue($value);
             }
@@ -304,6 +401,7 @@ final class FlatTestApiNormalizer implements NormalizerInterface
     {
         return match (true) {
             $value instanceof \DateTimeInterface => $value->format(\DATE_ATOM),
+            $value instanceof \BackedEnum => $value->value,
             $value instanceof FlatTestDefinition => ['@id' => '/definitions/'.$value->id, 'call' => $this->calls],
             \is_array($value) => array_map($this->normalizeValue(...), $value),
             \is_object($value) => ['object' => true],

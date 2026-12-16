@@ -13,14 +13,25 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
 
 /**
  * An output DTO is identified by the IRI of the resource it was built from.
+ *
+ * That IRI only depends on the resource: it is computed once, the JSON-LD context
+ * builder and the item normalizer asking for it one after the other for each
+ * normalized DTO.
  */
 #[AsDecorator('api_platform.symfony.iri_converter')]
-final readonly class OutputIriConverter implements IriConverterInterface
+final class OutputIriConverter implements IriConverterInterface
 {
+    /**
+     * The IRIs of the resources the output DTOs were built from, by reference type.
+     *
+     * @var array<int, \WeakMap<object, string|null>>
+     */
+    private array $iris = [];
+
     public function __construct(
         #[AutowireDecorated]
-        private IriConverterInterface $decorated,
-        private OutputMapperRegistry $outputMapperRegistry,
+        private readonly IriConverterInterface $decorated,
+        private readonly OutputMapperRegistry $outputMapperRegistry,
     ) {
     }
 
@@ -32,7 +43,9 @@ final readonly class OutputIriConverter implements IriConverterInterface
     public function getIriFromResource(object|string $resource, int $referenceType = UrlGeneratorInterface::ABS_PATH, ?Operation $operation = null, array $context = []): ?string
     {
         if (\is_object($resource) && null !== $source = $this->outputMapperRegistry->getSource($resource)) {
-            return $this->decorated->getIriFromResource($source, $referenceType);
+            $iris = $this->iris[$referenceType] ??= new \WeakMap();
+
+            return $iris[$source] ??= $this->decorated->getIriFromResource($source, $referenceType);
         }
 
         return $this->decorated->getIriFromResource($resource, $referenceType, $operation, $context);
