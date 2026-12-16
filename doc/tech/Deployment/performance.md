@@ -101,8 +101,9 @@ Elasticsearch keeps the response of the total request in its
 until the index changes: the same search by the same user (or by users with the same rights) is then answered from
 the cache. The cache takes 1% of the heap by default (`indices.requests.cache.size`).
 
-The facets are only computed when the client asks for them with `facets=true`: without it, the response has no
-`facets` key. The databox client asks for the facets of the first page of a search, not of the next ones.
+The facets are not computed with `facets=false`: the response then has no `facets` key. The databox client asks for
+the facets of the first page of a search (`facets=true`), not of the next ones. A request without the parameter still
+gets the facets: this default is deprecated, and from 6.0 they are only computed with `facets=true`.
 
 The highlight only matches the criteria of the user (words searched, conditions) against the hits, not the filters
 the search adds (access rights, attribute filter rules, status): see the `SEARCH_HIGHLIGHT_*` variables for the rest.

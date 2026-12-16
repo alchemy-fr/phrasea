@@ -573,7 +573,7 @@ class AssetSearchTest extends AbstractSearchTestCase
         $this->assertResponseStatusCodeSame(400);
     }
 
-    public function testFacetsAreOnlyComputedOnDemand(): void
+    public function testFacetsAreLeftOutOnDemand(): void
     {
         $workspace = $this->createWorkspace([
             'no_acl' => true,
@@ -595,10 +595,13 @@ class AssetSearchTest extends AbstractSearchTestCase
         $this->assertSame(2, $withFacets['facets']['@workspace']['buckets'][0]['doc_count']);
         $this->assertSame(0, $withFacets['facets']['@workspace']['missing_count']);
 
-        $withoutFacets = $this->getDataFromResponse($client->request('GET', '/assets'), 200);
+        $withoutFacets = $this->getDataFromResponse($client->request('GET', '/assets', ['query' => ['facets' => 'false']]), 200);
         $this->assertArrayNotHasKey('facets', $withoutFacets);
         $this->assertSame($withFacets['totalItems'], $withoutFacets['totalItems']);
         $this->assertSame(array_column($withFacets['member'], 'id'), array_column($withoutFacets['member'], 'id'));
+
+        $byDefault = $this->getDataFromResponse($client->request('GET', '/assets'), 200);
+        $this->assertEquals($withFacets['facets'], $byDefault['facets']);
     }
 
     /**

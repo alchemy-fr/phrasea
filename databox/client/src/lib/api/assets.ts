@@ -45,7 +45,9 @@ export type SearchAssetsOptions = {
     allLocales?: boolean;
     /**
      * True to get the facets. They are the expensive half of a search: only
-     * the first page of a search whose facets are displayed asks for them
+     * the first page of a search whose facets are displayed asks for them.
+     * Always sent to the API, which computes them when the parameter is left
+     * out
      */
     facets?: boolean;
 };
@@ -83,19 +85,18 @@ function toESDebug(
  * The URL of a page of results keeps the parameters of the first one, the
  * request for the facets included.
  */
-function withoutFacets(url: string): string {
+function withFacets(url: string, facets: boolean): string {
     const queryStart = url.indexOf('?');
-    if (queryStart < 0) {
-        return url;
-    }
+    const path = queryStart < 0 ? url : url.slice(0, queryStart);
+    const kept =
+        queryStart < 0
+            ? []
+            : url
+                  .slice(queryStart + 1)
+                  .split('&')
+                  .filter(p => p && !/^facets(=|$)/.test(p));
 
-    const path = url.slice(0, queryStart);
-    const kept = url
-        .slice(queryStart + 1)
-        .split('&')
-        .filter(p => !/^facets(=|$)/.test(p));
-
-    return kept.length > 0 ? `${path}?${kept.join('&')}` : path;
+    return `${path}?${[...kept, `facets=${facets}`].join('&')}`;
 }
 
 export async function searchAssets(
@@ -104,8 +105,8 @@ export async function searchAssets(
 ): Promise<SearchAssetsResult> {
     const started = performance.now();
     const request: ESDebugRequest = url
-        ? {url: facets ? url : withoutFacets(url)}
-        : {params: facets ? {...params, facets: true} : params};
+        ? {url: withFacets(url, !!facets)}
+        : {params: {...params, facets: !!facets}};
     const res = await api.get<
         HydraCollection<
             Asset,
