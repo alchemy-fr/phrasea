@@ -88,7 +88,7 @@ final class KeycloakScriptTest extends TestCase
 
     public function testGivesThePasswordToEveryUser(): void
     {
-        $password = 'p"a\\s s&|/$x';
+        $password = "p\"a\\s s&|/\$x\té\n\r\x01";
         $process = $this->runScript(self::config(), ['PERF_USER_PASSWORD' => $password, 'IF_EXISTS' => 'OVERWRITE', 'KEYCLOAK_REALM' => 'other']);
 
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());

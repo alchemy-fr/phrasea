@@ -162,12 +162,17 @@ final readonly class KeycloakScript
                     out = ""
                     for (i = 1; i <= length(s); i++) {
                         c = substr(s, i, 1)
-                        if (c == "\\" || c == "\"") out = out "\\"
-                        out = out c
+                        if (c in control) out = out control[c]
+                        else if (c == "\\" || c == "\"") out = out "\\" c
+                        else out = out c
                     }
                     return out
                 }
-                BEGIN { credentials = "\"credentials\":[{\"type\":\"password\",\"value\":\"" escape(ENVIRON["PERF_USER_PASSWORD"]) "\",\"temporary\":false}]" }
+                BEGIN {
+                    # JSON forbids the control characters in a string
+                    for (i = 1; i < 32; i++) control[sprintf("%c", i)] = sprintf("\\u%04x", i)
+                    credentials = "\"credentials\":[{\"type\":\"password\",\"value\":\"" escape(ENVIRON["PERF_USER_PASSWORD"]) "\",\"temporary\":false}]"
+                }
                 {
                     line = $0
                     out = ""
