@@ -187,12 +187,16 @@ final readonly class DatasetConfig
 
     public static function read(string $directory): self
     {
-        $path = $directory.'/'.self::MANIFEST;
-        if (!is_file($path)) {
-            throw new \RuntimeException(sprintf('No manifest in "%s"', $directory));
-        }
+        return self::fromArray(self::readManifest($directory)['config']);
+    }
 
-        return self::fromArray(json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR)['config']);
+    /**
+     * Whether the dump in the directory was started with the columns of the current schema: the
+     * parts written by an earlier run cannot be mixed with parts of another schema.
+     */
+    public static function hasCurrentColumns(string $directory): bool
+    {
+        return DatasetSchema::COLUMNS === (self::readManifest($directory)['columns'] ?? null);
     }
 
     /**
@@ -205,5 +209,18 @@ final readonly class DatasetConfig
             'columns' => DatasetSchema::COLUMNS,
             ...$extra,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function readManifest(string $directory): array
+    {
+        $path = $directory.'/'.self::MANIFEST;
+        if (!is_file($path)) {
+            throw new \RuntimeException(sprintf('No manifest in "%s"', $directory));
+        }
+
+        return json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
     }
 }

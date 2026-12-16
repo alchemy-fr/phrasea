@@ -186,6 +186,22 @@ final class PerfDatasetGenerateTest extends AbstractDataboxTestCase
         $this->assertSame(Command::INVALID, $tester->getStatusCode());
     }
 
+    public function testResumeIsRefusedAfterASchemaChange(): void
+    {
+        $this->generate(['--part-size' => 1000]);
+        $manifest = $this->readManifest();
+        $manifest['columns']['asset'][] = 'dropped_column';
+        file_put_contents($this->directory.'/'.DatasetConfig::MANIFEST, json_encode($manifest, JSON_THROW_ON_ERROR));
+        $part = $this->directory.'/10-assets-000000.sql';
+        file_put_contents($part, "-- kept\n");
+
+        $tester = $this->generate(['--part-size' => 1000, '--resume' => true]);
+
+        $this->assertSame(Command::INVALID, $tester->getStatusCode());
+        $this->assertStringContainsString('change of the database schema', $tester->getDisplay());
+        $this->assertSame("-- kept\n", file_get_contents($part));
+    }
+
     public function testTooFewAssetsAreRefused(): void
     {
         $tester = $this->generate(['assets' => 10]);
