@@ -47,6 +47,23 @@ export function MenuEmpty({className, ...props}: React.ComponentProps<'div'>) {
 // ---------------------------------------------------------------------------
 // Dropdown menu
 
+/**
+ * An item opened a dialog, which took the focus: giving it back to the trigger
+ * once the menu has faded out would steal it. A modal dialog takes it back with
+ * the text of its field selected (the next key replaces what was typed), a
+ * non-modal one loses it (the next key reopens the menu).
+ */
+function keepFocusInOpenedDialog(
+    onCloseAutoFocus: ((event: Event) => void) | undefined
+) {
+    return (event: Event) => {
+        onCloseAutoFocus?.(event);
+        if (document.activeElement?.closest('[role=dialog]')) {
+            event.preventDefault();
+        }
+    };
+}
+
 export const DropdownMenu = DM.Root;
 export const DropdownMenuTrigger = DM.Trigger;
 export const DropdownMenuGroup = DM.Group;
@@ -56,6 +73,7 @@ export const DropdownMenuRadioGroup = DM.RadioGroup;
 export function DropdownMenuContent({
     className,
     sideOffset = 4,
+    onCloseAutoFocus,
     ...props
 }: React.ComponentProps<typeof DM.Content>) {
     return (
@@ -63,6 +81,7 @@ export function DropdownMenuContent({
             <DM.Content
                 sideOffset={sideOffset}
                 className={cn(dropdownContentClass, className)}
+                onCloseAutoFocus={keepFocusInOpenedDialog(onCloseAutoFocus)}
                 {...props}
             />
         </DM.Portal>
@@ -190,12 +209,14 @@ export const ContextMenuSub = CM.Sub;
 
 export function ContextMenuContent({
     className,
+    onCloseAutoFocus,
     ...props
 }: React.ComponentProps<typeof CM.Content>) {
     return (
         <CM.Portal>
             <CM.Content
                 className={cn(contextContentClass, className)}
+                onCloseAutoFocus={keepFocusInOpenedDialog(onCloseAutoFocus)}
                 {...props}
             />
         </CM.Portal>
