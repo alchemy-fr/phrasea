@@ -189,7 +189,7 @@ final class PerfDatasetGenerateCommand extends Command
             ['Directory' => $directory],
         );
         $free = disk_free_space($directory);
-        $needed = $config->gzipLevel > 0 ? $estimate['gz'] : $estimate['raw'];
+        $needed = $config->bytesToWrite($directory);
         if (false !== $free && $free < $needed * 1.2) {
             $io->error(sprintf('Not enough disk space in "%s": %s free, about %s needed.', $directory, ImportFlow::bytes($free), ImportFlow::bytes($needed)));
 
