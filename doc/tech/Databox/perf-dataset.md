@@ -21,7 +21,8 @@ The command:
 
 1. creates the users and groups of the dataset in Keycloak (`perf-owner`, `perf-user-001`…,
    groups `perf-admins`, `perf-editors`…), or finds them when they already exist;
-2. writes the dump in `var/perf-dataset/<assets>-<seed>/`;
+2. writes the dump in `var/perf-dataset/<assets>-<seed>/`, with `keycloak.sh`, which creates
+   these users and groups in another Keycloak (see [Loading a dump](#loading-a-dump));
 3. in the `dev` environment, offers to replace the database with the dump, then to index the
    assets in Elasticsearch. Both questions default to "no".
 
@@ -127,6 +128,7 @@ migration that adds or renames a column, generate it again.
 ```
 manifest.json               options, Keycloak identifiers, columns of each table, row counts
                             (none when --resume kept parts)
+keycloak.sh                 creates the users and groups of the dump in a Keycloak realm
 00-header.sql.gz            every row that references no asset
 10-assets-000000.sql.gz …   one part per 250 000 assets
 90-footer.sql.gz            tables hanging off assets with a fixed size, then ANALYZE
@@ -184,6 +186,39 @@ zcat var/perf-dataset/1000000-1/*.sql.gz | psql "$DATABASE_URL"
 ```
 
 The search index is out of date after a load: run a [populate](./es_populate.md).
+
+### Users and groups on another stack
+
+The owners and the subjects of the permissions are Keycloak identifiers: on a stack whose
+Keycloak is not the one the dump was generated with, its users and groups are created first,
+with the same identifiers, by the `keycloak.sh` script written next to the dump. It needs
+`curl` and `awk`, and runs from anywhere that reaches Keycloak:
+
+```bash
+KEYCLOAK_URL=https://keycloak.example.com \
+KEYCLOAK_ADMIN=admin KEYCLOAK_ADMIN_PASSWORD=… \
+PERF_USER_PASSWORD=… \
+sh var/perf-dataset/1000000-1/keycloak.sh
+```
+
+| Variable                                       | Purpose                                                                                                                                  |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `KEYCLOAK_URL`                                 | Base URL of Keycloak (required)                                                                                                          |
+| `KEYCLOAK_REALM`                               | Realm of the application, `phrasea` by default                                                                                           |
+| `KEYCLOAK_TOKEN`                               | An access token allowed to import into the realm                                                                                         |
+| `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | Or a client of the realm whose service account holds the `manage-realm` and `manage-users` roles of `realm-management`                   |
+| `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`    | Or an administrator of the `master` realm                                                                                                |
+| `PERF_USER_PASSWORD`                           | Password of the users created; without it they cannot log in                                                                             |
+| `IF_EXISTS`                                    | `SKIP` (default) keeps an account of the same name as it is; `OVERWRITE` deletes it and creates it again with the identifier of the dump |
+| `CURL_OPTIONS`                                 | Extra options of `curl`, e.g. `--insecure`                                                                                               |
+
+The script sends the accounts in one partial import of the realm, the only call of the admin
+API that keeps the identifiers it is given, then checks that each one exists. An account of
+the same name holding another identifier (one created by another dump, for instance) makes it
+fail: run it again with `IF_EXISTS=OVERWRITE`. Running it again otherwise changes nothing.
+
+The script is written with `--no-keycloak` as well: it then creates the made-up accounts of
+the dump, which become real ones. No password is ever written to the dump directory.
 
 ## Limits
 

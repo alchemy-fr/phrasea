@@ -18,6 +18,7 @@ use App\Entity\Workflow\WorkflowState;
 use App\PerfDataset\DatasetConfig;
 use App\PerfDataset\DatasetSchema;
 use App\PerfDataset\DumpReader;
+use App\PerfDataset\KeycloakScript;
 use App\PerfDataset\Skeleton;
 use App\PerfDataset\WorkerPool;
 use App\Service\Workspace\TermsManager;
@@ -72,6 +73,7 @@ final class PerfDatasetGenerateTest extends AbstractDataboxTestCase
         foreach ($config->files() as $file) {
             $this->assertFileExists($this->directory.'/'.$file);
         }
+        $this->assertStringContainsString($config->users[0]['id'], (string) file_get_contents($this->directory.'/'.KeycloakScript::FILE));
 
         $connection = self::getEntityManager()->getConnection();
         $filled = $this->load($connection, $config);
