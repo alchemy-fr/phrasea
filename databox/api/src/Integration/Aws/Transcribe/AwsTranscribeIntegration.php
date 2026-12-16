@@ -142,7 +142,7 @@ class AwsTranscribeIntegration extends AbstractAwsIntegration implements Workflo
                 'srt' => 'srt',
             ];
             foreach ($subtitles['SubtitleFileUris'] as $subtitleUri) {
-                $extension = FileUtil::getExtensionFromPath($subtitleUri) ?? '';
+                $extension = FileUtil::getExtensionFromUrl($subtitleUri) ?? '';
                 $format = $formatAttrs[$extension];
                 if (!empty($attributesConfig[$format])) {
                     $input->actions[] = $this->createAttribute(

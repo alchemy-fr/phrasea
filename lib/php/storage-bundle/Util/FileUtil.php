@@ -48,10 +48,12 @@ final class FileUtil
         return $ext;
     }
 
+    /**
+     * The extension of a file name or of a path. A "?" is a character of the
+     * name like any other: a URL goes through getExtensionFromUrl().
+     */
     public static function getExtensionFromPath(string $path): ?string
     {
-        $path = preg_replace('#\?.*$#', '', $path);
-
         $basename = pathinfo($path, PATHINFO_BASENAME);
         foreach (self::COMPOUND_EXTENSIONS as $compoundExtension) {
             if (preg_match('#[^.]\.'.preg_quote($compoundExtension, '#').'$#i', $basename)) {
@@ -65,6 +67,22 @@ final class FileUtil
         }
 
         return self::normalizeExtension($extension);
+    }
+
+    public static function getExtensionFromUrl(string $url): ?string
+    {
+        return self::getExtensionFromPath(self::getPathFromUrl($url));
+    }
+
+    /**
+     * The decoded path of a URL, without its query string nor its fragment:
+     * what names the file it serves.
+     */
+    public static function getPathFromUrl(string $url): string
+    {
+        $path = parse_url($url, PHP_URL_PATH);
+
+        return is_string($path) ? rawurldecode($path) : '';
     }
 
     public static function getExtensionFromType(?string $type): ?string

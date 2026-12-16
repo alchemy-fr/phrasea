@@ -87,7 +87,7 @@ abstract class AbstractFileInputMapper extends AbstractInputMapper
             return null;
         }
 
-        $name = $source->originalName ?: $source->url;
+        $name = $source->originalName ?: FileUtil::getPathFromUrl($source->url);
         $extension = FileUtil::getExtensionFromPath($name);
         $type = $source->type ?? FileUtil::getTypeFromExtension($extension);
         $this->fileValidator->validateFile($name, $type);
