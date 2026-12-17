@@ -30,15 +30,16 @@ The applications now declare PostgreSQL 18 to Doctrine.
 
 - **External PostgreSQL:** version 12 is the minimum, 18 is recommended.
 
-### RabbitMQ 3.12
+### RabbitMQ delivery timeouts
 
 The configurator now sets a delivery timeout per queue through RabbitMQ
 policies (`phrasea-consumer-timeout*` on the databox, expose and uploader
-vhosts), which RabbitMQ only accepts from 3.12: `bin/migrate.sh` stops with
-"RabbitMQ X is not supported" on an older server.
+vhosts), which RabbitMQ only accepts from 3.12.
 
-- **External or managed RabbitMQ:** upgrade it to 3.12 or later before running
-  `bin/migrate.sh`.
+- **External or managed RabbitMQ older than 3.12:** no policy is set and the
+  server default (30 minutes) applies to every queue. Upgrade it to 3.12 or
+  later, or raise `consumer_timeout` in its `rabbitmq.conf`, otherwise a longer
+  processing is interrupted and started again.
 - **Your own policies on these vhosts:** only the policy with the highest
   priority applies to a queue, and the configurator's have priorities 0 and 1.
   Add `consumer-timeout` to yours, otherwise the queues they match keep the 30

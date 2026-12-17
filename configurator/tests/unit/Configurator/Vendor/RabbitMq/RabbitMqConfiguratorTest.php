@@ -9,6 +9,7 @@ use App\Configurator\Vendor\RabbitMq\RabbitMqConfigurator;
 use App\Configurator\Vendor\RabbitMq\RabbitMqManager;
 use App\Service\ServiceWaiter;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -51,9 +52,11 @@ final class RabbitMqConfiguratorTest extends TestCase
     private string $rabbitMqVersion = '3.13.7';
 
     /**
-     * Number of requests made by the configurator.
+     * Requests other than the policy ones made by the configurator, as "<method> <path>".
+     *
+     * @var list<string>
      */
-    private int $requestCount = 0;
+    private array $otherCalls = [];
 
     /**
      * Stands for RabbitMQ, whose ports the configurator waits for.
@@ -136,25 +139,32 @@ final class RabbitMqConfiguratorTest extends TestCase
         ], $exposeCalls);
     }
 
-    public function testUnsupportedVersionIsRefusedBeforeAnyChange(): void
+    public function testConsumerTimeoutsAreSkippedOnVersionWithoutSupport(): void
     {
         $this->rabbitMqVersion = '3.11.28';
+        $output = new BufferedOutput();
 
-        try {
-            $this->createConfigurator()->configure(new NullOutput(), new ConfigureContext());
-            $this->fail('An unsupported RabbitMQ version must be refused.');
-        } catch (\RuntimeException $e) {
-            $this->assertStringContainsString('RabbitMQ 3.11.28 is not supported', $e->getMessage());
-            $this->assertStringContainsString('3.12.0 or later', $e->getMessage());
+        $this->createConfigurator()->configure($output, new ConfigureContext());
+
+        $this->assertSame([], $this->policyCalls);
+        foreach (['databox-vhost', 'expose', 'uploader', RabbitMqConfigurator::S3_EVENTS_VHOST] as $vhost) {
+            $this->assertContains('PUT vhosts/'.$vhost, $this->otherCalls);
         }
+        $this->assertStringContainsString('RabbitMQ 3.11.28 does not accept "consumer-timeout" in a policy (3.12.0 or later required)', $output->fetch());
+    }
 
-        $this->assertSame(1, $this->requestCount);
+    public function testConsumerTimeoutsAreSetFromFirstVersionWithSupport(): void
+    {
+        $this->rabbitMqVersion = RabbitMqConfigurator::CONSUMER_TIMEOUT_MIN_VERSION;
+
+        $this->createConfigurator()->configure(new NullOutput(), new ConfigureContext());
+
+        $this->assertNotSame([], $this->policyCalls);
     }
 
     private function createConfigurator(): RabbitMqConfigurator
     {
         $client = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
-            ++$this->requestCount;
             $path = substr($url, strlen(self::BASE_URI));
             if ('overview' === $path) {
                 return new MockResponse(json_encode(['rabbitmq_version' => $this->rabbitMqVersion]), [
@@ -163,6 +173,8 @@ final class RabbitMqConfiguratorTest extends TestCase
             }
 
             if (!str_starts_with($path, 'policies/')) {
+                $this->otherCalls[] = sprintf('%s %s', $method, $path);
+
                 return new MockResponse('', ['http_code' => 201]);
             }
 

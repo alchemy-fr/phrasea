@@ -24,7 +24,7 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
     /**
      * First version accepting "consumer-timeout" in a policy.
      */
-    public const string MIN_VERSION = '3.12.0';
+    public const string CONSUMER_TIMEOUT_MIN_VERSION = '3.12.0';
 
     public function __construct(
         private RabbitMqManager $rabbitMqManager,
@@ -50,7 +50,12 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
         $this->rabbitMqManager->awaitService($output);
         $managementUrl = EnvHelper::getEnv('RABBITMQ_MANAGEMENT_URL') ?: EnvHelper::getEnvOrThrow('RABBITMQ_CONSOLE_URL');
         $this->serviceWaiter->waitForService($output, $managementUrl);
-        $this->assertSupportedVersion();
+
+        $version = $this->rabbitMqManager->getVersion();
+        $supportsConsumerTimeouts = version_compare($version, self::CONSUMER_TIMEOUT_MIN_VERSION, '>=');
+        if (!$supportsConsumerTimeouts) {
+            $output->writeln(sprintf('<comment>RabbitMQ %s does not accept "consumer-timeout" in a policy (%s or later required): consumer timeouts skipped, the server default applies to every queue.</comment>', $version, self::CONSUMER_TIMEOUT_MIN_VERSION));
+        }
 
         foreach ($this->symfonyApplications as $symfonyApplication) {
             $vhost = EnvHelper::getEnvOrThrow(sprintf('%s_RABBITMQ_VHOST', strtoupper($symfonyApplication)));
@@ -58,7 +63,9 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
             $this->rabbitMqManager->setPermissions($vhost, EnvHelper::getEnvOrThrow('RABBITMQ_USER'));
             $output->writeln(sprintf('RabbitMQ vhost created for %s application: %s', $symfonyApplication, $vhost));
 
-            $this->synchronizeConsumerTimeouts($output, $vhost, $consumerTimeouts->forApplication($symfonyApplication));
+            if ($supportsConsumerTimeouts) {
+                $this->synchronizeConsumerTimeouts($output, $vhost, $consumerTimeouts->forApplication($symfonyApplication));
+            }
         }
 
         $s3EventVhostName = self::S3_EVENTS_VHOST;
@@ -87,14 +94,6 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
             $s3EventVhostName,
         );
         $output->writeln('RabbitMQ binding created for S3 events');
-    }
-
-    private function assertSupportedVersion(): void
-    {
-        $version = $this->rabbitMqManager->getVersion();
-        if (version_compare($version, self::MIN_VERSION, '<')) {
-            throw new \RuntimeException(sprintf('RabbitMQ %s is not supported: Phrasea requires RabbitMQ %s or later, whose policies accept "consumer-timeout". Upgrade the RabbitMQ server.', $version, self::MIN_VERSION));
-        }
     }
 
     /**
