@@ -23,6 +23,9 @@ class BasketTest extends AbstractSearchTestCase
         $this->assertResponseStatusCodeSame(404);
     }
 
+    /**
+     * @return array<string, array{string}>
+     */
     public static function getUnknownParentUris(): array
     {
         $id = '00000000-0000-0000-0000-000000000000';
