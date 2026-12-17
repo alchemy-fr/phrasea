@@ -34,10 +34,11 @@ readonly class TemporaryFiles
 
     /**
      * A unique path in the directory: nothing is created there (a caller needing a directory creates it).
+     * Without $extension, its name holds no dot: Intervention Image reads what follows one as the format to encode to.
      */
     public function createPath(string $prefix, ?string $extension = null): string
     {
-        return $this->getDirectory().'/'.uniqid($prefix, true).(null !== $extension ? '.'.$extension : '');
+        return $this->getDirectory().'/'.str_replace('.', '', uniqid($prefix, true)).(null !== $extension ? '.'.$extension : '');
     }
 
     /**
