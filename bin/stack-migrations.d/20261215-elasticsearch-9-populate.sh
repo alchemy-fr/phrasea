@@ -10,7 +10,10 @@ set -euo pipefail
 
 [ "${1:-}" = post ] || exit 0
 
-if ! docker compose config --services | grep -x databox-api-php > /dev/null; then
+# Captured before being searched: a failing docker command stops the script
+# instead of passing for "nothing to populate", which would be recorded for good.
+services=$(docker compose config --services)
+if ! grep -qx databox-api-php <<< "${services}"; then
   echo "Databox is not deployed (databox profile not active): nothing to populate."
   exit 0
 fi

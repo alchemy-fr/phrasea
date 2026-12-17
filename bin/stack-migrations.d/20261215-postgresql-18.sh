@@ -14,17 +14,22 @@ set -euo pipefail
 OLD_VOLUME="${COMPOSE_PROJECT_NAME}_db"
 NEW_VOLUME="${COMPOSE_PROJECT_NAME}_db_18"
 
-if ! docker compose config --services | grep -x db > /dev/null; then
+# Captured before being searched: a failing docker command stops the script
+# instead of passing for "nothing to migrate", which would be recorded for good.
+services=$(docker compose config --services)
+volumes=$(docker volume ls -q)
+
+if ! grep -qx db <<< "${services}"; then
   echo "No bundled PostgreSQL (db profile not active): nothing to migrate."
   exit 0
 fi
 
-if ! docker volume inspect "${OLD_VOLUME}" > /dev/null 2>&1; then
+if ! grep -qx "${OLD_VOLUME}" <<< "${volumes}"; then
   echo "No volume ${OLD_VOLUME}: nothing to migrate."
   exit 0
 fi
 
-if docker volume inspect "${NEW_VOLUME}" > /dev/null 2>&1; then
+if grep -qx "${NEW_VOLUME}" <<< "${volumes}"; then
   if migrated_from=$(docker run --rm --entrypoint cat -v "${NEW_VOLUME}:/d:ro" "${POSTGRES_IMAGE}" /d/PHRASEA_MIGRATED_FROM 2>/dev/null); then
     echo "${NEW_VOLUME} already holds the data of PostgreSQL ${migrated_from} (${OLD_VOLUME}): nothing to migrate."
     echo "Remove ${OLD_VOLUME} once everything is checked: docker volume rm ${OLD_VOLUME}"
