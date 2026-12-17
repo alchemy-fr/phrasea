@@ -37,13 +37,16 @@ if grep -qx "${NEW_VOLUME}" <<< "${volumes}"; then
   fi
   cat >&2 <<MSG
 Both ${OLD_VOLUME} (former PostgreSQL) and ${NEW_VOLUME} (PostgreSQL 18) exist,
-but ${NEW_VOLUME} was not filled by bin/ops/db/migrate-postgre.sh: the stack
-probably started on PostgreSQL 18 before the copy.
+but ${NEW_VOLUME} holds no PHRASEA_MIGRATED_FROM: either the stack started on
+PostgreSQL 18 before the copy (empty databases), or the copy was made by a
+bin/ops/db/migrate-postgre.sh that did not write that file yet.
+Check which databases ${NEW_VOLUME} holds before choosing (${OLD_VOLUME} is the
+copy to keep while in doubt):
 - If ${NEW_VOLUME} holds nothing to keep, copy the former data into it again:
     docker compose down
     bin/ops/db/migrate-postgre.sh --force
   then run bin/migrate.sh again.
-- If your data is already in ${NEW_VOLUME}, remove the former volume:
+- If the copy of your data is already in ${NEW_VOLUME}, remove the former volume:
     docker volume rm ${OLD_VOLUME}
 MSG
   exit 1

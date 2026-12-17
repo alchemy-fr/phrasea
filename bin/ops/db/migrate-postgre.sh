@@ -11,7 +11,8 @@
 # stack stopped (`docker compose down`, volumes kept), before bin/migrate.sh.
 #
 # Once the restore succeeded, it writes the former major version to
-# PHRASEA_MIGRATED_FROM at the root of the new volume.
+# PHRASEA_MIGRATED_FROM at the root of the new volume. When it fails after
+# creating the new volume, it removes it: the next run starts the copy over.
 #
 # Usage: bin/ops/db/migrate-postgre.sh [--force] [--stop-stack] [--no-next-steps]
 #   --force          delete the new volume first if it already exists (asks for
@@ -29,7 +30,7 @@ while [ $# -gt 0 ]; do
     --force) FORCE=1; shift ;;
     --stop-stack) STOP_STACK=1; shift ;;
     --no-next-steps) NEXT_STEPS=0; shift ;;
-    -h|--help) sed -n '3,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -115,7 +116,21 @@ RESTORE_LOG="${DIR}/restore.log"
 remove_old_container() {
   docker rm -f "${OLD_CONTAINER}" > /dev/null 2>&1 || true
 }
-trap remove_old_container EXIT
+
+# An incomplete new volume, without PHRASEA_MIGRATED_FROM, would pass for
+# PostgreSQL 18 data that never went through the copy.
+NEW_VOLUME_CREATED=0
+cleanup() {
+  local status=$?
+  remove_old_container
+  if [ ${status} -ne 0 ] && [ "${NEW_VOLUME_CREATED}" = 1 ]; then
+    echo "Removing ${NEW_VOLUME}, left incomplete (${OLD_VOLUME} is left untouched)..." >&2
+    docker compose stop db > /dev/null 2>&1 || true
+    docker compose rm -f db > /dev/null 2>&1 || true
+    docker volume rm "${NEW_VOLUME}" > /dev/null || true
+  fi
+}
+trap cleanup EXIT
 
 echo "Starting PostgreSQL ${OLD_MAJOR} on ${OLD_VOLUME}..."
 docker run -d --name "${OLD_CONTAINER}" \
@@ -148,6 +163,7 @@ docker stop -t 60 "${OLD_CONTAINER}" > /dev/null
 remove_old_container
 
 echo "Starting PostgreSQL ${NEW_MAJOR} on ${NEW_VOLUME}..."
+NEW_VOLUME_CREATED=1
 docker compose up -d db
 wait_for_services db
 

@@ -21,7 +21,9 @@ and its data must be copied into the new one.
 4. it writes the former major version to `PHRASEA_MIGRATED_FROM` at the root of
    the new volume.
 
-The former volume is left untouched. The script refuses to run when the new
+The former volume is left untouched. When the copy fails once
+`<project>_db_18` is created, the script removes that volume, so the next run
+starts over (the dump and the restore log are kept). It refuses to run when the new
 volume already exists (`--force` deletes it first, after confirmation) or when
 the former one is missing.
 
