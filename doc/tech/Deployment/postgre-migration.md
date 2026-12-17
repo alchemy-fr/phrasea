@@ -30,8 +30,9 @@ the former one is missing.
 `bin/migrate.sh` (and `bin/setup.sh`) makes the copy on its own, through the
 [stack migration](./migrate.md#stack-migrations-docker-compose)
 `20261215-postgresql-18.sh`: when the `db` profile is active and
-`<project>_db` exists, it **stops the stack** (`docker compose stop`) for the
-duration of the copy, then runs `bin/ops/db/migrate-postgre.sh`. It does nothing
+`<project>_db` exists, it runs `bin/ops/db/migrate-postgre.sh --stop-stack`,
+which **stops the stack** (`docker compose stop`) for the duration of the copy,
+once its checks pass. It does nothing
 when the former volume does not exist, or when the new one already holds its
 data (`PHRASEA_MIGRATED_FROM`). It fails when the new volume exists without
 that file (the stack started on PostgreSQL 18 before the copy, with empty

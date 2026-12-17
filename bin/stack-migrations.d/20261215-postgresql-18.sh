@@ -49,7 +49,6 @@ MSG
   exit 1
 fi
 
-echo "Stopping the stack during the copy..."
-docker compose stop
-
-bin/ops/db/migrate-postgre.sh --no-next-steps
+# The stack is stopped by the script itself, once it has checked that it can
+# make the copy.
+bin/ops/db/migrate-postgre.sh --stop-stack --no-next-steps

@@ -13,20 +13,23 @@
 # Once the restore succeeded, it writes the former major version to
 # PHRASEA_MIGRATED_FROM at the root of the new volume.
 #
-# Usage: bin/ops/db/migrate-postgre.sh [--force] [--no-next-steps]
+# Usage: bin/ops/db/migrate-postgre.sh [--force] [--stop-stack] [--no-next-steps]
 #   --force          delete the new volume first if it already exists (asks for
 #                    confirmation)
+#   --stop-stack     stop the whole stack, not only db, once the checks pass
 #   --no-next-steps  do not print the steps that follow a manual run
 
 set -euo pipefail
 
 FORCE=0
+STOP_STACK=0
 NEXT_STEPS=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --force) FORCE=1; shift ;;
+    --stop-stack) STOP_STACK=1; shift ;;
     --no-next-steps) NEXT_STEPS=0; shift ;;
-    -h|--help) sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -85,7 +88,17 @@ if [ "$(printf '%s\n%s\n' "${OLD_MAJOR}" "${NEW_MAJOR}" | sort -V | tail -n1)" =
   exit 1
 fi
 
-docker compose stop db
+# Pulled before anything stops: a missing image would leave the stack down.
+if ! docker image inspect "${OLD_IMAGE}" > /dev/null 2>&1; then
+  docker pull "${OLD_IMAGE}"
+fi
+
+if [ "${STOP_STACK}" = 1 ]; then
+  echo "Stopping the stack during the copy..."
+  docker compose stop
+else
+  docker compose stop db
+fi
 docker compose rm -f db
 
 if [ "${REMOVE_NEW_VOLUME}" = 1 ]; then
