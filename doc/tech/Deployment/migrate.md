@@ -138,9 +138,10 @@ about to run, while the containers of the previous version keep running
 5. `docker compose up -d`, which replaces the containers;
 6. the `post` phase of the stack migrations.
 
-A failing stack migration or provisioning step stops the script; a failing API
-lets the other two finish, then stops it. Nothing is replaced in both cases: fix the cause and run
-the script again. Ctrl+C stops and removes the containers of the migrations.
+A failing `pre` stack migration or provisioning step stops the script; a failing
+API lets the other two finish, then stops it. Nothing is replaced in both cases:
+fix the cause and run the script again. A failing `post` stack migration stops
+it too, once the new version runs: run the script again to retry it. Ctrl+C stops and removes the containers of the migrations.
 
 The two scripts only differ by their settings: `bin/setup.sh` sets
 `COMPOSE_PROFILES` itself, with every infrastructure profile, and passes its
@@ -172,8 +173,9 @@ As in an `init.d` directory, the scripts run in the order of their names,
 A script ignores the phase it has nothing to do in. It runs from the root of
 the repository, with the environment of `load-env` (`.env`, `.env.local`,
 `COMPOSE_PROFILES`…), so it can call `docker compose` and source
-`bin/functions.sh`. A non-zero exit code stops the script that runs it, before
-anything else is replaced; the next run tries that phase again.
+`bin/functions.sh`. A non-zero exit code stops the script that runs it, and the
+next run tries that phase again: in the `pre` phase, before any container is
+replaced; in the `post` phase, the new version already runs.
 
 The phases already run are recorded in `var/stack-migrations/<COMPOSE_PROJECT_NAME>`
 (one `<name> <phase> <date>` line each, ignored by git), and never run again on
