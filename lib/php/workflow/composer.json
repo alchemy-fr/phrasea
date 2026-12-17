@@ -41,7 +41,7 @@
         "friendsofphp/php-cs-fixer": "^3.17",
         "phpunit/phpunit": "^9.5",
         "symfony/http-kernel": "^6 || ^7",
-        "symfony/var-dumper": "^5.4",
+        "symfony/var-dumper": "^5.4 || ^6.4 || ^7",
         "doctrine/orm": "^2.14",
         "symfony/messenger": "^6.4",
         "rector/rector": "^2.3.0",
