@@ -301,10 +301,14 @@ function stack_migrations_state_file {
 }
 
 # Whether the Compose project holds no volume yet: a new stack, created right
-# away at the current version.
+# away at the current version. A failing docker command answers "not new": the
+# stack migrations then run and check for themselves, rather than being
+# recorded without running.
 # Usage: is_new_stack
 function is_new_stack {
-  [ -z "$(docker volume ls -q --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME}")" ]
+  local volumes
+  volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME}") || return 1
+  [ -z "${volumes}" ]
 }
 
 # Whether the stack migration <name> already ran its <phase>.
