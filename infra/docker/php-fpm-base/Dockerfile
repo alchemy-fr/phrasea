@@ -1,4 +1,4 @@
-FROM php:8.3.36-fpm-alpine3.23
+FROM php:8.3.38-fpm-alpine3.24
 
 # brotli-libs >= 1.2.1: CVE-2026-111497
 RUN apk upgrade --no-cache \
