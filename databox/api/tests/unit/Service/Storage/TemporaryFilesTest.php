@@ -42,6 +42,7 @@ class TemporaryFilesTest extends TestCase
         $path = $temporaryFiles->createPath('download-file');
         $this->assertSame($this->dir, dirname($path));
         $this->assertStringStartsWith('download-file', basename($path));
+        $this->assertSame('', pathinfo($path, PATHINFO_EXTENSION));
         $this->assertFileDoesNotExist($path);
 
         $withExtension = $temporaryFiles->createPath('archive-file', 'zip');
