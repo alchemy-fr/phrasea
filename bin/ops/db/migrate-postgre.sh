@@ -104,7 +104,11 @@ refuse_if_others_run() {
   running=$(other_running_services)
   if [ -n "${running}" ]; then
     echo "Containers of the stack are still running ($(paste -sd, - <<< "${running}")):" >&2
-    echo "stop them (docker compose down, volumes kept) or pass --stop-stack." >&2
+    if [ "${STOP_STACK}" = 1 ]; then
+      echo "docker compose stop left them running: stop them (docker compose down, volumes kept), then run again." >&2
+    else
+      echo "stop them (docker compose down, volumes kept) or pass --stop-stack." >&2
+    fi
     exit 1
   fi
 }
