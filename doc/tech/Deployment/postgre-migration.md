@@ -17,50 +17,55 @@ and its data must be copied into the new one.
 2. it dumps every database **and role** (with their passwords) with
    `pg_dumpall` of the new version, to `tmp/export/postgre/<date>/all.sql`;
 3. it starts the `db` service, which creates `<project>_db_18`, and restores
-   the dump into it (log in `tmp/export/postgre/<date>/restore.log`).
+   the dump into it (log in `tmp/export/postgre/<date>/restore.log`);
+4. it writes the former major version to `PHRASEA_MIGRATED_FROM` at the root of
+   the new volume.
 
-The former volume is left untouched. The script refuses to run when the new
-volume already exists (`--force` deletes it first, after confirmation) or when
-the former one is missing.
+The former volume is left untouched. When the copy fails once
+`<project>_db_18` is created, the script removes that volume, so the next run
+starts over (the dump and the restore log are kept). It refuses to run when the new
+volume already exists (`--force` deletes it first, after confirmation), when
+the former one is missing, or while a container of the stack other than `db`
+runs (stop it first, or pass `--stop-stack`).
 
 ### Procedure
 
-1. Stop the stack (volumes kept):
+`bin/migrate.sh` (and `bin/setup.sh`) makes the copy on its own, through the
+[stack migration](./migrate.md#stack-migrations-docker-compose)
+`20261215-postgresql-18.sh`: when the `db` profile is active and
+`<project>_db` exists, it runs `bin/ops/db/migrate-postgre.sh --stop-stack`,
+which **stops the stack** (`docker compose stop`) for the duration of the copy,
+once its checks pass. It does nothing
+when the former volume does not exist, or when the new one already holds its
+data (`PHRASEA_MIGRATED_FROM`). It fails when the new volume exists without
+that file (the stack started on PostgreSQL 18 before the copy, with empty
+databases): run `bin/ops/db/migrate-postgre.sh --force` with the stack stopped,
+or remove the former volume if the data is already in the new one.
 
-    ```bash
-    docker compose down
-    ```
-
-2. Update the code and `.env`. A `POSTGRES_IMAGE` overridden in `.env.local`
-   must point to a PostgreSQL 18 image, or be removed.
-3. Copy the data into the new volume:
-
-    ```bash
-    bin/ops/db/migrate-postgre.sh
-    ```
-
-   The old major version is read from the volume; its image defaults to
-   `postgres:<major>-alpine` (set `OLD_POSTGRES_IMAGE` to use another one).
-4. Run the migrations, which also apply the roles and owners of the
-   applications again:
+1. Update the code and `.env`. A `POSTGRES_IMAGE` overridden in `.env.local`
+   must point to a PostgreSQL 18 image, or be removed. Do not start the stack
+   (`docker compose up`) before the next step: it would create an empty
+   `<project>_db_18`.
+2. Run the migrations, which copy the data, then apply the roles and owners of
+   the applications again, and start the stack:
 
     ```bash
     bin/migrate.sh
     ```
 
-5. Start the stack and check the applications:
-
-    ```bash
-    docker compose up -d
-    ```
-
-6. Once everything is checked, remove the former volume (and the dump, which
-   holds the password hashes of the roles):
+   The old major version is read from the volume; its image defaults to
+   `postgres:<major>-alpine` (set `OLD_POSTGRES_IMAGE` to use another one).
+3. Check the applications. Once everything is checked, remove the former volume
+   (and the dump, which holds the password hashes of the roles):
 
     ```bash
     docker volume rm <project>_db
     rm -r tmp/export/postgre/<date>
     ```
+
+To make the copy by hand instead, stop the stack (`docker compose down`, volumes
+kept), run `bin/ops/db/migrate-postgre.sh`, then `bin/migrate.sh`, which then
+finds the copy done.
 
 ### Rollback
 

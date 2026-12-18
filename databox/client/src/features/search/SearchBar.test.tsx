@@ -29,7 +29,11 @@ const search = vi.hoisted(() => ({
     restoreSearch: vi.fn(),
 }));
 const api = vi.hoisted(() => ({
-    getSearchSuggestions: vi.fn(async () => ({items: []})),
+    getSearchSuggestions: vi.fn(
+        async (_query: string): Promise<{items: SearchSuggestion[]}> => ({
+            items: [],
+        })
+    ),
     getPopularTerms: vi.fn(async (): Promise<SearchSuggestion[]> => []),
     getAttributeDefinitionsPage: vi.fn(async () => ({items: [], total: 0})),
     getAttributeEntities: vi.fn(),
@@ -653,6 +657,50 @@ describe('SearchBar menu', () => {
         type(input, '@isStory:');
         expect(options()).toEqual(['Yes', 'No']);
         expect(screen.queryByTestId('search-recent')).toBeNull();
+    });
+
+    it('drops the highlight of an item gone with the next suggestions', async () => {
+        const suggestion = (name: string): SearchSuggestion => ({
+            id: name,
+            name,
+            hl: name,
+            t: 'd1',
+            tName: 'Keywords',
+        });
+        api.getSearchSuggestions.mockImplementation(async (q: string) => ({
+            items:
+                q === 'ch'
+                    ? [
+                          suggestion('Chat'),
+                          suggestion('Chien'),
+                          suggestion('Chou'),
+                      ]
+                    : [suggestion('Chat')],
+        }));
+        const input = renderBar();
+        type(input, 'ch');
+        // The recent search "Chats roux" and the three suggestions
+        await waitFor(() =>
+            expect(screen.queryAllByRole('option')).toHaveLength(4)
+        );
+
+        // The arrows move on the suggestions of "ch" until those of "cha" answer
+        type(input, 'cha');
+        for (let i = 0; i < 4; i++) {
+            act(() => {
+                fireEvent.keyDown(input, {key: 'ArrowDown'});
+            });
+        }
+        await waitFor(() =>
+            expect(screen.queryAllByRole('option')).toHaveLength(2)
+        );
+        expect(input.getAttribute('aria-activedescendant')).toBeNull();
+
+        act(() => {
+            fireEvent.keyDown(input, {key: 'Enter'});
+        });
+        expect(search.setQuery).not.toHaveBeenCalled();
+        expect(search.restoreSearch).not.toHaveBeenCalled();
     });
 });
 

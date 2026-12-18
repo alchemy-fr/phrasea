@@ -22,7 +22,7 @@ final class AssetImportErrorCollectionProvider extends AbstractCollectionProvide
 
     protected function provideCollection(Operation $operation, array $uriVariables = [], array $context = []): object
     {
-        $import = DoctrineUtil::findStrict($this->em, AssetImport::class, (string) $uriVariables['id']);
+        $import = DoctrineUtil::findStrict($this->em, AssetImport::class, (string) $uriVariables['id'], throw404: true);
         $this->denyAccessUnlessGranted(AbstractVoter::READ, $import);
 
         $queryBuilder = $this->em->getRepository(AssetImportError::class)
