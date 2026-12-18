@@ -58,4 +58,4 @@ esac
 # reset --force deletes the plain indexes named like an alias, which the alias
 # switch of the populate would refuse.
 docker compose run --rm -T databox-api-php su app -c \
-  'php -d memory_limit=1G bin/console cache:clear --no-debug && bin/console fos:elastica:reset --force --no-debug && php -d memory_limit=1G bin/console fos:elastica:populate --no-debug'
+  'php -d memory_limit=1G bin/console cache:clear --no-debug && php -d memory_limit=1G bin/console fos:elastica:reset --force --no-debug && php -d memory_limit=1G bin/console fos:elastica:populate --no-debug'
