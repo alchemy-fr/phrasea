@@ -24,8 +24,9 @@ and its data must be copied into the new one.
 The former volume is left untouched. When the copy fails once
 `<project>_db_18` is created, the script removes that volume, so the next run
 starts over (the dump and the restore log are kept). It refuses to run when the new
-volume already exists (`--force` deletes it first, after confirmation) or when
-the former one is missing.
+volume already exists (`--force` deletes it first, after confirmation), when
+the former one is missing, or while a container of the stack other than `db`
+runs (stop it first, or pass `--stop-stack`).
 
 ### Procedure
 

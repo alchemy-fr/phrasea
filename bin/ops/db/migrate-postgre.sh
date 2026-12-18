@@ -8,7 +8,8 @@
 #
 # bin/migrate.sh runs it on its own (stack migration
 # bin/stack-migrations.d/20261215-postgresql-18.sh). Run by hand, it needs the
-# stack stopped (`docker compose down`, volumes kept), before bin/migrate.sh.
+# stack stopped (`docker compose down`, volumes kept), before bin/migrate.sh:
+# it refuses to run while another container of the stack runs.
 #
 # Once the restore succeeded, it writes the former major version to
 # PHRASEA_MIGRATED_FROM at the root of the new volume. When it fails after
@@ -30,7 +31,7 @@ while [ $# -gt 0 ]; do
     --force) FORCE=1; shift ;;
     --stop-stack) STOP_STACK=1; shift ;;
     --no-next-steps) NEXT_STEPS=0; shift ;;
-    -h|--help) sed -n '3,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -89,6 +90,29 @@ if [ "$(printf '%s\n%s\n' "${OLD_MAJOR}" "${NEW_MAJOR}" | sort -V | tail -n1)" =
   exit 1
 fi
 
+# The containers of the project still running, db apart: one-off containers
+# and services of other profiles included, which `docker compose stop` leaves.
+other_running_services() {
+  docker ps --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME}" \
+    --format '{{.Label "com.docker.compose.service"}}' | { grep -vx db || true; } | sort -u
+}
+
+# What they would write during the copy is lost: they would reach the former
+# PostgreSQL until it stops, then the new one before it is restored.
+refuse_if_others_run() {
+  local running
+  running=$(other_running_services)
+  if [ -n "${running}" ]; then
+    echo "Containers of the stack are still running ($(paste -sd, - <<< "${running}")):" >&2
+    echo "stop them (docker compose down, volumes kept) or pass --stop-stack." >&2
+    exit 1
+  fi
+}
+
+if [ "${STOP_STACK}" != 1 ]; then
+  refuse_if_others_run
+fi
+
 # Pulled before anything stops: a missing image would leave the stack down.
 if ! docker image inspect "${OLD_IMAGE}" > /dev/null 2>&1; then
   docker pull "${OLD_IMAGE}"
@@ -97,6 +121,7 @@ fi
 if [ "${STOP_STACK}" = 1 ]; then
   echo "Stopping the stack during the copy..."
   docker compose stop
+  refuse_if_others_run
 else
   docker compose stop db
 fi
