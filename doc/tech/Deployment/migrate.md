@@ -206,7 +206,7 @@ esac
 
 | Script                                | Phase  | What it does                                                                                                                                   |
 |---------------------------------------|--------|------------------------------------------------------------------------------------------------------------------------------------------------|
-| `20261215-elasticsearch-9-populate.sh` | `post` | Rebuilds every Databox index (`fos:elastica:populate`) when the asset index is missing or empty: Elasticsearch 9 starts on an empty volume, `elasticsearch9` |
+| `20261215-elasticsearch-9-populate.sh` | `post` | Rebuilds every Databox index (`fos:elastica:populate`) when the asset index is missing, empty, or a plain index created by a worker before this phase (not the alias of a populate): Elasticsearch 9 starts on an empty volume, `elasticsearch9` |
 | `20261215-postgresql-18.sh`           | `pre`  | Stops the stack and copies the former PostgreSQL volume into the PostgreSQL 18 one ([details](./postgre-migration.md))                         |
 
 Kubernetes does not run them: the chart handles the same changes in its own
