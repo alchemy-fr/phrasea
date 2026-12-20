@@ -134,6 +134,7 @@
     "aql.error.invalid_built_in": "Invalid built-in field",
     "aql.error.invalid_entity": "Invalid entity reference",
     "aql.error.operator": "Operator \"{{operator}}\" cannot be used with field \"{{field}}\" of type \"{{type}}\"",
+    "aql.error.score_field_combined": "Field \"{{field}}\" cannot be combined with AND or OR: add the other criteria as separate conditions",
     "aql.error.unexpected_character": "Unexpected character \"{{value}}\"",
     "aql.error.unexpected_end": "Unexpected end of query",
     "aql.error.unexpected_token": "Unexpected element \"{{value}}\"",

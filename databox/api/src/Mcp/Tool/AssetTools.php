@@ -21,7 +21,7 @@ final readonly class AssetTools
         Operators (uppercase): IS, IS NOT, <, <=, >, >=, BETWEEN a AND b, IS ANY OF ("a", "b"), IS NONE OF (…), HAS ALL OF (…), IS EMPTY, IS NOT EMPTY, CONTAINS, STARTS WITH, ENDS WITH (case-insensitive, add CASE SENSITIVE after the value otherwise), MATCHES (full-text, every word required), WITHIN CIRCLE (lat, lng, "1500m"), WITHIN RECTANGLE (tlLat, tlLng, brLat, brLng).
         Values are quoted strings, numbers, true, false, null or functions (NOW(), DATE_SUB(NOW(), "P7D")…); combine with AND, OR, NOT and parentheses. On dates, IS matches a prefix: @createdAt IS "2024-03" is the whole month.
         An entity attribute (e.g. "tags") is compared with the IDs of the entities of its list: get them with list_entities. The built-in fields are listed by list_built_in_attributes.
-        When list_built_in_attributes lists @visual, `@visual = "<phrase>"` ranks the images by what they show, even without any metadata: @visual = "a man with a blue helmet". Only `=`, up to 500 characters, alone or combined with the other conditions by AND; prefer a short description in English, and do not give any order.
+        When list_built_in_attributes lists @visual, `@visual = "<phrase>"` ranks the images by what they show, even without any metadata: @visual = "a man with a blue helmet". Only `=`, up to 500 characters, as an entry of `conditions` of its own (never combined with AND or OR), the other entries filtering the images it ranks; prefer a short description in English, and do not give any order.
         Example: title STARTS WITH "Report" AND (tags HAS ALL OF ("<entity ID>", "<entity ID>") OR description IS EMPTY)
         TXT;
 
