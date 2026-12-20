@@ -1,6 +1,6 @@
 'use client';
 
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {BookPlusIcon, CheckIcon} from 'lucide-react';
 import {toast} from 'sonner';
@@ -9,7 +9,13 @@ import {EntityName} from '@/types/api';
 import type {ModalProps} from '@alchemy/ui/modals/ModalProvider';
 import {FormDialog} from '@alchemy/ui/modals/FormDialog';
 import {FormRow, Input} from '@alchemy/ui/ui/input';
-import {postAsset} from '@/lib/api/assets';
+import {
+    CollectionTreePicker,
+    toSelection,
+    TreeSelection,
+    useSelectionCapability,
+} from '@/components/form/CollectionTreePicker';
+import {destinationToAssetProps, postAsset} from '@/lib/api/assets';
 import {iri} from '@/lib/utils/iri';
 import {cn} from '@alchemy/ui/utils/cn';
 import {AssetThumb} from '@/features/assets/list/AssetThumb';
@@ -19,10 +25,27 @@ import {getKnownFile} from '@/features/assets/assetFiles';
 type Props = ModalProps<Asset> & {assets: Asset[]; onComplete?: () => void};
 
 /**
+ * Where the first asset lives: its reference collection, or its workspace root
+ * when it has none or belongs to a story (a story holds no other story).
+ */
+export function defaultStoryDestination([first]: Asset[]): TreeSelection {
+    const {referenceCollection: reference, workspace} = first;
+    if (reference && !reference.storyAsset) {
+        return toSelection(reference, workspace.id);
+    }
+
+    return {
+        iri: iri(EntityName.Workspace, workspace.id),
+        workspaceId: workspace.id,
+        label: workspace.displayName ?? workspace.name,
+    };
+}
+
+/**
  * Creates a story holding the given assets (of a single workspace), in one
- * request. The story is created where the first asset lives (its workspace
- * root when that asset belongs to a story). The cover is chosen among the
- * assets having a file, the first one by default.
+ * request. The story is created in the chosen destination, which is the one of
+ * the assets by default when the user can create there. The cover is chosen
+ * among the assets having a file, the first one by default.
  */
 export function CreateStoryDialog({
     open,
@@ -36,18 +59,26 @@ export function CreateStoryDialog({
     const [coverId, setCoverId] = useState(
         () => assets.find(a => getKnownFile(a))?.id
     );
+    const [destination, setDestination] = useState<TreeSelection | undefined>(
+        () => defaultStoryDestination(assets)
+    );
+    const allowed = useSelectionCapability(destination, 'createAsset');
+    useEffect(() => {
+        if (allowed === false) {
+            setDestination(undefined);
+        }
+    }, [allowed]);
 
     const submit = async () => {
-        const [first] = assets;
-        const reference = first.referenceCollection;
+        if (!destination) {
+            return false;
+        }
         const story = await postAsset({
             name: name.trim(),
             isStory: true,
             storyAssets: assets.map(a => a.id),
             storyCover: coverId,
-            ...(reference && !reference.storyAsset
-                ? {collection: iri(EntityName.Collection, reference.id)}
-                : {workspace: iri(EntityName.Workspace, first.workspace.id)}),
+            ...destinationToAssetProps(destination.iri),
         });
         track(EventCategory.Story, StoryEvent.Create, {value: assets.length});
         toast.success(
@@ -72,7 +103,7 @@ export function CreateStoryDialog({
             )}
             submitLabel={t('common.create', 'Create')}
             submitIcon={<BookPlusIcon />}
-            canSubmit={!!name.trim()}
+            canSubmit={!!name.trim() && !!destination && allowed === true}
             dirty={!!name}
             onSubmit={submit}
         >
@@ -82,6 +113,26 @@ export function CreateStoryDialog({
                     value={name}
                     onChange={e => setName(e.target.value)}
                     data-testid="create-story-name"
+                />
+            </FormRow>
+            <FormRow
+                label={t('story.create.destination', 'Destination')}
+                help={
+                    destination
+                        ? undefined
+                        : t(
+                              'story.create.destination_hint',
+                              'The story is created where you can add assets.'
+                          )
+                }
+            >
+                <CollectionTreePicker
+                    value={destination}
+                    onChange={setDestination}
+                    workspaceId={assets[0].workspace.id}
+                    requireCapability="createAsset"
+                    allowCreate
+                    showSelection
                 />
             </FormRow>
             {coverId ? (

@@ -11,6 +11,8 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\AssetRelationship;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
+use App\Entity\Core\Collection;
+use App\Entity\Core\CollectionAsset;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
@@ -571,6 +573,69 @@ final class AssetCreateTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(201);
     }
 
+    public function testStoryCreationRequiresTheRightToCreateInItsDestination(): void
+    {
+        $workspace = $this->createOwnedWorkspace();
+        $collection = $this->createCollection(['ownerId' => self::OWNER]);
+        $item = $this->createAsset(['ownerId' => self::OWNER, 'collectionId' => $collection->getId()]);
+        $this->addUserOnWorkspace(self::OTHER, $workspace->getId());
+        $this->grantUserOnObject(self::OTHER, $collection, PermissionInterface::VIEW);
+        $story = [
+            'isStory' => true,
+            'name' => 'My story',
+            'storyAssets' => [$item->getId()],
+        ];
+        $inCollection = ['collection' => '/collections/'.$collection->getId()];
+
+        foreach ([$inCollection, ['workspace' => '/workspaces/'.$workspace->getId()]] as $destination) {
+            $this->request('POST', '/assets', self::OTHER, $story + $destination);
+            $this->assertResponseStatusCodeSame(403);
+            $this->assertStoredAssetsAndCollections(1, 1);
+            $this->assertCount(1, $this->reloadAsset($item->getId())->getCollections());
+        }
+
+        $this->grantUserOnObject(self::OTHER, $collection, PermissionInterface::VIEW | PermissionInterface::CHILD_CREATE);
+        $data = $this->request('POST', '/assets', self::OTHER, $story + $inCollection)->toArray();
+        $this->assertResponseStatusCodeSame(201);
+
+        $created = $this->reloadAsset($data['id']);
+        $this->assertTrue($created->isStory());
+        $this->assertSame($collection->getId(), $created->getReferenceCollectionId());
+        $storyCollectionId = $created->getStoryCollection()->getId();
+        $itemCollectionIds = $this->reloadAsset($item->getId())->getCollections()
+            ->map(fn (CollectionAsset $collectionAsset): string => $collectionAsset->getCollection()->getId())
+            ->toArray();
+        $this->assertEqualsCanonicalizing([$collection->getId(), $storyCollectionId], $itemCollectionIds);
+    }
+
+    public function testMultipleStoryCreationRequiresTheRightToCreateInItsDestination(): void
+    {
+        $workspace = $this->createOwnedWorkspace();
+        $collection = $this->createCollection(['ownerId' => self::OWNER]);
+        $this->addUserOnWorkspace(self::OTHER, $workspace->getId());
+        $this->grantUserOnObject(self::OTHER, $collection, PermissionInterface::VIEW);
+        $payload = fn (array $destination): array => [
+            'isStory' => true,
+            'story' => ['name' => 'My story'],
+            'assets' => [
+                ['name' => 'Page 1'] + $destination,
+                ['name' => 'Page 2'] + $destination,
+            ],
+        ];
+        $inCollection = ['collection' => '/collections/'.$collection->getId()];
+
+        foreach ([$inCollection, ['workspace' => '/workspaces/'.$workspace->getId()]] as $destination) {
+            $this->request('POST', '/assets/multiple', self::OTHER, $payload($destination));
+            $this->assertResponseStatusCodeSame(403);
+            $this->assertStoredAssetsAndCollections(0, 1);
+        }
+
+        $this->grantUserOnObject(self::OTHER, $collection, PermissionInterface::VIEW | PermissionInterface::CHILD_CREATE);
+        $data = $this->request('POST', '/assets/multiple', self::OTHER, $payload($inCollection))->toArray();
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertSame($collection->getId(), $this->reloadAsset($data['assets'][0]['id'])->getReferenceCollectionId());
+    }
+
     public function testAnonymousCannotCreate(): void
     {
         $workspace = $this->createOwnedWorkspace(self::OWNER, ['public' => true]);
@@ -827,6 +892,13 @@ final class AssetCreateTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(201);
         $relationship = self::getEntityManager()->getRepository(AssetRelationship::class)->findOneBy(['target' => $data['id']]);
         $this->assertSame($source->getId(), $relationship->getSource()->getId());
+    }
+
+    private function assertStoredAssetsAndCollections(int $assets, int $collections): void
+    {
+        $em = self::getEntityManager();
+        $this->assertSame($assets, $em->getRepository(Asset::class)->count([]));
+        $this->assertSame($collections, $em->getRepository(Collection::class)->count([]));
     }
 
     private function grantContributor(string $userId, Workspace $workspace): void

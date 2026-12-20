@@ -1862,6 +1862,8 @@
     "story.create.action": "Create a story…",
     "story.create.description_one": "The selected asset will be added to the new story.",
     "story.create.description_other": "The {{count}} selected assets will be added to the new story.",
+    "story.create.destination": "Destination",
+    "story.create.destination_hint": "The story is created where you can add assets.",
     "story.create.done": "Story {{name}} created",
     "story.create.mixed_workspaces": "Assets of different workspaces cannot be grouped in a story",
     "story.create.name": "Story name",

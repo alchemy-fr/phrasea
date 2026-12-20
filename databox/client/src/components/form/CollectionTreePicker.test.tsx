@@ -1,5 +1,12 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {
+    act,
+    fireEvent,
+    render,
+    renderHook,
+    screen,
+    waitFor,
+} from '@testing-library/react';
 import type {ComponentProps} from 'react';
 import {I18nextProvider} from 'react-i18next';
 import {createI18n} from '@/i18n';
@@ -9,7 +16,11 @@ import {
     useCollectionStore,
     type CollectionNode,
 } from '@/features/collections/collectionStore';
-import {CollectionTreePicker, type TreeSelection} from './CollectionTreePicker';
+import {
+    CollectionTreePicker,
+    useSelectionCapability,
+    type TreeSelection,
+} from './CollectionTreePicker';
 
 const capabilities = {createAsset: true, createCollection: true};
 
@@ -62,6 +73,7 @@ describe('CollectionTreePicker', () => {
             workspacesById: {w1: workspace('w1'), w2: workspace('w2')},
             workspacesNext: undefined,
             workspacesLoaded: true,
+            workspacesResolved: {},
             collections: {},
             pagers: {},
             loadChildren: vi.fn(async () => undefined),
@@ -193,6 +205,102 @@ describe('CollectionTreePicker', () => {
             expect(
                 screen.getByTestId('tree-picker-toggle').className
             ).toContain('invisible');
+        });
+    });
+
+    describe('useSelectionCapability', () => {
+        function renderCapability(value: TreeSelection | undefined) {
+            return renderHook(() =>
+                useSelectionCapability(value, 'createAsset')
+            ).result;
+        }
+
+        const workspaceSelection: TreeSelection = {
+            iri: '/workspaces/w1',
+            workspaceId: 'w1',
+            label: '',
+        };
+
+        const fullCapabilities = {
+            createCollection: true,
+            edit: true,
+            delete: true,
+            editPermissions: true,
+        };
+
+        it.each([true, false])(
+            'reads the capability of a known collection (%s)',
+            createAsset => {
+                const loadAscendants = vi.fn();
+                useCollectionStore.setState({
+                    loadAscendants,
+                    collections: {
+                        c2: {
+                            ...node('c2'),
+                            capabilities: {...fullCapabilities, createAsset},
+                        },
+                    },
+                });
+
+                expect(renderCapability(selection).current).toBe(createAsset);
+                expect(loadAscendants).not.toHaveBeenCalled();
+            }
+        );
+
+        it.each([true, false])(
+            'reads the capability of a workspace (%s)',
+            createAsset => {
+                useCollectionStore.setState({
+                    workspacesById: {
+                        w1: {
+                            ...workspace('w1'),
+                            capabilities: {...fullCapabilities, createAsset},
+                        },
+                    },
+                });
+
+                expect(renderCapability(workspaceSelection).current).toBe(
+                    createAsset
+                );
+            }
+        );
+
+        it('is unknown without selection', () => {
+            expect(renderCapability(undefined).current).toBeUndefined();
+        });
+
+        it('is unknown until the collection is loaded', () => {
+            const loadAscendants = vi.fn(async () => ({}) as Collection);
+            useCollectionStore.setState({loadAscendants});
+            const result = renderCapability(selection);
+            expect(result.current).toBeUndefined();
+
+            act(() => {
+                useCollectionStore.setState({collections: {c2: node('c2')}});
+            });
+            expect(result.current).toBe(true);
+            expect(loadAscendants).toHaveBeenCalledExactlyOnceWith('c2');
+        });
+
+        it('is false when the collection cannot be read', async () => {
+            useCollectionStore.setState({
+                loadAscendants: vi.fn(async () => {
+                    throw new Error('Forbidden');
+                }),
+            });
+            const result = renderCapability(selection);
+
+            await waitFor(() => expect(result.current).toBe(false));
+        });
+
+        it('is false when the workspace is not found', () => {
+            useCollectionStore.setState({
+                workspacesById: {},
+                workspacesResolved: {w1: true},
+                ensureWorkspaces: vi.fn(async () => undefined),
+            });
+
+            expect(renderCapability(workspaceSelection).current).toBe(false);
         });
     });
 

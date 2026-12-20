@@ -40,6 +40,7 @@ import {
 import {
     CollectionTreePicker,
     TreeSelection,
+    useSelectionCapability,
 } from '@/components/form/CollectionTreePicker';
 import {PrivacyField} from '@/components/form/PrivacyField';
 import {useConfig} from '@/lib/config/ConfigProvider';
@@ -120,6 +121,14 @@ export function UploadDialog({
                     }
                   : undefined
     );
+    // The initial destination comes from the search filters or the tree menus,
+    // whatever the rights on it
+    const allowed = useSelectionCapability(destination, 'createAsset');
+    useEffect(() => {
+        if (allowed === false) {
+            setDestination(undefined);
+        }
+    }, [allowed]);
     const [privacy, setPrivacy] = useState<Privacy | undefined>(undefined);
     const [quiet, setQuiet] = useState(false);
     const [isStory, setIsStory] = useState(false);
@@ -200,6 +209,7 @@ export function UploadDialog({
               : 0;
     const canSubmit =
         !!destination &&
+        allowed === true &&
         (!isStory || !!storyTitle.trim()) &&
         (source === 'none'
             ? isStory || !!assetName.trim()
