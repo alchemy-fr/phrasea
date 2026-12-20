@@ -13,6 +13,7 @@ use App\Consumer\Handler\Asset\AssetsRestore;
 use App\Repository\Core\AssetRepository;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\Voter\AbstractVoter;
+use App\Service\Asset\AssetDeletionScheduler;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -41,7 +42,10 @@ class AssetsRestoreProcessor implements ProcessorInterface
             $this->denyAccessUnlessGranted(AbstractVoter::DELETE, $asset);
         }
 
-        $this->bus->dispatch(new AssetsRestore($data->ids));
+        // Light messages of p2, like the deletions: small batches end within its timeout
+        foreach (array_chunk($data->ids, AssetDeletionScheduler::BATCH_SIZE) as $batch) {
+            $this->bus->dispatch(new AssetsRestore($batch));
+        }
 
         return new Response('', Response::HTTP_NO_CONTENT);
     }
