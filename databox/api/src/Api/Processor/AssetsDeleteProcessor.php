@@ -14,6 +14,7 @@ use App\Entity\Core\Collection;
 use App\Repository\Core\AssetRepository;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\Voter\AbstractVoter;
+use App\Service\Asset\AssetDeletionScheduler;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -30,6 +31,7 @@ class AssetsDeleteProcessor implements ProcessorInterface
         private readonly AssetRepository $assetRepository,
         private readonly MessageBusInterface $bus,
         private readonly AssetAttributeFilterChecker $attributeFilterChecker,
+        private readonly AssetDeletionScheduler $assetDeletionScheduler,
     ) {
     }
 
@@ -45,17 +47,21 @@ class AssetsDeleteProcessor implements ProcessorInterface
             foreach ($collections as $collection) {
                 $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $collection);
             }
-        }
 
-        if (!$isUnlink) {
+            $this->bus->dispatch(new AssetsDelete($data->ids, $collectionIds));
+        } else {
             $assets = [...DoctrineUtil::iterateIds($this->assetRepository, $data->ids)];
             $this->attributeFilterChecker->preloadForCurrentUser($assets);
             foreach ($assets as $asset) {
                 $this->denyAccessUnlessGranted(AbstractVoter::DELETE, $asset);
             }
-        }
 
-        $this->bus->dispatch(new AssetsDelete($data->ids, $data->collections ?? [], $data->hardDelete));
+            if ($data->hardDelete) {
+                $this->assetDeletionScheduler->deletePermanently($data->ids);
+            } else {
+                $this->assetDeletionScheduler->trash($data->ids);
+            }
+        }
 
         return new Response('', Response::HTTP_NO_CONTENT);
     }

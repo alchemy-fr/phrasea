@@ -13,16 +13,16 @@ while it still gets every idle process.
 
 ## Queues
 
-| Transport        | Content                                                                                                                                                                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `p1`             | Real time: indexing (`ESIndex`), live updates (Pusher), `AttributeChanged`, ACL and search updates, `Notify*Topic`, `AssetMove`…                                                                                                     |
-| `p2`             | Standard: the light workflow jobs (default routing of `JobConsumer`), webhooks, notifications, e-mails, `DeployConfig`, `BasketUpdate`, `SyncBasket`, file deletions…                                                                |
-| `heavy`          | Computation, file transfers and slow external APIs: the jobs of the renditions built first, watermark, metadata reading, file analysis, blurhash, source downloads; heavy messages                                                   |
-| `heavy_low`      | The heavy jobs that are not urgent: the jobs of the other renditions, faces, similarity, text extraction, Rekognition, Remove.bg, Happyscribe, Transcribe                                                                            |
-| `bulk`           | The light jobs of the workflows started by a bulk processing, the start of the workflows of the next asset of a workspace ingestion (`IngestNextWorkspaceAsset`), the asset creation of each asset import entry (`ImportAssetEntry`) |
-| `bulk_heavy`     | The heavy jobs (`queue: heavy`) of the workflows started by a bulk processing                                                                                                                                                        |
-| `bulk_heavy_low` | The non urgent heavy jobs (`queue: heavy_low`) of the workflows started by a bulk processing                                                                                                                                         |
-| `task`           | Bulk orchestrations (workspace ingestion, asset import dispatch, automations, operation tasks), `ESPopulate`, `IndexAllAssets`, `IndexAllCollections`, `DeleteWorkspace`                                                             |
+| Transport        | Content                                                                                                                                                                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `p1`             | Real time: indexing (`ESIndex`), live updates (Pusher), `AttributeChanged`, ACL and search updates, `Notify*Topic`, `AssetMove`…                                                                                                          |
+| `p2`             | Standard: the light workflow jobs (default routing of `JobConsumer`), webhooks, notifications, e-mails, `DeployConfig`, `BasketUpdate`, `SyncBasket`, file deletions, asset deletions and restorations (`AssetsDelete`, `AssetsRestore`)… |
+| `heavy`          | Computation, file transfers and slow external APIs: the jobs of the renditions built first, watermark, metadata reading, file analysis, blurhash, source downloads; heavy messages                                                        |
+| `heavy_low`      | The heavy jobs that are not urgent: the jobs of the other renditions, faces, similarity, text extraction, Rekognition, Remove.bg, Happyscribe, Transcribe                                                                                 |
+| `bulk`           | The light jobs of the workflows started by a bulk processing, the start of the workflows of the next asset of a workspace ingestion (`IngestNextWorkspaceAsset`), the asset creation of each asset import entry (`ImportAssetEntry`)      |
+| `bulk_heavy`     | The heavy jobs (`queue: heavy`) of the workflows started by a bulk processing                                                                                                                                                             |
+| `bulk_heavy_low` | The non urgent heavy jobs (`queue: heavy_low`) of the workflows started by a bulk processing                                                                                                                                              |
+| `task`           | Bulk orchestrations (workspace ingestion, asset import dispatch, automations, operation tasks), `ESPopulate`, `IndexAllAssets`, `IndexAllCollections`, `DeleteWorkspace`                                                                  |
 
 `IndexAllAssets` and `IndexAllCollections` only stay on `task` for every workspace: those of
 one workspace (an access granted or revoked on it, a new owner) go to `heavy`. The permissions
@@ -33,11 +33,14 @@ The heavy messages outside of the workflows are the dynamic renditions
 the similarity embeddings, the face recognition messages, `RekognitionAnalyze`, `RemoveBgCall`,
 the file imports (`ImportFile`, `PhraseanetDownloadSubdef`), the exports (`AssetExportProcess`),
 the asset copies, the file analyses reevaluation, the indexing of a collection
-(`IndexCollectionAssets`, `IndexCollectionBranch`) and the bulk deletions and restorations
-(`DeleteCollection`, `AssetsDelete`, `CollectionsMoveToTrash`, `CollectionsRestore`,
-`AssetsRestore`). They all stay on `heavy`, except the waveforms of the audio files stored
-before them (`ComputeFileWaveform`, sent by `app:file:compute-waveforms`): not urgent, they go to
-`heavy_low` with the non urgent workflow jobs.
+(`IndexCollectionAssets`, `IndexCollectionBranch`) and the deletions and restorations of
+collections (`DeleteCollection`, `CollectionsMoveToTrash`, `CollectionsRestore`). They all stay on
+`heavy`, except the waveforms of the audio files stored before them (`ComputeFileWaveform`, sent by
+`app:file:compute-waveforms`): not urgent, they go to `heavy_low` with the non urgent workflow jobs.
+
+The deletions of assets (`AssetsDelete`) are light messages, on `p2`: at most 50 assets each when
+requested from the API (see [Asset lifecycle](./asset-lifecycle.md#trash)). `AssetsRestore` shares
+their queue: in another one, it could run after a deletion requested later.
 
 An export (`AssetExportProcess`) downloads up to `EXPORT_DOWNLOAD_CONCURRENCY` files at once
 (8 by default, `1` downloads them one by one); the rest of its processing (clipping, metadata
@@ -155,17 +158,17 @@ which is then handled again from the start. The server default is 30 minutes: th
 (`phrasea-consumer-timeout`, priority 0). A worker process handles one message at a time: the timeout
 that applies is the one of the queue the message comes from.
 
-| Transport        | Timeout | Longest handling covered                                                            |
-| ---------------- | ------- | ----------------------------------------------------------------------------------- |
-| `p1`             | 1 min   | none expected: a real-time message that lasts is abnormal                           |
-| `p2`             | 1 min   | light jobs, webhooks, e-mails, `DeployConfig`                                       |
-| `bulk`           | 1 h     | light jobs of the bulk processings, the file transfer of an `ImportAssetEntry`      |
-| `heavy`          | 4 h     | renditions built first and their parents, source downloads, exports, bulk deletions |
-| `bulk_heavy`     | 4 h     | the same, in bulk                                                                   |
-| `heavy_low`      | 4 h     | the other renditions (videos), AI integrations (transcription, text extraction…)    |
-| `bulk_heavy_low` | 4 h     | the same, in bulk                                                                   |
-| `task`           | 24 h    | orchestrations: `ESPopulate`, `IndexAllAssets`, `DeleteWorkspace`                   |
-| any other        | 1 min   | catch-all                                                                           |
+| Transport        | Timeout | Longest handling covered                                                                  |
+| ---------------- | ------- | ----------------------------------------------------------------------------------------- |
+| `p1`             | 1 min   | none expected: a real-time message that lasts is abnormal                                 |
+| `p2`             | 1 min   | light jobs, webhooks, e-mails, `DeployConfig`, asset deletions                            |
+| `bulk`           | 1 h     | light jobs of the bulk processings, the file transfer of an `ImportAssetEntry`            |
+| `heavy`          | 4 h     | renditions built first and their parents, source downloads, exports, collection deletions |
+| `bulk_heavy`     | 4 h     | the same, in bulk                                                                         |
+| `heavy_low`      | 4 h     | the other renditions (videos), AI integrations (transcription, text extraction…)          |
+| `bulk_heavy_low` | 4 h     | the same, in bulk                                                                         |
+| `task`           | 24 h    | orchestrations: `ESPopulate`, `IndexAllAssets`, `DeleteWorkspace`                         |
+| any other        | 1 min   | catch-all                                                                                 |
 
 Expose has a single transport, `p1`, at 10 minutes. The uploader has `p1` (commits,
 acknowledgements) at 10 minutes, `p2` (URL downloads) at 30 minutes and `p3` (deletions,

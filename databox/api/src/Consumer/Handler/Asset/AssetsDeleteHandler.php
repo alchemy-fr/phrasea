@@ -13,6 +13,7 @@ use App\Elasticsearch\ElasticSearchClient;
 use App\Entity\Core\Asset;
 use App\Entity\Core\CollectionAsset;
 use App\Repository\Core\FileDuplicateRepository;
+use App\Service\Asset\AssetDeletionScheduler;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -26,6 +27,7 @@ readonly class AssetsDeleteHandler
         private ElasticSearchClient $elasticSearchClient,
         private AssetDelete $assetDelete,
         private FileDuplicateRepository $fileDuplicateRepository,
+        private AssetDeletionScheduler $assetDeletionScheduler,
     ) {
     }
 
@@ -44,14 +46,27 @@ readonly class AssetsDeleteHandler
             return;
         }
 
-        if ($message->isHardDelete()) {
-            $this->assetDelete->deleteAssets($message->getIds());
+        try {
+            if ($message->isHardDelete()) {
+                $this->assetDelete->deleteAssets($message->getIds());
+            } else {
+                $this->trashAssets($message->getIds());
+            }
+        } catch (\Throwable $e) {
+            // The index may already show these assets as deleted: it goes back to what the database holds
+            $this->assetDeletionScheduler->scheduleReindex($message->getIds());
 
-            return;
+            throw $e;
         }
+    }
 
+    /**
+     * @param string[] $ids
+     */
+    private function trashAssets(array $ids): void
+    {
         /** @var Asset[] $assets */
-        $assets = DoctrineUtil::iterateIds($this->em->getRepository(Asset::class), $message->getIds());
+        $assets = DoctrineUtil::iterateIds($this->em->getRepository(Asset::class), $ids);
         DeferredIndexListener::disable();
         $collections = [];
         $sourceFileIds = [];
@@ -85,7 +100,7 @@ readonly class AssetsDeleteHandler
             'asset',
             [
                 'terms' => [
-                    '_id' => $message->getIds(),
+                    '_id' => $ids,
                 ],
             ],
             [

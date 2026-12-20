@@ -59,7 +59,7 @@ final class TrashActionTest extends AbstractDataboxTestCase
 
         $this->assertSame([], self::getService(TrashAction::class)->validateConfig(['unexpected' => true]));
 
-        $transport = self::interceptTransport('heavy');
+        $transport = self::interceptTransport('p2');
         $state = $this->processAction(self::getService(TrashAction::class), [], [$asset, $trashed]);
 
         $this->assertSame(2, $state->getProcessed());
@@ -73,7 +73,7 @@ final class TrashActionTest extends AbstractDataboxTestCase
     {
         $asset = $this->createAsset(['workspace' => $this->workspace, 'ownerId' => self::OWNER]);
 
-        $transport = self::interceptTransport('heavy');
+        $transport = self::interceptTransport('p2');
         $state = $this->processAction(self::getService(TrashAction::class), [], [$asset], self::OTHER);
 
         $this->assertSame(0, $state->getProcessed());

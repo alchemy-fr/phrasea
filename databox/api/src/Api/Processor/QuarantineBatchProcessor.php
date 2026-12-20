@@ -9,15 +9,14 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Api\Model\Input\QuarantineBatchInput;
 use App\Api\Model\Output\QuarantineBatchOutput;
-use App\Consumer\Handler\Asset\AssetsDelete;
 use App\Entity\Core\Asset;
 use App\Model\QuarantineBatchActionEnum;
+use App\Service\Asset\AssetDeletionScheduler;
 use App\Service\Asset\QuarantineResolver;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use Psr\Log\LoggerInterface;
 use Ramsey\Uuid\Uuid;
-use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
  * Runs one quarantine action on a batch of assets. The eligibility of each
@@ -33,7 +32,7 @@ final readonly class QuarantineBatchProcessor implements ProcessorInterface
         private EntityManagerInterface $em,
         private ManagerRegistry $registry,
         private QuarantineResolver $quarantineResolver,
-        private MessageBusInterface $bus,
+        private AssetDeletionScheduler $assetDeletionScheduler,
         private LoggerInterface $logger,
         private PostFlushStack $postFlushStack,
     ) {
@@ -49,7 +48,7 @@ final readonly class QuarantineBatchProcessor implements ProcessorInterface
 
         /** @var array<string, array{id: string, status: string, reason?: string}> $results */
         $results = [];
-        // Removed at once, through the same message as POST /assets/delete-multiple
+        // Removed at once, like POST /assets/delete-multiple
         $toDelete = [];
 
         foreach ($data->items as $item) {
@@ -111,7 +110,11 @@ final readonly class QuarantineBatchProcessor implements ProcessorInterface
         if (!empty($toDelete)) {
             $status = QuarantineBatchOutput::STATUS_PROCESSED;
             try {
-                $this->bus->dispatch(new AssetsDelete($toDelete, [], QuarantineBatchActionEnum::Trash !== $action));
+                if (QuarantineBatchActionEnum::Trash === $action) {
+                    $this->assetDeletionScheduler->trash($toDelete);
+                } else {
+                    $this->assetDeletionScheduler->deletePermanently($toDelete);
+                }
             } catch (\Throwable $e) {
                 $this->logger->error(sprintf('Quarantine batch "%s" failed: %s', $action->value, $e->getMessage()), [
                     'exception' => $e,
