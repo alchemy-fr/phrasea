@@ -34,6 +34,13 @@ final readonly class AQLToESQuery
      */
     final public const int MAX_LIST_VALUES = 100;
 
+    /**
+     * Set within AND and OR: a score-based field there would be out of the scoring context, or look
+     * for its nearest neighbors without the conditions it is combined with. A NOT around it alone
+     * excludes its nearest neighbors, which needs neither.
+     */
+    private const string OPT_NESTED = 'aqlNested';
+
     public function __construct(
         private AQLConditionResolver $resolver,
     ) {
@@ -77,6 +84,9 @@ final readonly class AQLToESQuery
             default => 'addShould',
         };
 
+        if ('addMustNot' !== $method) {
+            $options[self::OPT_NESTED] = true;
+        }
         foreach ($data['conditions'] as $condition) {
             $boolQuery->$method($this->visitNode($fieldClusters, $condition, $options));
         }
@@ -150,6 +160,10 @@ final readonly class AQLToESQuery
     {
         $criteria = $this->resolver->resolveCriteria($field, $data, $options);
         if ($criteria->builtInAttribute instanceof CustomFilterQueryBuiltInAttributeInterface) {
+            if ($criteria->builtInAttribute->isScoreBasedQuery() && ($options[self::OPT_NESTED] ?? false)) {
+                throw new BadRequestHttpException(sprintf('%s cannot be combined with AND or OR: give the other criteria as separate conditions', $criteria->builtInAttribute::getKey()));
+            }
+
             return $criteria->builtInAttribute->createFilterQuery($criteria->value, $criteria->operator, $options);
         }
 
