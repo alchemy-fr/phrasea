@@ -48,7 +48,9 @@ class AssetsDeleteProcessor implements ProcessorInterface
                 $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $collection);
             }
 
-            $this->bus->dispatch(new AssetsDelete($data->ids, $collectionIds));
+            foreach (array_chunk($data->ids, AssetDeletionScheduler::BATCH_SIZE) as $batch) {
+                $this->bus->dispatch(new AssetsDelete($batch, $collectionIds));
+            }
         } else {
             $assets = [...DoctrineUtil::iterateIds($this->assetRepository, $data->ids)];
             $this->attributeFilterChecker->preloadForCurrentUser($assets);
