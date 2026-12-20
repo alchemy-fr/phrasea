@@ -38,7 +38,7 @@ export type TreeSelection = {
     label: string;
 };
 
-type Capability = 'createAsset' | 'createCollection' | 'edit';
+export type Capability = 'createAsset' | 'createCollection' | 'edit';
 
 type Props = {
     value: TreeSelection | undefined;
@@ -76,6 +76,59 @@ function collectionPath(
     }
 
     return undefined;
+}
+
+/**
+ * Whether the user has this capability on the selected node, which is loaded
+ * when not known yet: a selection not made in the tree (a default destination)
+ * has not been filtered by `requireCapability`. Undefined without selection or
+ * while the node is loading, false when it cannot be read.
+ */
+export function useSelectionCapability(
+    selection: TreeSelection | undefined,
+    capability: Capability
+): boolean | undefined {
+    const collectionId = selection?.collectionId;
+    const workspaceId = collectionId ? undefined : selection?.workspaceId;
+    const collection = useCollectionStore(s =>
+        collectionId ? s.collections[collectionId] : undefined
+    );
+    const loadAscendants = useCollectionStore(s => s.loadAscendants);
+    const workspace = useWorkspace(workspaceId);
+    const workspaceResolved = useCollectionStore(
+        s => !!workspaceId && !!s.workspacesResolved[workspaceId]
+    );
+    const [unreadableId, setUnreadableId] = useState<string>();
+    const known = !!collection;
+
+    useEffect(() => {
+        if (!collectionId || known) {
+            return;
+        }
+        let active = true;
+        loadAscendants(collectionId).catch(() => {
+            if (active) {
+                setUnreadableId(collectionId);
+            }
+        });
+
+        return () => {
+            active = false;
+        };
+    }, [collectionId, known, loadAscendants]);
+
+    if (collectionId) {
+        if (collection) {
+            return !collection.deleted && collection.capabilities[capability];
+        }
+
+        return unreadableId === collectionId ? false : undefined;
+    }
+    if (workspace) {
+        return workspace.capabilities[capability];
+    }
+
+    return workspaceResolved ? false : undefined;
 }
 
 /**
@@ -357,7 +410,7 @@ function WorkspaceNode({
     );
 }
 
-function toSelection(c: Collection, workspaceId: string): TreeSelection {
+export function toSelection(c: Collection, workspaceId: string): TreeSelection {
     return {
         iri: iri(EntityName.Collection, c.id),
         workspaceId,
