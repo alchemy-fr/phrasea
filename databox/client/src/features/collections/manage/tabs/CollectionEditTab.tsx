@@ -10,12 +10,14 @@ import {Button} from '@alchemy/ui/ui/button';
 import {PrivacyField} from '@/components/form/PrivacyField';
 import {TranslatableField} from '@/components/form/TranslatableField';
 import {putCollection} from '@/lib/api/collections';
-import {useCollectionStore} from '../../collectionStore';
+import {useCollectionStore, useWorkspace} from '../../collectionStore';
 import {useDirtyState} from '@alchemy/ui/navigation/unsavedChanges';
 
 export function CollectionEditTab({collection, refresh}: CollectionTabProps) {
     const {t} = useTranslation();
     const upsert = useCollectionStore(s => s.upsertCollection);
+    // The workspace nested in a collection comes without its locales
+    const workspace = useWorkspace(collection.workspace.id);
     const [name, setName] = useState(collection.name);
     const [translations, setTranslations] = useState<Record<string, string>>(
         collection.translations?.name ?? {}
@@ -53,7 +55,7 @@ export function CollectionEditTab({collection, refresh}: CollectionTabProps) {
                 onChange={setName}
                 translations={translations}
                 onTranslationsChange={setTranslations}
-                locales={collection.workspace.enabledLocales ?? []}
+                locales={workspace?.enabledLocales ?? []}
             />
             <PrivacyField
                 value={privacy}
