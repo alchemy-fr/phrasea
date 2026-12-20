@@ -404,6 +404,7 @@ export function QuarantineScreen() {
                             <QuarantineDetails
                                 asset={asset}
                                 duplicates={duplicates.data}
+                                batchSelected={selection.ids.length > 0}
                                 position={
                                     index >= 0
                                         ? {
@@ -451,12 +452,15 @@ export function QuarantineScreen() {
 function QuarantineDetails({
     asset,
     duplicates,
+    batchSelected,
     position,
     onSkip,
     onResolved,
 }: {
     asset: Asset;
     duplicates?: DuplicateAsset[];
+    /** Assets are checked: only the batch bar acts, not this panel */
+    batchSelected: boolean;
     position?: {current: number; hasNext: boolean};
     onSkip: () => void;
     onResolved: () => void;
@@ -570,11 +574,23 @@ function QuarantineDetails({
                 <DuplicatesList duplicates={duplicates} />
             ) : null}
 
-            <QuarantineActions
-                asset={asset}
-                duplicates={duplicates}
-                onResolved={onResolved}
-            />
+            {batchSelected ? (
+                <p
+                    className="text-sm text-muted-foreground"
+                    data-testid="quarantine-actions-batch-hint"
+                >
+                    {t(
+                        'quarantine.batch.details_hint',
+                        'Assets are selected: use the actions above to process the selection.'
+                    )}
+                </p>
+            ) : (
+                <QuarantineActions
+                    asset={asset}
+                    duplicates={duplicates}
+                    onResolved={onResolved}
+                />
+            )}
         </div>
     );
 }
