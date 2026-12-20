@@ -2,7 +2,7 @@
 'ai.brand_compliance':
     description: 'Checks the assets against the rules of a brand (logo, colors, tone, legal mentions, channel specifications) with a large language model (OpenAI, Anthropic Claude, Ollama, Mistral, Gemini…): computes a compliance score and a verdict, shown in a report and optionally written in attributes. The image of the asset, the images of the reference assets and the chosen attribute values are sent to the chosen provider.'
 'ai.describer':
-    description: 'Describes the assets with a large language model (OpenAI, Anthropic Claude, Ollama, Mistral, Gemini…): fills the attributes having an AI prompt. The image and the context values of the asset are sent to the chosen provider.'
+    description: 'Describes the assets with a large language model (OpenAI, Anthropic Claude, Ollama, Mistral, Gemini…): fills the attributes having an AI prompt. The image and the context values of the asset are sent to the chosen provider. An entity list of more than 500 terms is only described with the "largeLists" option, at the cost of a second call per asset.'
 'aws.rekognition':
     description: 'Detects labels, texts and faces in images with Amazon Rekognition.'
 'aws.transcribe':

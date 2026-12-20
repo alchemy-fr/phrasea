@@ -38,7 +38,23 @@ final readonly class DescriptionSchemaBuilder
         EntityAttributeType::NAME,
     ];
 
+    /**
+     * Free terms asked for a list too large to be offered.
+     */
+    final public const int MAX_CANDIDATES = 15;
+
     private const string LOCALE_SEPARATOR = '__';
+
+    /**
+     * Limits of the structured outputs of OpenAI: the values of an enum of more than 250 ones hold 15,000 characters
+     * at most, and a schema 1,000 enum values and 120,000 characters, the names of the properties included.
+     *
+     * @see https://developers.openai.com/api/docs/guides/structured-outputs
+     */
+    private const int LARGE_ENUM_VALUES = 250;
+    private const int LARGE_ENUM_MAX_LENGTH = 15_000;
+    private const int SCHEMA_MAX_ENUM_VALUES = 1_000;
+    private const int SCHEMA_MAX_ENUM_LENGTH = 100_000;
 
     public function __construct(
         private EntityVocabularyProvider $vocabularyProvider,
@@ -52,10 +68,11 @@ final readonly class DescriptionSchemaBuilder
      * @param string[]              $locales        enabled locales of the workspace
      * @param string                $language       language of the attributes that are not translatable
      * @param bool                  $createEntities whether new terms may be added to the entity lists allowing it
+     * @param bool                  $largeLists     whether the lists too large to be offered are described, from candidate terms
      *
      * @return DescriptionTarget[]
      */
-    public function getTargets(array $definitions, array $restrictSlugs, array $locales, string $language, bool $createEntities): array
+    public function getTargets(array $definitions, array $restrictSlugs, array $locales, string $language, bool $createEntities, bool $largeLists = false): array
     {
         $targets = [];
         foreach ($definitions as $definition) {
@@ -73,7 +90,7 @@ final readonly class DescriptionSchemaBuilder
             }
 
             if (EntityAttributeType::NAME === $definition->getType()) {
-                if (null !== $target = $this->getEntityTarget($definition, $language, $createEntities)) {
+                if (null !== $target = $this->getEntityTarget($definition, $language, $createEntities, $largeLists)) {
                     $targets[] = $target;
                 }
                 continue;
@@ -92,15 +109,24 @@ final readonly class DescriptionSchemaBuilder
         return $targets;
     }
 
-    private function getEntityTarget(AttributeDefinition $definition, string $language, bool $createEntities): ?DescriptionTarget
+    private function getEntityTarget(AttributeDefinition $definition, string $language, bool $createEntities, bool $largeLists): ?DescriptionTarget
     {
         $list = $definition->getEntityList();
         if (null === $list) {
             return null;
         }
 
-        $vocabulary = $this->vocabularyProvider->load($list, $language, $createEntities);
+        $vocabulary = $this->vocabularyProvider->load($list, $language, $createEntities, $definition);
         if ($vocabulary->isOverflowing()) {
+            if ($largeLists) {
+                $count = $this->vocabularyProvider->countTerms($list, $definition);
+                if ($count <= EntityShortlister::MAX_TERMS) {
+                    return new DescriptionTarget($definition, (string) $definition->getSlug(), $language, null, $vocabulary, candidates: true);
+                }
+                $this->logger->warning(sprintf('AI describer: the entity list "%s" of attribute "%s" has %d terms, more than %d, the attribute is not described', $list->getName(), $definition->getSlug(), $count, EntityShortlister::MAX_TERMS));
+
+                return null;
+            }
             $this->logger->warning(sprintf('AI describer: the entity list "%s" of attribute "%s" has more than %d terms, the attribute is not described', $list->getName(), $definition->getSlug(), EntityVocabulary::MAX_TERMS));
 
             return null;
@@ -124,9 +150,10 @@ final readonly class DescriptionSchemaBuilder
     public function buildSchema(array $targets): array
     {
         $properties = [];
+        $enumValues = $enumLength = 0;
         foreach ($targets as $target) {
-            $value = self::getValueSchema($target);
-            if ($target->isMultiple()) {
+            $value = self::getValueSchema($target, $enumValues, $enumLength);
+            if ($target->candidates || $target->isMultiple()) {
                 $value = [
                     'type' => 'array',
                     'items' => $value,
@@ -158,12 +185,20 @@ final readonly class DescriptionSchemaBuilder
         $lines = [];
         foreach ($targets as $target) {
             $line = sprintf('- "%s": %s', $target->key, self::describe($target));
-            if (null !== $vocabulary = $target->vocabulary) {
+            if ($target->candidates) {
+                $line .= ' Give short terms, the most relevant first, as they could be named in a thesaurus.';
+            } elseif (null !== $vocabulary = $target->vocabulary) {
                 $terms = self::quoteTerms($vocabulary->getTerms());
                 if ($vocabulary->isAllowNew()) {
                     $line .= '' !== $terms ? sprintf(' Prefer one of the existing terms: %s; give a new term only when none fits.', $terms) : ' Give short terms.';
                 } else {
                     $line .= sprintf(' Allowed values only: %s.', $terms);
+                }
+                if ($vocabulary->isHierarchical()) {
+                    $line .= ' The terms are written with their path, from the broadest to the narrowest: answer the whole path of the most precise term that applies, and do not repeat its ancestors.';
+                    if ($vocabulary->isAllowNew()) {
+                        $line .= ' Write a new term alone, without a path.';
+                    }
                 }
             }
             $lines[] = $line;
@@ -173,15 +208,30 @@ final readonly class DescriptionSchemaBuilder
     }
 
     /**
+     * @param int $enumValues number of enum values of the schema so far
+     * @param int $enumLength characters of these values
+     *
      * @return array<string, mixed>
      */
-    private static function getValueSchema(DescriptionTarget $target): array
+    private static function getValueSchema(DescriptionTarget $target, int &$enumValues, int &$enumLength): array
     {
         $vocabulary = $target->vocabulary;
-        if (null !== $vocabulary && !$vocabulary->isAllowNew()) {
+        if (null !== $vocabulary && !$target->candidates && !$vocabulary->isAllowNew()) {
+            $terms = $vocabulary->getTerms();
+            $count = count($terms);
+            $length = array_sum(array_map(mb_strlen(...), $terms));
+            // Beyond the limits, the terms are only listed in the user message: an answer out of the list is ignored
+            if (($count > self::LARGE_ENUM_VALUES && $length > self::LARGE_ENUM_MAX_LENGTH)
+                || $enumValues + $count > self::SCHEMA_MAX_ENUM_VALUES
+                || $enumLength + $length > self::SCHEMA_MAX_ENUM_LENGTH) {
+                return ['type' => 'string'];
+            }
+            $enumValues += $count;
+            $enumLength += $length;
+
             return [
                 'type' => 'string',
-                'enum' => $vocabulary->getTerms(),
+                'enum' => $terms,
             ];
         }
 
@@ -204,7 +254,9 @@ final readonly class DescriptionSchemaBuilder
             EntityAttributeType::NAME => 'a term',
             default => 'text',
         };
-        if ($target->isMultiple()) {
+        if ($target->candidates) {
+            $format = sprintf('a list of at most %d candidate terms', self::MAX_CANDIDATES);
+        } elseif ($target->isMultiple()) {
             $format = sprintf('a list of values, each one %s', $format);
         }
 

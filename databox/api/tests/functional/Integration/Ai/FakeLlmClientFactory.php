@@ -18,6 +18,9 @@ class FakeLlmClientFactory extends LlmClientFactory implements LlmClientInterfac
     private array $result = [];
     private ?\Throwable $exception = null;
 
+    /** @var list<array<string, mixed>|\Throwable> */
+    private array $nextAnswers = [];
+
     /**
      * @var array<array{request: LlmRequest, settings: LlmSettings}>
      */
@@ -36,6 +39,13 @@ class FakeLlmClientFactory extends LlmClientFactory implements LlmClientInterfac
     public function complete(LlmRequest $request, LlmSettings $settings): array
     {
         $this->requests[] = ['request' => $request, 'settings' => $settings];
+        $next = array_shift($this->nextAnswers);
+        if ($next instanceof \Throwable) {
+            throw $next;
+        }
+        if (null !== $next) {
+            return $next;
+        }
         if (null !== $this->exception) {
             throw $this->exception;
         }
@@ -50,6 +60,16 @@ class FakeLlmClientFactory extends LlmClientFactory implements LlmClientInterfac
     {
         $this->result = $result;
         $this->exception = null;
+    }
+
+    /**
+     * Answers (or fails with) each of these in turn, then as configured by answer() or fail().
+     *
+     * @param array<string, mixed>|\Throwable ...$answers
+     */
+    public function answerInTurn(array|\Throwable ...$answers): void
+    {
+        $this->nextAnswers = array_values($answers);
     }
 
     public function fail(\Throwable $exception): void
