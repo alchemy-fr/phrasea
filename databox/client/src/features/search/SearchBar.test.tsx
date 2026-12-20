@@ -796,6 +796,7 @@ describe('SearchBar menu', () => {
             });
             expect(search.setQuery).not.toHaveBeenCalled();
             expect(input.value).toBe('');
+            expect(screen.queryByTestId('search-menu')).toBeNull();
         });
 
         it('goes back to the line with Shift+Tab, and when moving', async () => {
@@ -825,6 +826,7 @@ describe('SearchBar menu', () => {
             });
             expect(search.setQuery).not.toHaveBeenCalled();
             expect(input.value).toBe('');
+            expect(screen.queryByTestId('search-menu')).toBeNull();
         });
 
         it('counts the attributes past the third one', async () => {

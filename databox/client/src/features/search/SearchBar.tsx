@@ -330,6 +330,12 @@ export function SearchBar() {
         inputRef.current?.focus();
     };
 
+    /** Filters on an attribute of a suggested term, which picks it as well */
+    const applyAttributeFilter = (filter: ValueSuggestion) => {
+        applyFilter(filter);
+        closeMenu();
+    };
+
     const applyItem = (item: SuggestionItem) => {
         switch (item.kind) {
             case 'text':
@@ -408,7 +414,7 @@ export function SearchBar() {
                                 e.preventDefault();
                                 const filter = selectedFilters[activeFilter];
                                 if (filter) {
-                                    applyFilter(filter);
+                                    applyAttributeFilter(filter);
                                 } else {
                                     applyMenuItem(menuItems[selectedIndex]);
                                 }
@@ -547,7 +553,7 @@ export function SearchBar() {
                         optionId={optionId}
                         onHover={highlight}
                         onSelect={applyMenuItem}
-                        onFilter={applyFilter}
+                        onFilter={applyAttributeFilter}
                         onOpen={openLevel}
                         onRemoveRecent={item => {
                             clearHighlight();
