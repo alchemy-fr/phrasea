@@ -10,12 +10,18 @@ set -e
 load-env
 check_default_secrets
 
-# One-shot containers of the new images, while the old version may still run.
-if ! run_migrate; then
+# The `pre` stack migrations, then one-shot containers of the new images, while
+# the old version may still run (unless a stack migration stopped it).
+if ! run_stack_migrations pre || ! run_migrate; then
     echo "Migration failed." >&2
     exit 1
 fi
 
 docker compose up -d $(compose_up_services)
+
+if ! run_stack_migrations post; then
+    echo "Migration failed." >&2
+    exit 1
+fi
 
 echo "Done."

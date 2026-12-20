@@ -22,11 +22,23 @@ if [ $# -gt 0 ]; then
     export CONFIGURATOR_PRESETS="$*"
 fi
 
-if ! run_migrate; then
+# A new stack is installed at the current version: its stack migrations are
+# recorded without running. Run again on an installed stack, the script upgrades
+# it, so it runs those it has not run yet, as bin/migrate.sh does.
+if is_new_stack; then
+    mark_stack_migrations_done
+fi
+
+if ! run_stack_migrations pre || ! run_migrate; then
     echo "Setup failed." >&2
     exit 1
 fi
 
 docker compose up -d $(compose_up_services)
+
+if ! run_stack_migrations post; then
+    echo "Setup failed." >&2
+    exit 1
+fi
 
 echo "Done."
