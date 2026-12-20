@@ -25,8 +25,9 @@ final readonly class ElasticSearchClient
     /**
      * @param array<string, mixed>|null   $query
      * @param string|array<string, mixed> $script
+     * @param bool                        $refresh makes the changes visible to the searches before returning
      */
-    public function updateByQuery(string $indexName, ?array $query, string|array $script): void
+    public function updateByQuery(string $indexName, ?array $query, string|array $script, bool $refresh = false): void
     {
         $index = $this->getIndexName($indexName);
 
@@ -38,14 +39,15 @@ final readonly class ElasticSearchClient
         $this->populateWriteJournal->recordQuery(self::getLogicalIndexName($indexName), PopulateWriteJournal::QUERY_UPDATE, $data);
 
         $this->request($index.'/_refresh');
-        $this->request($index.'/_update_by_query?conflicts=proceed', $data);
+        $this->request($index.'/_update_by_query?conflicts=proceed'.($refresh ? '&refresh=true' : ''), $data);
     }
 
     /**
      * @param array<string, mixed> $query
      * @param bool                 $proceedOnConflicts skips the documents changed or already deleted meanwhile, instead of failing
+     * @param bool                 $refresh            makes the deletion visible to the searches before returning
      */
-    public function deleteByQuery(string $indexName, array $query, bool $proceedOnConflicts = false): void
+    public function deleteByQuery(string $indexName, array $query, bool $proceedOnConflicts = false, bool $refresh = false): void
     {
         $index = $this->getIndexName($indexName);
         $data = [
@@ -54,7 +56,17 @@ final readonly class ElasticSearchClient
 
         $this->populateWriteJournal->recordQuery(self::getLogicalIndexName($indexName), PopulateWriteJournal::QUERY_DELETE, $data);
 
-        $this->request($index.'/_delete_by_query'.($proceedOnConflicts ? '?conflicts=proceed' : ''), $data);
+        $parameters = [];
+        if ($proceedOnConflicts) {
+            $parameters['conflicts'] = 'proceed';
+        }
+        if ($refresh) {
+            $parameters['refresh'] = 'true';
+            // A document changed since the last refresh would be a version conflict
+            $this->request($index.'/_refresh');
+        }
+
+        $this->request($index.'/_delete_by_query'.($parameters ? '?'.http_build_query($parameters) : ''), $data);
     }
 
     /**

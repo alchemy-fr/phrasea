@@ -180,11 +180,17 @@ export function AssetOperationsTab({asset, refresh}: AssetTabProps) {
                                             queryKey: ['asset', asset.id],
                                         });
                                         toast.success(
-                                            t(
-                                                'asset.delete.done',
-                                                '{{count}} assets moved to trash',
-                                                {count: 1}
-                                            )
+                                            asset.deleted
+                                                ? t(
+                                                      'asset.delete.done_permanent',
+                                                      '{{count}} assets permanently deleted',
+                                                      {count: 1}
+                                                  )
+                                                : t(
+                                                      'asset.delete.done',
+                                                      '{{count}} assets moved to trash',
+                                                      {count: 1}
+                                                  )
                                         );
                                         router.back();
                                     },
