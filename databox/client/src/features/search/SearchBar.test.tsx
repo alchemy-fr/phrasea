@@ -1079,3 +1079,134 @@ describe('SearchBar hierarchical entity values', () => {
         );
     });
 });
+
+describe('SearchBar search in the images', () => {
+    const visual = {
+        id: '@visual',
+        name: 'visual',
+        slug: '@visual',
+        searchSlug: '@visual',
+        displayName: 'Image content',
+        type: AttributeType.Keyword,
+        builtIn: true,
+        enabled: true,
+        searchable: true,
+    };
+    const suggestion: SearchSuggestion = {
+        id: 's1',
+        name: 'Helmet',
+        hl: 'Helmet',
+        t: 'd1',
+        tName: 'Keywords',
+    };
+
+    beforeEach(() => {
+        auth.isAuthenticated = true;
+        search.query = '';
+        search.conditions = [];
+        search.setQuery.mockReset();
+        search.upsertCondition.mockReset();
+        api.getPopularTerms.mockReset().mockResolvedValue([]);
+        api.getSearchSuggestions
+            .mockReset()
+            .mockResolvedValue({items: [suggestion]});
+        recentApi.getRecentSearches.mockReset().mockResolvedValue([
+            {
+                id: 'r1',
+                data: {query: 'blue helmet', conditions: [], sortBy: []},
+                usedAt: '2026-11-27T10:00:00+00:00',
+            },
+        ]);
+        seedDefinitions({builtIn: [visual] as any, definitions: []});
+    });
+
+    const press = (input: HTMLInputElement, key: string) =>
+        act(() => {
+            fireEvent.keyDown(input, {key});
+        });
+    const item = () => screen.queryByTestId('search-visual-item');
+
+    it('is the last suggestion, before the recent searches, never preselected', async () => {
+        const input = renderBar();
+        type(input, 'blue helmet');
+        await waitFor(() =>
+            expect(
+                screen.getAllByRole('option').map(o => o.dataset.testid)
+            ).toEqual([
+                'search-suggestion-text',
+                'search-visual-item',
+                'search-recent-item',
+            ])
+        );
+        expect(item()!.textContent).toBe('Search in the images: “blue helmet”');
+        expect(screen.getByTestId('search-suggestions').contains(item())).toBe(
+            true
+        );
+        expect(input.getAttribute('aria-activedescendant')).toBeNull();
+
+        act(() => {
+            fireEvent.submit(input.form!);
+        });
+        expect(search.setQuery).toHaveBeenCalledWith('blue helmet');
+        expect(search.upsertCondition).not.toHaveBeenCalled();
+    });
+
+    it('is reached with the keyboard, and clears the text and the sort', async () => {
+        const input = renderBar();
+        type(input, ' a "blue" helmet ');
+        await waitFor(() =>
+            expect(screen.getAllByRole('option').length).toBeGreaterThan(1)
+        );
+        press(input, 'ArrowDown');
+        press(input, 'ArrowDown');
+        expect(input.getAttribute('aria-activedescendant')).toBe(item()!.id);
+
+        press(input, 'Enter');
+        expect(search.upsertCondition).toHaveBeenCalledWith({
+            id: '@visual',
+            query: '@visual = "a \\"blue\\" helmet"',
+            resetQuery: true,
+            resetSort: true,
+        });
+        expect(search.setQuery).not.toHaveBeenCalled();
+        expect(input.value).toBe('');
+        expect(screen.queryByTestId('search-menu')).toBeNull();
+    });
+
+    it('clears the sort too when the field is typed', () => {
+        const input = renderBar();
+        type(input, '@visual:a helmet');
+        expect(item()).toBeNull();
+
+        press(input, 'Enter');
+        expect(search.upsertCondition).toHaveBeenCalledWith({
+            id: '@visual',
+            query: '@visual IS "a helmet"',
+            resetQuery: true,
+            resetSort: true,
+        });
+    });
+
+    it('is not offered for a field, an id, no text or a text too long', () => {
+        const input = renderBar();
+        type(input, 'a helmet');
+        expect(item()).not.toBeNull();
+
+        for (const value of [
+            '@isStory:',
+            '0f2c5a3e-8b1d-4c7a-9e6f-2d4b8a1c3e5f',
+            '  ',
+            'a'.repeat(501),
+        ]) {
+            type(input, value);
+            expect(item()).toBeNull();
+        }
+    });
+
+    it('is not offered when the images cannot be searched', () => {
+        seedDefinitions({builtIn: [], definitions: []});
+        const input = renderBar();
+        type(input, 'a helmet');
+        expect(item()).toBeNull();
+    });
+});

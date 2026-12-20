@@ -53,6 +53,21 @@ class EmbedderClientTest extends TestCase
         $this->assertStringContainsString('--'.$matches[1], $sent['body']);
     }
 
+    public function testGetModelInfo(): void
+    {
+        $requests = [];
+        $client = new MockHttpClient(function (string $method, string $url) use (&$requests): JsonMockResponse {
+            $requests[] = $method.' '.$url;
+
+            return new JsonMockResponse(['status' => 'ok', 'model' => 'ViT-B-32/laion2b', 'dim' => 512]);
+        }, 'http://embedder');
+
+        $embedder = new EmbedderClient($client, new ClientExceptionListener(), new FixtureAnalysisCache(false, sys_get_temp_dir()));
+
+        $this->assertSame(['model' => 'ViT-B-32/laion2b', 'dim' => 512], $embedder->getModelInfo());
+        $this->assertSame(['GET http://embedder/healthz'], $requests);
+    }
+
     public function testAnEnabledFixtureCacheSendsTheSameImageOnce(): void
     {
         $cacheDir = sys_get_temp_dir().'/embed-cache-'.bin2hex(random_bytes(6));

@@ -516,7 +516,7 @@ class AssetSearch extends AbstractSearch
 
         $hasDeletedFilter = false;
         $hasStatusFilter = false;
-        $mustQueries = [];
+        $scoreConditions = [];
         if (null !== $conditions = ($options['conditions'] ?? null)) {
             foreach ($conditions as $condition) {
                 if (is_array($condition)) {
@@ -535,20 +535,20 @@ class AssetSearch extends AbstractSearch
                 if (str_starts_with($subject, AssetStatusBuiltInAttribute::getKey())) {
                     $hasStatusFilter = true;
                 }
-                $conditionQuery = $this->attributeSearch->buildConditionQuery(
-                    $this->attributeSearch->buildSearchableAttributeDefinitionsGroups($userId, $groupIds),
-                    $condition,
-                    [...$options, AQLToESQuery::OPT_TRUSTED_CONDITIONS => false]
-                );
-
                 if ($this->isScoreBasedCondition((string) $condition)) {
-                    // e.g. knn must run in a scoring context so results are ranked by similarity
-                    $mustQueries[] = $conditionQuery;
+                    $scoreConditions[] = (string) $condition;
                 } else {
-                    $filterQueries[] = $conditionQuery;
+                    $filterQueries[] = $this->buildUserConditionQuery($userId, $groupIds, (string) $condition, $options);
                 }
             }
         }
+
+        // e.g. knn must run in a scoring context so results are ranked by similarity, and look for the
+        // nearest neighbors among the assets matching the other filters
+        $mustQueries = array_map(
+            fn (string $condition): Query\AbstractQuery => $this->buildUserConditionQuery($userId, $groupIds, $condition, $options, $filterQueries),
+            $scoreConditions,
+        );
 
         $filterQueries = array_merge($this->createBaseFilterQueries(
             $userId,
@@ -599,6 +599,24 @@ class AssetSearch extends AbstractSearch
         $query->setQuery($filterQuery);
 
         return [$query, $maxLimit, $options];
+    }
+
+    /**
+     * @param string[]              $groupIds
+     * @param array<string, mixed>  $options
+     * @param Query\AbstractQuery[] $knnFilters see SimilarAssetSearch::OPT_SEARCH_FILTERS
+     */
+    private function buildUserConditionQuery(?string $userId, array $groupIds, string $condition, array $options, array $knnFilters = []): Query\AbstractQuery
+    {
+        return $this->attributeSearch->buildConditionQuery(
+            $this->attributeSearch->buildSearchableAttributeDefinitionsGroups($userId, $groupIds),
+            $condition,
+            [
+                ...$options,
+                AQLToESQuery::OPT_TRUSTED_CONDITIONS => false,
+                SimilarAssetSearch::OPT_SEARCH_FILTERS => $knnFilters,
+            ]
+        );
     }
 
     /**

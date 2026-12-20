@@ -36,7 +36,8 @@ class SimilarAssetSearchTest extends TestCase
             $assetSearch,
         );
 
-        $knn = $search->createKnnQuery('u1', ['g1'], $asset, 42);
+        $searchFilter = new Query\Term(['workspaceId' => 'w1']);
+        $knn = $search->createKnnQuery('u1', ['g1'], $asset, 42, [$searchFilter]);
         $this->assertNotNull($knn);
 
         $array = $knn->toArray()['knn'];
@@ -48,12 +49,39 @@ class SimilarAssetSearchTest extends TestCase
                     $acl->toArray(),
                     $attributeFilterRule->toArray(),
                     $notDeleted->toArray(),
+                    ['bool' => [
+                        'should' => [
+                            ['term' => ['embeddingModel' => 'clip']],
+                            ['bool' => ['must_not' => [['exists' => ['field' => 'embeddingModel']]]]],
+                        ],
+                        'minimum_should_match' => 1,
+                    ]],
+                    $searchFilter->toArray(),
                 ],
                 'must_not' => [
                     ['terms' => ['_id' => [$asset->getId()]]],
                 ],
             ],
         ], $array['filter']);
+    }
+
+    public function testTheKnnQueryOfAVectorExcludesNoAsset(): void
+    {
+        $notDeleted = new Query\Term(['deleted' => false]);
+        $assetSearch = $this->createStub(AssetSearch::class);
+        $assetSearch->method('createBaseFilterQueries')->willReturn([$notDeleted]);
+
+        $search = new SimilarAssetSearch(
+            $this->createStub(TransformedFinder::class),
+            $this->createEmbeddingManager(null),
+            $assetSearch,
+        );
+
+        $array = $search->createVectorKnnQuery(null, [], [0.3, 0.4], 'clip', 42)->toArray()['knn'];
+        $this->assertSame([0.3, 0.4], $array['query_vector']);
+        $this->assertSame(42, $array['k']);
+        $this->assertSame($notDeleted->toArray(), $array['filter']['bool']['filter'][0]);
+        $this->assertArrayNotHasKey('must_not', $array['filter']['bool']);
     }
 
     public function testNoKnnQueryWithoutEmbedding(): void
@@ -79,6 +107,7 @@ class SimilarAssetSearchTest extends TestCase
         if (null !== $vector) {
             $embedding = new AssetEmbedding();
             $embedding->setVector($vector);
+            $embedding->setModel('clip');
         }
 
         $repository = $this->createStub(EntityRepository::class);
@@ -86,7 +115,7 @@ class SimilarAssetSearchTest extends TestCase
         $em = $this->createStub(EntityManagerInterface::class);
         $em->method('getRepository')->willReturn($repository);
 
-        // Its other dependencies are final and unused by getAssetVector()
+        // Its other dependencies are final and unused by getAssetEmbedding()
         $reflection = new \ReflectionClass(AssetEmbeddingManager::class);
         $manager = $reflection->newInstanceWithoutConstructor();
         $reflection->getProperty('em')->setValue($manager, $em);

@@ -21,6 +21,7 @@ export enum BuiltInAttribute {
     Similar = '@similar',
     IsStory = '@isStory',
     Story = '@story',
+    Visual = '@visual',
     Workspace = '@workspace',
     Deleted = '@deleted',
     AssetStatus = '@assetStatus',
@@ -191,6 +192,17 @@ export function similarSearchState(assetId: string): SearchState {
             },
         ],
         sortBy: [],
+    };
+}
+
+/** The most characters the API accepts in the phrase of a `@visual` condition */
+export const VISUAL_PHRASE_MAX_LENGTH = 500;
+
+/** Ranks the assets by the similarity of their image to the phrase */
+export function visualCondition(phrase: string): AQLQuery {
+    return {
+        id: BuiltInAttribute.Visual,
+        query: `${BuiltInAttribute.Visual} = ${quoteAQL(phrase)}`,
     };
 }
 

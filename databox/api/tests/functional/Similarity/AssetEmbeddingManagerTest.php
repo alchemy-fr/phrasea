@@ -46,7 +46,7 @@ final class AssetEmbeddingManagerTest extends AbstractDataboxTestCase
 
         $this->assertTrue($this->getManager()->embedAsset($asset, 'Preview'));
         $this->assertSame([self::IMAGE], $this->getEmbedder()->getCalls());
-        $this->assertCount(EmbedderClientMock::DIMS, $this->getManager()->getAssetVector($asset));
+        $this->assertCount(AssetEmbedding::DIMS, $this->getManager()->getAssetEmbedding($asset)?->getVector() ?? []);
     }
 
     public function testDocumentFallsBackToItsThumbnail(): void
@@ -68,7 +68,7 @@ final class AssetEmbeddingManagerTest extends AbstractDataboxTestCase
 
         $this->assertFalse($this->getManager()->embedAsset($asset, 'Preview'));
         $this->assertSame([], $this->getEmbedder()->getCalls());
-        $this->assertNull($this->getManager()->getAssetVector($asset));
+        $this->assertNull($this->getManager()->getAssetEmbedding($asset));
     }
 
     public function testExistingEmbeddingIsKeptUnlessForced(): void
@@ -88,7 +88,23 @@ final class AssetEmbeddingManagerTest extends AbstractDataboxTestCase
         $this->assertSame([], $this->getEmbedder()->getCalls());
 
         $this->assertTrue($this->getManager()->embedAsset($asset, 'Preview', true));
-        $this->assertCount(EmbedderClientMock::DIMS, $this->getManager()->getAssetVector($asset));
+        $this->assertCount(AssetEmbedding::DIMS, $this->getManager()->getAssetEmbedding($asset)?->getVector() ?? []);
+    }
+
+    public function testVectorsTheIndexWouldRefuseAreNotStored(): void
+    {
+        $asset = $this->createAssetWithRenditions([
+            'Preview' => ['image/png', self::IMAGE],
+        ]);
+        $this->getEmbedder()->setModel('large', 768);
+
+        try {
+            $this->getManager()->embedAsset($asset, 'Preview');
+            $this->fail('The vector was accepted');
+        } catch (\UnexpectedValueException $e) {
+            $this->assertStringContainsString('The model "large" of the embedder computes vectors of 768 dimensions, 512 expected', $e->getMessage());
+        }
+        $this->assertNull($this->getManager()->getAssetEmbedding($asset));
     }
 
     public function testEmbeddingJobWaitsForTheThumbnailToo(): void

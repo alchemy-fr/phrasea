@@ -26,6 +26,10 @@ framework:
             integration_owner.cache:
                 adapter: cache.adapter.redis
                 provider: '%env(REDIS_URL)%'
+            # The vectors of the phrases searched in the images (@visual)
+            text_embedding.cache:
+                adapter: cache.adapter.redis
+                provider: '%env(REDIS_URL)%'
             rate_limiter.cache:
                 adapter: cache.adapter.redis
                 provider: '%env(REDIS_URL)%'
