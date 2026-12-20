@@ -194,20 +194,48 @@ install, runs them all. Delete a line to run a phase again.
 
 ```bash
 #!/bin/bash
-# The new analyzer of the asset index needs a full reindex.
+# The former volume of the service is no longer used.
 set -euo pipefail
 
 case "$1" in
   post)
-    docker compose exec -T databox-api-php su app -c "bin/console fos:elastica:populate --index=asset"
+    docker volume rm -f "${COMPOSE_PROJECT_NAME}_former"
     ;;
 esac
 ```
 
-| Script                                | Phase  | What it does                                                                                                                                   |
-|---------------------------------------|--------|------------------------------------------------------------------------------------------------------------------------------------------------|
-| `20261215-elasticsearch-9-populate.sh` | `post` | Rebuilds every Databox index (`fos:elastica:populate`) when the asset index is missing, empty, or a plain index created by a worker before this phase (not the alias of a populate): Elasticsearch 9 starts on an empty volume, `elasticsearch9` |
-| `20261215-postgresql-18.sh`           | `pre`  | Stops the stack and copies the former PostgreSQL volume into the PostgreSQL 18 one ([details](./postgre-migration.md))                         |
+| Script                         | Phase  | What it does                                                                                                           |
+|--------------------------------|--------|------------------------------------------------------------------------------------------------------------------------|
+| `20261215-postgresql-18.sh`    | `pre`  | Stops the stack and copies the former PostgreSQL volume into the PostgreSQL 18 one ([details](./postgre-migration.md)) |
+| `20261220-databox-populate.sh` | `post` | Rebuilds every Databox index when they do not fit the version ([details](#reindex-of-databox))                          |
+
+### Reindex of Databox
+
+A populate rebuilds the indexes from the database with the current code, and may
+last for hours: an upgrade crossing several versions that each need a reindex
+must run a single one. So **one script only populates**,
+`<YYYYMMDD>-databox-populate.sh`, and no other stack migration may. When a
+release needs a reindex, do not add a script:
+
+1. rename that one to the date of the change: it runs once more on the stacks
+   that already ran it under its former name;
+2. replace its `REQUIRED_FIELDS` by fields of the new mapping
+   (`fos_elastica.yaml`), by which it recognizes the indexes already populated by
+   that release. For a reindex without any new field, give it another sign to
+   check, otherwise it finds the indexes up to date.
+
+The script rebuilds every index when the asset index is missing, empty (a new
+Elasticsearch volume) or a plain index created by a worker before this phase (not
+the alias of a populate), when another index is such a plain index (reset on its
+own first), or when a required field is missing or has another type (guessed by
+Elasticsearch from a document written by the new version). It
+does nothing otherwise, for instance when you populated by hand after the
+upgrade. When the indexes are only outdated, the searches keep using them until
+the new ones are ready.
+
+`bin/migrate.sh` waits for the end of the populate, while the new version
+already runs: on a large instance, run it where a closed terminal does not stop
+it (`tmux`, `screen`…). Interrupted, the populate starts over at the next run.
 
 Kubernetes does not run them: the chart handles the same changes in its own
 Jobs.

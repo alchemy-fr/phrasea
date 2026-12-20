@@ -51,13 +51,16 @@ Follow these steps in order. Each one is detailed in the sections below.
     bin/console app:collection:recompute-access
     ```
 
-7. Rebuild every Elasticsearch index, in `databox-api-php`, then delete the
-   former `tag` index (the tags became entity lists, see
-   [Tags replaced by entity lists](#tags-replaced-by-entity-lists)):
+7. Except with Docker Compose, where `bin/migrate.sh` has already done it,
+   rebuild every Elasticsearch index, in `databox-api-php`:
 
     ```bash
     bin/console fos:elastica:populate
     ```
+
+    Then delete the former `tag` index, if it is still there (the tags became
+    entity lists, see
+    [Tags replaced by entity lists](#tags-replaced-by-entity-lists)).
 
 8. Deploy the new `databox-scheduler`, `expose-scheduler` and `uploader-scheduler`
    services, with a single replica each (add `expose-scheduler` to any custom
@@ -592,7 +595,8 @@ Long-running operations and locks:
 All the databox indexes (`asset`, `collection`, `asset_data_template`, `basket`,
 `attribute_entity`, `message`) must be repopulated on the new cluster. The former
 `tag` index is gone (see [Tags replaced by entity lists](#tags-replaced-by-entity-lists)).
-`bin/migrate.sh` does not do it. In `databox-api-php`:
+With Docker Compose, the root `bin/migrate.sh` does it. Otherwise, in
+`databox-api-php`:
 
 ```bash
 bin/console fos:elastica:populate
