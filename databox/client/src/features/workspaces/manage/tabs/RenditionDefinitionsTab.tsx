@@ -87,7 +87,7 @@ export function RenditionDefinitionsTab({workspace}: WorkspaceTabProps) {
                 d.useAsPreview ||
                 d.useAsThumbnail ||
                 d.useAsAnimatedThumbnail ||
-                d.buildFirst ? (
+                (d.buildFirst && d.buildMode === RenditionBuildMode.Custom) ? (
                     <>
                         {d.enabled === false ? (
                             <Badge variant="destructive">
@@ -109,7 +109,8 @@ export function RenditionDefinitionsTab({workspace}: WorkspaceTabProps) {
                         {d.useAsAnimatedThumbnail ? (
                             <Badge variant="secondary">animated thumb</Badge>
                         ) : null}
-                        {d.buildFirst ? (
+                        {d.buildFirst &&
+                        d.buildMode === RenditionBuildMode.Custom ? (
                             <Badge variant="outline">build first</Badge>
                         ) : null}
                     </>
@@ -176,6 +177,7 @@ function DefinitionForm({
     });
     const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) =>
         setForm(f => ({...f, [k]: v}));
+    const customBuild = Number(form.buildMode) === RenditionBuildMode.Custom;
     const workspaceId = workspace.id;
     const locales = workspace.enabledLocales ?? [];
 
@@ -197,7 +199,8 @@ function DefinitionForm({
                 useAsPreview: form.useAsPreview,
                 useAsThumbnail: form.useAsThumbnail,
                 useAsAnimatedThumbnail: form.useAsAnimatedThumbnail,
-                buildFirst: form.buildFirst,
+                // Hidden outside of the custom mode, it must not stay active
+                buildFirst: customBuild && form.buildFirst,
                 enabled: form.enabled,
             };
             const saved = d
@@ -368,18 +371,20 @@ function DefinitionForm({
                     </LabeledControl>
                 ))}
             </div>
-            <LabeledControl
-                label={t('rendition_def.build_first', 'Build first')}
-                description={t(
-                    'rendition_def.build_first_help',
-                    'Built by the workers before the other renditions, with the renditions it is built from (e.g. the thumbnails)'
-                )}
-            >
-                <Switch
-                    checked={form.buildFirst}
-                    onCheckedChange={v => set('buildFirst', v)}
-                />
-            </LabeledControl>
+            {customBuild ? (
+                <LabeledControl
+                    label={t('rendition_def.build_first', 'Build first')}
+                    description={t(
+                        'rendition_def.build_first_help',
+                        'Built by the workers before the other renditions, with the renditions it is built from (e.g. the thumbnails)'
+                    )}
+                >
+                    <Switch
+                        checked={form.buildFirst}
+                        onCheckedChange={v => set('buildFirst', v)}
+                    />
+                </LabeledControl>
+            ) : null}
             <LabeledControl
                 label={t('rendition_def.enabled', 'Enabled')}
                 description={t(
@@ -392,7 +397,7 @@ function DefinitionForm({
                     onCheckedChange={v => set('enabled', v)}
                 />
             </LabeledControl>
-            {Number(form.buildMode) === RenditionBuildMode.Custom ? (
+            {customBuild ? (
                 <div className="space-y-2">
                     <FormRow
                         label={t(
