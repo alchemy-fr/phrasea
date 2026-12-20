@@ -4,10 +4,17 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Validator;
 
+use Alchemy\CoreBundle\Fixture\Faker\ImageUrlFaker;
 use App\Api\Model\Input\Attribute\AttributeInput;
 use App\Entity\Basket\BasketAsset;
+use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
+use App\Entity\Core\File;
+use App\Entity\Traits\AssetAnnotationsInterface;
 use App\Fixture\Faker\AssetAnnotationsFaker;
+use App\Fixture\ImageSubject\AssetImageSubjects;
+use App\Fixture\ImageSubject\ImageSubjectCatalog;
+use App\Tests\Unit\Fixture\ImageSubjectCatalogTest;
 use Faker\Factory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -40,11 +47,33 @@ class AssetAnnotationsValidationTest extends TestCase
     #[DataProvider('getAnnotatedClasses')]
     public function testFakerAnnotationsAreValid(string $class, string $property): void
     {
-        $faker = new AssetAnnotationsFaker(Factory::create());
+        $imageUrlFaker = $this->createStub(ImageUrlFaker::class);
+        $imageUrlFaker->method('getImageOrigin')->willReturn([
+            'theme' => 'sample',
+            'orientation' => 'landscape',
+            'variant' => 1,
+            'width' => 1000,
+            'height' => 563,
+            'lock' => 5,
+        ]);
+        $faker = new AssetAnnotationsFaker(
+            Factory::create(),
+            new AssetImageSubjects($imageUrlFaker, new ImageSubjectCatalog(['sample' => ImageSubjectCatalogTest::SAMPLE_IMAGES])),
+        );
+        $file = new File();
+        $file->setPath('sample.jpg');
+        $asset = new Asset();
+        $asset->setSource($file);
 
-        foreach (['assetAnnotationsCue', 'assetAnnotationsCircle', 'assetAnnotationsTarget', 'assetAnnotationsRect', 'assetAnnotationsFace'] as $method) {
-            $violations = $this->validator->validatePropertyValue($class, $property, $faker->$method());
-            $this->assertCount(0, $violations, sprintf('%s: %s', $method, $violations));
+        $annotations = [
+            'cue' => $faker->assetAnnotationsCue(),
+            'rect' => $faker->imageAnnotations($asset, 0, AssetAnnotationsInterface::TYPE_RECTANGLE),
+            'circle' => $faker->imageAnnotations($asset, 1, AssetAnnotationsInterface::TYPE_CIRCLE),
+            'target' => $faker->imageAnnotations($asset, 0, AssetAnnotationsInterface::TYPE_TARGET),
+        ];
+        foreach ($annotations as $type => $value) {
+            $violations = $this->validator->validatePropertyValue($class, $property, $value);
+            $this->assertCount(0, $violations, sprintf('%s: %s', $type, $violations));
         }
     }
 

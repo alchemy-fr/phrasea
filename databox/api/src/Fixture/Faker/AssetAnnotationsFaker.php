@@ -4,11 +4,26 @@ declare(strict_types=1);
 
 namespace App\Fixture\Faker;
 
+use App\Entity\Core\Asset;
 use App\Entity\Traits\AssetAnnotationsInterface;
+use App\Fixture\ImageSubject\AssetImageSubjects;
+use Faker\Generator;
 use Faker\Provider\Base as BaseProvider;
 
+/**
+ * Annotations of the fixture assets. On images, a keyword and its annotation designate a subject
+ * really visible in the image (see ImageSubjectCatalog): the $index-th one, from the most salient,
+ * so that the annotated keywords of an asset outline different subjects.
+ */
 class AssetAnnotationsFaker extends BaseProvider
 {
+    public function __construct(
+        Generator $generator,
+        private readonly AssetImageSubjects $assetImageSubjects,
+    ) {
+        parent::__construct($generator);
+    }
+
     /**
      * @return list<array<string, mixed>>
      */
@@ -22,105 +37,90 @@ class AssetAnnotationsFaker extends BaseProvider
         ];
     }
 
+    public function imageKeyword(Asset $asset, int $index): string
+    {
+        return $this->getSubject($asset, $index)['label'];
+    }
+
     /**
+     * @param string $type "rect" (the box of the subject), "circle" or "target" (at the centre of the box)
+     *
      * @return list<array<string, mixed>>
      */
-    public function assetAnnotationsCircle(): array
+    public function imageAnnotations(Asset $asset, int $index, string $type): array
     {
-        $x = random_int(5, 100) / 100;
-        $y = random_int(5, 100) / 100;
+        [$x, $y, $w, $h] = $this->getSubject($asset, $index)['box'];
+        $centerX = $x + $w / 2;
+        $centerY = $y + $h / 2;
+
+        $annotation = match ($type) {
+            AssetAnnotationsInterface::TYPE_RECTANGLE => [
+                'type' => $type,
+                'x' => round($x, 4),
+                'y' => round($y, 4),
+                'w' => round($w, 4),
+                'h' => round($h, 4),
+            ],
+            AssetAnnotationsInterface::TYPE_CIRCLE => [
+                'type' => $type,
+                'x' => round($centerX, 4),
+                'y' => round($centerY, 4),
+                'r' => round($this->getCircleRadius($centerX, $centerY, $w, $h, $this->assetImageSubjects->getRatio($asset)), 4),
+            ],
+            AssetAnnotationsInterface::TYPE_TARGET => [
+                'type' => $type,
+                'x' => round($centerX, 4),
+                'y' => round($centerY, 4),
+            ],
+            default => throw new \InvalidArgumentException(sprintf('Unsupported annotation type "%s"', $type)),
+        };
 
         return [
-            [
-                'type' => AssetAnnotationsInterface::TYPE_CIRCLE,
-                'x' => $x,
-                'y' => $y,
-                'r' => min(1 - $x, 1 - $y, random_int(5, 50) / 100),
+            $annotation + [
                 'c' => $this->randomColor(),
                 's' => $this->randomSize(),
-                'page' => 2,
             ],
         ];
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * The radius of a circle annotation is relative to the width of the image: the diameter of the
+     * circle is the mean of the sides of the box (an elongated subject is not drowned in a circle
+     * spanning its long side), and the circle stays in the image.
+     *
+     * @param float $ratio width / height of the image
      */
-    public function assetAnnotationsTarget(): array
+    private function getCircleRadius(float $centerX, float $centerY, float $w, float $h, float $ratio): float
     {
-        $x = random_int(0, 100) / 100;
-        $y = random_int(0, 100) / 100;
-
-        return [
-            [
-                'type' => AssetAnnotationsInterface::TYPE_TARGET,
-                'x' => $x,
-                'y' => $y,
-                'c' => $this->randomColor(),
-                's' => $this->randomSize(),
-                'page' => 2,
-            ],
-        ];
+        return min(
+            ($w + $h / $ratio) / 4,
+            $centerX,
+            1 - $centerX,
+            $centerY / $ratio,
+            (1 - $centerY) / $ratio,
+        );
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return array{label: string, box: array{float, float, float, float}}
      */
-    public function assetAnnotationsRect(): array
+    private function getSubject(Asset $asset, int $index): array
     {
-        $x1 = random_int(0, 100) / 100;
-        $y1 = random_int(0, 100) / 100;
-        $x2 = min($x1 * (1 + random_int(10, 100) / 100), 1);
-        $y2 = min($y1 * (1 + random_int(10, 100) / 100), 1);
+        $subjects = $this->assetImageSubjects->getSubjects($asset);
 
-        return [
-            [
-                'type' => AssetAnnotationsInterface::TYPE_RECTANGLE,
-                'x' => $x1,
-                'y' => $y1,
-                'w' => $x2 - $x1,
-                'h' => $y2 - $y1,
-                'c' => $this->randomColor(),
-                's' => $this->randomSize(),
-                'page' => 2,
-            ],
-        ];
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    public function assetAnnotationsFace(): array
-    {
-        $x = random_int(0, 80) / 100;
-        $y = random_int(0, 80) / 100;
-
-        return [
-            [
-                'type' => AssetAnnotationsInterface::TYPE_FACE,
-                'x' => $x,
-                'y' => $y,
-                'w' => min(random_int(5, 20) / 100, 1 - $x),
-                'h' => min(random_int(5, 20) / 100, 1 - $y),
-            ],
-        ];
+        return $subjects[$index] ?? throw new \LogicException(sprintf('The image of the asset "%s" shows %d subjects in the manifest of ImageSubjectCatalog, the subject #%d is required', $asset->getSource()?->getPath(), count($subjects), $index));
     }
 
     private function randomColor(): string
     {
-        $rouge = dechex(random_int(0, 255));
-        $vert = dechex(random_int(0, 255));
-        $bleu = dechex(random_int(0, 255));
-
-        $rouge = str_pad($rouge, 2, '0', STR_PAD_LEFT);
-        $vert = str_pad($vert, 2, '0', STR_PAD_LEFT);
-        $bleu = str_pad($bleu, 2, '0', STR_PAD_LEFT);
-
-        return '#'.$rouge.$vert.$bleu;
+        return sprintf('#%02x%02x%02x', random_int(0, 255), random_int(0, 255), random_int(0, 255));
     }
 
+    /**
+     * Stroke width, relative to the width of the image.
+     */
     private function randomSize(): float
     {
-        return (random_int(1, 10) / 2) / 100;
+        return random_int(2, 6) / 1000;
     }
 }

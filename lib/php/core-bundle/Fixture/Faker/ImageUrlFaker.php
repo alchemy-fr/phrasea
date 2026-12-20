@@ -13,10 +13,28 @@ class ImageUrlFaker extends AbstractCachedFaker
      */
     private const string FALLBACK_THEME = 'nature';
 
+    private const int TOTAL_VARIANTS = 42;
+
+    /**
+     * Ratios (width / height) of imageUrlRandomRatio(), picked by lock.
+     */
+    private const array RATIOS = [
+        16 / 9,
+        1,
+        4 / 3,
+        3 / 4,
+        9 / 16,
+    ];
+
     /**
      * @var array<string, true> cache paths of the theme images that could not be fetched
      */
     private array $unavailableImages = [];
+
+    /**
+     * @var array<string, array{theme: string, orientation: string, variant: int, width: int, height: int, lock: int}>
+     */
+    private array $origins = [];
 
     public function imageUrlRandomRatio(
         string $workspaceId,
@@ -28,26 +46,49 @@ class ImageUrlFaker extends AbstractCachedFaker
             throw new \InvalidArgumentException(sprintf('Size must be greater than 0, got %d', $size));
         }
 
-        $lockNumber = $this->extractLockNumber($lock);
-
-        $ratios = [
-            16 / 9,
-            1,
-            4 / 3,
-            3 / 4,
-            9 / 16,
-        ];
-        $ratio = $ratios[$lockNumber % count($ratios)];
-
-        if ($ratio >= 1) {
-            $width = $size;
-            $height = $size / $ratio;
-        } else {
-            $width = $size * $ratio;
-            $height = $size;
-        }
+        [$width, $height] = self::randomRatioSize($this->extractLockNumber($lock), $size);
 
         return $this->image($width, $height, $lock, $workspaceId, $theme);
+    }
+
+    /**
+     * The size of the image of imageUrlRandomRatio() for a lock.
+     *
+     * @return array{int, int} width and height
+     */
+    public static function randomRatioSize(int $lockNumber, int $size): array
+    {
+        $ratio = self::RATIOS[$lockNumber % count(self::RATIOS)];
+
+        if ($ratio >= 1) {
+            return [$size, (int) round($size / $ratio)];
+        }
+
+        return [(int) round($size * $ratio), $size];
+    }
+
+    /**
+     * The image of a theme that image() crops (at the centre) to the given size.
+     *
+     * @return array{orientation: string, variant: int}
+     */
+    public static function themeImage(int $width, int $height, int $lockNumber): array
+    {
+        return [
+            'orientation' => $width >= $height ? 'landscape' : 'portrait',
+            'variant' => ($lockNumber % self::TOTAL_VARIANTS) + 1,
+        ];
+    }
+
+    /**
+     * Where an image returned by this faker comes from, so that other fakers can describe it.
+     * The theme is the one actually used, FALLBACK_THEME when the requested one lacks the image.
+     *
+     * @return array{theme: string, orientation: string, variant: int, width: int, height: int, lock: int}|null
+     */
+    public function getImageOrigin(string $path): ?array
+    {
+        return $this->origins[$path] ?? null;
     }
 
     public function image(
@@ -60,33 +101,39 @@ class ImageUrlFaker extends AbstractCachedFaker
         $width = (int) round($width);
         $height = (int) round($height);
 
-        $totalVariants = 42;
         $lockNumber = $this->extractLockNumber($lockNumber);
-        $lockNorm = ($lockNumber % $totalVariants) + 1;
+        ['orientation' => $orientation, 'variant' => $variant] = self::themeImage($width, $height, $lockNumber);
         $extension = 'jpg';
+        $origin = [
+            'theme' => $theme ?? self::FALLBACK_THEME,
+            'orientation' => $orientation,
+            'variant' => $variant,
+            'width' => $width,
+            'height' => $height,
+            'lock' => $lockNumber,
+        ];
 
         if (filter_var(getenv('FIXTURES_GENERATE_IMAGES'), FILTER_VALIDATE_BOOLEAN)) {
-            return $this->generateSolidColorImage(
+            return $this->recordOrigin($this->generateSolidColorImage(
                 $width,
                 $height,
                 $lockNumber,
                 $pathPrefix,
                 $extension,
-            );
+            ), $origin);
         }
 
-        $orientation = $width >= $height ? 'landscape' : 'portrait';
-        [$cachePath, $imageSrc] = $this->storeThemeImage(
+        [$cachePath, $imageSrc, $origin['theme']] = $this->storeThemeImage(
             $pathPrefix,
-            $theme ?? self::FALLBACK_THEME,
+            $origin['theme'],
             $orientation,
-            $lockNorm,
+            $variant,
             $extension,
         );
 
         $croppedCacheKKey = $cachePath.sprintf('-%d-%d', $width, $height);
         if (null !== $cached = $this->getCachedFile($croppedCacheKKey, $extension)) {
-            return $this->storeOnBucket($pathPrefix, $extension, $cached);
+            return $this->recordOrigin($this->storeOnBucket($pathPrefix, $extension, $cached), $origin);
         }
 
         $stream = $this->fileStorageManager->getStream($imageSrc);
@@ -110,17 +157,27 @@ class ImageUrlFaker extends AbstractCachedFaker
                 $tmpImage,
             );
 
-            return $this->storeOnBucket($pathPrefix, $extension, $tmpImage);
+            return $this->recordOrigin($this->storeOnBucket($pathPrefix, $extension, $tmpImage), $origin);
         } finally {
             unlink($tmpImage);
         }
     }
 
     /**
+     * @param array{theme: string, orientation: string, variant: int, width: int, height: int, lock: int} $origin
+     */
+    private function recordOrigin(string $path, array $origin): string
+    {
+        $this->origins[$path] = $origin;
+
+        return $path;
+    }
+
+    /**
      * Themes are filled by hand on the bucket: a variant missing from the requested theme is
      * replaced by the same variant of the fallback theme, so that fixtures always load.
      *
-     * @return array{string, string} the cache path of the image actually used, and its stored path
+     * @return array{string, string, string} the cache path of the image actually used, its stored path and its theme
      */
     private function storeThemeImage(
         string $pathPrefix,
@@ -133,12 +190,12 @@ class ImageUrlFaker extends AbstractCachedFaker
         $url = sprintf('%s/%s/%s/%d.%s', self::BUCKET_URL, $theme, $orientation, $variant, $extension);
 
         if (self::FALLBACK_THEME === $theme) {
-            return [$cachePath, $this->downloadAndStore($pathPrefix, $cachePath, $extension, $url)];
+            return [$cachePath, $this->downloadAndStore($pathPrefix, $cachePath, $extension, $url), $theme];
         }
 
         if (!isset($this->unavailableImages[$cachePath])) {
             try {
-                return [$cachePath, $this->downloadAndStore($pathPrefix, $cachePath, $extension, $url)];
+                return [$cachePath, $this->downloadAndStore($pathPrefix, $cachePath, $extension, $url), $theme];
             } catch (\InvalidArgumentException $e) {
                 $this->unavailableImages[$cachePath] = true;
                 $this->logger->warning(sprintf('Image theme "%s" unavailable, falling back to "%s": %s', $theme, self::FALLBACK_THEME, $e->getMessage()));

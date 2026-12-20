@@ -283,6 +283,7 @@ App\Entity\Core\AttributeDefinition:
         multiple: true
         facetEnabled: true
         suggest: true
+        annotationsEnabled: true
         position: 13
         translations: { name: { fr: Mots-clés } }
     fh_ad_ondisplay (extends fh_tpl_ad):
@@ -658,7 +659,9 @@ App\Entity\Core\Attribute:
         definition: '@fh_ad_accessiondate'
         asset: <current()>
     fh_at_ondisplay_{@fh_a_v_s*} (extends fh_tpl_at): { definition: '@fh_ad_ondisplay', asset: <current()>, value: '<numberBetween(0, 1)>' }
-    fh_at_keywords_{@fh_a_v_s*} (extends fh_tpl_at): { definition: '@fh_ad_keywords', asset: <current()>, value: '<randomElement(["specimen", "type specimen", "dried", "pinned", "mounted", "label"])>' }
+    # On the 2 most salient subjects of the photo (see ImageSubjectCatalog)
+    fh_at_kw_rect_{@fh_a_v_*} (extends fh_tpl_at): { definition: '@fh_ad_keywords', asset: <current()>, value: '<imageKeyword(<current()>, 0)>', assetAnnotations: '<imageAnnotations(<current()>, 0, "rect")>' }
+    fh_at_kw_target_{@fh_a_v_*} (extends fh_tpl_at): { definition: '@fh_ad_keywords', asset: <current()>, value: '<imageKeyword(<current()>, 1)>', assetAnnotations: '<imageAnnotations(<current()>, 1, "target")>' }
 
     # Only the specimens have a location: the map also shows the assets without one
     fh_at_site_{@fh_a_v_s*} (extends fh_tpl_at): { definition: '@fh_ad_collectionsite', asset: <current()>, value: '<geoPlaceLocation(<current()>)>' }
