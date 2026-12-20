@@ -63,6 +63,13 @@ beforeAll(() => {
         unobserve() {}
         disconnect() {}
     } as unknown as typeof IntersectionObserver;
+    // The Radix select positions its list and scrolls to the selected option
+    globalThis.ResizeObserver ??= class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    Element.prototype.scrollIntoView ??= () => undefined;
 });
 
 function renderTab(enabledLocales?: string[]) {
@@ -232,6 +239,86 @@ describe('RenditionDefinitionsTab', () => {
         expect(api.putRenditionDefinition.mock.calls[0][1]).toMatchObject({
             name: 'large',
             translations: {name: {fr: 'Aperçu'}},
+        });
+    });
+
+    describe('build first', () => {
+        const buildFirstSwitch = () =>
+            screen.queryByRole('switch', {name: /^Build first/});
+
+        const mockDefinition = (data: Partial<RenditionDefinition>) => {
+            const item = {...definition, ...data} as RenditionDefinition;
+            api.getRenditionDefinitions.mockResolvedValue({
+                total: 1,
+                items: [item],
+            });
+            api.getRenditionDefinition.mockResolvedValue(item);
+        };
+
+        const changeBuildMode = async (from: string, to: string) => {
+            const select = screen
+                .getAllByRole('combobox')
+                .find(c => c.textContent === from);
+            fireEvent.click(select!);
+            fireEvent.click(await screen.findByRole('option', {name: to}));
+        };
+
+        const save = async () => {
+            fireEvent.click(screen.getByRole('button', {name: /Save/}));
+            await waitFor(() =>
+                expect(api.putRenditionDefinition).toHaveBeenCalledTimes(1)
+            );
+
+            return api.putRenditionDefinition.mock.calls[0][1];
+        };
+
+        it('is offered with a custom build, even without YAML', async () => {
+            mockDefinition({
+                buildMode: RenditionBuildMode.Custom,
+                buildFirst: true,
+                definition: '',
+            });
+            renderTab();
+
+            await waitFor(() => expect(nameField().value).toBe('preview'));
+            expect(buildFirstSwitch()?.getAttribute('aria-checked')).toBe(
+                'true'
+            );
+            expect(screen.getByText('build first')).toBeTruthy();
+            expect(await save()).toMatchObject({buildFirst: true});
+        });
+
+        it.each([
+            ['None', RenditionBuildMode.None],
+            ['PickSource', RenditionBuildMode.PickSource],
+        ])('is hidden and reset in %s mode', async (_name, buildMode) => {
+            mockDefinition({buildMode, buildFirst: true});
+            renderTab();
+
+            await waitFor(() => expect(nameField().value).toBe('preview'));
+            expect(buildFirstSwitch()).toBeNull();
+            expect(screen.queryByText('build first')).toBeNull();
+            expect(screen.getByRole('switch', {name: /^Enabled/})).toBeTruthy();
+            expect(await save()).toMatchObject({buildMode, buildFirst: false});
+        });
+
+        it('follows the build mode of the form, and keeps the choice', async () => {
+            mockDefinition({
+                buildMode: RenditionBuildMode.Custom,
+                buildFirst: true,
+            });
+            renderTab();
+
+            await waitFor(() => expect(nameField().value).toBe('preview'));
+            await changeBuildMode('Custom definition', 'No automatic build');
+            await waitFor(() => expect(buildFirstSwitch()).toBeNull());
+
+            await changeBuildMode('No automatic build', 'Custom definition');
+            await waitFor(() =>
+                expect(buildFirstSwitch()?.getAttribute('aria-checked')).toBe(
+                    'true'
+                )
+            );
         });
     });
 });
