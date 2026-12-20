@@ -159,6 +159,7 @@ App\Entity\Core\AttributeDefinition:
         suggest: true
         readFromMetadata:
             - IPTC:Keywords
+        annotationsEnabled: true
         position: 4
         translations: { name: { fr: Mots-clés } }
     nb_ad_location (extends nb_tpl_ad):
@@ -438,7 +439,7 @@ App\Entity\Core\Attribute:
     nb_at_tag_online_s{47..60} (extends nb_tpl_at): { definition: '@nb_ad_tags', asset: '@nb_a_v_s<current()>', value: '@nb_tag_online->id' }
     nb_at_tag_offline_release{1..3} (extends nb_tpl_at): { definition: '@nb_ad_tags', asset: '@nb_a_d_release<current()>', value: '@nb_tag_offline->id' }
     nb_at_tag_embargo_e{41..46} (extends nb_tpl_at): { definition: '@nb_ad_tags', asset: '@nb_a_v_e<current()>', value: '@nb_tag_embargo->id' }
-    # The headline and the caption describe the same scene, in the city where the asset was taken
+    # The headline and the captions describe the photo (see ImageSubjectCatalog), in the city where it was taken
     nb_at_headline_{@nb_a_v*} (extends nb_tpl_at): { definition: '@nb_ad_headline', asset: <current()>, value: '<newsHeadline(<current()>, <geoPlaceCity(<current()>)>)>' }
     nb_at_headline_release_{@nb_a_d_release*} (extends nb_tpl_at): { definition: '@nb_ad_headline', asset: <current()>, value: '<newsTitle("release")>' }
     nb_at_storytitle_{@nb_story*} (extends nb_tpl_at): { definition: '@nb_ad_storytitle', asset: <current()>, value: '<newsTitle("essay")>' }
@@ -450,10 +451,10 @@ App\Entity\Core\Attribute:
     nb_at_city_{@nb_a_v*} (extends nb_tpl_at): { definition: '@nb_ad_city', asset: <current()>, value: '<geoPlaceCity(<current()>)>' }
     nb_at_country_{@nb_a_v*} (extends nb_tpl_at): { definition: '@nb_ad_country', asset: <current()>, value: '<geoPlaceCountry(<current()>)>' }
 
-    # Keywords with 3 types of annotations
-    nb_at_kw_rect_{@nb_a_v*} (extends nb_tpl_at): { definition: '@nb_ad_keywords', asset: <current()>, value: '<newsKeyword()>', assetAnnotations: '<assetAnnotationsRect()>' }
-    nb_at_kw_circle_{@nb_a_v*} (extends nb_tpl_at): { definition: '@nb_ad_keywords', asset: <current()>, value: '<newsKeyword()>', assetAnnotations: '<assetAnnotationsCircle()>' }
-    nb_at_kw_target_{@nb_a_v*} (extends nb_tpl_at): { definition: '@nb_ad_keywords', asset: <current()>, value: '<newsKeyword()>', assetAnnotations: '<assetAnnotationsTarget()>' }
+    # Keywords with 3 types of annotations, on the 3 most salient subjects of the photo (see ImageSubjectCatalog)
+    nb_at_kw_rect_{@nb_a_v*} (extends nb_tpl_at): { definition: '@nb_ad_keywords', asset: <current()>, value: '<imageKeyword(<current()>, 0)>', assetAnnotations: '<imageAnnotations(<current()>, 0, "rect")>' }
+    nb_at_kw_circle_{@nb_a_v*} (extends nb_tpl_at): { definition: '@nb_ad_keywords', asset: <current()>, value: '<imageKeyword(<current()>, 1)>', assetAnnotations: '<imageAnnotations(<current()>, 1, "circle")>' }
+    nb_at_kw_target_{@nb_a_v*} (extends nb_tpl_at): { definition: '@nb_ad_keywords', asset: <current()>, value: '<imageKeyword(<current()>, 2)>', assetAnnotations: '<imageAnnotations(<current()>, 2, "target")>' }
 
     nb_at_datetaken_{@nb_a_v*} (extends nb_tpl_at):
         __factory: { 'App\Fixture\DateFixtureFactory::createDateAttribute': ['<dateTimeBetween("-3 years", "now")>'] }

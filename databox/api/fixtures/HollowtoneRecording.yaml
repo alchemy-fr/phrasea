@@ -572,8 +572,9 @@ App\Entity\Core\Attribute:
     # Keywords: cues on the audio and the video, rectangles and circles on the session photos
     ht_at_kw_cue_{@ht_a_a_*} (extends ht_tpl_at): { definition: '@ht_ad_keywords', asset: <current()>, value: '<randomElement(["intro", "verse", "chorus", "bridge", "solo", "breakdown", "outro"])>', assetAnnotations: '<assetAnnotationsCue()>' }
     ht_at_kw_cue_{@ht_a_v_*} (extends ht_tpl_at): { definition: '@ht_ad_keywords', asset: <current()>, value: '<randomElement(["intro", "verse", "chorus", "solo", "close-up", "wide shot", "outro"])>', assetAnnotations: '<assetAnnotationsCue()>' }
-    ht_at_kw_rect_{@ht_a_i_session*} (extends ht_tpl_at): { definition: '@ht_ad_keywords', asset: <current()>, value: '<randomElement(["microphone", "mixing console", "guitar", "drum kit", "piano", "headphones", "amplifier"])>', assetAnnotations: '<assetAnnotationsRect()>' }
-    ht_at_kw_circle_{@ht_a_i_session*} (extends ht_tpl_at): { definition: '@ht_ad_keywords', asset: <current()>, value: '<randomElement(["microphone", "mixing console", "guitar", "drum kit", "piano", "headphones", "amplifier"])>', assetAnnotations: '<assetAnnotationsCircle()>' }
+    # On the 2 most salient subjects of the photo (see ImageSubjectCatalog)
+    ht_at_kw_rect_{@ht_a_i_session*} (extends ht_tpl_at): { definition: '@ht_ad_keywords', asset: <current()>, value: '<imageKeyword(<current()>, 0)>', assetAnnotations: '<imageAnnotations(<current()>, 0, "rect")>' }
+    ht_at_kw_circle_{@ht_a_i_session*} (extends ht_tpl_at): { definition: '@ht_ad_keywords', asset: <current()>, value: '<imageKeyword(<current()>, 1)>', assetAnnotations: '<imageAnnotations(<current()>, 1, "circle")>' }
 
     # Label only (restricted policy)
     ht_at_vtt_en_{@ht_a_a_voiceover*} (extends ht_tpl_at): { definition: '@ht_ad_webvtttranscript', asset: <current()>, locale: en, value: '<webVttTranscript("en")>' }
