@@ -116,10 +116,17 @@ class EntityVocabularyProvider
             ->setParameter('value', $value)
             ->getQuery()
             ->getResult();
-        $entity = array_find(
+        $usable = array_values(array_filter(
             $existing,
             static fn (AttributeEntity $e): bool => AttributeEntity::STATUS_REJECTED !== $e->getStatus() && $vocabulary->accepts($e),
-        );
+        ));
+        if (count($usable) > 1) {
+            // Homonyms of several branches of a hierarchy: the model did not say which one
+            $this->logger->info(sprintf('AI describer: the term "%s" designates several terms of the entity list "%s"', $value, $list->getName()));
+
+            return null;
+        }
+        $entity = $usable[0] ?? null;
         if (null === $entity && [] !== $existing) {
             $this->logger->info(sprintf('AI describer: the term "%s" of the entity list "%s" is rejected or not accepted by the attribute', $value, $list->getName()));
 

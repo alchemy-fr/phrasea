@@ -117,8 +117,8 @@ final class EntityVocabulary
 
     /**
      * The entity designated by a term, ignoring the case and the spaces: by its offered label, else by its value, a
-     * translation or a synonym (an approved entity first, a pending one otherwise), else by the last segment of a
-     * path when a single entity bears this name.
+     * translation or a synonym (an approved entity first, a pending one otherwise; in a hierarchy, a single entity
+     * bearing this name), else by the last segment of a path when a single entity bears this name.
      */
     public function match(string $term): ?AttributeEntity
     {
@@ -132,8 +132,10 @@ final class EntityVocabulary
             return $offered['entity'];
         }
 
-        if (null !== $entity = $this->findByName($term)[0] ?? null) {
-            return $entity;
+        // In a hierarchy, a name without its path may designate terms of several branches
+        $entities = $this->findByName($term);
+        if ([] !== $entities && (!$this->isHierarchical() || 1 === count($entities))) {
+            return $entities[0];
         }
 
         if ($this->isPath($term)) {
