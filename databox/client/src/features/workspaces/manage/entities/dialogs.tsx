@@ -89,7 +89,10 @@ export function MergeEntitiesDialog({
     resolve,
     entities,
     onMerged,
-}: ModalProps<string> & {entities: AttributeEntity[]; onMerged: () => void}) {
+}: ModalProps<string> & {
+    entities: Pick<AttributeEntity, 'id' | 'value'>[];
+    onMerged: () => void;
+}) {
     const {t} = useTranslation();
     const [kept, setKept] = useState(entities[0]?.id);
 

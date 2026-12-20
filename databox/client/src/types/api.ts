@@ -533,6 +533,73 @@ export interface EntityList extends HydraObject, Entity {
     capabilities?: Capabilities<{editValues: boolean}>;
 }
 
+export type EntityListAuditAlert =
+    | 'unused'
+    | 'few_examples'
+    | 'low_diversity'
+    | 'heterogeneous'
+    | 'often_declined'
+    | 'duplicate';
+
+export type EntityListAuditDuplicateReason =
+    'same_form' | 'one_letter' | 'synonym';
+
+export type EntityListAuditTerm = {
+    id: string;
+    value: string;
+    /** Labels of the ancestors, from the top (placeholders left out) */
+    path: string[];
+    depth: number;
+    /** Attribute values holding the term, validated or not */
+    values: number;
+    /** Validated values (written or accepted by a person) */
+    examples: number;
+    /** AI values accepted by a person */
+    accepted: number;
+    /** Declined AI suggestions */
+    declined: number;
+    /** Mean similarity of the images of a sample of the examples, if measured */
+    similarity: number | null;
+    diversity: number | null;
+    acceptance: number | null;
+    score: number;
+    alerts: EntityListAuditAlert[];
+    /** Deleted, or merged into another value, since the report */
+    removed: boolean;
+};
+
+export type EntityListAuditThresholds = {
+    examplesTarget: number;
+    minExamples: number;
+    sampleSize: number;
+    similarityNoDiversity: number;
+    similarityFullDiversity: number;
+    similarityHeterogeneous: number;
+    minDecisions: number;
+    acceptanceLow: number;
+    weightExamples: number;
+    weightDiversity: number;
+    weightAcceptance: number;
+    oneLetterMinLength: number;
+};
+
+/** The last audit of a list by the current user */
+export type EntityListAudit = {
+    id: string;
+    listId: string;
+    generatedAt: string;
+    version: number;
+    /** Definitions bound to the list the requester could read */
+    definitionCount: number;
+    termCount: number;
+    /** False without a similarity integration: no diversity measured */
+    diversityMeasured: boolean;
+    thresholds: EntityListAuditThresholds;
+    summary: Record<EntityListAuditAlert, number>;
+    terms: EntityListAuditTerm[];
+    duplicates: {ids: string[]; reasons: EntityListAuditDuplicateReason[]}[];
+};
+
 export interface FieldType extends HydraObject {
     name: string;
     displayName: string;

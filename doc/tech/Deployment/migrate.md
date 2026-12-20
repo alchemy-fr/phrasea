@@ -207,7 +207,7 @@ esac
 | Script                         | Phase  | What it does                                                                                                           |
 |--------------------------------|--------|------------------------------------------------------------------------------------------------------------------------|
 | `20261215-postgresql-18.sh`    | `pre`  | Stops the stack and copies the former PostgreSQL volume into the PostgreSQL 18 one ([details](./postgre-migration.md)) |
-| `20261220-databox-populate.sh` | `post` | Rebuilds every Databox index when they do not fit the version ([details](#reindex-of-databox))                          |
+| `20261221-databox-populate.sh` | `post` | Rebuilds every Databox index when they do not fit the version ([details](#reindex-of-databox))                          |
 
 ### Reindex of Databox
 

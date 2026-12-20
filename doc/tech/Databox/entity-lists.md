@@ -77,6 +77,9 @@ They require the right to manage the values of the list.
   per workspace language.
 - `POST /entity-lists/{id}/clear`: deletes every value of the list, in a worker.
 
+The [audit](./entity-list-audit.md) of a list (`POST /entity-lists/{id}/audit`) scores its values
+and finds the probable duplicates, for the user who runs it.
+
 ## Images
 
 `POST /attribute-entities/{id}/image` (multipart, 20 MB at most: JPEG, PNG, WebP, GIF or SVG)

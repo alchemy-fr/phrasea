@@ -265,12 +265,196 @@ class AttributeValueSearch extends AbstractSearch
     }
 
     /**
+     * Per value (an entity ID) of the definitions, across the assets the user may see (quarantined ones
+     * included when the user has access to them), leaving out the values of a definition that an asset
+     * policy hides from the user on their asset: the attribute values holding it, the validated ones
+     * (Attribute::isValidated()), the machine values accepted by a user, and the declined suggestions.
+     *
+     * @param string[] $groupIds
+     * @param string[] $definitionIds
+     * @param string[] $values
+     *
+     * @return array<string, array{values: int, validated: int, accepted: int, declined: int}> the values found only
+     */
+    public function countAudit(?string $userId, array $groupIds, array $definitionIds, array $values): array
+    {
+        $values = array_values(array_unique($values));
+        if (empty($definitionIds) || empty($values)) {
+            return [];
+        }
+
+        try {
+            $baseFilters = $this->assetSearch->createBaseFilterQueries($userId, $groupIds, filterStatus: false);
+        } catch (NoWorkspaceAllowedException) {
+            return [];
+        }
+
+        $filterQuery = new Query\BoolQuery();
+        foreach ($baseFilters as $filter) {
+            $filterQuery->addFilter($filter);
+        }
+        $holding = new Query\BoolQuery();
+        $holding->setMinimumShouldMatch(1);
+        $holding->addShould($this->createNestedQuery(self::createValueQuery($definitionIds, $values)));
+        $holding->addShould($this->createNestedQuery(
+            self::createValueQuery($definitionIds, $values, field: AttributeInterface::DECLINED_VALUES_FIELD),
+            AttributeInterface::DECLINED_VALUES_FIELD,
+        ));
+        $filterQuery->addFilter($holding);
+
+        $query = new Query($filterQuery);
+        $query->setSize(0);
+        $query->setTrackTotalHits(false);
+
+        $groups = HiddenAttributeScope::groupDefinitions($definitionIds, $this->assetPolicyManager->getHiddenAttributeScopes($userId, $groupIds));
+        foreach ($groups as $i => $group) {
+            $byValue = self::createTermsAggregation(AttributeInterface::VALUES_FIELD, count($values));
+            $byValue->addAggregation(new Aggregation\Filter('validated', self::createValidatedQuery()));
+            $accepted = self::createValidatedQuery();
+            $accepted->addFilter(new Query\Term([AttributeInterface::VALUES_FIELD.'.origin' => Attribute::ORIGIN_MACHINE]));
+            $byValue->addAggregation(new Aggregation\Filter('accepted', $accepted));
+            $matching = new Aggregation\Filter('matching', self::createValueQuery($group['definitionIds'], $values));
+            $matching->addAggregation($byValue);
+            $nested = new Aggregation\Nested('usage', AttributeInterface::VALUES_FIELD);
+            $nested->addAggregation($matching);
+
+            $declinedMatching = new Aggregation\Filter('matching', self::createValueQuery($group['definitionIds'], $values, field: AttributeInterface::DECLINED_VALUES_FIELD));
+            $declinedMatching->addAggregation(self::createTermsAggregation(AttributeInterface::DECLINED_VALUES_FIELD, count($values)));
+            $declined = new Aggregation\Nested('declined', AttributeInterface::DECLINED_VALUES_FIELD);
+            $declined->addAggregation($declinedMatching);
+
+            $visible = new Aggregation\Filter('group_'.$i, HiddenAttributeScope::createExclusionQuery($group['scopes']) ?? new Query\MatchAll());
+            $visible->addAggregation($nested);
+            $visible->addAggregation($declined);
+            $query->addAggregation($visible);
+        }
+
+        /** @var ResultSet $resultSet */
+        $resultSet = $this->executeSearch(fn (): ResultSet => $this->index->search($query));
+
+        $counts = [];
+        $empty = ['values' => 0, 'validated' => 0, 'accepted' => 0, 'declined' => 0];
+        foreach (array_keys($groups) as $i) {
+            $group = $resultSet->getAggregation('group_'.$i);
+            foreach ($group['usage']['matching']['values']['buckets'] ?? [] as $bucket) {
+                $key = (string) $bucket['key'];
+                $counts[$key] ??= $empty;
+                $counts[$key]['values'] += (int) $bucket['doc_count'];
+                $counts[$key]['validated'] += (int) ($bucket['validated']['doc_count'] ?? 0);
+                $counts[$key]['accepted'] += (int) ($bucket['accepted']['doc_count'] ?? 0);
+            }
+            foreach ($group['declined']['matching']['values']['buckets'] ?? [] as $bucket) {
+                $key = (string) $bucket['key'];
+                $counts[$key] ??= $empty;
+                $counts[$key]['declined'] += (int) $bucket['doc_count'];
+            }
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Per value (an entity ID) of the definitions, up to $size assets holding it as a validated value
+     * (Attribute::isValidated()) and having an image embedding, newest first, among the assets the user
+     * may see, leaving out the values that an asset policy hides from the user on their asset.
+     *
+     * @param string[] $groupIds
+     * @param string[] $definitionIds
+     * @param string[] $values
+     *
+     * @return array<string, list<string>> the asset IDs by value
+     */
+    public function sampleValidatedAssets(?string $userId, array $groupIds, array $definitionIds, array $values, int $size): array
+    {
+        $values = array_values(array_unique($values));
+        if (empty($definitionIds) || empty($values) || $size < 1) {
+            return [];
+        }
+
+        try {
+            $baseFilters = $this->assetSearch->createBaseFilterQueries($userId, $groupIds, filterStatus: false);
+        } catch (NoWorkspaceAllowedException) {
+            return [];
+        }
+
+        $validatedValueQuery = static function (array $definitionIds) use ($values): Query\BoolQuery {
+            $valueQuery = self::createValueQuery($definitionIds, $values);
+            $valueQuery->addFilter(new Query\Term([AttributeInterface::VALUES_FIELD.'.validated' => true]));
+
+            return $valueQuery;
+        };
+
+        $filterQuery = new Query\BoolQuery();
+        foreach ($baseFilters as $filter) {
+            $filterQuery->addFilter($filter);
+        }
+        $filterQuery->addFilter(new Query\Exists('embeddingModel'));
+        $filterQuery->addFilter($this->createNestedQuery($validatedValueQuery($definitionIds)));
+
+        $query = new Query($filterQuery);
+        $query->setSize(0);
+        $query->setTrackTotalHits(false);
+
+        $groups = HiddenAttributeScope::groupDefinitions($definitionIds, $this->assetPolicyManager->getHiddenAttributeScopes($userId, $groupIds));
+        foreach ($groups as $i => $group) {
+            $sample = new Aggregation\TopHits('sample');
+            $sample->setSize($size);
+            $sample->setSource(false);
+            $sample->setSort([['createdAt' => 'DESC']]);
+            // Back to the asset documents, out of the nested values
+            $assets = new Aggregation\ReverseNested('assets');
+            $assets->addAggregation($sample);
+            $byValue = self::createTermsAggregation(AttributeInterface::VALUES_FIELD, count($values));
+            $byValue->addAggregation($assets);
+            $matching = new Aggregation\Filter('matching', $validatedValueQuery($group['definitionIds']));
+            $matching->addAggregation($byValue);
+            $nested = new Aggregation\Nested('usage', AttributeInterface::VALUES_FIELD);
+            $nested->addAggregation($matching);
+
+            $visible = new Aggregation\Filter('group_'.$i, HiddenAttributeScope::createExclusionQuery($group['scopes']) ?? new Query\MatchAll());
+            $visible->addAggregation($nested);
+            $query->addAggregation($visible);
+        }
+
+        /** @var ResultSet $resultSet */
+        $resultSet = $this->executeSearch(fn (): ResultSet => $this->index->search($query));
+
+        $samples = [];
+        foreach (array_keys($groups) as $i) {
+            foreach ($resultSet->getAggregation('group_'.$i)['usage']['matching']['values']['buckets'] ?? [] as $bucket) {
+                $key = (string) $bucket['key'];
+                foreach ($bucket['assets']['sample']['hits']['hits'] ?? [] as $hit) {
+                    $samples[$key][(string) $hit['_id']] = true;
+                }
+            }
+        }
+
+        return array_map(static fn (array $ids): array => array_slice(array_map('strval', array_keys($ids)), 0, $size), $samples);
+    }
+
+    private static function createTermsAggregation(string $field, int $size): Aggregation\Terms
+    {
+        $aggregation = new Aggregation\Terms('values');
+        $aggregation->setField($field.'.value');
+        $aggregation->setSize(max(1, $size));
+
+        return $aggregation;
+    }
+
+    private static function createValidatedQuery(): Query\BoolQuery
+    {
+        $query = new Query\BoolQuery();
+        $query->addFilter(new Query\Term([AttributeInterface::VALUES_FIELD.'.validated' => true]));
+
+        return $query;
+    }
+
+    /**
      * @param string[] $definitionIds
      * @param string[] $values        exact values, any when empty
      */
-    private static function createValueQuery(array $definitionIds, array $values = [], ?int $origin = null): Query\BoolQuery
+    private static function createValueQuery(array $definitionIds, array $values = [], ?int $origin = null, string $field = AttributeInterface::VALUES_FIELD): Query\BoolQuery
     {
-        $field = AttributeInterface::VALUES_FIELD;
         $valueQuery = new Query\BoolQuery();
         $valueQuery->addFilter(new Query\Terms($field.'.definitionId', array_values($definitionIds)));
         if (!empty($values)) {
@@ -283,10 +467,10 @@ class AttributeValueSearch extends AbstractSearch
         return $valueQuery;
     }
 
-    private function createNestedQuery(Query\AbstractQuery $valueQuery): Query\Nested
+    private function createNestedQuery(Query\AbstractQuery $valueQuery, string $path = AttributeInterface::VALUES_FIELD): Query\Nested
     {
         $nestedQuery = new Query\Nested();
-        $nestedQuery->setPath(AttributeInterface::VALUES_FIELD);
+        $nestedQuery->setPath($path);
         $nestedQuery->setQuery($valueQuery);
 
         return $nestedQuery;

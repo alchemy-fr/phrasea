@@ -417,6 +417,16 @@ Attributes that you cannot edit are marked "read only".
 
 **Undo** and **Redo** cancel or repeat your last changes before saving.
 
+### Auditing an entity list
+
+If you manage the values of an entity list, **Audit** on its **Manage list** page tells you which values need care. Click **Audit**: the audit runs in the background, then shows a dated report.
+
+- Each approved value gets a score from its examples (values written or accepted by a person), the diversity of their images and the share of its AI suggestions that were accepted; **How is the score computed?** explains it.
+- Alerts point out the unused values, those with few examples, little or too much diversity, often declined, and the probable duplicates. Click an alert in the summary to list its values; click a column header to sort.
+- **Probable duplicates** groups the values spelled alike or one letter apart, or whose synonym is another value: **Merge** keeps one of them.
+
+The report only counts the assets and attributes you can read, and only you see it. **Audit again** replaces it.
+
 ## Actions on assets
 
 ### Selecting assets

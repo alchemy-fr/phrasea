@@ -5,7 +5,12 @@ import Link from 'next/link';
 import {useRouter, useSearchParams} from 'next/navigation';
 import {useTranslation} from 'react-i18next';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
-import {CompassIcon, ListIcon, SettingsIcon} from 'lucide-react';
+import {
+    ClipboardCheckIcon,
+    CompassIcon,
+    ListIcon,
+    SettingsIcon,
+} from 'lucide-react';
 import type {EntityList} from '@/types/api';
 import {getEntityList} from '@/lib/api/metadata';
 import {getWorkspace} from '@/lib/api/collections';
@@ -30,11 +35,13 @@ import {usePageTrail} from '@/components/layout/layoutStore';
 import {EntityGrid} from '@/features/workspaces/manage/entities/EntityGrid';
 import {EntityListForm} from '@/features/workspaces/manage/entities/EntityListForm';
 import {isEntityStatusFilter} from '@/features/workspaces/manage/entities/useEntityGridQuery';
+import {EntityListAuditPanel} from '@/features/entities/audit/EntityListAuditPanel';
 
 /**
  * Full-page management of an entity list, for whoever may manage its values
- * (`capabilities.editValues`), workspace editor or not: the values grid, and
- * the list properties for its operators (`capabilities.edit`). Deleting the
+ * (`capabilities.editValues`), workspace editor or not: the values grid, its
+ * audit (EntityListAuditPanel), and the list properties for its operators
+ * (`capabilities.edit`). Deleting the
  * list and granting these rights stay in the workspace management.
  *
  * `?status=pending|approved|rejected` selects the initial status chip of the
@@ -57,6 +64,7 @@ function ManageList({listId}: {listId: string}) {
         : undefined;
     const queryClient = useQueryClient();
     const [propertiesOpen, setPropertiesOpen] = useState(false);
+    const [auditOpen, setAuditOpen] = useState(false);
     const scope = useUnsavedChangesChildScope();
 
     const listQueryKey = ['entity-list', listId];
@@ -144,8 +152,17 @@ function ManageList({listId}: {listId: string}) {
             className="flex h-full min-h-0 flex-col gap-2 p-3"
             data-testid="entity-manage-screen"
         >
-            {list.data.capabilities?.edit ? (
-                <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAuditOpen(true)}
+                    data-testid="entity-manage-audit"
+                >
+                    <ClipboardCheckIcon />{' '}
+                    {t('entity_list.manage_screen.audit', 'Audit')}
+                </Button>
+                {list.data.capabilities?.edit ? (
                     <Button
                         size="sm"
                         variant="outline"
@@ -158,8 +175,8 @@ function ManageList({listId}: {listId: string}) {
                             'Properties'
                         )}
                     </Button>
-                </div>
-            ) : null}
+                ) : null}
+            </div>
             <div className="min-h-0 flex-1">
                 <EntityGrid
                     list={list.data}
@@ -168,6 +185,23 @@ function ManageList({listId}: {listId: string}) {
                     initialStatusFilter={initialStatusFilter}
                 />
             </div>
+            <Dialog open={auditOpen} onOpenChange={setAuditOpen}>
+                <DialogContent
+                    size="xl"
+                    className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)]"
+                >
+                    <DialogHeader>
+                        <DialogTitle>
+                            {t(
+                                'entity_list.audit.title',
+                                'Audit of "{{name}}"',
+                                {name: list.data.name}
+                            )}
+                        </DialogTitle>
+                    </DialogHeader>
+                    <EntityListAuditPanel listId={listId} />
+                </DialogContent>
+            </Dialog>
             <Dialog
                 open={propertiesOpen}
                 onOpenChange={o =>

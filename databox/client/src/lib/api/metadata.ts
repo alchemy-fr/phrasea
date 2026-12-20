@@ -12,6 +12,7 @@ import {
     AttributePolicy,
     BuiltInAttribute,
     EntityList,
+    EntityListAudit,
     EntityName,
     FieldType,
     HydraCollection,
@@ -292,6 +293,67 @@ export async function importEntityList(
             task.status === OperationTaskStatus.Cancelled
         ) {
             throw new Error(task.output?.trim() || 'Import failed');
+        }
+    }
+}
+
+type EntityListTask = EntityListImportTask;
+
+export function getEntityListAuditTask(
+    listId: string,
+    taskId: string
+): Promise<EntityListTask> {
+    return api.get<EntityListTask>(
+        `/${EntityName.EntityList}/${listId}/audit-tasks/${taskId}`
+    );
+}
+
+/**
+ * The last audit of the list by the current user, null without one.
+ */
+export async function getEntityListAudit(
+    listId: string
+): Promise<EntityListAudit | null> {
+    return (
+        (await api.get<EntityListAudit | undefined>(
+            `/${EntityName.EntityList}/${listId}/audit`
+        )) ?? null
+    );
+}
+
+/**
+ * Queues an audit of the list (or joins the one of the user still running),
+ * then waits for its task. Rejects with the error of the failed task.
+ */
+export async function auditEntityList(
+    listId: string,
+    options: {
+        onProgress?: (done: number, total: number) => void;
+        /** Between two polls of the task, in ms */
+        pollInterval?: number;
+    } = {}
+): Promise<void> {
+    const {taskId} = await api.post<{taskId: string}>(
+        `/${EntityName.EntityList}/${listId}/audit`,
+        {}
+    );
+
+    while (true) {
+        await new Promise(resolve =>
+            setTimeout(resolve, options.pollInterval ?? IMPORT_POLL_INTERVAL)
+        );
+        const task = await getEntityListAuditTask(listId, taskId);
+        if (task.itemTotal && task.progress !== null) {
+            options.onProgress?.(task.progress, task.itemTotal);
+        }
+        if (task.status === OperationTaskStatus.Completed) {
+            return;
+        }
+        if (
+            task.status === OperationTaskStatus.Failed ||
+            task.status === OperationTaskStatus.Cancelled
+        ) {
+            throw new Error(task.output?.trim() || 'Audit failed');
         }
     }
 }

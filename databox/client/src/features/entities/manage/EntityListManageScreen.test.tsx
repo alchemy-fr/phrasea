@@ -55,6 +55,7 @@ const {api} = vi.hoisted(() => ({
         getEntityList: vi.fn(),
         putEntityList: vi.fn(),
         getWorkspace: vi.fn(),
+        getEntityListAudit: vi.fn(),
     },
 }));
 
@@ -65,6 +66,7 @@ vi.mock('@/lib/api/metadata', async importOriginal => {
         ...actual,
         getEntityList: api.getEntityList,
         putEntityList: api.putEntityList,
+        getEntityListAudit: api.getEntityListAudit,
     };
 });
 vi.mock('@/lib/api/collections', async importOriginal => {
@@ -168,6 +170,19 @@ describe('EntityListManageScreen', () => {
             )
         );
         expect(screen.queryByTestId('entity-list-permissions')).toBeNull();
+    });
+
+    it('opens the audit of the list to the value managers', async () => {
+        api.getEntityList.mockResolvedValue(
+            list({edit: false, editValues: true})
+        );
+        api.getEntityListAudit.mockResolvedValue(null);
+        renderScreen();
+
+        fireEvent.click(await screen.findByTestId('entity-manage-audit'));
+
+        expect(await screen.findByTestId('entity-audit-empty')).toBeTruthy();
+        expect(api.getEntityListAudit).toHaveBeenCalledWith('list-1');
     });
 
     it('selects the status chip of the URL', async () => {

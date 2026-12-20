@@ -68,6 +68,7 @@ through this API envelope, which applies the permissions and the business rules.
 - [Asset lifecycle](./asset-lifecycle.md)
 - [Workspace terms](./workspace-terms.md)
 - [Entity lists](./entity-lists.md)
+- [Entity list audit](./entity-list-audit.md)
 - [Display profiles](./display-profiles.md)
 - [Shares](./shares.md)
 - [Baskets](./baskets.md)
