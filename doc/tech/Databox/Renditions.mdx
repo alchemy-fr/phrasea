@@ -66,7 +66,10 @@ container starts):
 
 - **Read and written:** JPEG, PNG, GIF, WEBP, TIFF, HEIC/HEIF/AVIF, PSD, BMP,
   ICO, and PDF (read through the Ghostscript library). An Illustrator file
-  saved with PDF compatibility (the default) is read as a PDF.
+  saved with PDF compatibility (the default) is read as a PDF. Reading a PDF
+  goes through the Ghostscript delegates `gs` and `ps:alpha`, `ps:cmyk`,
+  `ps:color`, `ps:mono`, the only delegates allowed: they run inside the
+  ImageMagick process, through the library.
 - **Refused, whatever the extension:** every other coder, in particular
   PostScript and EPS, XPS, SVG, MVG, MSL, text and label pseudo-formats, and
   URLs (`http:`, `https:`, `ftp:`, `url:`). The `@file` syntax (a file holding
