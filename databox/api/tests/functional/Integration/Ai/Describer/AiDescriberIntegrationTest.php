@@ -36,6 +36,7 @@ use App\Integration\Ai\Describer\DescriptionWriter;
 use App\Integration\Ai\Describer\EntityVocabulary;
 use App\Integration\Ai\Llm\LlmException;
 use App\Integration\Ai\Llm\LlmRefusalException;
+use App\Integration\Core\Similarity\SimilarityIntegration;
 use App\Integration\IntegrationManager;
 use App\Integration\WorkflowIntegrationInterface;
 use App\Service\Workflow\Event\AssetIngestWorkflowEvent;
@@ -92,6 +93,47 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
             } catch (InvalidConfigurationException) {
                 $this->addToAssertionCount(1);
             }
+        }
+    }
+
+    public function testTheExamplesRequireTheSimilarityIntegration(): void
+    {
+        $this->setUpScene();
+        $integrationManager = self::getService(IntegrationManager::class);
+
+        $integrationManager->validateIntegration($this->createIntegration(['examples' => 0, 'exampleScope' => 'workspace']));
+        $this->assertInvalidConfiguration($this->createIntegration(['examples' => 3]), 'examples');
+
+        $similarity = new WorkspaceIntegration();
+        $similarity->setPublic(true);
+        $similarity->setWorkspace($this->workspace);
+        $similarity->setIntegration(SimilarityIntegration::NAME);
+        $similarity->setConfig(['rendition' => 'thumbnail']);
+        $similarity->setEnabled(false);
+        $similarity->setOwnerId('custom_owner');
+        $em = self::getEntityManager();
+        $em->persist($similarity);
+        $em->flush();
+        $this->assertInvalidConfiguration($this->createIntegration(['examples' => 3]), 'examples', 'A disabled integration finds no example');
+
+        $similarity->setEnabled(true);
+        $em->flush();
+        foreach ([
+            ['examples' => 3],
+            ['examples' => 10, 'exampleImages' => 5, 'exampleMinSimilarity' => 0.9, 'exampleScope' => 'workspace'],
+        ] as $valid) {
+            $integrationManager->validateIntegration($this->createIntegration($valid));
+            $this->addToAssertionCount(1);
+        }
+
+        foreach ([
+            [['examples' => 2, 'exampleImages' => 3], 'exampleImages'],
+            [['examples' => 11], null],
+            [['examples' => 3, 'exampleImages' => 6], null],
+            [['examples' => 3, 'exampleMinSimilarity' => 1.5], null],
+            [['examples' => 3, 'exampleScope' => 'everyone'], null],
+        ] as [$invalid, $path]) {
+            $this->assertInvalidConfiguration($this->createIntegration($invalid), $path);
         }
     }
 
@@ -597,6 +639,18 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
         $context->expects($this->once())->method('setSkipReason')->with($this->stringContains('No attribute to describe'));
 
         $this->assertFalse(self::getService(AiDescribeAction::class)->evaluateIf($context));
+    }
+
+    private function assertInvalidConfiguration(WorkspaceIntegration $integration, ?string $path, string $message = ''): void
+    {
+        try {
+            self::getService(IntegrationManager::class)->validateIntegration($integration);
+            $this->fail('Expected an invalid configuration for '.json_encode($integration->getConfig()).' '.$message);
+        } catch (InvalidConfigurationException $e) {
+            if (null !== $path) {
+                $this->assertSame('root.'.$path, $e->getPath(), $message);
+            }
+        }
     }
 
     private function setUpScene(): void
