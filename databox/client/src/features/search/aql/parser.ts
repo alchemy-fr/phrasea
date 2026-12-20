@@ -28,10 +28,30 @@ import {
     AQLValueExpr,
 } from './types';
 
+export type AQLSyntaxErrorCode =
+    | 'unterminated_string'
+    | 'unterminated_entity'
+    | 'invalid_entity'
+    | 'invalid_built_in'
+    | 'unexpected_character'
+    | 'expected'
+    | 'unexpected_token'
+    | 'unexpected_end'
+    | 'expected_field'
+    | 'expected_between_or_in'
+    | 'expected_circle_or_rectangle'
+    | 'expected_text_operator'
+    | 'expected_operator'
+    | 'empty_query';
+
+/** The `message` is for the logs: see `getAQLErrorMessage` for the users */
 export class AQLSyntaxError extends Error {
     constructor(
         message: string,
-        public readonly position: number
+        public readonly position: number,
+        public readonly code: AQLSyntaxErrorCode,
+        /** The part of the query (or the keyword) the message is about */
+        public readonly params: {value?: string} = {}
     ) {
         super(message);
         this.name = 'AQLSyntaxError';
@@ -105,7 +125,11 @@ function tokenize(input: string): Token[] {
                 }
             }
             if (j >= n) {
-                throw new AQLSyntaxError('Unterminated string literal', pos);
+                throw new AQLSyntaxError(
+                    'Unterminated string literal',
+                    pos,
+                    'unterminated_string'
+                );
             }
             tokens.push({type: 'string', value: out, pos});
             i = j + 1;
@@ -115,12 +139,20 @@ function tokenize(input: string): Token[] {
         if (c === '@' && input[i + 1] === '<') {
             const end = input.indexOf('>', i);
             if (end === -1) {
-                throw new AQLSyntaxError('Unterminated entity reference', pos);
+                throw new AQLSyntaxError(
+                    'Unterminated entity reference',
+                    pos,
+                    'unterminated_entity'
+                );
             }
             const body = input.slice(i + 2, end);
             const sep = body.indexOf(':');
             if (sep === -1) {
-                throw new AQLSyntaxError('Invalid entity reference', pos);
+                throw new AQLSyntaxError(
+                    'Invalid entity reference',
+                    pos,
+                    'invalid_entity'
+                );
             }
             tokens.push({
                 type: 'entity',
@@ -139,7 +171,11 @@ function tokenize(input: string): Token[] {
         if (c === '@') {
             const m = /^@[a-zA-Z_][a-zA-Z0-9_-]*/.exec(input.slice(i));
             if (!m) {
-                throw new AQLSyntaxError('Invalid built-in field', pos);
+                throw new AQLSyntaxError(
+                    'Invalid built-in field',
+                    pos,
+                    'invalid_built_in'
+                );
             }
             tokens.push({type: 'builtin', value: m[0], pos});
             i += m[0].length;
@@ -160,7 +196,12 @@ function tokenize(input: string): Token[] {
             continue;
         }
 
-        throw new AQLSyntaxError(`Unexpected character "${c}"`, pos);
+        throw new AQLSyntaxError(
+            `Unexpected character "${c}"`,
+            pos,
+            'unexpected_character',
+            {value: c}
+        );
     }
     tokens.push({type: 'eof', value: '', pos: n});
 
@@ -199,14 +240,18 @@ class Parser {
     private expectKeyword(word: string): void {
         const t = this.next();
         if (!this.isKeyword(t, word)) {
-            throw new AQLSyntaxError(`Expected "${word}"`, t.pos);
+            throw new AQLSyntaxError(`Expected "${word}"`, t.pos, 'expected', {
+                value: word,
+            });
         }
     }
 
     private expectPunct(value: string): void {
         const t = this.next();
         if (t.type !== 'punct' || t.value !== value) {
-            throw new AQLSyntaxError(`Expected "${value}"`, t.pos);
+            throw new AQLSyntaxError(`Expected "${value}"`, t.pos, 'expected', {
+                value,
+            });
         }
     }
 
@@ -225,7 +270,12 @@ class Parser {
         const expr = this.expression();
         const t = this.peek();
         if (t.type !== 'eof') {
-            throw new AQLSyntaxError(`Unexpected token "${t.value}"`, t.pos);
+            throw new AQLSyntaxError(
+                `Unexpected token "${t.value}"`,
+                t.pos,
+                'unexpected_token',
+                {value: t.value}
+            );
         }
 
         return expr;
@@ -270,7 +320,11 @@ class Parser {
     private criteria(): AQLCondition {
         const t = this.peek();
         if (t.type !== 'identifier' && t.type !== 'builtin') {
-            throw new AQLSyntaxError('Expected a field name', t.pos);
+            throw new AQLSyntaxError(
+                'Expected a field name',
+                t.pos,
+                'expected_field'
+            );
         }
         this.i++;
         const leftOperand = {field: t.value};
@@ -293,7 +347,8 @@ class Parser {
             }
             throw new AQLSyntaxError(
                 'Expected BETWEEN or IN after NOT',
-                after.pos
+                after.pos,
+                'expected_between_or_in'
             );
         }
         if (this.acceptKeyword('BETWEEN')) {
@@ -361,7 +416,8 @@ class Parser {
             }
             throw new AQLSyntaxError(
                 'Expected CIRCLE or RECTANGLE',
-                this.peek().pos
+                this.peek().pos,
+                'expected_circle_or_rectangle'
             );
         }
         if (this.acceptKeyword('CONTAINS')) {
@@ -432,7 +488,8 @@ class Parser {
             }
             throw new AQLSyntaxError(
                 'Expected CONTAIN, MATCH, START WITH or END WITH',
-                this.peek().pos
+                this.peek().pos,
+                'expected_text_operator'
             );
         }
         const op = this.peek();
@@ -448,7 +505,9 @@ class Parser {
 
         throw new AQLSyntaxError(
             `Expected an operator after "${t.value}"`,
-            op.pos
+            op.pos,
+            'expected_operator',
+            {value: t.value}
         );
     }
 
@@ -585,9 +644,19 @@ class Parser {
                 break;
         }
 
+        if (t.type === 'eof') {
+            throw new AQLSyntaxError(
+                'Unexpected token "end of input"',
+                t.pos,
+                'unexpected_end'
+            );
+        }
+
         throw new AQLSyntaxError(
-            `Unexpected token "${t.value || 'end of input'}"`,
-            t.pos
+            `Unexpected token "${t.value}"`,
+            t.pos,
+            'unexpected_token',
+            {value: t.value}
         );
     }
 }
@@ -603,7 +672,7 @@ export function parseAQL(
     try {
         const trimmed = query.trim();
         if (!trimmed) {
-            throw new AQLSyntaxError('Empty query', 0);
+            throw new AQLSyntaxError('Empty query', 0, 'empty_query');
         }
         const expression = new Parser(tokenize(trimmed)).parse();
 
