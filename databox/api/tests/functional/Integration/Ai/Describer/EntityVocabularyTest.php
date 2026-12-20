@@ -115,6 +115,8 @@ class EntityVocabularyTest extends AbstractDataboxTestCase
         $this->assertSame('Moulin', $vocabulary->getLabel($vocabulary->match('Lieux > Bretagne > Moulin')));
         $this->assertSame($provence->getId(), $vocabulary->match('France > Provence')?->getId(), 'The last segment designates a single term');
         $this->assertNull($vocabulary->match('France > Moulin'), 'The last segment designates two terms');
+        $this->assertSame($provence->getId(), $vocabulary->match('provence')?->getId(), 'A bare name designates a single term');
+        $this->assertNull($vocabulary->match('Moulin'), 'A bare name designates two terms');
         $this->assertNull($vocabulary->match('—'));
     }
 
@@ -182,6 +184,22 @@ class EntityVocabularyTest extends AbstractDataboxTestCase
         $this->createEntity($list, 'Georgia', ['parent' => $region]);
         $country = $this->createEntity($list, 'Georgia', ['parent' => $europe]);
         $this->assertSame($country->getId(), $provider->getOrCreate($vocabulary, 'georgia')?->getId());
+    }
+
+    public function testAnAmbiguousTermOfAHierarchyIsNeitherPickedNorCreated(): void
+    {
+        $list = $this->createEntityList(['name' => 'Places', 'isHierarchy' => true, 'allowNewValues' => true]);
+        $france = $this->createEntity($list, 'France');
+        $usa = $this->createEntity($list, 'USA');
+        $provider = $this->getProvider();
+        $vocabulary = $provider->load($list, 'en', true);
+
+        // Added meanwhile, out of the loaded vocabulary
+        $this->createEntity($list, 'Paris', ['parent' => $france]);
+        $this->createEntity($list, 'Paris', ['parent' => $usa]);
+
+        $this->assertNull($provider->getOrCreate($vocabulary, 'paris'));
+        $this->assertSame(4, $this->countEntities($list));
     }
 
     private function createDefinition(string $slug, EntityList $list, ?int $minDepth, ?int $maxDepth): AttributeDefinition
