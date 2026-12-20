@@ -8,14 +8,13 @@ use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use Alchemy\CoreBundle\Util\UuidUtil;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
-use App\Consumer\Handler\Asset\AssetsDelete;
 use App\Entity\Core\Asset;
 use App\Repository\Core\AssetRepository;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\Voter\AbstractVoter;
+use App\Service\Asset\AssetDeletionScheduler;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
-use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 /**
@@ -26,7 +25,7 @@ final class DeleteAssetsByKeysProcessor implements ProcessorInterface
     use SecurityAwareTrait;
 
     public function __construct(
-        private readonly MessageBusInterface $bus,
+        private readonly AssetDeletionScheduler $assetDeletionScheduler,
         private readonly EntityManagerInterface $em,
         private readonly AssetAttributeFilterChecker $attributeFilterChecker,
     ) {
@@ -62,7 +61,7 @@ final class DeleteAssetsByKeysProcessor implements ProcessorInterface
                 }
             }
             if (!empty($ids)) {
-                $this->bus->dispatch(new AssetsDelete($ids));
+                $this->assetDeletionScheduler->trash($ids);
             }
 
             $this->em->clear();
