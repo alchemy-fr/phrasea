@@ -57,9 +57,13 @@ if [ -f "${POLICY_FILE}" ]; then
   # coder from their magic bytes, whatever their extension or declared type.
   # The last matching policy wins, so the allow list comes after "none *".
   # PNM reads back the pages Ghostscript renders in CMYK (PAM) from a PDF.
-  # Ghostscript is linked as a library (gslib): PDF needs no delegate.
+  # Ghostscript is linked as a library (gslib), yet ImageMagick still checks the
+  # rights of the "gs" delegate and of the "ps:*" rendering delegate that the
+  # PDF coder picks for the page (alpha, cmyk, color, mono): these are the only
+  # delegates allowed, and none of them runs an external program.
   cat >> "${POLICY_FILE}" <<'EOF'
   <policy domain="delegate" rights="none" pattern="*" />
+  <policy domain="delegate" rights="execute" pattern="{gs,ps:alpha,ps:cmyk,ps:color,ps:mono}" />
   <policy domain="module" rights="none" pattern="*" />
   <policy domain="module" rights="read|write" pattern="{JPEG,PNG,GIF,WEBP,TIFF,HEIC,PSD,BMP,ICON,PDF,PNM}" />
   <policy domain="coder" rights="none" pattern="{PS,PS2,PS3,EPS,EPSI,EPSF,EPI,EPT,EPT2,EPT3,XPS,PCL,SVG,SVGZ,MSVG,RSVG,MVG,MSL,TEXT,TXT,LABEL,CAPTION,PANGO,EPHEMERAL,URL,HTTP,HTTPS,FTP,FILE,SHOW,WIN,PLT}" />
