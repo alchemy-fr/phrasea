@@ -189,8 +189,8 @@ them are added to its buckets once the search answered (`EntityAttributeType::no
 each one counting the values of its branch.
 
 **Upgrade:** the `attribute_entity` index gets new fields (`parentId`, `ancestorIds`, `depth`,
-`placeholder`). Populate it again once deployed (`bin/console fos:elastica:populate --index=attribute_entity`),
-otherwise the search-as-you-type of hierarchical attributes finds nothing.
+`placeholder`). Populate it again once deployed (`bin/console fos:elastica:populate --index=attribute_entity`;
+with Docker Compose, `bin/migrate.sh` does it), otherwise the search-as-you-type of hierarchical attributes finds nothing.
 
 **Upgrade (forest):** `Version20261103100000` drops `entity_list.root_entity_id` and gives every
 entity without parent the depth 0 (the former unclassified entities join the top level, the former
