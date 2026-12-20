@@ -11,6 +11,7 @@ use App\Entity\Core\AssetEmbedding;
 use App\Service\Vector\AssetEmbeddingManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
+use Elastica\Index;
 use Elastica\Query;
 use FOS\ElasticaBundle\Finder\TransformedFinder;
 use PHPUnit\Framework\TestCase;
@@ -34,6 +35,7 @@ class SimilarAssetSearchTest extends TestCase
             $this->createStub(TransformedFinder::class),
             $this->createEmbeddingManager([0.1, 0.2]),
             $assetSearch,
+            $this->createStub(Index::class),
         );
 
         $searchFilter = new Query\Term(['workspaceId' => 'w1']);
@@ -75,6 +77,7 @@ class SimilarAssetSearchTest extends TestCase
             $this->createStub(TransformedFinder::class),
             $this->createEmbeddingManager(null),
             $assetSearch,
+            $this->createStub(Index::class),
         );
 
         $array = $search->createVectorKnnQuery(null, [], [0.3, 0.4], 'clip', 42)->toArray()['knn'];
@@ -93,6 +96,7 @@ class SimilarAssetSearchTest extends TestCase
             $this->createStub(TransformedFinder::class),
             $this->createEmbeddingManager(null),
             $assetSearch,
+            $this->createStub(Index::class),
         );
 
         $this->assertNull($search->createKnnQuery('u1', [], new Asset()));
