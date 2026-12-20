@@ -29,7 +29,11 @@ import {
     isLogical,
 } from '../aql/types';
 import {valueToString} from '../aql/serializer';
-import {getOperatorLabel} from '../aql/operatorLabel';
+import {
+    getLogicalLabel,
+    getOperatorArgLabel,
+    getOperatorLabel,
+} from '../aql/operatorLabel';
 import {parseAQL} from '../aql/parser';
 import {
     getOperatorArgNames,
@@ -70,6 +74,7 @@ import {
     fileFamilyLabels,
     privacyLabels,
 } from '@/features/attributes/types/registry';
+import {getAttributeTypeLabel} from '@/features/attributes/types/typeLabel';
 import {fileFamilies} from '@alchemy/ui/utils/mime';
 import {ResolveStatus, useEntitiesStore, useEntity} from '../entitiesStore';
 import {idFromIri, iri} from '@/lib/utils/iri';
@@ -174,7 +179,7 @@ export function ExpressionBuilder({
             <div className="flex items-center gap-2">
                 {group.operator === AQLLogical.NOT ? (
                     <span className="text-xs font-semibold text-muted-foreground">
-                        NOT
+                        {getLogicalLabel(t, AQLLogical.NOT)}
                     </span>
                 ) : (
                     <SimpleSelect
@@ -410,7 +415,11 @@ export function ConditionRow({
                             key={i}
                             value={values[i] ?? defaultValueFor(definition)}
                             definition={definition}
-                            label={argNames?.[i]}
+                            label={
+                                argNames
+                                    ? getOperatorArgLabel(t, argNames[i])
+                                    : undefined
+                            }
                             onChange={nv => setValue(i, nv)}
                         />
                     ))
@@ -505,7 +514,9 @@ function FieldPicker({
             >
                 {d.displayName ?? d.name}
             </span>
-            <span className="text-xs text-muted-foreground">{d.type}</span>
+            <span className="text-xs text-muted-foreground">
+                {getAttributeTypeLabel(t, d.type)}
+            </span>
         </CommandItem>
     );
 
@@ -641,7 +652,7 @@ function ValueInput({
                 options={[
                     {value: 'true', label: t('common.yes', 'Yes')},
                     {value: 'false', label: t('common.no', 'No')},
-                    {value: 'null', label: 'null'},
+                    {value: 'null', label: t('aql.constant.null', 'Null')},
                 ]}
                 placeholder={t('common.select', 'Select…')}
             />
@@ -666,7 +677,11 @@ function ValueInput({
                 className="h-8 w-44 text-sm"
                 type={text.startsWith('=') ? 'text' : inputType}
                 value={text}
-                placeholder={raw === RawType.GeoPoint ? 'lat' : undefined}
+                placeholder={
+                    raw === RawType.GeoPoint
+                        ? getOperatorArgLabel(t, 'lat')
+                        : undefined
+                }
                 onChange={e => onChange(inputToValue(e.target.value, raw))}
             />
         </div>

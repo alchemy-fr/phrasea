@@ -1,5 +1,6 @@
 import type {useTranslation} from 'react-i18next';
-import {AQLOperator, RawType} from './types';
+import {AQLLogical, AQLOperator, RawType} from './types';
+import type {AQLOperatorArgName} from './validation';
 
 type TFunction = ReturnType<typeof useTranslation>['t'];
 
@@ -107,5 +108,43 @@ export function getOperatorLabel(
                 'search.condition.operator.within_rectangle',
                 'Is within rectangle'
             );
+    }
+}
+
+/** Keyword between (or before) the conditions, as displayed: never the AQL one */
+export function getLogicalLabel(t: TFunction, operator: AQLLogical): string {
+    switch (operator) {
+        case AQLLogical.AND:
+            return t('aql.keyword.and', 'AND');
+        case AQLLogical.OR:
+            return t('aql.keyword.or', 'OR');
+        case AQLLogical.NOT:
+            return t('aql.keyword.not', 'NOT');
+    }
+}
+
+export function getOperatorArgLabel(
+    t: TFunction,
+    name: AQLOperatorArgName
+): string {
+    switch (name) {
+        case 'from':
+            return t('aql.arg.from', 'From');
+        case 'to':
+            return t('aql.arg.to', 'To');
+        case 'lat':
+            return t('aql.arg.lat', 'Latitude');
+        case 'lng':
+            return t('aql.arg.lng', 'Longitude');
+        case 'radius':
+            return t('aql.arg.radius', 'Radius');
+        case 'topLeftLat':
+            return t('aql.arg.top_left_lat', 'Top left latitude');
+        case 'topLeftLng':
+            return t('aql.arg.top_left_lng', 'Top left longitude');
+        case 'bottomRightLat':
+            return t('aql.arg.bottom_right_lat', 'Bottom right latitude');
+        case 'bottomRightLng':
+            return t('aql.arg.bottom_right_lng', 'Bottom right longitude');
     }
 }
