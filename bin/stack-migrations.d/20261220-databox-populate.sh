@@ -24,7 +24,7 @@ set -euo pipefail
 
 # "<index>:<field>:<type>", from databox/api/config/packages/fos_elastica.yaml.
 # The type matters: a guessed string field is a "text", never a "keyword".
-REQUIRED_FIELDS="asset:fileIds:keyword attribute_entity:ancestorIds:keyword"
+REQUIRED_FIELDS="asset:fileIds:keyword asset:embeddingModel:keyword attribute_entity:ancestorIds:keyword"
 
 # Every index of databox/api/config/packages/fos_elastica.yaml but asset, which
 # is checked first. A plain index under the name of an alias makes the alias
