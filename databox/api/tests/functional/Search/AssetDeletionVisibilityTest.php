@@ -77,6 +77,29 @@ final class AssetDeletionVisibilityTest extends AbstractSearchTestCase
         $this->assertNull($this->reloadAsset($trashedId)->getDeletedAt(), 'The database is updated by the worker');
     }
 
+    public function testAssetsTrashedByKeysLeaveTheSearchAtOnce(): void
+    {
+        [$trashedId, $keptId] = $this->createIndexedAssets(2);
+        $trashed = $this->reloadAsset($trashedId);
+        $trashed->setKey('trashed-key');
+        self::getEntityManager()->flush();
+        $workspaceId = $trashed->getWorkspaceId();
+        $queue = InterceptedTransports::intercept(self::getContainer(), 'p2');
+
+        $this->request('DELETE', '/assets-by-keys', self::OWNER, [
+            'workspaceId' => $workspaceId,
+            'keys' => ['trashed-key'],
+        ]);
+
+        $this->assertResponseStatusCodeSame(204);
+        $messages = self::getDeletions($queue);
+        $this->assertCount(1, $messages);
+        $this->assertSame([$trashedId], $messages[0]->getIds());
+        $this->assertFalse($messages[0]->isHardDelete());
+        $this->assertSame([$keptId], $this->searchIds());
+        $this->assertNull($this->reloadAsset($trashedId)->getDeletedAt(), 'The database is updated by the worker');
+    }
+
     public function testTheDatabaseIsPurgedByIndependentBatches(): void
     {
         $ids = $this->createIndexedAssets(120);
