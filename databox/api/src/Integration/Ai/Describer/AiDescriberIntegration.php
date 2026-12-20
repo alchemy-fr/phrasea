@@ -41,7 +41,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
  * Fills the attributes having an AI prompt with a multimodal LLM, from the image and the context
- * values of the asset: a single structured call per asset.
+ * values of the asset: a single structured call per asset, and a second one for the large entity lists.
  */
 #[AsTaggedItem(index: self::NAME)]
 class AiDescriberIntegration extends AbstractIntegration implements WorkflowIntegrationInterface, UserActionsIntegrationInterface, FilterNeedIntegrationInterface
@@ -119,6 +119,10 @@ class AiDescriberIntegration extends AbstractIntegration implements WorkflowInte
             ->booleanNode('createEntities')
                 ->defaultFalse()
                 ->info('Add the new terms answered by the model to the entity lists allowing new values')
+            ->end()
+            ->booleanNode('largeLists')
+                ->defaultFalse()
+                ->info(sprintf('Describe the attributes whose entity list has more than %d terms (%d at most). Each asset having such an attribute takes a second paid call, to choose among the closest terms of the list', EntityVocabulary::MAX_TERMS, EntityShortlister::MAX_TERMS))
             ->end()
             ->scalarNode('rendition')
                 ->defaultNull()

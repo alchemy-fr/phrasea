@@ -26,8 +26,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 
 /**
- * Asks the model for the values of the attributes having an AI prompt, in a single call per asset,
- * and writes them.
+ * Asks the model for the values of the attributes having an AI prompt, in a single call per asset
+ * (and a second one to choose the terms of the entity lists too large to be offered), and writes them.
  */
 class AssetDescriber
 {
@@ -47,6 +47,7 @@ class AssetDescriber
         private readonly AttributeDefinitionRepository $attributeDefinitionRepository,
         private readonly DescriptionSchemaBuilder $schemaBuilder,
         private readonly EntityVocabularyProvider $vocabularyProvider,
+        private readonly EntityShortlister $shortlister,
         private readonly DescriptionWriter $writer,
         private readonly LlmClientFactory $clientFactory,
         private readonly ApiBudgetLimiter $apiBudgetLimiter,
@@ -74,6 +75,7 @@ class AssetDescriber
             $workspace->getEnabledLocales(),
             self::getLanguage($config, $workspace->getEnabledLocales()),
             (bool) $config['createEntities'],
+            (bool) $config['largeLists'],
         );
     }
 
@@ -100,24 +102,41 @@ class AssetDescriber
             return null;
         }
 
-        $request = new LlmRequest(
-            trim((string) $config['systemPrompt'])."\n\n".self::TECHNICAL_INSTRUCTIONS,
-            $this->buildUserText($context['data'], $targets),
-            $this->schemaBuilder->buildSchema($targets),
-            (int) $config['maxTokens'],
-            null !== $image ? [$image] : [],
-            self::SCHEMA_NAME,
-        );
-
         $settings = LlmSettings::fromConfig($config);
-        $this->apiBudgetLimiter->acceptIntegrationApiCall($config);
+        $call = function (array $targets) use ($config, $settings, $context, $image): array {
+            $this->apiBudgetLimiter->acceptIntegrationApiCall($config);
+
+            return $this->clientFactory->getClient($settings)->complete(new LlmRequest(
+                trim((string) $config['systemPrompt'])."\n\n".self::TECHNICAL_INSTRUCTIONS,
+                $this->buildUserText($context['data'], $targets),
+                $this->schemaBuilder->buildSchema($targets),
+                (int) $config['maxTokens'],
+                null !== $image ? [$image] : [],
+                self::SCHEMA_NAME,
+            ), $settings);
+        };
 
         try {
-            $result = $this->clientFactory->getClient($settings)->complete($request, $settings);
+            $result = $call($targets);
         } catch (LlmRefusalException $e) {
             $this->logger->warning(sprintf('AI describer: asset "%s" not described: %s', $asset->getId(), $e->getMessage()));
 
             return null;
+        }
+
+        $proposals = $this->buildProposals($targets, $result);
+
+        // The values already paid for are written before the failure of the second call is reported
+        $error = null;
+        $shortlistedTargets = $this->shortlistTargets($targets, $result);
+        if ([] !== $shortlistedTargets) {
+            try {
+                $proposals = [...$proposals, ...$this->buildProposals($shortlistedTargets, $call($shortlistedTargets))];
+            } catch (LlmRefusalException $e) {
+                $this->logger->warning(sprintf('AI describer: large entity lists of asset "%s" not described: %s', $asset->getId(), $e->getMessage()));
+            } catch (\Throwable $e) {
+                $error = $e;
+            }
         }
 
         $applyMode = (string) ($config['applyMode'] ?? DescriptionWriter::APPLY_REVIEW);
@@ -125,7 +144,7 @@ class AssetDescriber
             $asset,
             (string) $config['overwrite'],
             $settings->getVendorContext(),
-            $this->buildProposals($targets, $result),
+            $proposals,
             $applyMode,
         );
 
@@ -143,7 +162,41 @@ class AssetDescriber
             );
         }
 
+        if (null !== $error) {
+            throw $error;
+        }
+
         return $written;
+    }
+
+    /**
+     * The targets whose list is too large, each one offering the terms the closest to its candidates.
+     *
+     * @param DescriptionTarget[]  $targets
+     * @param array<string, mixed> $result  the answer holding the candidates
+     *
+     * @return DescriptionTarget[]
+     */
+    private function shortlistTargets(array $targets, array $result): array
+    {
+        $shortlisted = [];
+        foreach ($targets as $target) {
+            $list = $target->definition->getEntityList();
+            if (!$target->candidates || null === $list) {
+                continue;
+            }
+
+            $candidates = array_values(array_filter((array) ($result[$target->key] ?? []), is_string(...)));
+            $ids = $this->shortlister->shortlist($list, $target->definition, array_slice($candidates, 0, DescriptionSchemaBuilder::MAX_CANDIDATES));
+            if ([] === $ids) {
+                $this->logger->info(sprintf('AI describer: no term of the entity list "%s" is close to the candidates of "%s"', $list->getName(), $target->key));
+                continue;
+            }
+
+            $shortlisted[] = $target->withVocabulary($this->vocabularyProvider->loadTerms($list, $target->language, $target->definition, $ids));
+        }
+
+        return $shortlisted;
     }
 
     /**
@@ -156,6 +209,9 @@ class AssetDescriber
     {
         $proposals = [];
         foreach ($targets as $target) {
+            if ($target->candidates) {
+                continue;
+            }
             $raw = $result[$target->key] ?? null;
             if (null === $raw) {
                 continue;

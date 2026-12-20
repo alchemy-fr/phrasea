@@ -18,6 +18,7 @@ use App\Entity\Core\AttributeEntity;
 use App\Entity\Core\EntityList;
 use App\Integration\Ai\Describer\DescriptionSchemaBuilder;
 use App\Integration\Ai\Describer\DescriptionTarget;
+use App\Integration\Ai\Describer\EntityShortlister;
 use App\Integration\Ai\Describer\EntityVocabulary;
 use App\Integration\Ai\Describer\EntityVocabularyProvider;
 use PHPUnit\Framework\TestCase;
@@ -163,6 +164,63 @@ class DescriptionSchemaBuilderTest extends TestCase
         $this->assertSame(['description'], self::keys($targets));
     }
 
+    public function testCandidatesAreAskedForAnOverflowingEntityListOnRequest(): void
+    {
+        $this->addVocabulary('Huge', self::terms(EntityVocabulary::MAX_TERMS + 1), allowNew: false);
+        $definition = self::definition('tag', EntityAttributeType::NAME, 'Tag', list: 'Huge');
+
+        $builder = $this->createBuilder(EntityShortlister::MAX_TERMS);
+        $targets = $builder->getTargets([$definition], [], ['en'], 'en', false, true);
+
+        $this->assertSame(['tag'], self::keys($targets));
+        $this->assertTrue($targets[0]->candidates);
+        $this->assertSame([
+            ['type' => 'array', 'items' => ['type' => 'string']],
+            ['type' => 'null'],
+        ], $builder->buildSchema($targets)['properties']['tag']['anyOf']);
+        $fields = $builder->buildFieldList($targets);
+        $this->assertStringContainsString('a list of at most 15 candidate terms', $fields);
+        $this->assertStringNotContainsString('"Term 1"', $fields);
+
+        $this->assertSame([], $this->createBuilder(EntityShortlister::MAX_TERMS + 1)->getTargets([$definition], [], ['en'], 'en', false, true), 'Too large to be read');
+    }
+
+    public function testAnEnumBeyondTheLimitsOfTheProvidersIsAFreeString(): void
+    {
+        $this->addVocabulary('Short', self::terms(300), allowNew: false);
+        $this->addVocabulary('Long', self::terms(300, str_repeat('x', 50)), allowNew: false);
+        $this->addVocabulary('Few', self::terms(250, str_repeat('x', 80)), allowNew: false);
+
+        $builder = $this->createBuilder();
+        $targets = $builder->getTargets([
+            self::definition('short', EntityAttributeType::NAME, 'Tag', list: 'Short'),
+            self::definition('long', EntityAttributeType::NAME, 'Tag', list: 'Long'),
+            self::definition('few', EntityAttributeType::NAME, 'Tag', list: 'Few'),
+        ], [], ['en'], 'en', false);
+        $properties = $builder->buildSchema($targets)['properties'];
+
+        $this->assertCount(300, $properties['short']['anyOf'][0]['enum']);
+        $this->assertSame(['type' => 'string'], $properties['long']['anyOf'][0]);
+        $this->assertCount(250, $properties['few']['anyOf'][0]['enum']);
+        $this->assertStringContainsString('Allowed values only: "'.str_repeat('x', 50).'Term 0"', $builder->buildFieldList($targets), 'The terms are still listed');
+    }
+
+    public function testTheEnumValuesOfTheSchemaAreLimitedAsAWhole(): void
+    {
+        $definitions = [];
+        foreach (['a', 'b', 'c'] as $slug) {
+            $this->addVocabulary($slug, self::terms(400), allowNew: false);
+            $definitions[] = self::definition($slug, EntityAttributeType::NAME, 'Tag', list: $slug);
+        }
+
+        $builder = $this->createBuilder();
+        $properties = $builder->buildSchema($builder->getTargets($definitions, [], ['en'], 'en', false))['properties'];
+
+        $this->assertArrayHasKey('enum', $properties['a']['anyOf'][0]);
+        $this->assertArrayHasKey('enum', $properties['b']['anyOf'][0]);
+        $this->assertSame(['type' => 'string'], $properties['c']['anyOf'][0]);
+    }
+
     public function testAnEmptyEntityListRefusingNewTermsIsIgnored(): void
     {
         $this->addVocabulary('Empty', [], allowNew: false);
@@ -193,10 +251,24 @@ class DescriptionSchemaBuilderTest extends TestCase
         $this->vocabularies[$name] = new EntityVocabulary($list, 'fr', $entities, [], $allowNew);
     }
 
-    private function createBuilder(): DescriptionSchemaBuilder
+    /**
+     * @return array<string, array<string, string>>
+     */
+    private static function terms(int $count, string $prefix = ''): array
+    {
+        $terms = [];
+        for ($i = 0; $i < $count; ++$i) {
+            $terms[$prefix.'Term '.$i] = [];
+        }
+
+        return $terms;
+    }
+
+    private function createBuilder(int $termCount = 0): DescriptionSchemaBuilder
     {
         $provider = $this->createStub(EntityVocabularyProvider::class);
         $provider->method('load')->willReturnCallback(fn (EntityList $list): EntityVocabulary => $this->vocabularies[$list->getName()]);
+        $provider->method('countTerms')->willReturn($termCount);
 
         return new DescriptionSchemaBuilder($provider, new NullLogger());
     }

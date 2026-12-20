@@ -24,6 +24,7 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
 use App\Entity\Core\AttributeEntity;
+use App\Entity\Core\EntityList;
 use App\Entity\Core\File;
 use App\Entity\Core\Workspace;
 use App\Entity\Integration\IntegrationData;
@@ -32,6 +33,7 @@ use App\Integration\Ai\Describer\AiDescribeAction;
 use App\Integration\Ai\Describer\AiDescriberIntegration;
 use App\Integration\Ai\Describer\AssetDescriber;
 use App\Integration\Ai\Describer\DescriptionWriter;
+use App\Integration\Ai\Describer\EntityVocabulary;
 use App\Integration\Ai\Llm\LlmException;
 use App\Integration\Ai\Llm\LlmRefusalException;
 use App\Integration\IntegrationManager;
@@ -42,6 +44,7 @@ use App\Tests\Functional\Api\Attribute\AttributeApiTestTrait;
 use App\Tests\Functional\Integration\Ai\FakeLlmClientFactory;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Console\Output\NullOutput;
+use Symfony\Component\RateLimiter\Exception\RateLimitExceededException;
 
 class AiDescriberIntegrationTest extends AbstractDataboxTestCase
 {
@@ -385,6 +388,154 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
         $this->assertSame(['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['Animal']]], $schema['properties']['subjects']['anyOf'][0]);
     }
 
+    public function testOnlyTheTermsTheAttributeAcceptsAreOfferedAndWritten(): void
+    {
+        $this->setUpScene();
+        $list = $this->createEntityList(['name' => 'Places', 'workspace' => $this->workspace, 'isHierarchy' => true]);
+        $places = $this->createEntity($list, 'Places');
+        $provence = $this->createEntity($list, 'Provence', ['parent' => $places]);
+        $brittany = $this->createEntity($list, 'Brittany', ['parent' => $places]);
+        $empty = $this->createEntity($list, 'None', ['parent' => $places, 'placeholder' => true]);
+        $this->createEntity($list, 'Mill', ['parent' => $provence]);
+        $mill = $this->createEntity($list, 'Mill', ['parent' => $brittany]);
+        $port = $this->createEntity($list, 'Port', ['parent' => $empty]);
+        $definition = $this->createAiDefinition('places', EntityAttributeType::NAME, 'Where it was shot', multiple: true, list: $list);
+        $definition->setEntityHierarchyDepthMin(1);
+        self::getEntityManager()->flush();
+        $asset = $this->createAssetWithSource();
+        $this->getLlm()->answer(['places' => ['Places > Brittany > Mill', 'Port', 'None', 'Places']]);
+
+        $integration = $this->createIntegration();
+        $this->runAction($asset, $integration);
+
+        $values = self::values($this->getValues($asset, 'places'));
+        $this->assertEqualsCanonicalizing([$mill->getId(), $port->getId()], $values);
+        $request = $this->getLlm()->getRequests()[0]['request'];
+        $this->assertEqualsCanonicalizing(
+            ['Places > Provence', 'Places > Brittany', 'Places > Provence > Mill', 'Places > Brittany > Mill', 'Places > Port'],
+            $request->schema['properties']['places']['anyOf'][0]['items']['enum'],
+        );
+        $this->assertStringContainsString('do not repeat its ancestors', $request->userText);
+
+        $data = self::getEntityManager()->getRepository(IntegrationData::class)->findOneBy(['integration' => $integration->getId()]);
+        $this->assertSame(['places' => ['Mill', 'Port']], json_decode((string) $data?->getValue(), true), 'The users see the labels alone');
+    }
+
+    public function testALargeListIsIgnoredByDefault(): void
+    {
+        $this->setUpScene();
+        $this->createLargeList();
+        $asset = $this->createAssetWithSource();
+        $this->answerEverything();
+
+        $this->runAction($asset, $this->createIntegration());
+
+        $requests = $this->getLlm()->getRequests();
+        $this->assertCount(1, $requests);
+        $this->assertNotContains('subject', $requests[0]['request']->schema['required']);
+    }
+
+    public function testATermOfALargeListIsChosenInASecondCall(): void
+    {
+        $this->setUpScene();
+        $list = $this->createLargeList();
+        $asset = $this->createAssetWithSource('photo.png', 'image/png', self::createPng());
+        $this->getLlm()->answerInTurn(
+            ['date' => '1950-06-01', 'subject' => ['Phares', 'lighthouse keeper']],
+            ['subject' => 'Lighthouse'],
+        );
+
+        $this->runAction($asset, $this->createIntegration(['largeLists' => true, 'sendImage' => true]));
+
+        $requests = $this->getLlm()->getRequests();
+        $this->assertCount(2, $requests);
+        $first = $requests[0]['request'];
+        $this->assertSame(['type' => 'array', 'items' => ['type' => 'string']], $first->schema['properties']['subject']['anyOf'][0]);
+        $this->assertStringContainsString('at most 15 candidate terms', $first->userText);
+        $this->assertStringNotContainsString('Term 1', $first->userText);
+
+        $second = $requests[1]['request'];
+        $this->assertSame(['subject'], $second->schema['required']);
+        $this->assertSame(['type' => 'string', 'enum' => ['Lighthouse']], $second->schema['properties']['subject']['anyOf'][0]);
+        $this->assertCount(1, $second->images);
+        $this->assertSame($first->images[0]->data, $second->images[0]->data);
+
+        $lighthouse = self::getEntityManager()->getRepository(AttributeEntity::class)->findOneBy(['list' => $list->getId(), 'value' => 'Lighthouse']);
+        $this->assertSame([$lighthouse->getId()], self::values($this->getValues($asset, 'subject')));
+        $this->assertSame(['1950-06-01T00:00:00+00:00'], self::values($this->getValues($asset, 'date')));
+    }
+
+    public function testNoSecondCallIsMadeWithoutLargeListNorCandidate(): void
+    {
+        $this->setUpScene();
+        $integration = $this->createIntegration(['largeLists' => true]);
+        $this->answerEverything();
+
+        $this->runAction($this->createAssetWithSource(), $integration);
+        $this->assertCount(1, $this->getLlm()->getRequests());
+
+        $this->createLargeList();
+        $this->runAction($this->createAssetWithSource(), $integration);
+        $this->assertCount(2, $this->getLlm()->getRequests(), 'No candidate was answered');
+    }
+
+    public function testTheValuesOfTheFirstCallAreWrittenWhenTheSecondOneIsRefused(): void
+    {
+        $this->setUpScene();
+        $this->createLargeList();
+        $asset = $this->createAssetWithSource();
+        $this->getLlm()->answerInTurn(['date' => '1950-06-01', 'subject' => ['lighthouse']], new LlmRefusalException('Declined'));
+
+        $this->runAction($asset, $this->createIntegration(['largeLists' => true]));
+
+        $this->assertCount(2, $this->getLlm()->getRequests());
+        $this->assertSame(['1950-06-01T00:00:00+00:00'], self::values($this->getValues($asset, 'date')));
+        $this->assertSame([], $this->getValues($asset, 'subject'));
+    }
+
+    public function testTheValuesOfTheFirstCallAreWrittenWhenTheSecondOneFails(): void
+    {
+        $this->setUpScene();
+        $this->createLargeList();
+        $asset = $this->createAssetWithSource();
+        $integration = $this->createIntegration(['largeLists' => true]);
+        $this->getLlm()->answerInTurn(['date' => '1950-06-01', 'subject' => ['lighthouse']], new LlmException('HTTP 503'));
+
+        try {
+            $this->runAction($asset, $integration);
+            $this->fail('The job should fail');
+        } catch (LlmException $e) {
+            $this->assertSame('HTTP 503', $e->getMessage());
+        }
+
+        $this->assertSame(['1950-06-01T00:00:00+00:00'], self::values($this->getValues($asset, 'date')));
+        $this->assertNotNull(self::getEntityManager()->getRepository(IntegrationData::class)->findOneBy(['integration' => $integration->getId()]));
+    }
+
+    public function testTheSecondCallIsCountedInTheBudget(): void
+    {
+        $this->setUpScene();
+        $this->createLargeList();
+        $asset = $this->createAssetWithSource();
+        $integration = $this->createIntegration([
+            'largeLists' => true,
+            'budgetLimit' => ['enabled' => true, 'limit' => 1, 'policy' => 'fixed_window', 'interval' => '1 day'],
+        ]);
+        $integration->setOwnerId(KeycloakClientTestMock::ADMIN_UID);
+        self::getEntityManager()->flush();
+        $this->getLlm()->answerInTurn(['date' => '1950-06-01', 'subject' => ['lighthouse']], ['subject' => 'Lighthouse']);
+
+        try {
+            $this->runAction($asset, $integration);
+            $this->fail('The budget should be exhausted');
+        } catch (RateLimitExceededException) {
+            $this->assertCount(1, $this->getLlm()->getRequests());
+        }
+
+        $this->assertSame(['1950-06-01T00:00:00+00:00'], self::values($this->getValues($asset, 'date')));
+        $this->assertSame([], $this->getValues($asset, 'subject'));
+    }
+
     public function testTheImageIsSent(): void
     {
         $this->setUpScene();
@@ -474,6 +625,21 @@ class AiDescriberIntegrationTest extends AbstractDataboxTestCase
         self::getEntityManager()->flush();
 
         return $definition;
+    }
+
+    /**
+     * A list too large to be offered, with the attribute "subject" bound to it.
+     */
+    private function createLargeList(): EntityList
+    {
+        $list = $this->createEntityList(['name' => 'Subjects', 'workspace' => $this->workspace]);
+        for ($i = 0; $i < EntityVocabulary::MAX_TERMS; ++$i) {
+            $this->createEntity($list, 'Term '.$i, ['no_flush' => true]);
+        }
+        $this->createEntity($list, 'Lighthouse', ['translations' => ['fr' => 'Phare']]);
+        $this->createAiDefinition('subject', EntityAttributeType::NAME, 'Subject of the picture', list: $list);
+
+        return $list;
     }
 
     private function answerEverything(): void
