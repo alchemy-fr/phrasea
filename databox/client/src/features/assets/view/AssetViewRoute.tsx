@@ -584,7 +584,7 @@ export function AssetViewRoute({
                                 {renditions.length > 0 ? (
                                     <SimpleSelect
                                         size="sm"
-                                        className="w-48"
+                                        className="w-auto max-w-48 min-w-48 shrink-0 sm:max-w-72"
                                         value={rendition?.id}
                                         onValueChange={selectRendition}
                                         options={renditions

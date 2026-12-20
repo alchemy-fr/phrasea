@@ -197,6 +197,7 @@ export function SimpleSelect<T extends string>({
                     data-slot="select-trigger"
                     data-placeholder={selected ? undefined : ''}
                     disabled={disabled}
+                    title={selected ? optionText(selected) : undefined}
                     className={cn(
                         "flex w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-left text-sm whitespace-nowrap shadow-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
                         className
@@ -209,9 +210,10 @@ export function SimpleSelect<T extends string>({
                 </button>
             </PopoverTrigger>
             <PopoverContent
+                ref={freezeWidth}
                 id={listId}
                 align="start"
-                className="z-[70] w-[var(--radix-popover-trigger-width)] min-w-48 p-0"
+                className="z-[70] w-auto max-w-[min(24rem,calc(100vw-1rem))] min-w-[max(12rem,var(--radix-popover-trigger-width))] p-0"
             >
                 <Command shouldFilter={false}>
                     <CommandInput
@@ -230,6 +232,7 @@ export function SimpleSelect<T extends string>({
                                     value={o.value}
                                     disabled={o.disabled}
                                     data-slot="select-item"
+                                    title={optionText(o)}
                                     onSelect={() => {
                                         onValueChange(o.value);
                                         setOpen(false);
@@ -255,6 +258,18 @@ export function SimpleSelect<T extends string>({
             </PopoverContent>
         </Popover>
     );
+}
+
+/**
+ * Keeps the width the list opens with, the one of its longest option: it would
+ * otherwise shrink as the search filters the options out. `min-width` is left
+ * to the class, the width of the trigger being unknown yet.
+ */
+function freezeWidth(node: HTMLElement | null) {
+    if (node?.offsetWidth) {
+        // Not `offsetWidth`, rounded: half a pixel less truncates the option
+        node.style.width = getComputedStyle(node).width;
+    }
 }
 
 function optionText(o: SimpleSelectOption<string>): string {

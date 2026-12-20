@@ -46,8 +46,33 @@ export const rawTypeMap: Record<AttributeType, RawType> = {
     [AttributeType.Workspace]: RawType.String,
 };
 
+/** What a validation error is about, by code */
+export type AQLValidationErrorDetails =
+    | {code: 'unknown_field'; params: {field: string}}
+    | {
+          code: 'field_type';
+          params: {definition: AttributeDefinitionOrBuiltIn; rawType: RawType};
+      }
+    | {code: 'value_type'; params: {value: string; rawType: RawType}}
+    | {
+          code: 'operator';
+          params: {
+              definition: AttributeDefinitionOrBuiltIn;
+              rawType: RawType;
+              operator: AQLOperator;
+          };
+      };
+
+/** The `message` is for the logs: see `getAQLErrorMessage` for the users */
 export class AQLValidationError extends Error {
     name = 'AQLValidationError';
+
+    constructor(
+        message: string,
+        public readonly details: AQLValidationErrorDetails
+    ) {
+        super(message);
+    }
 }
 
 /** Operators allowed for each raw type */
@@ -149,9 +174,20 @@ export function getOperatorArity(operator: AQLOperator): number | true {
     }
 }
 
+export type AQLOperatorArgName =
+    | 'from'
+    | 'to'
+    | 'lat'
+    | 'lng'
+    | 'radius'
+    | 'topLeftLat'
+    | 'topLeftLng'
+    | 'bottomRightLat'
+    | 'bottomRightLng';
+
 export function getOperatorArgNames(
     operator: AQLOperator
-): string[] | undefined {
+): AQLOperatorArgName[] | undefined {
     switch (operator) {
         case AQLOperator.WITHIN_CIRCLE:
             return ['lat', 'lng', 'radius'];
@@ -178,7 +214,8 @@ function resolveField(
         const def = index[node.field];
         if (!def) {
             throw new AQLValidationError(
-                `Field "${node.field}" does not exist`
+                `Field "${node.field}" does not exist`,
+                {code: 'unknown_field', params: {field: node.field}}
             );
         }
 
@@ -206,7 +243,11 @@ function validateValueType(
             const def = resolveField(node, index)!;
             if (rawTypeMap[def.type] !== type) {
                 throw new AQLValidationError(
-                    `Field "${def.name}" is not of type ${type}`
+                    `Field "${def.name}" is not of type ${type}`,
+                    {
+                        code: 'field_type',
+                        params: {definition: def, rawType: type},
+                    }
                 );
             }
         }
@@ -216,12 +257,20 @@ function validateValueType(
     }
     if (type === RawType.String && !isLiteral(node)) {
         throw new AQLValidationError(
-            `Value ${valueToString(node)} is not of type string`
+            `Value ${valueToString(node)} is not of type string`,
+            {
+                code: 'value_type',
+                params: {value: valueToString(node), rawType: type},
+            }
         );
     }
     if (type === RawType.Number && typeof node !== 'number') {
         throw new AQLValidationError(
-            `Value ${valueToString(node)} is not of type number`
+            `Value ${valueToString(node)} is not of type number`,
+            {
+                code: 'value_type',
+                params: {value: valueToString(node), rawType: type},
+            }
         );
     }
     if (
@@ -230,7 +279,11 @@ function validateValueType(
         node !== null
     ) {
         throw new AQLValidationError(
-            `Value ${valueToString(node)} is not of type boolean`
+            `Value ${valueToString(node)} is not of type boolean`,
+            {
+                code: 'value_type',
+                params: {value: valueToString(node), rawType: type},
+            }
         );
     }
 }
@@ -247,7 +300,11 @@ function validateCondition(node: AQLCondition, index: DefinitionIndex): void {
     const op = node.operator;
     if (!getOperatorsForField(def).includes(op)) {
         throw new AQLValidationError(
-            `Field "${def.name}" is of type ${raw} and cannot be used with "${op}" operator.`
+            `Field "${def.name}" is of type ${raw} and cannot be used with "${op}" operator.`,
+            {
+                code: 'operator',
+                params: {definition: def, rawType: raw, operator: op},
+            }
         );
     }
     if (op !== AQLOperator.MISSING && op !== AQLOperator.EXISTS) {

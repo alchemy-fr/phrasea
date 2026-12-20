@@ -14,7 +14,7 @@ import {useSearch} from '../SearchProvider';
 import {BuiltInAttribute} from '../searchState';
 import {parseAQL} from '../aql/parser';
 import {valueToString} from '../aql/serializer';
-import {getOperatorLabel} from '../aql/operatorLabel';
+import {getLogicalLabel, getOperatorLabel} from '../aql/operatorLabel';
 import {rawTypeMap} from '../aql/validation';
 import {
     AQLCondition,
@@ -161,11 +161,13 @@ export function HumanizedExpression({
 }: {
     expression: AQLExpression;
 }): ReactNode {
+    const {t} = useTranslation();
+
     if (isLogical(expression)) {
         if (expression.operator === AQLLogical.NOT) {
             return (
                 <>
-                    <Keyword>NOT</Keyword>{' '}
+                    <Keyword>{getLogicalLabel(t, AQLLogical.NOT)}</Keyword>{' '}
                     <HumanizedExpression
                         expression={expression.conditions[0]}
                     />
@@ -180,7 +182,9 @@ export function HumanizedExpression({
                         {i > 0 ? (
                             <>
                                 {' '}
-                                <Keyword>{expression.operator}</Keyword>{' '}
+                                <Keyword>
+                                    {getLogicalLabel(t, expression.operator)}
+                                </Keyword>{' '}
                             </>
                         ) : null}
                         {isLogical(c) ? (
@@ -207,13 +211,15 @@ export function InversedExpression({
     inversed?: boolean;
     children: ReactNode;
 }) {
+    const {t} = useTranslation();
+
     if (!inversed) {
         return <>{children}</>;
     }
 
     return (
         <>
-            <Keyword>NOT</Keyword> ({children})
+            <Keyword>{getLogicalLabel(t, AQLLogical.NOT)}</Keyword> ({children})
         </>
     );
 }
@@ -381,7 +387,14 @@ function HumanizedValues({
             {values.length > 1 && !isBetween ? '(' : ''}
             {values.map((v, i) => (
                 <Fragment key={i}>
-                    {i > 0 ? isBetween ? <Keyword> AND </Keyword> : ', ' : null}
+                    {i === 0 ? null : isBetween ? (
+                        <Keyword>
+                            {' '}
+                            {getLogicalLabel(t, AQLLogical.AND)}{' '}
+                        </Keyword>
+                    ) : (
+                        ', '
+                    )}
                     <HumanizedValue value={v} definition={definition} t={t} />
                 </Fragment>
             ))}

@@ -223,7 +223,7 @@ Le menu **Plus** de la barre de recherche contient **Effacer la recherche** (tex
 Les conditions filtrent les résultats sur un champ. Elles s'affichent sous forme de pastilles sous la barre de recherche.
 
 - Cliquez sur le texte d'une pastille pour modifier la condition.
-- Son bouton ⋮ (ou un clic droit) propose **Désactiver** ou **Activer**, **Inverser (NOT)** (ou **Annuler l'inversion**), **Modifier** et **Retirer**. Une condition inversée s'affiche en rouge, une condition désactivée est barrée.
+- Son bouton ⋮ (ou un clic droit) propose **Désactiver** ou **Activer**, **Inverser (NON)** (ou **Annuler l'inversion**), **Modifier** et **Retirer**. Une condition inversée s'affiche en rouge, une condition désactivée est barrée.
 
 Pour ajouter une condition :
 
@@ -232,7 +232,7 @@ Pour ajouter une condition :
 3. Ajoutez d'autres conditions avec **Ajouter une condition**, ou des groupes de conditions avec **Ajouter un groupe de conditions**. Chaque groupe retient **Toutes (ET)** ou **Au moins une (OU)** de ses conditions.
 4. Cliquez sur **Ajouter**.
 
-**Aperçu AQL** montre la requête écrite par l'assistant. L'onglet **AQL** permet de l'écrire directement. L'interrupteur **Inverser (NOT)** inverse toute la condition.
+**Aperçu AQL** montre la requête écrite par l'assistant. L'onglet **AQL** permet de l'écrire directement. L'interrupteur **Inverser (NON)** inverse toute la condition.
 
 Des filtres épinglés peuvent aussi s'afficher avant les pastilles (voir [Profils d'affichage et filtres épinglés](#profils-daffichage-et-filtres-épinglés)).
 

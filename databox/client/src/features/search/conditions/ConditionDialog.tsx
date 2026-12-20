@@ -10,6 +10,7 @@ import {Textarea} from '@alchemy/ui/ui/input';
 import {Alert, Tabs, TabsList, TabsTrigger} from '@alchemy/ui/ui/misc';
 import {LabeledControl, Switch} from '@alchemy/ui/ui/controls';
 import type {SearchContextValue} from '../SearchProvider';
+import {getAQLErrorMessage} from '../aql/errorMessage';
 import {parseAQL} from '../aql/parser';
 import {astToString} from '../aql/serializer';
 import {fieldsOf, validateAST} from '../aql/validation';
@@ -130,8 +131,8 @@ export function ConditionDialog({
                 ast!,
                 indexBySlug(useDefinitionsStore.getState(), {workspaceId})
             );
-        } catch (e: any) {
-            setError(e.message);
+        } catch (e) {
+            setError(getAQLErrorMessage(t, e));
 
             // Reported in place, right under the expression
             return false;
