@@ -23,6 +23,21 @@ class KnnQueryTest extends TestCase
         ], $knn->toArray());
     }
 
+    public function testMinimumSimilarity(): void
+    {
+        $knn = new Knn('embedding', [0.1], 10)->setK(10)->setSimilarity(0.2);
+
+        $this->assertSame([
+            'knn' => [
+                'field' => 'embedding',
+                'query_vector' => [0.1],
+                'num_candidates' => 10,
+                'k' => 10,
+                'similarity' => 0.2,
+            ],
+        ], $knn->toArray());
+    }
+
     public function testKnnQueryEmbedsAclFilter(): void
     {
         $filter = new Query\BoolQuery();

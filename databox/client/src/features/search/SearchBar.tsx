@@ -12,6 +12,12 @@ import {
 import {useTranslation} from 'react-i18next';
 import {LocateFixedIcon, SearchIcon, XIcon} from 'lucide-react';
 import {useSearch} from './SearchProvider';
+import {
+    BuiltInAttribute,
+    VISUAL_PHRASE_MAX_LENGTH,
+    visualCondition,
+} from './searchState';
+import {useDefinitionsStore} from '@/features/attributes/definitionsStore';
 import {useResults} from './ResultProvider';
 import {Button} from '@alchemy/ui/ui/button';
 import {Tooltip} from '@alchemy/ui/ui/overlays';
@@ -135,6 +141,19 @@ export function SearchBar() {
     const emptyInput = value.trim() === '';
     const popular = usePopularTerms({enabled: menuUsed && emptyInput});
 
+    // The API only lists it when the images can be searched
+    const hasVisual = useDefinitionsStore(s =>
+        s.builtIn.some(d => d.slug === BuiltInAttribute.Visual)
+    );
+    const phrase = value.trim();
+    const visualPhrase =
+        hasVisual &&
+        mode === 'text' &&
+        phrase.length <= VISUAL_PHRASE_MAX_LENGTH &&
+        !isUuid(phrase)
+            ? phrase
+            : '';
+
     // One list in display order (left column first) for the keyboard
     const menuItems = useMemo((): SearchMenuItem[] => {
         if (!focused) {
@@ -156,12 +175,15 @@ export function SearchBar() {
                       ...group,
                   }))
                 : suggestionItems),
+            ...(visualPhrase
+                ? [{kind: 'visual', phrase: visualPhrase} as const]
+                : []),
             ...recent.items.map((search): SearchMenuItem => ({
                 kind: 'recent',
                 search,
             })),
         ];
-    }, [focused, mode, items, recent.items, emptyInput, popular]);
+    }, [focused, mode, items, recent.items, emptyInput, popular, visualPhrase]);
     const showMenu = menuItems.length > 0;
     const columns = useMemo(() => menuColumns(menuItems), [menuItems]);
     // -1 as well once the highlighted item is gone (suggestions answering
@@ -281,6 +303,15 @@ export function SearchBar() {
             case 'suggestion':
                 applyItem(item.item);
                 break;
+            case 'visual':
+                search.upsertCondition({
+                    ...visualCondition(item.phrase),
+                    resetQuery: true,
+                    resetSort: true,
+                });
+                setInput('');
+                closeMenu();
+                break;
         }
     };
 
@@ -291,6 +322,9 @@ export function SearchBar() {
             id: findConditionId(search.conditions, filter.definition),
             query: filter.query,
             resetQuery: true,
+            ...(filter.definition.slug === BuiltInAttribute.Visual
+                ? {resetSort: true}
+                : {}),
         });
         setInput('');
         inputRef.current?.focus();

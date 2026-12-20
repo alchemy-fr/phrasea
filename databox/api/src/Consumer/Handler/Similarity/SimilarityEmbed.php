@@ -12,6 +12,7 @@ final readonly class SimilarityEmbed
     public function __construct(
         private string $assetId,
         private string $renditionName,
+        private bool $force = false,
     ) {
     }
 
@@ -23,5 +24,10 @@ final readonly class SimilarityEmbed
     public function getRenditionName(): string
     {
         return $this->renditionName;
+    }
+
+    public function isForce(): bool
+    {
+        return $this->force;
     }
 }

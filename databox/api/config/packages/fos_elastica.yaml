@@ -162,9 +162,13 @@ fos_elastica:
                 embedding:
                     property_path: false
                     type: dense_vector
-                    dims: 512
+                    dims: !php/const App\Entity\Core\AssetEmbedding::DIMS
                     index: true
                     similarity: cosine
+                # The model that computed "embedding": only the vectors of a same model are comparable
+                embeddingModel:
+                    property_path: false
+                    type: keyword
                 workspaceId:
                     type: keyword
                 ownerId:

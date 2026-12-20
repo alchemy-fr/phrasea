@@ -6,7 +6,9 @@ import {
     searchChecksum,
     searchStateToParams,
     similarSearchState,
+    visualCondition,
 } from './searchState';
+import {parseAQL} from './aql/parser';
 
 describe('inverted conditions', () => {
     const condition = {id: 'c', query: 'a = 1 OR b = 2'};
@@ -40,6 +42,29 @@ describe('similarity search', () => {
         expect(paramsToSearchState(searchStateToParams(state))).toMatchObject(
             state
         );
+    });
+});
+
+describe('visual search', () => {
+    it('escapes the phrase, through the URL included', () => {
+        const condition = visualCondition('a "red" \\ car: 50% & more!');
+        expect(condition).toEqual({
+            id: '@visual',
+            query: '@visual = "a \\"red\\" \\\\ car: 50% & more!"',
+        });
+
+        const ast = parseAQL(condition.query, true);
+        expect(ast?.expression).toMatchObject({
+            leftOperand: {field: '@visual'},
+            rightOperand: {literal: 'a "red" \\ car: 50% & more!'},
+        });
+
+        const state = {query: '', conditions: [condition], sortBy: []};
+        expect(
+            paramsToSearchState(
+                new URLSearchParams(searchStateToParams(state).toString())
+            )
+        ).toMatchObject(state);
     });
 });
 

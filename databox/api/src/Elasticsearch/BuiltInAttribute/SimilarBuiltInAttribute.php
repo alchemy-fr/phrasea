@@ -94,6 +94,7 @@ final class SimilarBuiltInAttribute extends AbstractBuiltInAttribute implements 
             $options['groupIds'] ?? [],
             $asset,
             self::NUM_CANDIDATES,
+            $options[SimilarAssetSearch::OPT_SEARCH_FILTERS] ?? [],
         );
 
         return $knn ?? new Query\MatchNone();

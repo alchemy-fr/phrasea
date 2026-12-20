@@ -69,7 +69,8 @@ final readonly class AssetPostTransformListener implements EventSubscriberInterf
 
         $embedding = $this->preloader->getEmbedding($asset->getId());
         if (null !== $embedding) {
-            $document->set('embedding', $embedding);
+            $document->set('embedding', $embedding['vector']);
+            $document->set('embeddingModel', $embedding['model']);
         }
 
         $attributeIndex = $this->attributesResolver->resolveAssetAttributes($asset, false);

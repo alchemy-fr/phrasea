@@ -211,7 +211,8 @@ Pendant la saisie, des suggestions apparaissent (utilisez ↑ et ↓, puis Entr�
 
 - les assets, collections et espaces de travail dont le nom correspond : une collection ou un espace de travail limite la recherche à celui-ci ;
 - **Filtrer par** un champ, pour un mot unique qui correspond au nom d'un attribut ou d'un champ intégré (saisissez `@` pour lister les champs intégrés) : le champ s'écrit dans la barre de recherche sous la forme `champ:`, puis ses valeurs sont suggérées ;
-- les valeurs du champ choisi : en choisir une ajoute une condition.
+- les valeurs du champ choisi : en choisir une ajoute une condition ;
+- **Chercher dans les images**, la dernière suggestion, cherche ce que montrent les images (voir [Chercher des images avec une phrase](#chercher-des-images-avec-une-phrase)).
 
 Le bouton avec une icône de viseur, **Rechercher autour de moi**, ajoute votre position à la recherche (votre navigateur vous demande l'autorisation).
 
@@ -303,6 +304,14 @@ Lorsque les espaces de travail ont plusieurs attributs de géolocalisation, choi
 ### Recherche par similarité
 
 Lorsque la similarité est activée pour l'espace de travail, **Rechercher des similaires**, dans le menu d'un asset, lance une recherche des assets visuellement similaires. Chaque résultat affiche sa **Similarité** en pourcentage. L'onglet **Similaires** de la visionneuse affiche les assets les plus similaires, et **Rechercher les assets similaires** les ouvre dans la recherche.
+
+### Chercher des images avec une phrase
+
+Lorsque la similarité est activée pour un espace de travail, vous pouvez décrire l'image que vous cherchez, même si elle n'a aucun mot-clé. Saisissez une phrase dans la barre de recherche, par exemple `un homme avec un casque bleu sous la pluie`, puis choisissez **Chercher dans les images : « … »**, à la fin des suggestions (appuyer directement sur Entrée lance toujours la recherche textuelle).
+
+La phrase devient une condition, **Contenu de l'image**, et les images les plus proches viennent en premier. Combinez-la avec les autres filtres (collection, date, type de fichier…), modifiez la phrase en cliquant sur la condition, ou enregistrez la recherche comme n'importe quelle autre.
+
+Décrivez ce qui se voit, en quelques mots. Selon le modèle installé par votre administrateur, les phrases en anglais peuvent donner de meilleurs résultats.
 
 ### Visages
 

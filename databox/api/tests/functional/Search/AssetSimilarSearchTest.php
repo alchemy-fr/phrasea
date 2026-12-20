@@ -30,7 +30,7 @@ use App\Tests\Functional\AbstractSearchTestCase;
  */
 class AssetSimilarSearchTest extends AbstractSearchTestCase
 {
-    private const int DIMS = 512;
+    use EmbeddedAssetTrait;
 
     public function testSimilarCondition(): void
     {
@@ -57,6 +57,47 @@ class AssetSimilarSearchTest extends AbstractSearchTestCase
 
         $this->assertNull($this->searchScores(sprintf('NOT (@similar = "%s")', $reference->getId())));
         $this->assertNull($this->searchScores('@workspace = "'.$workspace->getId().'"'));
+    }
+
+    /**
+     * The vectors of two models cannot be compared: neither ranked nor scored.
+     */
+    public function testAssetsEmbeddedByAnotherModelAreIgnored(): void
+    {
+        $workspace = $this->createWorkspace([
+            'public' => true,
+            'no_flush' => true,
+        ]);
+        $reference = $this->createEmbeddedAsset($workspace, 'Reference', self::vector([0 => 1.0]));
+        $same = $this->createEmbeddedAsset($workspace, 'Same model', self::vector([0 => 1.0, 1 => 1.0]));
+        $this->createEmbeddedAsset($workspace, 'Other model', self::vector([0 => 1.0]), model: 'other');
+        self::forceNewEntitiesToBeIndexed();
+        self::waitForESIndex('asset');
+
+        $condition = sprintf('@similar = "%s"', $reference->getId());
+        $this->assertSame(['Same model'], $this->search($condition));
+        $this->assertSame([$same->getId()], array_keys($this->searchScores($condition)));
+    }
+
+    /**
+     * The nearest neighbors are looked for among the assets matching the other filters, not
+     * filtered afterwards.
+     */
+    public function testOtherFiltersApplyToTheNearestNeighbors(): void
+    {
+        $workspace = $this->createWorkspace([
+            'public' => true,
+            'no_flush' => true,
+        ]);
+        $collection = $this->createCollection(['workspace' => $workspace, 'public' => true]);
+        $reference = $this->createEmbeddedAsset($workspace, 'Reference', self::vector([0 => 1.0]));
+        $near = $this->createEmbeddedAsset($workspace, 'Near', self::vector([0 => 1.0, 1 => 0.1]));
+        $this->createEmbeddedAsset($workspace, 'Far', self::vector([0 => 1.0, 1 => 2.0]), ['collectionId' => $collection->getId()]);
+        self::forceNewEntitiesToBeIndexed();
+        self::waitForESIndex('asset');
+        self::indexCopies($near, 600);
+
+        $this->assertSame(['Far'], $this->search(sprintf('@similar = "%s"', $reference->getId()), ['parents' => [$collection->getId()]]));
     }
 
     public function testSimilarConditionOnAnAggregationOnlySearch(): void
@@ -297,7 +338,7 @@ class AssetSimilarSearchTest extends AbstractSearchTestCase
         $this->assertResponseIsSuccessful();
         self::waitForESIndex('asset');
 
-        $this->assertNotNull(self::getService(AssetEmbeddingManager::class)->getAssetVector($document), 'Embedding computed');
+        $this->assertNotNull(self::getService(AssetEmbeddingManager::class)->getAssetEmbedding($document), 'Embedding computed');
         $this->assertNotNull($this->getIndexedEmbedding($document), 'Embedding indexed');
     }
 
@@ -339,51 +380,14 @@ class AssetSimilarSearchTest extends AbstractSearchTestCase
     }
 
     /**
-     * @param float[]|null         $vector
-     * @param array<string, mixed> $options
-     */
-    private function createEmbeddedAsset(Workspace $workspace, string $name, ?array $vector, array $options = []): Asset
-    {
-        $asset = $this->createAsset(array_merge($options, [
-            'workspace' => $workspace,
-            'name' => $name,
-            'public' => true,
-            'no_flush' => true,
-        ]));
-        if (null !== $vector) {
-            $embedding = new AssetEmbedding();
-            $embedding->setAsset($asset);
-            $embedding->setVector($vector);
-            $embedding->setModel('test');
-            self::getEntityManager()->persist($embedding);
-        }
-        self::getEntityManager()->flush();
-
-        return $asset;
-    }
-
-    /**
-     * @param array<int, float> $components
+     * @param array<string, mixed> $query
      *
-     * @return float[]
-     */
-    private static function vector(array $components): array
-    {
-        $vector = array_fill(0, self::DIMS, 0.0);
-        foreach ($components as $i => $value) {
-            $vector[$i] = $value;
-        }
-
-        return $vector;
-    }
-
-    /**
      * @return string[] names of the results, in their order
      */
-    private function search(string $condition): array
+    private function search(string $condition, array $query = []): array
     {
         $response = self::createClient()->request('GET', '/assets', [
-            'query' => ['conditions' => [$condition]],
+            'query' => [...$query, 'conditions' => [$condition]],
         ]);
         $data = $this->getDataFromResponse($response, 200)['member'];
 

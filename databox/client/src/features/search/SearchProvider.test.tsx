@@ -193,6 +193,30 @@ describe('SearchProvider.upsertCondition', () => {
         expect(params.getAll('f')).toEqual(['@isStory:@isStory IS true']);
         expect(probe.current.inputQuery.current).toBe('');
     });
+
+    it('goes back to the default sort with resetSort, keeping the other conditions', () => {
+        renderAt(
+            '/assets',
+            'q=cat&s=title;0;0&f=%40isStory%3A%40isStory+IS+true&f=%40visual%3A%40visual+%3D+%22a+dog%22'
+        );
+        act(() =>
+            probe.current.upsertCondition({
+                id: '@visual',
+                query: '@visual = "a cat"',
+                resetQuery: true,
+                resetSort: true,
+            })
+        );
+        expect(nav.push).toHaveBeenCalledTimes(1);
+        const url: string = nav.push.mock.calls[0][0];
+        const params = new URLSearchParams(url.split('?')[1]);
+        expect(params.get('q')).toBeNull();
+        expect(params.get('s')).toBeNull();
+        expect(params.getAll('f')).toEqual([
+            '@isStory:@isStory IS true',
+            '@visual:@visual = "a cat"',
+        ]);
+    });
 });
 
 describe('SearchProvider.selectCollection', () => {

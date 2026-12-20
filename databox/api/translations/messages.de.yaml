@@ -123,6 +123,8 @@ built_in_attribute:
     name: Asset-Status
   similar:
     name: Ähnlich wie
+  visual:
+    name: Bildinhalt
 search:
   suggestion:
     type:

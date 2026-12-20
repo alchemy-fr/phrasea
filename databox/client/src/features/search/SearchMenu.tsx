@@ -12,6 +12,7 @@ import {
     ImageIcon,
     LayersIcon,
     ListIcon,
+    ScanSearchIcon,
     TagIcon,
     ToggleLeftIcon,
     TrendingUpIcon,
@@ -42,7 +43,9 @@ import {
 export type SearchMenuItem =
     | {kind: 'recent'; search: RecentSearch}
     | ({kind: 'popular'} & GroupedSuggestion)
-    | {kind: 'suggestion'; item: SuggestionItem};
+    | {kind: 'suggestion'; item: SuggestionItem}
+    /** The text typed, searched in the content of the images */
+    | {kind: 'visual'; phrase: string};
 
 /** The columns of the menu, from left to right */
 const COLUMN_KEYS = ['suggestions', 'popular', 'recent'] as const;
@@ -57,6 +60,7 @@ type MenuColumn = {
 
 const COLUMN_OF: Record<SearchMenuItem['kind'], ColumnKey> = {
     suggestion: 'suggestions',
+    visual: 'suggestions',
     popular: 'popular',
     recent: 'recent',
 };
@@ -85,6 +89,8 @@ export function menuItemKey(item: SearchMenuItem): string {
             return `popular-${item.suggestion.id}`;
         case 'suggestion':
             return suggestionKey(item.item);
+        case 'visual':
+            return 'visual';
     }
 }
 
@@ -94,6 +100,7 @@ const MAX_FILTERS = 3;
 function allFilters(item: SearchMenuItem): ValueSuggestion[] {
     switch (item.kind) {
         case 'recent':
+        case 'visual':
             return [];
         case 'popular':
             return item.filters;
@@ -236,6 +243,17 @@ export function SearchMenu({
                                                 key={key}
                                                 {...common}
                                                 suggestion={item.suggestion}
+                                            />
+                                        );
+                                    case 'visual':
+                                        return (
+                                            <VisualRow
+                                                key={key}
+                                                {...common}
+                                                phrase={item.phrase}
+                                                separated={
+                                                    column.indexes.length > 1
+                                                }
                                             />
                                         );
                                     case 'suggestion': {
@@ -419,12 +437,15 @@ function MenuRow({
     main,
     sub,
     aside,
+    separated,
     testId,
 }: RowProps & {
     icon: ReactNode;
     main: ReactNode;
     sub?: ReactNode;
     aside?: ReactNode;
+    /** Set apart from the previous line */
+    separated?: boolean;
     testId: string;
 }) {
     const ref = useScrollIntoView<HTMLLIElement>(active);
@@ -441,7 +462,8 @@ function MenuRow({
                 'flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5',
                 active
                     ? 'bg-accent text-accent-foreground'
-                    : 'hover:bg-accent/60'
+                    : 'hover:bg-accent/60',
+                separated && 'mt-1 border-t pt-2'
             )}
             onMouseDown={e => e.preventDefault()}
             onMouseEnter={onHover}
@@ -551,6 +573,28 @@ function PopularRow({
             icon={<TrendingUpIcon className={ICON_CLASS} />}
             main={suggestion.name}
             sub={props.chips ? undefined : suggestion.tName}
+        />
+    );
+}
+
+function VisualRow({
+    phrase,
+    ...props
+}: RowProps & {phrase: string; separated: boolean}) {
+    const {t} = useTranslation();
+
+    return (
+        <MenuRow
+            {...props}
+            testId="search-visual-item"
+            icon={<ScanSearchIcon className={ICON_CLASS} />}
+            main={t(
+                'search.menu.visual',
+                'Search in the images: “{{phrase}}”',
+                {
+                    phrase,
+                }
+            )}
         />
     );
 }
