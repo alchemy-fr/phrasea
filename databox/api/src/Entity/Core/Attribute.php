@@ -273,6 +273,16 @@ class Attribute extends AbstractBaseAttribute implements ESIndexableDeleteDepend
         $this->originUserId = $originUserId;
     }
 
+    /**
+     * Whether a person stands behind the value: written by a user, or written by a machine and
+     * accepted by a user (a suggestion keeps its machine origin, the user is its originUserId).
+     */
+    public function isValidated(): bool
+    {
+        return self::ORIGIN_HUMAN === $this->origin
+            || (self::ORIGIN_MACHINE === $this->origin && null !== $this->originUserId);
+    }
+
     public function getOriginVendorContext(): ?string
     {
         return $this->originVendorContext;

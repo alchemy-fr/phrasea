@@ -19,6 +19,7 @@ use App\Integration\Ai\Llm\LlmConfigTrait;
 use App\Integration\Ai\RenditionNeedsTrait;
 use App\Integration\Config\ConfigWidget;
 use App\Integration\Config\RenditionConfigNormalizerTrait;
+use App\Integration\Core\Similarity\SimilarityIntegration;
 use App\Integration\FilterNeedIntegrationInterface;
 use App\Integration\IntegrationCategory;
 use App\Integration\IntegrationConfig;
@@ -133,6 +134,29 @@ class AiDescriberIntegration extends AbstractIntegration implements WorkflowInte
                 ->defaultTrue()
                 ->info('Send the image of the asset to the model')
             ->end()
+            ->integerNode('examples')
+                ->defaultValue(0)
+                ->min(0)
+                ->max(ExampleProvider::MAX_EXAMPLES)
+                ->info('Number of visually similar assets whose validated values (written by a user, or suggestions accepted) are sent to the model as examples, the closest first. Requires the Similarity integration (core.similarity) in the workspace, declared in the needs of this one. The values of these other assets are sent to the provider.')
+            ->end()
+            ->floatNode('exampleMinSimilarity')
+                ->defaultValue(0.75)
+                ->min(0)
+                ->max(1)
+                ->info('Cosine similarity of the image of an example with the one of the asset at least, from 0 to 1')
+            ->end()
+            ->enumNode('exampleScope')
+                ->values(ExampleProvider::SCOPES)
+                ->defaultValue(ExampleProvider::SCOPE_PUBLIC)
+                ->info('"public": the examples are taken among the assets every reader of the workspace sees; "workspace": among all the assets of the workspace, at the risk of revealing the values of restricted assets in the suggestions made to users who cannot see them')
+            ->end()
+            ->integerNode('exampleImages')
+                ->defaultValue(0)
+                ->min(0)
+                ->max(ExampleProvider::MAX_IMAGES)
+                ->info('Number of examples whose image is sent too, before the one of the asset (when it is sent), at most "examples"')
+            ->end()
             ->integerNode('maxImageBytes')
                 ->defaultValue(self::DEFAULT_MAX_IMAGE_BYTES)
                 ->min(1024)
@@ -176,6 +200,18 @@ class AiDescriberIntegration extends AbstractIntegration implements WorkflowInte
             if ([] !== $locales && !in_array(LocaleUtil::normalizeLocale($language), $locales, true)) {
                 throw self::createConfigException('language', sprintf('Language "%s" is not a locale of the workspace (%s)', $language, implode(', ', $locales)));
             }
+        }
+
+        $examples = (int) $config['examples'];
+        if ((int) $config['exampleImages'] > $examples) {
+            throw self::createConfigException('exampleImages', sprintf('At most "examples" (%d) images of examples can be sent', $examples));
+        }
+        if ($examples > 0 && null === $this->em->getRepository(WorkspaceIntegration::class)->findOneBy([
+            'workspace' => $workspaceId,
+            'integration' => SimilarityIntegration::NAME,
+            'enabled' => true,
+        ])) {
+            throw self::createConfigException('examples', sprintf('The examples are found by the similarity of the images: enable the Similarity integration (%s) in the workspace first', SimilarityIntegration::NAME));
         }
 
         $rendition = $config['rendition'] ?? null;

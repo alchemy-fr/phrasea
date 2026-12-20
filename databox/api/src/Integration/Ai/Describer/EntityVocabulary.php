@@ -85,6 +85,29 @@ final class EntityVocabulary
     }
 
     /**
+     * The label of a term as it is offered (see getTerms()), or as it would be when it is not loaded (a list too large
+     * to be offered); null when the term may not be answered: not approved, or not accepted by the attribute.
+     */
+    public function getOfferedLabel(AttributeEntity $entity): ?string
+    {
+        foreach ($this->getOffered() as $offered) {
+            if ($offered['entity']->getId() === $entity->getId()) {
+                return $offered['label'];
+            }
+        }
+
+        if (AttributeEntity::STATUS_APPROVED !== $entity->getStatus() || !$this->accepts($entity)) {
+            return null;
+        }
+        $label = $this->getLabel($entity);
+        if ('' === $label) {
+            return null;
+        }
+
+        return $this->isHierarchical() ? $this->getPathLabel($entity, $label) : $label;
+    }
+
+    /**
      * The label of the term alone, shown to the users.
      */
     public function getLabel(AttributeEntity $entity): string

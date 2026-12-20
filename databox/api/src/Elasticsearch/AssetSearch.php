@@ -339,17 +339,15 @@ class AssetSearch extends AbstractSearch
      *
      * @return Query\AbstractQuery[]
      */
-    private function createEveryReaderFilterQueries(Workspace $workspace): array
+    public function createEveryReaderFilterQueries(Workspace $workspace): array
     {
         $options = ['userId' => null, 'groupIds' => []];
 
         $filterQueries = [
-            new Query\Term(['workspaceId' => $workspace->getId()]),
+            ...$this->createWorkspaceFilterQueries($workspace),
             new Query\Range('privacy', [
                 'gte' => $workspace->isPublic() ? WorkspaceItemPrivacyInterface::PUBLIC : WorkspaceItemPrivacyInterface::PUBLIC_IN_WORKSPACE,
             ]),
-            $this->deletedBuiltInAttribute->createFilterQuery(false, ConditionOperatorEnum::EQUALS, $options),
-            $this->assetStatusBuiltInAttribute->createFilterQuery(AssetStatusEnum::Accepted, ConditionOperatorEnum::EQUALS, $options),
         ];
 
         $conditions = $this->attributeFilterManager->getWorkspaceConditions($workspace->getId());
@@ -358,6 +356,23 @@ class AssetSearch extends AbstractSearch
         }
 
         return $filterQueries;
+    }
+
+    /**
+     * The assets of the workspace that are accepted and not deleted, whatever their rights: for a
+     * processing made on behalf of the workspace, not of a user.
+     *
+     * @return Query\AbstractQuery[]
+     */
+    public function createWorkspaceFilterQueries(Workspace $workspace): array
+    {
+        $options = ['userId' => null, 'groupIds' => []];
+
+        return [
+            new Query\Term(['workspaceId' => $workspace->getId()]),
+            $this->deletedBuiltInAttribute->createFilterQuery(false, ConditionOperatorEnum::EQUALS, $options),
+            $this->assetStatusBuiltInAttribute->createFilterQuery(AssetStatusEnum::Accepted, ConditionOperatorEnum::EQUALS, $options),
+        ];
     }
 
     /**
