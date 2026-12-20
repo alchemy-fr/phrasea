@@ -15,6 +15,7 @@ use App\Model\AuditLogActionEnum;
 use App\Repository\Core\AttributeRepository;
 use App\Service\Log\AuditLogManager;
 use Doctrine\ORM\EntityManagerInterface;
+use Ramsey\Uuid\Uuid;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
@@ -43,6 +44,7 @@ final readonly class AttributeSuggestionReviewer
 
     /**
      * @param Attribute[] $suggestions the suggestions, whose rights were checked by the caller
+     * @param string|null $userId      the user or the OAuth client reviewing them
      */
     public function review(array $suggestions, string $decision, ?string $userId): void
     {
@@ -63,7 +65,9 @@ final readonly class AttributeSuggestionReviewer
         // The decisions are logged as such, not as attribute changes
         AuditLogListener::$trackAttributes = false;
         try {
-            $this->em->wrapInTransaction(function () use ($suggestions, $decision, $userId): void {
+            // The value stays a machine one, validated by this user (see Attribute::isValidated()); an OAuth client is no user
+            $acceptedBy = null !== $userId && Uuid::isValid($userId) ? $userId : null;
+            $this->em->wrapInTransaction(function () use ($suggestions, $decision, $userId, $acceptedBy): void {
                 $assets = [];
                 $entries = [];
                 $changedDefinitions = [];
@@ -78,7 +82,7 @@ final readonly class AttributeSuggestionReviewer
                     if (self::DECLINE === $decision) {
                         $suggestion->setStatus(Attribute::STATUS_DECLINED);
                     } else {
-                        $entry['replaced'] = $this->accept($suggestion, $accepted);
+                        $entry['replaced'] = $this->accept($suggestion, $accepted, $acceptedBy);
                         $changedDefinitions[$asset->getId()][$suggestion->getDefinition()->getId()] = true;
                     }
 
@@ -129,11 +133,13 @@ final readonly class AttributeSuggestionReviewer
      * them, unless the asset has the value already.
      *
      * @param array<string, Attribute> $accepted
+     * @param string|null              $acceptedBy the user accepting it
      *
      * @return string[] the values replaced
      */
-    private function accept(Attribute $suggestion, array &$accepted): array
+    private function accept(Attribute $suggestion, array &$accepted, ?string $acceptedBy): array
     {
+        $suggestion->setOriginUserId($acceptedBy);
         $definition = $suggestion->getDefinition();
         $key = $definition->getId().'|'.self::getLocaleKey($suggestion);
         $replaced = [];

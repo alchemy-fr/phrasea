@@ -6,7 +6,9 @@ namespace App\Elasticsearch;
 
 use App\Elasticsearch\Query\Knn;
 use App\Entity\Core\Asset;
+use App\Entity\Core\AssetEmbedding;
 use App\Service\Vector\AssetEmbeddingManager;
+use Elastica\Index;
 use Elastica\Query;
 use FOS\ElasticaBundle\Finder\TransformedFinder;
 use FOS\ElasticaBundle\HybridResult;
@@ -25,7 +27,47 @@ class SimilarAssetSearch
         private readonly TransformedFinder $finder,
         private readonly AssetEmbeddingManager $assetEmbeddingManager,
         private readonly AssetSearch $assetSearch,
+        #[Autowire(service: 'fos_elastica.index.asset')]
+        private readonly Index $index,
     ) {
+    }
+
+    /**
+     * The assets of the workspace nearest to an asset, itself excluded, looked for on behalf of
+     * the workspace rather than of a user: among the ones every reader of the workspace sees (see
+     * AssetSearch::createEveryReaderFilterQueries()) or, with $everyReaderOnly false, among all
+     * of them whatever their rights. The trash and the quarantine are left out anyway.
+     *
+     * @return array<string, float> the cosine similarity by asset ID, the nearest first
+     */
+    public function findWorkspaceNeighbors(Asset $asset, AssetEmbedding $embedding, int $limit, bool $everyReaderOnly): array
+    {
+        $workspace = $asset->getWorkspace();
+        $filter = new Query\BoolQuery();
+        $filterQueries = $everyReaderOnly
+            ? $this->assetSearch->createEveryReaderFilterQueries($workspace)
+            : $this->assetSearch->createWorkspaceFilterQueries($workspace);
+        foreach ($filterQueries as $filterQuery) {
+            $filter->addFilter($filterQuery);
+        }
+        $filter->addFilter(self::createModelQuery((string) $embedding->getModel()));
+        $filter->addMustNot(new Query\Terms('_id', [$asset->getId()]));
+
+        $knn = new Knn('embedding', $embedding->getVector(), $limit);
+        $knn->setK($limit);
+        $knn->setFilter($filter);
+
+        $query = new Query($knn);
+        $query->setSize($limit);
+        $query->setSource(false);
+
+        $similarities = [];
+        foreach ($this->index->search($query)->getResults() as $result) {
+            // The score of the kNN search of a cosine field is (1 + cosine) / 2
+            $similarities[(string) $result->getId()] = 2 * $result->getScore() - 1;
+        }
+
+        return $similarities;
     }
 
     /**

@@ -104,7 +104,7 @@ final readonly class DescriptionWriter
             }
         }
 
-        if ([] !== $input->actions) {
+        if (!empty($input->actions)) {
             $this->batchAttributeManager->handleBatch(
                 $asset->getWorkspaceId(),
                 [$asset->getId()],

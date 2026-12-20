@@ -9,9 +9,11 @@ use Alchemy\Workflow\Loader\YamlLoader;
 use Alchemy\Workflow\Repository\FileWorkflowRepository;
 use App\Consumer\WorkerQueue;
 use App\Entity\Integration\WorkspaceIntegration;
+use App\Integration\Ai\Describer\AiDescriberIntegration;
 use App\Integration\Core\ContentCheck\ContentCheckAction;
 use App\Integration\Core\ContentCheck\ContentCheckIntegration;
 use App\Integration\Core\ReadMetadata\ReadMetadataIntegration;
+use App\Integration\Core\Similarity\SimilarityIntegration;
 use App\Integration\Env\EnvResolver;
 use App\Integration\IntegrationConfig;
 use App\Integration\IntegrationManager;
@@ -134,6 +136,25 @@ final class IntegrationWorkflowRepositoryTest extends TestCase
         $this->assertSame([], $workflow->getJob(ReadMetadataIntegration::NAME.':'.$readMetadata->getId().':extract')->getNeeds()->getArrayCopy());
     }
 
+    /**
+     * The examples of the describer are found from the embedding of the asset: the Similarity
+     * integration, declared in its needs, computes it first.
+     */
+    public function testTheDescriberNeedingTheSimilarityRunsAfterTheEmbedding(): void
+    {
+        $similarity = self::createWorkspaceIntegration(SimilarityIntegration::NAME);
+        $describer = self::createWorkspaceIntegration(AiDescriberIntegration::NAME, ['processIncoming' => true]);
+        $describer->getNeeds()->add($similarity);
+        $other = self::createWorkspaceIntegration(AiDescriberIntegration::NAME, ['processIncoming' => true]);
+
+        $workflow = $this->createRepository($similarity, $describer, $other)
+            ->loadWorkflowByName(AssetIngestWorkflowEvent::getWorkflowName(self::WORKSPACE_ID), self::createEvent(false));
+
+        $similarityJobId = SimilarityIntegration::NAME.':'.$similarity->getId();
+        $this->assertSame([$similarityJobId], $workflow->getJob(AiDescriberIntegration::NAME.':'.$describer->getId())->getNeeds()->getArrayCopy());
+        $this->assertSame([], $workflow->getJob(AiDescriberIntegration::NAME.':'.$other->getId())->getNeeds()->getArrayCopy());
+    }
+
     public function testNoContentCheckJobOutsideTheIngest(): void
     {
         $contentCheck = self::createWorkspaceIntegration(ContentCheckIntegration::NAME);
@@ -153,6 +174,8 @@ final class IntegrationWorkflowRepositoryTest extends TestCase
         $integrations = [
             ContentCheckIntegration::NAME => new ContentCheckIntegration(),
             ReadMetadataIntegration::NAME => new ReadMetadataIntegration(),
+            SimilarityIntegration::NAME => new \ReflectionClass(SimilarityIntegration::class)->newInstanceWithoutConstructor(),
+            AiDescriberIntegration::NAME => new \ReflectionClass(AiDescriberIntegration::class)->newInstanceWithoutConstructor(),
         ];
         $envResolver = new \ReflectionClass(EnvResolver::class)->newInstanceWithoutConstructor();
         $integrationManager = $this->createStub(IntegrationManager::class);
@@ -175,10 +198,14 @@ final class IntegrationWorkflowRepositoryTest extends TestCase
         );
     }
 
-    private static function createWorkspaceIntegration(string $integration): WorkspaceIntegration
+    /**
+     * @param array<string, mixed> $config
+     */
+    private static function createWorkspaceIntegration(string $integration, array $config = []): WorkspaceIntegration
     {
         $workspaceIntegration = new WorkspaceIntegration();
         $workspaceIntegration->setIntegration($integration);
+        $workspaceIntegration->setConfig($config);
 
         return $workspaceIntegration;
     }

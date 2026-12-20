@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Attribute;
 
+use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\CoreBundle\Cache\TemporaryCacheFactory;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
@@ -176,6 +177,8 @@ final class AttributeSuggestionReviewTest extends AbstractDataboxTestCase
         $accepted = self::getEntityManager()->find(Attribute::class, $suggestion->getId());
         $this->assertSame(Attribute::ORIGIN_MACHINE, $accepted->getOrigin());
         $this->assertSame(self::VENDOR, $accepted->getOriginVendor());
+        $this->assertSame(KeycloakClientTestMock::USER_UID, $accepted->getOriginUserId(), 'The value is validated by the user accepting it');
+        $this->assertTrue($accepted->isValidated());
 
         $log = $this->findLog(AuditLogActionEnum::AttributeSuggestionAccepted, $asset->getId());
         $entry = $log->getData()['suggestions'][0];
@@ -276,6 +279,11 @@ final class AttributeSuggestionReviewTest extends AbstractDataboxTestCase
         $this->assertSame(['sea'], $this->getValues($asset, $this->keywords, Attribute::STATUS_VALID));
         $this->assertSame(['sun'], $this->getValues($asset, $this->keywords, Attribute::STATUS_DECLINED));
         $this->assertSame(['moon'], $this->getValues($other, $this->keywords, Attribute::STATUS_REVIEW_PENDING), 'The suggestions of another asset are left');
+        $this->assertSame(KeycloakClientTestMock::USER_UID, $this->findValue($asset, $this->title)->getOriginUserId());
+        $this->assertSame(KeycloakClientTestMock::USER_UID, $this->findValue($asset, $this->keywords)->getOriginUserId());
+        $this->assertNull($this->findSuggestion($other, 'moon')->getOriginUserId());
+        $declined = self::getEntityManager()->getRepository(Attribute::class)->findOneBy(['asset' => $asset->getId(), 'value' => 'sun']);
+        $this->assertNull($declined->getOriginUserId(), 'A declined suggestion is validated by nobody');
         $this->assertCount(2, $this->findLog(AuditLogActionEnum::AttributeSuggestionAccepted, $asset->getId())->getData()['suggestions']);
 
         // The suggestion of another asset is not reached through this one
@@ -287,6 +295,27 @@ final class AttributeSuggestionReviewTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(400);
         $this->api('POST', '/attributes/review', self::USER, ['decision' => 'accept']);
         $this->assertResponseStatusCodeSame(400);
+    }
+
+    public function testASuggestionAcceptedByAnOAuthClientIsNotValidated(): void
+    {
+        $this->setUpScene();
+        $asset = $this->createSceneAsset([
+            [$this->title, 'Sunset'],
+            [$this->title, 'Sunrise', Attribute::STATUS_REVIEW_PENDING],
+        ]);
+        $suggestion = $this->findSuggestion($asset, 'Sunrise');
+
+        self::createClient()->request('POST', '/attributes/'.$suggestion->getId().'/review', [
+            'headers' => ['Authorization' => 'Bearer '.KeycloakClientTestMock::getClientCredentialJwt('asset:edit')],
+            'json' => ['decision' => 'accept'],
+        ]);
+        $this->assertResponseStatusCodeSame(200);
+
+        $accepted = $this->findValue($asset, $this->title);
+        $this->assertSame('Sunrise', $accepted->getValue());
+        $this->assertNull($accepted->getOriginUserId());
+        $this->assertFalse($accepted->isValidated());
     }
 
     /**
