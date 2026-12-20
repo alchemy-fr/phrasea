@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Api\Asset;
 
 use Alchemy\AclBundle\Security\PermissionInterface;
+use App\Consumer\Handler\Asset\AssetsDelete;
+use App\Consumer\Handler\Asset\AssetsRestore;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Entity\Core\CollectionAsset;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Tests\Functional\AbstractDataboxTestCase;
+use App\Tests\Functional\InterceptedTransports;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Ramsey\Uuid\Uuid;
 
 /**
  * DELETE /assets/{id} (hard delete), POST /assets/delete-multiple (trash,
@@ -410,6 +414,73 @@ final class AssetDeleteTest extends AbstractDataboxTestCase
         ])->toArray();
         $this->assertResponseIsSuccessful();
         $this->assertFalse($data['canDelete']);
+    }
+
+    /**
+     * The messages of p2 must end within their timeout, however many assets are selected.
+     */
+    public function testUnlinkIsQueuedBySmallBatches(): void
+    {
+        $this->createOwnedWorkspace();
+        $collectionId = $this->createCollection(['ownerId' => self::OWNER])->getId();
+        $ids = self::randomIds(120);
+        $queue = InterceptedTransports::intercept(self::getContainer(), 'p2');
+
+        $this->request('POST', '/assets/delete-multiple', self::OWNER, ['ids' => $ids, 'collections' => [$collectionId]]);
+
+        $this->assertResponseStatusCodeSame(204);
+        $batches = [];
+        foreach (self::getSentMessages($queue, AssetsDelete::class) as $message) {
+            $this->assertSame([$collectionId], $message->getCollections());
+            $batches[] = $message->getIds();
+        }
+        $this->assertSame([50, 50, 20], array_map(count(...), $batches));
+        $this->assertSame($ids, array_merge(...$batches));
+    }
+
+    public function testRestoreIsQueuedBySmallBatches(): void
+    {
+        $this->createOwnedWorkspace();
+        $ids = self::randomIds(120);
+        $queue = InterceptedTransports::intercept(self::getContainer(), 'p2');
+
+        $this->request('POST', '/assets/restore-multiple', self::OWNER, ['ids' => $ids]);
+
+        $this->assertResponseStatusCodeSame(204);
+        $batches = array_map(
+            static fn (AssetsRestore $message): array => $message->getIds(),
+            self::getSentMessages($queue, AssetsRestore::class),
+        );
+        $this->assertSame([50, 50, 20], array_map(count(...), $batches));
+        $this->assertSame($ids, array_merge(...$batches));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function randomIds(int $count): array
+    {
+        return array_map(static fn (): string => Uuid::uuid4()->toString(), range(1, $count));
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return list<T>
+     */
+    private static function getSentMessages(InterceptedTransports $queue, string $class): array
+    {
+        $messages = [];
+        foreach ($queue->getSent() as $envelope) {
+            $message = $envelope->getMessage();
+            if ($message instanceof $class) {
+                $messages[] = $message;
+            }
+        }
+
+        return $messages;
     }
 
     /**
