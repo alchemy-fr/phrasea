@@ -140,6 +140,28 @@ final class AssetQuarantineBatchTest extends AbstractDataboxTestCase
         $this->assertSame(AssetStatusEnum::Accepted, $this->reloadAsset($first->getId())->getStatus());
     }
 
+    public function testBatchBypassAcceptsDuplicatesOfEachOther(): void
+    {
+        $workspace = $this->createQuarantineWorkspace();
+        [$first, $firstFile] = $this->createQuarantinedAsset($workspace);
+        [$second, $secondFile] = $this->createQuarantinedAsset($workspace);
+        $this->linkDuplicate($firstFile, $secondFile, 'checksum');
+        $this->linkDuplicate($secondFile, $firstFile, 'checksum');
+
+        $data = $this->batch(self::OTHER, 'bypass', [
+            ['id' => $first->getId()],
+            ['id' => $second->getId()],
+        ]);
+
+        $this->assertSame([
+            ['id' => $first->getId(), 'status' => 'processed'],
+            ['id' => $second->getId(), 'status' => 'processed'],
+        ], $data['results']);
+        $this->assertSame([2, 0, 0], [$data['processed'], $data['skipped'], $data['failed']]);
+        $this->assertSame(AssetStatusEnum::Accepted, $this->reloadAsset($first->getId())->getStatus());
+        $this->assertSame(AssetStatusEnum::Accepted, $this->reloadAsset($second->getId())->getStatus());
+    }
+
     public function testBatchBypassRequiresThePermission(): void
     {
         $workspace = $this->createQuarantineWorkspace();

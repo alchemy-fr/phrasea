@@ -349,6 +349,49 @@ describe('QuarantineScreen', () => {
         expect(api.prepareQuarantineBatch).toHaveBeenCalledTimes(1);
     });
 
+    it('leaves the actions to the batch bar while assets are selected', async () => {
+        const assets = [quarantined(1), quarantined(2)];
+        api.searchAssets.mockResolvedValue({
+            items: assets,
+            total: assets.length,
+            facets: {},
+        });
+        api.getAssetDuplicates.mockResolvedValue([]);
+        api.prepareQuarantineBatch.mockImplementation(async (ids: string[]) =>
+            ids.map(id => eligibility(id, {bypass: true}))
+        );
+
+        renderScreen();
+        await waitFor(() => expect(queueItems()).toBe(2));
+        expect(screen.getByTestId('quarantine-bypass')).toBeTruthy();
+        expect(
+            screen.queryByTestId('quarantine-actions-batch-hint')
+        ).toBeNull();
+
+        const boxes = screen.getAllByTestId('quarantine-queue-checkbox');
+        boxes.forEach(box => fireEvent.click(box));
+
+        expect(screen.queryByTestId('quarantine-bypass')).toBeNull();
+        expect(
+            screen.getByTestId('quarantine-actions-batch-hint')
+        ).toBeTruthy();
+        expect(screen.getByTestId('quarantine-batch-bypass')).toBeTruthy();
+        // The asset under review stays readable
+        expect(screen.getByTestId('quarantine-details').textContent).toContain(
+            'Quarantined 1'
+        );
+
+        // A single checked asset is still a selection
+        fireEvent.click(boxes[0]);
+        expect(screen.queryByTestId('quarantine-bypass')).toBeNull();
+
+        fireEvent.click(boxes[1]);
+        expect(screen.getByTestId('quarantine-bypass')).toBeTruthy();
+        expect(
+            screen.queryByTestId('quarantine-actions-batch-hint')
+        ).toBeNull();
+    });
+
     describe('selecting rows with modifier keys', () => {
         beforeEach(() => {
             const assets = [1, 2, 3, 4].map(quarantined);

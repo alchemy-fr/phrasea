@@ -181,4 +181,5 @@ search"). The banner "This asset is quarantined" of a quarantined asset links to
   existing asset" or "Discard the incoming file".
 - Batch: "Select" / "Select all" (Shift+click selects a range), then the same actions on the
   selection (but accepting the detected type); a batch merge keeps the values of the existing assets ("The values of the
-  existing assets are kept."). Deleting for good asks to type "Delete".
+  existing assets are kept."). Deleting for good asks to type "Delete". While
+  assets are selected, the actions of "Resolve" give way to a hint pointing to the batch bar.
