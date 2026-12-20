@@ -4,43 +4,20 @@ declare(strict_types=1);
 
 namespace App\Fixture\Faker;
 
+use App\Entity\Core\Asset;
+use App\Fixture\ImageSubject\AssetImageSubjects;
+use Faker\Generator;
 use Faker\Provider\Base as BaseProvider;
 
 /**
  * Business labels of the dev fixtures workspaces (news agency, fashion brand, natural history
  * museum, recording studio). The functions taking a $subject (the asset of the attribute fixture) return values
- * that stay consistent for that subject: a headline and its caption describe the same scene,
- * the scientific and common names designate the same species, the wholesale price follows the
- * retail one.
+ * that stay consistent for that subject: the scientific and common names designate the same
+ * species, the wholesale price follows the retail one. The headline and the captions of a news
+ * photo describe the photo itself (see ImageSubjectCatalog).
  */
 class ThematicFaker extends BaseProvider
 {
-    /**
-     * Headline, English caption and French caption; "%s" is the city where the asset was taken.
-     *
-     * @var list<array{string, string, string}>
-     */
-    private const array NEWS_SCENES = [
-        ['Crowds gather in %s on election night', 'Supporters wait for the first results outside a campaign headquarters in %s.', 'Des partisans attendent les premiers résultats devant un QG de campagne, à %s.'],
-        ['Floodwaters recede across %s', 'Residents return to their homes as the river falls back below its banks in %s.', 'Les habitants regagnent leurs maisons alors que le fleuve retrouve son lit, à %s.'],
-        ['Marathon runners brave the heat in %s', 'Runners cool off at a water station on the course of the %s marathon.', 'Des coureurs se rafraîchissent à un ravitaillement du marathon de %s.'],
-        ['Climate activists march through %s', 'Thousands of young protesters walk through the centre of %s demanding faster climate action.', 'Des milliers de jeunes manifestants défilent dans le centre de %s pour réclamer une action climatique plus rapide.'],
-        ['Night market reopens in %s', 'Stallholders hang their lanterns as the night market returns to %s after months of works.', 'Les marchands accrochent leurs lanternes pour le retour du marché de nuit de %s après des mois de travaux.'],
-        ['Firefighters contain blaze on the outskirts of %s', 'Firefighters work through the night to stop a forest fire spreading towards %s.', 'Les pompiers luttent toute la nuit pour empêcher un feu de forêt de gagner %s.'],
-        ['Transit strike brings %s to a standstill', 'Commuters queue for buses on the first day of the public transport strike in %s.', 'Des usagers font la queue pour un bus au premier jour de la grève des transports à %s.'],
-        ['Street artists repaint the old harbour in %s', 'Painters finish a giant mural on the warehouses of the old harbour in %s.', 'Des peintres achèvent une fresque géante sur les entrepôts du vieux port de %s.'],
-        ['Farmers rally outside parliament in %s', 'Tractors line the avenue as farmers protest against new import rules in %s.', 'Des tracteurs bordent l\'avenue lors de la manifestation des agriculteurs contre les nouvelles règles d\'importation, à %s.'],
-        ['Heatwave empties the streets of %s', 'A lone cyclist crosses a deserted square as temperatures pass 40°C in %s.', 'Un cycliste traverse une place déserte alors que le thermomètre dépasse 40 °C à %s.'],
-        ['New tram line opens in %s', 'Passengers board the first tram on the new line linking the suburbs to central %s.', 'Des passagers montent dans la première rame de la ligne reliant la banlieue au centre de %s.'],
-        ['Fans celebrate title win in %s', 'Supporters light flares in the main square of %s after the final whistle.', 'Des supporters allument des fumigènes sur la grand-place de %s après le coup de sifflet final.'],
-        ['Snowstorm grounds flights in %s', 'Ground crews clear the runway as all departures are suspended in %s.', 'Des agents dégagent la piste alors que tous les départs sont suspendus à %s.'],
-        ['Jazz festival opens in %s', 'A brass band leads the opening parade of the jazz festival through the streets of %s.', 'Une fanfare mène la parade d\'ouverture du festival de jazz dans les rues de %s.'],
-        ['Housing protest blocks the centre of %s', 'Tenants gather in front of the town hall of %s to denounce rising rents.', 'Des locataires se rassemblent devant l\'hôtel de ville de %s pour dénoncer la hausse des loyers.'],
-        ['Ancient mosaic unearthed in %s', 'Archaeologists clean a Roman mosaic discovered during roadworks in %s.', 'Des archéologues nettoient une mosaïque romaine découverte lors de travaux de voirie à %s.'],
-        ['Cyclists take over the ring road in %s', 'Thousands of riders join the car-free day on the ring road of %s.', 'Des milliers de cyclistes participent à la journée sans voiture sur le périphérique de %s.'],
-        ['Candlelight vigil held in %s', 'Mourners leave candles and flowers at a makeshift memorial in %s.', 'Des anonymes déposent bougies et fleurs devant un mémorial improvisé à %s.'],
-    ];
-
     /**
      * @var array<string, list<string>>
      */
@@ -80,12 +57,6 @@ class ThematicFaker extends BaseProvider
         'Jonah Whitaker',
         'Leila Haddad',
         'Piotr Nowak',
-    ];
-
-    private const array NEWS_KEYWORDS = [
-        'politics', 'election', 'protest', 'climate', 'flood', 'wildfire', 'transport', 'strike',
-        'football', 'tennis', 'rugby', 'festival', 'music', 'cinema', 'heritage', 'archaeology',
-        'agriculture', 'housing', 'weather', 'portrait', 'crowd', 'aerial', 'night',
     ];
 
     private const array NEWS_EDITOR_NOTES = [
@@ -329,14 +300,27 @@ class ThematicFaker extends BaseProvider
      */
     private array $picked = [];
 
-    public function newsHeadline(mixed $subject, string $city): string
-    {
-        return sprintf($this->newsScene($subject)[0], $city);
+    public function __construct(
+        Generator $generator,
+        private readonly AssetImageSubjects $assetImageSubjects,
+    ) {
+        parent::__construct($generator);
     }
 
-    public function newsCaption(mixed $subject, string $city, string $locale): string
+    /**
+     * The headline of the scene of the image of the asset (see ImageSubjectCatalog).
+     */
+    public function newsHeadline(Asset $asset, string $city): string
     {
-        return sprintf($this->newsScene($subject)['fr' === $locale ? 2 : 1], $city);
+        return sprintf($this->assetImageSubjects->getScene($asset)[0], $city);
+    }
+
+    /**
+     * The caption of the scene of the image of the asset (see ImageSubjectCatalog).
+     */
+    public function newsCaption(Asset $asset, string $city, string $locale): string
+    {
+        return sprintf($this->assetImageSubjects->getScene($asset)['fr' === $locale ? 2 : 1], $city);
     }
 
     /**
@@ -350,11 +334,6 @@ class ThematicFaker extends BaseProvider
     public function newsPhotographer(): string
     {
         return static::randomElement(self::NEWS_PHOTOGRAPHERS);
-    }
-
-    public function newsKeyword(): string
-    {
-        return static::randomElement(self::NEWS_KEYWORDS);
     }
 
     public function newsEditorNote(): string
@@ -471,14 +450,6 @@ class ThematicFaker extends BaseProvider
         }
 
         return $values[($n - 1) % count($values)];
-    }
-
-    /**
-     * @return array{string, string, string}
-     */
-    private function newsScene(mixed $subject): array
-    {
-        return $this->pick($subject, 'scene', fn (): array => static::randomElement(self::NEWS_SCENES));
     }
 
     /**

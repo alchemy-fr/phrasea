@@ -252,6 +252,14 @@ App\Entity\Core\AttributeDefinition:
         annotationsEnabled: true
         position: 16
         translations: { name: { fr: Mannequins, it: Modelli } }
+    lr_ad_keywords (extends lr_tpl_ad):
+        name: Keywords
+        multiple: true
+        facetEnabled: true
+        suggest: true
+        annotationsEnabled: true
+        position: 17
+        translations: { name: { fr: Mots-clés, it: Parole chiave } }
     lr_ad_tags (extends lr_tpl_ad):
         name: Tags
         type: entity
@@ -259,7 +267,7 @@ App\Entity\Core\AttributeDefinition:
         multiple: true
         facetEnabled: true
         target: '<(App\Model\AssetTypeEnum::Both)>'
-        position: 17
+        position: 18
         translations: { name: { fr: Étiquettes, it: Etichette } }
 
 # Collections (privacy):
@@ -499,6 +507,12 @@ App\Entity\Core\Attribute:
         __factory: { 'App\Fixture\DateFixtureFactory::createDateTimeAttribute': ['<dateTimeBetween("+1 month", "+3 years")>'] }
         definition: '@lr_ad_rightsexpiry'
         asset: <current()>
+
+    # Keywords on the 2 most salient subjects of the photo (see ImageSubjectCatalog)
+    lr_at_kw_rect_{@lr_a_p*} (extends lr_tpl_at): { definition: '@lr_ad_keywords', asset: <current()>, value: '<imageKeyword(<current()>, 0)>', assetAnnotations: '<imageAnnotations(<current()>, 0, "rect")>' }
+    lr_at_kw_circle_{@lr_a_p*} (extends lr_tpl_at): { definition: '@lr_ad_keywords', asset: <current()>, value: '<imageKeyword(<current()>, 1)>', assetAnnotations: '<imageAnnotations(<current()>, 1, "circle")>' }
+    lr_at_kw_rect_{@lr_a_c*} (extends lr_tpl_at): { definition: '@lr_ad_keywords', asset: <current()>, value: '<imageKeyword(<current()>, 0)>', assetAnnotations: '<imageAnnotations(<current()>, 0, "rect")>' }
+    lr_at_kw_circle_{@lr_a_c*} (extends lr_tpl_at): { definition: '@lr_ad_keywords', asset: <current()>, value: '<imageKeyword(<current()>, 1)>', assetAnnotations: '<imageAnnotations(<current()>, 1, "circle")>' }
 
     # Titles of the assets without product name
     lr_at_name_ss26{53..58} (extends lr_tpl_at): { definition: '@lr_ad_name', asset: '@lr_a_c<current()>', value: 'Coastline campaign #<current()>' }

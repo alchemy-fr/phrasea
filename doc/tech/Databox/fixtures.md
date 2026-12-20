@@ -88,10 +88,10 @@ News agency: editorial flow, geolocated, under embargo, multilingual.
   (`2024`, `2025`, `2026`), `Embargoed` (secret), `Wire Feed` (public in the workspace) and a
   collection named with special characters.
 - **Assets**: photos, embargoed photos (`Embargo` tag, `Print hi-res` rendition), press
-  releases and 10 "Photo essay" stories. Headlines and captions (en/fr) describe a scene in
-  the city of the asset.
+  releases and 10 "Photo essay" stories. Headlines and captions (en/fr) describe the photo
+  (see [Subjects of the images](#subjects-of-the-images)), in the city of the asset.
 - **Attributes**: Headline (title), Story title (stories), Caption (translatable), Byline,
-  Keywords (with rectangle, circle and target annotations), Location, City, Country, Date
+  Keywords (rectangle, circle and target annotations on objects of the photo), Location, City, Country, Date
   taken, Published at, Desk and Usage rights (entity lists), Embargo until, Word count, File
   size, Breaking, Watermark, Blurhash, People (faces). **Newsroom only** policy: Editor notes.
 - **Rendition policy** `Print` (restricted): `Print hi-res`.
@@ -125,7 +125,8 @@ press kit.
   "Look" stories (a dress, a bag and a pair of shoes).
 - **Attributes**: Product name (title), SKU, EAN, Colour, Sizes (multiple), Material,
   Gender, Season (entity lists, translated in fr and it), Launch date, Rights expiry, Model
-  release signed, Photographer, Marketing copy (HTML, translatable), Models (faces).
+  release signed, Photographer, Marketing copy (HTML, translatable), Keywords (rectangle and
+  circle annotations on objects of the photo), Models (faces).
   **Commercial** policy: Retail price, Wholesale price.
 - **Rendition policy** `Studio` (restricted): `E-commerce zoom`.
 - **Tags**: the "Tags" entity list (colors, translated in fr and it) and its multiple
@@ -161,8 +162,8 @@ collections owned by alice and bob, assets at every level of the tree.
 - **Attributes**: Common name (title, translatable), Scientific name, Inventory number,
   Family, Conservation status (IUCN, with colors) and Licence (entity lists),
   Classification and Order (levels of the "Taxonomy" hierarchy),
-  Collected on, Collector, Collection site, City, Country, Accession date, Keywords, On
-  display, Credit line, People (faces). **Curatorial** policy: Condition report, Insurance
+  Collected on, Collector, Collection site, City, Country, Accession date, Keywords
+  (rectangle and target annotations on parts of the specimen photo), On display, Credit line, People (faces). **Curatorial** policy: Condition report, Insurance
   value.
 - **Rendition policy** `Archive` (restricted): `Archival master`.
 - **Terms**: the workspace attaches its terms ("Fernhollow image licence terms", en/fr) to
@@ -210,7 +211,7 @@ fixtures.
 - **Attributes**: Title (title, also on the "Session" stories), Release title ("Album"
   stories), Artist, Client, Genre and Instruments (entity lists), BPM, Key, ISRC, Recorded
   on, Engineer, Duration, Explicit, Keywords (cue annotations on the audio and the video,
-  rectangles and circles on the session photos), Blurhash, People (faces). **Label** policy:
+  rectangles and circles on objects of the session photos), Blurhash, People (faces). **Label** policy:
   WebVTT transcript (translatable `web_vtt`: the subtitles of the videos), Contract notes.
 - **Entity lists**: Genre and Instrument (translated in fr), Client (the artist of each
   album, 2 labels for the albums, an advertising agency and a radio for the voice-overs),
@@ -309,6 +310,35 @@ use it: the `fashion` packshots show the category of their product (dress, knit,
 the `museum` specimens their group (orchid, butterfly, owl, mineral…). In the `studio` theme,
 `landscape/2`, `landscape/3`, `portrait/4` and `portrait/5` are the album covers of Hollowtone
 (locks 1 to 4), and the variants of its session photos (locks 5 to 24) show musicians recording.
+
+## Subjects of the images
+
+The annotated keywords of the images, and the headlines and captions of the Northbeam photos,
+describe what each picture really shows. The manifest of a theme
+(`databox/api/src/Fixture/ImageSubject/Manifest/<Theme>Images.php`, for `reportage`, `studio`,
+`museum` and `fashion`) lists, for each image of the bucket (`<orientation>/<n>`), written by
+hand after looking at it:
+
+- `size`: the dimensions of the original;
+- `subjects`: the visible objects, from the most salient, with their box (`[x, y, w, h]`,
+  relative to the original, top left corner);
+- `scene` (`reportage` only): headline, English caption and French caption, `%s` being the
+  city of the asset.
+
+`ImageUrlFaker` remembers which theme image (theme actually used, orientation, variant) and
+size each returned path comes from; `ImageSubjectCatalog` applies the centre crop of that size
+to the boxes and keeps the subjects of which at least 60 % remains in the asset. A fixture then
+designates a subject by its rank among the visible ones:
+`'<imageKeyword(<current()>, 0)>'` and `'<imageAnnotations(<current()>, 0, "rect")>'`
+(`rect` = the box, `circle` and `target` = its centre), the following keywords of the same asset
+taking ranks 1, 2… so that they outline different objects. Northbeam annotates 3 subjects
+(rectangle, circle, target), the other workspaces 2.
+
+**Adding an image to a theme of the bucket requires its entry in the manifest of the theme**,
+with enough subjects in every crop used by the fixtures (3 for `reportage`, 2 for the others):
+`ImageSubjectCatalogTest` checks every annotated lock, and the load fails on an image missing
+from the manifest. Images of a theme without manifest (e.g. the `nature` fallback) cannot be
+annotated.
 
 ## Themed media
 
