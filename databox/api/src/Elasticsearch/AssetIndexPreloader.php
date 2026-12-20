@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Elasticsearch;
 
+use App\Elasticsearch\Listener\AssetPostTransformListener;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetEmbedding;
 use App\Entity\Core\AssetFileVersion;
 use App\Entity\Core\AssetRendition;
+use App\Entity\Core\Attribute;
 use App\Repository\Core\AttributeRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
@@ -17,7 +19,7 @@ use Symfony\Contracts\Service\ResetInterface;
  * Loads what the documents of a page of assets need (see AssetPostTransformListener) with
  * a few queries for the whole page, as plain values rather than entities: the attributes
  * (without their face embeddings, unless asked), the embedding of each asset, its rendition
- * definitions and the files of its previous source versions.
+ * definitions, the files of its previous source versions and its declined suggestions.
  *
  * An asset that was not preloaded is read straight from the database, without being kept:
  * the real-time indexing must never get a stale value. Whoever preloads resets afterwards.
@@ -38,6 +40,11 @@ final class AssetIndexPreloader implements ResetInterface
      * @var array<string, list<string>>
      */
     private array $fileVersionFileIds = [];
+
+    /**
+     * @var array<string, list<array{definitionId: string, value: string}>>
+     */
+    private array $declinedValues = [];
 
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -69,6 +76,7 @@ final class AssetIndexPreloader implements ResetInterface
             $this->embeddings[$assetId] = null;
             $this->renditionDefinitionIds[$assetId] = [];
             $this->fileVersionFileIds[$assetId] = [];
+            $this->declinedValues[$assetId] = [];
         }
 
         foreach ($this->createEmbeddingQuery($assetIds)->getArrayResult() as $row) {
@@ -81,6 +89,12 @@ final class AssetIndexPreloader implements ResetInterface
 
         foreach ($this->createFileVersionQuery($assetIds)->getArrayResult() as $row) {
             $this->fileVersionFileIds[(string) $row['assetId']][] = (string) $row['fileId'];
+        }
+
+        foreach ($this->createDeclinedValueQuery($assetIds)->getArrayResult() as $row) {
+            if (null !== $entry = self::toDeclinedValue($row)) {
+                $this->declinedValues[(string) $row['assetId']][] = $entry;
+            }
         }
     }
 
@@ -128,11 +142,65 @@ final class AssetIndexPreloader implements ResetInterface
         );
     }
 
+    /**
+     * The declined suggestions of the asset, of the enabled definitions.
+     *
+     * @return list<array{definitionId: string, value: string}>
+     */
+    public function getDeclinedValues(string $assetId): array
+    {
+        if (isset($this->declinedValues[$assetId])) {
+            return $this->declinedValues[$assetId];
+        }
+
+        $values = [];
+        foreach ($this->createDeclinedValueQuery([$assetId])->getArrayResult() as $row) {
+            if (null !== $entry = self::toDeclinedValue($row)) {
+                $values[] = $entry;
+            }
+        }
+
+        return $values;
+    }
+
     public function reset(): void
     {
         $this->embeddings = [];
         $this->renditionDefinitionIds = [];
         $this->fileVersionFileIds = [];
+        $this->declinedValues = [];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     *
+     * @return array{definitionId: string, value: string}|null
+     */
+    private static function toDeclinedValue(array $row): ?array
+    {
+        $value = $row['value'] ?? null;
+        if (null === $value || '' === $value || mb_strlen((string) $value) > AssetPostTransformListener::VALUE_MAX_LENGTH) {
+            return null;
+        }
+
+        return ['definitionId' => (string) $row['definitionId'], 'value' => (string) $value];
+    }
+
+    /**
+     * @param list<string> $assetIds
+     */
+    private function createDeclinedValueQuery(array $assetIds): Query
+    {
+        return $this->em->createQueryBuilder()
+            ->select('IDENTITY(a.asset) AS assetId', 'IDENTITY(a.definition) AS definitionId', 'a.value')
+            ->from(Attribute::class, 'a')
+            ->innerJoin('a.definition', 'd')
+            ->andWhere('a.asset IN (:ids)')
+            ->andWhere('a.status = :declined')
+            ->andWhere('d.enabled = true')
+            ->setParameter('ids', $assetIds)
+            ->setParameter('declined', Attribute::STATUS_DECLINED)
+            ->getQuery();
     }
 
     /**
