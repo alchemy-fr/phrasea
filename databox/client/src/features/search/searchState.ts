@@ -195,6 +195,15 @@ export function similarSearchState(assetId: string): SearchState {
     };
 }
 
+/**
+ * The built-in attributes ranking the assets: the API refuses them within AND
+ * or OR, a NOT around one alone being accepted
+ */
+export const SCORE_BASED_ATTRIBUTES: readonly string[] = [
+    BuiltInAttribute.Similar,
+    BuiltInAttribute.Visual,
+];
+
 /** The most characters the API accepts in the phrase of a `@visual` condition */
 export const VISUAL_PHRASE_MAX_LENGTH = 500;
 

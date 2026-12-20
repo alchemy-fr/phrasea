@@ -126,6 +126,12 @@ function validationMessage(
                     type: rawTypeLabel(t, details.params.rawType),
                 }
             );
+        case 'score_field_combined':
+            return t(
+                'aql.error.score_field_combined',
+                'Field "{{field}}" cannot be combined with AND or OR: add the other criteria as separate conditions',
+                {field: details.params.field}
+            );
         case 'operator': {
             const {definition, rawType, operator} = details.params;
 

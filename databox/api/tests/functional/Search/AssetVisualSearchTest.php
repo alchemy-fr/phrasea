@@ -53,6 +53,30 @@ class AssetVisualSearchTest extends AbstractSearchTestCase
         $this->assertSame(['Unrelated'], $this->searchNames([sprintf('NOT (%s)', self::HELMET)]));
     }
 
+    public function testAConditionCombinedWithAndOrOrIsRefused(): void
+    {
+        $workspace = $this->createSimilarityWorkspace();
+        $this->createImage($workspace, 'Unrelated', self::vector([1 => 1.0]));
+        $this->createImage($workspace, 'Close', self::vector([0 => 1.0, 1 => 0.2]));
+        $this->index();
+
+        foreach ([
+            sprintf('%s AND @isStory = false', self::HELMET),
+            sprintf('@isStory = false AND %s', self::HELMET),
+            sprintf('%s OR @isStory = true', self::HELMET),
+            sprintf('NOT (%s AND @isStory = false)', self::HELMET),
+            sprintf('@isStory = false AND NOT (%s)', self::HELMET),
+        ] as $condition) {
+            $response = $this->search([$condition]);
+            $this->assertSame(400, $response->getStatusCode(), $condition);
+            $this->assertSame('@visual cannot be combined with AND or OR: give the other criteria as separate conditions', $response->toArray(false)['detail'] ?? null, $condition);
+        }
+
+        // In parentheses, it is still alone: ranked as such
+        $this->assertSame(['Close'], $this->searchNames([sprintf('(%s)', self::HELMET)]));
+        $this->assertSame(['Close'], $this->searchNames([self::HELMET, '@isStory = false']));
+    }
+
     public function testOnlyTheAssetsTheUserMayFindAreRanked(): void
     {
         $workspace = $this->createSimilarityWorkspace();

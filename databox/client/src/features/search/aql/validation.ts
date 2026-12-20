@@ -1,6 +1,7 @@
 import {AttributeDefinitionOrBuiltIn, AttributeType} from '@/types/api';
 import {
     AQLCondition,
+    AQLLogical,
     AQLOperator,
     AQLQueryAST,
     AQLValueExpr,
@@ -11,7 +12,7 @@ import {
     RawType,
 } from './types';
 import {valueToString} from './serializer';
-import {BuiltInAttribute} from '../searchState';
+import {BuiltInAttribute, SCORE_BASED_ATTRIBUTES} from '../searchState';
 
 export type DefinitionIndex = Record<string, AttributeDefinitionOrBuiltIn>;
 
@@ -54,6 +55,7 @@ export type AQLValidationErrorDetails =
           params: {definition: AttributeDefinitionOrBuiltIn; rawType: RawType};
       }
     | {code: 'value_type'; params: {value: string; rawType: RawType}}
+    | {code: 'score_field_combined'; params: {field: string}}
     | {
           code: 'operator';
           params: {
@@ -335,12 +337,31 @@ export function fieldsOf(node: unknown): string[] {
 }
 
 export function validateAST(ast: AQLQueryAST, index: DefinitionIndex): void {
-    const visit = (node: unknown): void => {
+    // `combined`: within AND or OR, a NOT around a single condition not counting
+    const visit = (node: unknown, combined: boolean): void => {
         if (isLogical(node)) {
-            node.conditions.forEach(visit);
+            node.conditions.forEach(c =>
+                visit(c, combined || node.operator !== AQLLogical.NOT)
+            );
         } else if (isCondition(node)) {
+            if (combined) {
+                assertNotScoreField(node);
+            }
             validateCondition(node, index);
         }
     };
-    visit(ast.expression);
+    visit(ast.expression, false);
+}
+
+/** As the API: a field ranking the assets is not combined with AND or OR */
+function assertNotScoreField(node: AQLCondition): void {
+    const field = isField(node.leftOperand)
+        ? node.leftOperand.field
+        : undefined;
+    if (field && SCORE_BASED_ATTRIBUTES.includes(field)) {
+        throw new AQLValidationError(
+            `${field} cannot be combined with AND or OR`,
+            {code: 'score_field_combined', params: {field}}
+        );
+    }
 }

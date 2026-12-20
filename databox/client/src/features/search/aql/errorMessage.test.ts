@@ -19,10 +19,14 @@ const definition = (slug: string, type: AttributeType, displayName?: string) =>
     }) as unknown as AttributeDefinitionOrBuiltIn & BuiltInAttribute;
 
 const index = {
-    title: definition('title', AttributeType.Text, 'Titre "principal"'),
-    size: definition('size', AttributeType.FileSize),
-    flag: definition('flag', AttributeType.Boolean),
-    place: definition('place', AttributeType.GeoPoint),
+    'title': definition('title', AttributeType.Text, 'Titre "principal"'),
+    'size': definition('size', AttributeType.FileSize),
+    'flag': definition('flag', AttributeType.Boolean),
+    'place': definition('place', AttributeType.GeoPoint),
+    '@visual': {
+        ...definition('@visual', AttributeType.Keyword),
+        builtIn: true as const,
+    },
 };
 
 function message(query: string, lng = 'fr'): string {
@@ -82,6 +86,27 @@ describe('getAQLErrorMessage', () => {
     ])('translates the validation error of %j', (query, expected) => {
         expect(message(query)).toBe(expected);
     });
+
+    it.each([
+        ['@visual = "a" AND title = "b"', '@visual'],
+        ['title = "b" OR @visual = "a"', '@visual'],
+        ['NOT (@visual = "a" AND title = "b")', '@visual'],
+        ['title = "b" AND NOT (@visual = "a")', '@visual'],
+        ['@similar = "1" AND title = "b"', '@similar'],
+    ])('refuses %j, combined with AND or OR', (query, field) => {
+        expect(message(query)).toBe(
+            `Le champ « ${field} » ne peut pas être combiné par ET ou OU : ajoutez les autres critères comme des conditions à part`
+        );
+    });
+
+    it.each(['@visual = "a"', '(@visual = "a")', 'NOT (@visual = "a")'])(
+        'accepts %j, alone or inverted',
+        query => {
+            expect(() =>
+                validateAST(parseAQL(query, true)!, index)
+            ).not.toThrow();
+        }
+    );
 
     it('does not escape the quotes', () => {
         expect(message('nope = "a"', 'en')).toBe('Field "nope" does not exist');

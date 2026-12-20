@@ -73,7 +73,7 @@ embeddings computed by the [Similarity integration](./integration/01_integration
 
 ```
 @similar = "<asset ID>"
-@visual = "a man with a blue helmet" AND @type STARTS WITH "image/"
+@visual = "a man with a blue helmet"
 ```
 
 - `@similar` ranks the assets by their visual similarity to an asset.
@@ -83,10 +83,13 @@ embeddings computed by the [Similarity integration](./integration/01_integration
   enabled Similarity integration. When the embedder does not answer, the search is refused (503).
 - Their only operator is `=` (`IS`), and they are neither facets nor sortable: the default sort, by
   relevance, is the one that ranks the results.
+- Each one is a `conditions[]` entry of its own: combined with `AND` or `OR`, the search is refused
+  (400). The other criteria go in their own entries, e.g.
+  `["@visual = \"a man with a blue helmet\"", "@type STARTS WITH \"image/\""]`. A `NOT` around one
+  alone (an inverted condition) is accepted: it leaves out its nearest assets.
 - They retain the 500 nearest assets at most. The rights of the user and the other conditions of the
   search (collections, workspaces and the other `conditions[]` entries) apply before this limit: an
-  asset they leave out does not take the place of another. The conditions combined with them in the
-  same expression, and the text query, apply afterwards: prefer separate conditions.
+  asset they leave out does not take the place of another. The text query applies afterwards.
 
 ## Comparing fields (script conditions)
 

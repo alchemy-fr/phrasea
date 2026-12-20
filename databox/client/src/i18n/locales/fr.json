@@ -134,6 +134,7 @@
     "aql.error.invalid_built_in": "Champ intégré invalide",
     "aql.error.invalid_entity": "Référence d'entité invalide",
     "aql.error.operator": "L'opérateur « {{operator}} » ne peut pas être utilisé avec le champ « {{field}} » de type « {{type}} »",
+    "aql.error.score_field_combined": "Le champ « {{field}} » ne peut pas être combiné par ET ou OU : ajoutez les autres critères comme des conditions à part",
     "aql.error.unexpected_character": "Caractère inattendu : « {{value}} »",
     "aql.error.unexpected_end": "Fin de requête inattendue",
     "aql.error.unexpected_token": "Élément inattendu : « {{value}} »",

@@ -133,7 +133,7 @@ class AssetSearch extends AbstractSearch
         foreach ($this->builtInAttributeRegistry->getAll() as $attribute) {
             if ($attribute instanceof CustomFilterQueryBuiltInAttributeInterface
                 && $attribute->isScoreBasedQuery()
-                && str_starts_with($condition, $attribute::getKey())
+                && str_starts_with(ltrim($condition, "( \t\n\r"), $attribute::getKey())
             ) {
                 return true;
             }
