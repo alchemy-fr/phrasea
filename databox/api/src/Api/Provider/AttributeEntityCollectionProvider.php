@@ -86,10 +86,7 @@ final class AttributeEntityCollectionProvider extends AbstractCollectionProvider
         }
 
         $ids = array_map(fn (AttributeEntity $e): string => $e->getId(), $entities);
-        $ancestorIds = array_values(array_unique(array_merge(...array_values($this->attributeEntityRepository->getAncestorIds($ids)))));
-        if (!empty($ancestorIds)) {
-            $this->attributeEntityRepository->findBy(['id' => $ancestorIds]);
-        }
+        $this->attributeEntityRepository->preloadAncestors($entities);
 
         $childCounts = $this->attributeEntityRepository->countChildren($ids);
         foreach ($entities as $entity) {

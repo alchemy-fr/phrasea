@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository\Core;
 
+use App\Entity\Core\AttributeDefinition;
 use App\Entity\Core\AttributeEntity;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
@@ -36,6 +37,43 @@ class AttributeEntityRepository extends ServiceEntityRepository
             ->addOrderBy('t.createdAt', 'DESC')
             ->addOrderBy('t.id', 'ASC')
         ;
+    }
+
+    /**
+     * The entities of a list an attribute may hold: without the placeholders, within the hierarchy depths of the
+     * definition when one is given.
+     */
+    public function createValuesQueryBuilder(string $listId, int $status, ?AttributeDefinition $definition = null): QueryBuilder
+    {
+        $queryBuilder = $this->createQueryBuilder('e')
+            ->andWhere('e.list = :list')
+            ->andWhere('e.status = :status')
+            ->andWhere('e.placeholder = false')
+            ->setParameter('list', $listId)
+            ->setParameter('status', $status);
+
+        if (null !== $min = $definition?->getEntityHierarchyDepthMin()) {
+            $queryBuilder->andWhere('e.hierarchyDepth >= :minDepth')->setParameter('minDepth', $min);
+        }
+        if (null !== $max = $definition?->getEntityHierarchyDepthMax()) {
+            $queryBuilder->andWhere('e.hierarchyDepth <= :maxDepth')->setParameter('maxDepth', $max);
+        }
+
+        return $queryBuilder;
+    }
+
+    /**
+     * Loads the ancestors of the entities at once, for AttributeEntity::getPath() to walk them without a query each.
+     *
+     * @param AttributeEntity[] $entities
+     */
+    public function preloadAncestors(array $entities): void
+    {
+        $ids = array_map(static fn (AttributeEntity $entity): string => $entity->getId(), $entities);
+        $ancestorIds = array_values(array_unique(array_merge(...array_values($this->getAncestorIds($ids)))));
+        if ([] !== $ancestorIds) {
+            $this->findBy(['id' => $ancestorIds]);
+        }
     }
 
     /**

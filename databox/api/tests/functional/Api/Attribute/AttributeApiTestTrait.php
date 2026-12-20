@@ -119,6 +119,12 @@ trait AttributeApiTestTrait
         $entity->setCreatorId($options['creatorId'] ?? null);
         $entity->setSynonyms($options['synonyms'] ?? null);
         $entity->setTranslations($options['translations'] ?? null);
+        $entity->setNote($options['note'] ?? null);
+        $entity->setPlaceholder($options['placeholder'] ?? false);
+        if (isset($options['parent'])) {
+            $entity->setParent($options['parent']);
+            $entity->setHierarchyDepth($options['parent']->getHierarchyDepth() + 1);
+        }
         $em->persist($entity);
         if (!($options['no_flush'] ?? false)) {
             $em->flush();
