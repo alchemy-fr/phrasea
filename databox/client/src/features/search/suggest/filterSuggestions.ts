@@ -81,7 +81,12 @@ export type RawSuggestion = {
     definition: AttributeDefinitionOrBuiltIn;
 };
 
-export type TextSuggestion = {kind: 'text'; suggestion: SearchSuggestion};
+export type TextSuggestion = {
+    kind: 'text';
+    suggestion: SearchSuggestion;
+    /** The attributes holding the value, to filter on instead of searching it */
+    filters: ValueSuggestion[];
+};
 
 export type SuggestionItem =
     | FieldSuggestion

@@ -586,30 +586,278 @@ describe('SearchBar menu', () => {
         expect(screen.queryByTestId('search-menu')).toBeNull();
     });
 
-    it('navigates from the recent searches to the popular terms with the keyboard', async () => {
+    /** Returns whether the browser handles the key as well (not prevented) */
+    function press(
+        input: HTMLInputElement,
+        key: string,
+        init: {shiftKey?: boolean} = {}
+    ): boolean {
+        let notPrevented = true;
+        act(() => {
+            notPrevented = fireEvent.keyDown(input, {key, ...init});
+        });
+
+        return notPrevented;
+    }
+
+    /** Position of the highlighted line among all of them */
+    function activeOption(input: HTMLInputElement): number {
+        const id = input.getAttribute('aria-activedescendant');
+
+        return screen.getAllByRole('option').findIndex(o => o.id === id);
+    }
+
+    it('navigates in a column, and from a column to the other, with the keyboard', async () => {
+        api.getPopularTerms.mockResolvedValue([
+            ...popularTerms,
+            {id: 'p2', name: 'Sky', hl: 'Sky', t: 'd1', tName: 'Keywords'},
+            {id: 'p3', name: 'Sun', hl: 'Sun', t: 'd1', tName: 'Keywords'},
+        ]);
         const input = renderBar();
         focus(input);
         await waitFor(() =>
-            expect(texts('search-popular-item')).toEqual(['Sea'])
+            expect(texts('search-popular-item')).toEqual(['Sea', 'Sky', 'Sun'])
         );
         await waitFor(() =>
             expect(texts('search-recent-item')).toHaveLength(2)
         );
+        // The popular terms on the left: 0 to 2, then the recent searches
+        expect(
+            screen.getAllByRole('option').map(o => o.dataset.testid)
+        ).toEqual([
+            ...Array(3).fill('search-popular-item'),
+            ...Array(2).fill('search-recent-item'),
+        ]);
 
-        for (let i = 0; i < 3; i++) {
-            act(() => {
-                fireEvent.keyDown(input, {key: 'ArrowDown'});
-            });
-        }
-        const popular = screen.getByTestId('search-popular-item');
-        expect(popular.getAttribute('aria-selected')).toBe('true');
-        expect(input.getAttribute('aria-activedescendant')).toBe(popular.id);
+        // The cursor of the input moves until an item is highlighted
+        expect(press(input, 'ArrowRight')).toBe(true);
+        expect(press(input, 'ArrowLeft')).toBe(true);
+        expect(activeOption(input)).toBe(-1);
 
-        act(() => {
-            fireEvent.keyDown(input, {key: 'Enter'});
-        });
+        press(input, 'ArrowDown');
+        expect(activeOption(input)).toBe(0);
+        press(input, 'ArrowDown');
+        expect(activeOption(input)).toBe(1);
+
+        // The same line of the other column, without looping
+        expect(press(input, 'ArrowRight')).toBe(false);
+        expect(activeOption(input)).toBe(4);
+        expect(press(input, 'ArrowRight')).toBe(false);
+        expect(activeOption(input)).toBe(4);
+        press(input, 'ArrowDown');
+        expect(activeOption(input)).toBe(4);
+        press(input, 'ArrowLeft');
+        expect(activeOption(input)).toBe(1);
+
+        // The last line of a shorter column
+        press(input, 'ArrowDown');
+        press(input, 'ArrowDown');
+        expect(activeOption(input)).toBe(2);
+        press(input, 'ArrowRight');
+        expect(activeOption(input)).toBe(4);
+
+        // Back to the input from the first line
+        press(input, 'ArrowUp');
+        expect(activeOption(input)).toBe(3);
+        press(input, 'ArrowUp');
+        expect(activeOption(input)).toBe(-1);
+
+        press(input, 'ArrowDown');
+        press(input, 'Enter');
         expect(search.setQuery).toHaveBeenCalledWith('"Sea"');
         expect(search.restoreSearch).not.toHaveBeenCalled();
+    });
+
+    it('keeps the highlighted item when the suggestions come before it', async () => {
+        let answer: (terms: SearchSuggestion[]) => void = () => {};
+        api.getPopularTerms.mockReturnValue(
+            new Promise(resolve => {
+                answer = resolve;
+            })
+        );
+        const input = renderBar();
+        focus(input);
+        await waitFor(() =>
+            expect(texts('search-recent-item')).toHaveLength(2)
+        );
+        press(input, 'ArrowDown');
+        expect(activeOption(input)).toBe(0);
+
+        await act(async () => answer(popularTerms));
+        await waitFor(() =>
+            expect(texts('search-popular-item')).toEqual(['Sea'])
+        );
+        expect(activeOption(input)).toBe(1);
+        press(input, 'Enter');
+        expect(search.restoreSearch).toHaveBeenCalledWith(
+            recentSearches[0].data
+        );
+    });
+
+    describe('with a value held by several attributes', () => {
+        const value = (t: string, tName: string): SearchSuggestion => ({
+            id: `${t}-paris`,
+            name: 'Paris',
+            hl: '[hl]Par[/hl]is',
+            t,
+            tName,
+        });
+
+        beforeEach(() => {
+            search.upsertCondition.mockReset();
+            recentApi.getRecentSearches.mockResolvedValue([]);
+            seedDefinitions({
+                definitions: ['city', 'title', 'region', 'caption'].map(
+                    slug => ({
+                        id: slug,
+                        name: slug,
+                        slug,
+                        searchSlug: `${slug}_text_s`,
+                        displayName: slug.toUpperCase(),
+                        type: AttributeType.Text,
+                        enabled: true,
+                        searchable: true,
+                    })
+                ) as any,
+            });
+            api.getSearchSuggestions.mockResolvedValue({
+                items: [value('city', 'City'), value('title', 'Title')],
+            });
+        });
+
+        const chips = () => screen.queryAllByTestId('search-suggestion-filter');
+        const activeChips = () =>
+            chips()
+                .filter(c => c.getAttribute('aria-current') === 'true')
+                .map(c => c.textContent);
+
+        async function suggest(): Promise<HTMLInputElement> {
+            const input = renderBar();
+            type(input, 'par');
+            await waitFor(() => expect(chips().length).toBeGreaterThan(0));
+
+            return input;
+        }
+
+        it('lists the value once, with its attributes', async () => {
+            await suggest();
+
+            expect(options()).toEqual(['Paris']);
+            expect(chips().map(c => c.textContent)).toEqual(['CITY', 'TITLE']);
+            expect(chips()[0].getAttribute('aria-label')).toBe(
+                'Filter by CITY: Paris'
+            );
+            expect(
+                screen.getByTestId('search-menu-hint').textContent
+            ).toContain('Filter by attribute');
+            expect(
+                screen.getByTestId('search-menu-hint').textContent
+            ).not.toContain('Change column');
+        });
+
+        it('searches the value everywhere with Enter on the line', async () => {
+            const input = await suggest();
+            press(input, 'ArrowDown');
+            press(input, 'Enter');
+
+            expect(search.setQuery).toHaveBeenCalledWith('"Paris"');
+            expect(search.upsertCondition).not.toHaveBeenCalled();
+        });
+
+        it('filters on an attribute with Tab then Enter', async () => {
+            const input = await suggest();
+            // Nothing highlighted: the focus leaves the input
+            expect(press(input, 'Tab')).toBe(true);
+
+            press(input, 'ArrowDown');
+            expect(activeChips()).toEqual([]);
+            expect(press(input, 'Tab', {shiftKey: true})).toBe(true);
+            expect(press(input, 'Tab')).toBe(false);
+            expect(activeChips()).toEqual(['CITY']);
+            const line = screen.getByRole('option');
+            expect(input.getAttribute('aria-activedescendant')).toBe(line.id);
+            expect(
+                document.getElementById(line.getAttribute('aria-describedby')!)
+                    ?.textContent
+            ).toBe('Filter: CITY = Paris');
+
+            expect(press(input, 'Tab')).toBe(false);
+            expect(activeChips()).toEqual(['TITLE']);
+            // Past the last attribute, the focus leaves the input
+            expect(press(input, 'Tab')).toBe(true);
+            expect(press(input, 'Tab', {shiftKey: true})).toBe(false);
+            expect(activeChips()).toEqual(['CITY']);
+
+            press(input, 'Enter');
+            expect(search.upsertCondition).toHaveBeenCalledWith({
+                id: 'city_text_s',
+                query: 'city IS "Paris"',
+                resetQuery: true,
+            });
+            expect(search.setQuery).not.toHaveBeenCalled();
+            expect(input.value).toBe('');
+        });
+
+        it('goes back to the line with Shift+Tab, and when moving', async () => {
+            const input = await suggest();
+            press(input, 'ArrowDown');
+            press(input, 'Tab');
+            expect(press(input, 'Tab', {shiftKey: true})).toBe(false);
+            expect(activeChips()).toEqual([]);
+
+            press(input, 'Tab');
+            press(input, 'ArrowUp');
+            press(input, 'ArrowDown');
+            expect(activeChips()).toEqual([]);
+        });
+
+        it('filters on the attribute clicked', async () => {
+            const input = await suggest();
+            act(() => {
+                fireEvent.click(chips()[1]);
+            });
+
+            expect(search.upsertCondition).toHaveBeenCalledTimes(1);
+            expect(search.upsertCondition).toHaveBeenCalledWith({
+                id: 'title_text_s',
+                query: 'title IS "Paris"',
+                resetQuery: true,
+            });
+            expect(search.setQuery).not.toHaveBeenCalled();
+            expect(input.value).toBe('');
+        });
+
+        it('counts the attributes past the third one', async () => {
+            api.getSearchSuggestions.mockResolvedValue({
+                items: ['city', 'title', 'region', 'caption'].map(slug =>
+                    value(slug, slug)
+                ),
+            });
+            await suggest();
+
+            expect(chips()).toHaveLength(3);
+            expect(screen.getByText('+1').getAttribute('title')).toBe(
+                'CAPTION'
+            );
+        });
+
+        it('groups the popular terms too', async () => {
+            api.getPopularTerms.mockResolvedValue([
+                value('city', 'City'),
+                value('title', 'Title'),
+            ]);
+            const input = renderBar();
+            focus(input);
+            await waitFor(() => expect(chips()).toHaveLength(2));
+
+            expect(texts('search-popular-item')).toEqual(['Paris']);
+            press(input, 'ArrowDown');
+            press(input, 'Tab');
+            press(input, 'Enter');
+            expect(search.upsertCondition).toHaveBeenCalledWith(
+                expect.objectContaining({query: 'city IS "Paris"'})
+            );
+        });
     });
 
     it('removes a recent search and clears the history', async () => {

@@ -57,10 +57,16 @@ The highlight of each value comes from a `top_hits` sub-aggregation.
 
 ## Search menu: recent searches and popular terms
 
-On focus, the search bar opens a panel in columns: the recent searches of the user, then the popular
-terms while the input is empty, or the suggestions above for the text typed (the recent searches
-being filtered by that text). While a `field:` filter is typed, only the values of that field are
-listed.
+On focus, the search bar opens a panel in columns: the popular terms while the input is empty, or
+the suggestions above for the text typed, then the recent searches of the user (filtered by that
+text). While a `field:` filter is typed, only the values of that field are listed.
+
+The API returns one item per (definition, value): the client lists a value once, with the attributes
+holding it (one per slug, whatever the workspaces). Picking the line searches the value as a quoted
+text; picking one of its attributes adds the condition `slug IS "value"` instead.
+
+Keyboard: ↑/↓ move in a column, ←/→ change column once an item is highlighted, Tab and Shift+Tab go
+through the attributes of the highlighted line, Enter applies.
 
 - **Recent searches** (`/recent-searches`, signed-in users only) are stored in the database, so
   that they follow the user from one device to another. The client records each search it runs

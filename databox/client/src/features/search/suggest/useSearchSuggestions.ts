@@ -5,6 +5,7 @@ import type {
     AttributeDefinitionOrBuiltIn,
     AttributeEntity,
     Facets,
+    SearchSuggestion,
 } from '@/types/api';
 import {
     aqlKey,
@@ -32,6 +33,7 @@ import {
     fetchRemoteValues,
     hasRemoteValues,
 } from './remoteValues';
+import {useGroupedSuggestions} from './useGroupedSuggestions';
 import {isHierarchyEntityField} from '@/features/attributes/hierarchy/hierarchyField';
 import {entityLabel} from '@/features/attributes/types/registry';
 import {entityPathLabel} from '@/components/form/selects';
@@ -39,6 +41,7 @@ import {getSearchSuggestions} from '@/lib/api/assets';
 import {AttributeType} from '@/types/api';
 
 const DEBOUNCE_MS = 200;
+const NO_SUGGESTIONS: SearchSuggestion[] = [];
 
 /** An entity opened while browsing a hierarchical field: its children are listed */
 export type HierarchyLevel = {id: string; label: string};
@@ -226,6 +229,9 @@ export function useSearchSuggestions(
         staleTime: 30_000,
         select: r => r.items,
     });
+    const textGroups = useGroupedSuggestions(
+        (textQuery ? textSuggestions.data : undefined) ?? NO_SUGGESTIONS
+    );
 
     const remoteValues = useQuery({
         queryKey: [
@@ -286,13 +292,10 @@ export function useSearchSuggestions(
                   ...(fieldSuggestions.data ?? []),
               ])
             : [];
-        const texts: SuggestionItem[] =
-            textQuery && textSuggestions.data
-                ? textSuggestions.data.map(suggestion => ({
-                      kind: 'text',
-                      suggestion,
-                  }))
-                : [];
+        const texts = textGroups.map((group): SuggestionItem => ({
+            kind: 'text',
+            ...group,
+        }));
 
         return [...fields, ...texts];
     }, [
@@ -306,8 +309,7 @@ export function useSearchSuggestions(
         remoteValues.data,
         builtIn,
         fieldSuggestions.data,
-        textQuery,
-        textSuggestions.data,
+        textGroups,
         hierarchyField,
         levels,
         hierarchyValues.data,

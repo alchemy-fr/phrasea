@@ -1,6 +1,8 @@
 import {useQuery} from '@tanstack/react-query';
 import type {SearchSuggestion} from '@/types/api';
 import {getPopularTerms} from '@/lib/api/assets';
+import type {GroupedSuggestion} from './groupValueSuggestions';
+import {useGroupedSuggestions} from './useGroupedSuggestions';
 
 const EMPTY: SearchSuggestion[] = [];
 
@@ -12,7 +14,7 @@ export function usePopularTerms({
     enabled,
 }: {
     enabled: boolean;
-}): SearchSuggestion[] {
+}): GroupedSuggestion[] {
     const query = useQuery({
         // Not ['suggest', 'popular']: the key of the terms suggested for "popular"
         queryKey: ['suggest', 'popular', 'terms'],
@@ -21,5 +23,5 @@ export function usePopularTerms({
         staleTime: 5 * 60_000,
     });
 
-    return (enabled ? query.data : undefined) ?? EMPTY;
+    return useGroupedSuggestions((enabled ? query.data : undefined) ?? EMPTY);
 }
