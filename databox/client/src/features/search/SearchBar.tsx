@@ -28,6 +28,7 @@ import {
     findConditionId,
     findExactValue,
     parseSearchInput,
+    RawSuggestion,
     SuggestionItem,
     ValueSuggestion,
 } from './suggest/filterSuggestions';
@@ -39,7 +40,13 @@ import {useAssetStore} from '@/features/assets/assetStore';
 import {useAuth} from '@/lib/auth/AuthProvider';
 import {useRecentSearches} from './recent/useRecentSearches';
 import {usePopularTerms} from './suggest/usePopularTerms';
-import {SearchMenu, SearchMenuItem} from './SearchMenu';
+import {
+    menuColumns,
+    menuItemFilters,
+    menuItemKey,
+    SearchMenu,
+    SearchMenuItem,
+} from './SearchMenu';
 
 export function SearchBar() {
     const {t} = useTranslation();
@@ -47,7 +54,10 @@ export function SearchBar() {
     const {loading, facets} = useResults();
     const [value, setValue] = useState(search.query);
     const [focused, setFocused] = useState(false);
-    const [activeIndex, setActiveIndex] = useState(-1);
+    // The highlighted item, by key: the items loaded later move the others
+    const [activeKey, setActiveKey] = useState<string>();
+    // The highlighted attribute of this item, -1 for the item itself
+    const [activeFilter, setActiveFilter] = useState(-1);
     const inputRef = useRef<HTMLInputElement>(null);
     const {requestLocation, loading: locating} = useBrowserLocation();
     const openAsset = useAssetOpener();
@@ -92,6 +102,14 @@ export function SearchBar() {
         facets,
         levels,
     });
+    const clearHighlight = () => {
+        setActiveKey(undefined);
+        setActiveFilter(-1);
+    };
+    const closeMenu = () => {
+        setFocused(false);
+        setActiveFilter(-1);
+    };
     const openLevel = (entity: AttributeEntity) => {
         if (field === undefined) {
             return;
@@ -100,14 +118,14 @@ export function SearchBar() {
             field,
             levels: [...levels, {id: entity.id, label: entityLabel(entity)}],
         });
-        setActiveIndex(-1);
+        clearHighlight();
         inputRef.current?.focus();
     };
     const goUp = () => {
         if (field !== undefined) {
             setBrowse({field, levels: levels.slice(0, -1)});
         }
-        setActiveIndex(-1);
+        clearHighlight();
         inputRef.current?.focus();
     };
     const recent = useRecentSearches({
@@ -132,28 +150,38 @@ export function SearchBar() {
         }
 
         return [
+            ...(emptyInput
+                ? popular.map((group): SearchMenuItem => ({
+                      kind: 'popular',
+                      ...group,
+                  }))
+                : suggestionItems),
             ...recent.items.map((search): SearchMenuItem => ({
                 kind: 'recent',
                 search,
             })),
-            ...(emptyInput
-                ? popular.map((suggestion): SearchMenuItem => ({
-                      kind: 'popular',
-                      suggestion,
-                  }))
-                : suggestionItems),
         ];
     }, [focused, mode, items, recent.items, emptyInput, popular]);
     const showMenu = menuItems.length > 0;
-    // The list can shrink under the highlighted item (suggestions answering
+    const columns = useMemo(() => menuColumns(menuItems), [menuItems]);
+    // -1 as well once the highlighted item is gone (suggestions answering
     // after the arrow keys moved on the previous ones)
-    const selectedIndex = activeIndex < menuItems.length ? activeIndex : -1;
+    const selectedIndex =
+        activeKey === undefined
+            ? -1
+            : menuItems.findIndex(item => menuItemKey(item) === activeKey);
+    const selectedFilters =
+        selectedIndex >= 0 ? menuItemFilters(menuItems[selectedIndex]) : [];
+    const highlight = (index: number) => {
+        setActiveKey(menuItemKey(menuItems[index]));
+        setActiveFilter(-1);
+    };
     const optionId = (index: number) => `${menuId}-option-${index}`;
 
     const setInput = (next: string) => {
         setValue(next);
         search.setInputQuery(next);
-        setActiveIndex(-1);
+        clearHighlight();
     };
 
     /**
@@ -197,7 +225,7 @@ export function SearchBar() {
                 }
                 search.setQuery(fallbackQuery);
         }
-        setFocused(false);
+        closeMenu();
     };
 
     const submit = (e?: FormEvent) => {
@@ -207,7 +235,7 @@ export function SearchBar() {
         } else {
             search.setQuery(value);
         }
-        setFocused(false);
+        closeMenu();
         inputRef.current?.blur();
     };
 
@@ -237,7 +265,7 @@ export function SearchBar() {
             setInput(q);
             search.setQuery(q);
         }
-        setFocused(false);
+        closeMenu();
     };
 
     const applyMenuItem = (item: SearchMenuItem) => {
@@ -245,7 +273,7 @@ export function SearchBar() {
             case 'recent':
                 setInput(item.search.data.query ?? '');
                 search.restoreSearch(item.search.data);
-                setFocused(false);
+                closeMenu();
                 break;
             case 'popular':
                 applyTextSuggestion(item.suggestion);
@@ -254,6 +282,18 @@ export function SearchBar() {
                 applyItem(item.item);
                 break;
         }
+    };
+
+    /** Adds the condition to the search */
+    const applyFilter = (filter: ValueSuggestion | RawSuggestion) => {
+        setBrowse(undefined);
+        search.upsertCondition({
+            id: findConditionId(search.conditions, filter.definition),
+            query: filter.query,
+            resetQuery: true,
+        });
+        setInput('');
+        inputRef.current?.focus();
     };
 
     const applyItem = (item: SuggestionItem) => {
@@ -279,14 +319,7 @@ export function SearchBar() {
                     openLevel(item.hierarchy.entity);
                     break;
                 }
-                setBrowse(undefined);
-                search.upsertCondition({
-                    id: findConditionId(search.conditions, item.definition),
-                    query: item.query,
-                    resetQuery: true,
-                });
-                setInput('');
-                inputRef.current?.focus();
+                applyFilter(item);
                 break;
         }
     };
@@ -329,8 +362,9 @@ export function SearchBar() {
                         }
                     }}
                     onClick={() => setFocused(true)}
-                    onBlur={() => setTimeout(() => setFocused(false), 150)}
+                    onBlur={() => setTimeout(() => closeMenu(), 150)}
                     onKeyDown={e => {
+                        const modified = e.ctrlKey || e.metaKey || e.altKey;
                         // Ctrl+A must select the text, not the asset list
                         if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
                             e.stopPropagation();
@@ -338,7 +372,12 @@ export function SearchBar() {
                         if (e.key === 'Enter') {
                             if (showMenu && selectedIndex >= 0) {
                                 e.preventDefault();
-                                applyMenuItem(menuItems[selectedIndex]);
+                                const filter = selectedFilters[activeFilter];
+                                if (filter) {
+                                    applyFilter(filter);
+                                } else {
+                                    applyMenuItem(menuItems[selectedIndex]);
+                                }
                             } else if (mode === 'field') {
                                 // A `field:` input is a filter being typed,
                                 // never a text search: apply the typed value,
@@ -373,7 +412,7 @@ export function SearchBar() {
                         if (hierarchy) {
                             // Right: opens the level of the highlighted value;
                             // left, before any value typed: the upper level
-                            const active = items[activeIndex];
+                            const active = items[selectedIndex];
                             if (
                                 e.key === 'ArrowRight' &&
                                 active?.kind === 'value' &&
@@ -395,19 +434,57 @@ export function SearchBar() {
                                 return;
                             }
                         }
+                        const columnIndex = columns.findIndex(c =>
+                            c.indexes.includes(selectedIndex)
+                        );
+                        const {indexes} = columns[Math.max(0, columnIndex)];
+                        // -1 without a highlighted item, as `columnIndex`
+                        const rank = indexes.indexOf(selectedIndex);
                         if (e.key === 'ArrowDown') {
                             e.preventDefault();
-                            setActiveIndex(
-                                Math.min(
-                                    menuItems.length - 1,
-                                    selectedIndex + 1
-                                )
+                            highlight(
+                                indexes[Math.min(indexes.length - 1, rank + 1)]
                             );
                         } else if (e.key === 'ArrowUp') {
                             e.preventDefault();
-                            setActiveIndex(Math.max(-1, selectedIndex - 1));
+                            if (rank > 0) {
+                                highlight(indexes[rank - 1]);
+                            } else {
+                                clearHighlight();
+                            }
+                        } else if (
+                            (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+                            !modified &&
+                            !e.shiftKey
+                        ) {
+                            // The cursor of the input moves as long as no item
+                            // is highlighted
+                            if (rank < 0 || columns.length < 2) {
+                                return;
+                            }
+                            e.preventDefault();
+                            const next =
+                                columns[
+                                    columnIndex +
+                                        (e.key === 'ArrowRight' ? 1 : -1)
+                                ];
+                            if (next) {
+                                highlight(
+                                    next.indexes[
+                                        Math.min(next.indexes.length - 1, rank)
+                                    ]
+                                );
+                            }
+                        } else if (e.key === 'Tab' && !modified) {
+                            // Past the attributes of the item, the focus leaves
+                            // the input
+                            const next = activeFilter + (e.shiftKey ? -1 : 1);
+                            if (next >= -1 && next < selectedFilters.length) {
+                                e.preventDefault();
+                                setActiveFilter(next);
+                            }
                         } else if (e.key === 'Escape') {
-                            setFocused(false);
+                            closeMenu();
                         }
                     }}
                 />
@@ -432,16 +509,18 @@ export function SearchBar() {
                         id={menuId}
                         items={menuItems}
                         activeIndex={selectedIndex}
+                        activeFilter={activeFilter}
                         optionId={optionId}
-                        onHover={setActiveIndex}
+                        onHover={highlight}
                         onSelect={applyMenuItem}
+                        onFilter={applyFilter}
                         onOpen={openLevel}
                         onRemoveRecent={item => {
-                            setActiveIndex(-1);
+                            clearHighlight();
                             recent.remove(item.id);
                         }}
                         onClearRecent={() => {
-                            setActiveIndex(-1);
+                            clearHighlight();
                             recent.clear();
                         }}
                     />
