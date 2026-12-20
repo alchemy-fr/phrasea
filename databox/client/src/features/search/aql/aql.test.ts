@@ -2,6 +2,8 @@ import {describe, expect, it} from 'vitest';
 import {parseAQL, AQLSyntaxError} from './parser';
 import {astToString, ConditionBuilder} from './serializer';
 import {AQLLogical, AQLOperator} from './types';
+import {getOperatorsForField, validateAST} from './validation';
+import {AttributeType, type BuiltInAttribute} from '@/types/api';
 
 function roundTrip(query: string): string {
     return astToString(parseAQL(query, true));
@@ -163,6 +165,36 @@ describe('AQL parser', () => {
         expect(() => parseAQL('a IS ANY OF "x"', true)).toThrow(AQLSyntaxError);
         expect(() => parseAQL('a HAS ALL OF', true)).toThrow(AQLSyntaxError);
         expect(() => parseAQL('a IS', true)).toThrow(AQLSyntaxError);
+    });
+});
+
+describe('operators of a field', () => {
+    const builtIn = (slug: string) =>
+        ({
+            id: slug,
+            slug,
+            name: slug,
+            type: AttributeType.Keyword,
+            builtIn: true,
+        }) as unknown as BuiltInAttribute;
+
+    it('only compares a phrase to the images', () => {
+        const index = {'@visual': builtIn('@visual')};
+        expect(getOperatorsForField(index['@visual'])).toEqual([
+            AQLOperator.EQ,
+        ]);
+        expect(() =>
+            validateAST(parseAQL('@visual = "a cat"', true)!, index)
+        ).not.toThrow();
+        expect(() =>
+            validateAST(parseAQL('@visual CONTAINS "a cat"', true)!, index)
+        ).toThrow();
+    });
+
+    it('depends on the type of the other fields', () => {
+        expect(getOperatorsForField(builtIn('@extension'))).toContain(
+            AQLOperator.CONTAINS
+        );
     });
 });
 

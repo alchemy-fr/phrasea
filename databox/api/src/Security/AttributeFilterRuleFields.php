@@ -8,11 +8,12 @@ use App\Elasticsearch\AQL\UnsupportedEvaluationException;
 use App\Elasticsearch\BuiltInAttribute\PositionBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\ScoreBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\SimilarBuiltInAttribute;
+use App\Elasticsearch\BuiltInAttribute\VisualBuiltInAttribute;
 
 /**
  * The built-in fields that an attribute filter rule cannot use: the score and the position depend on
- * the search request, not on the asset, and @similar reads an asset while its query is built, which
- * evaluates the rules again, endlessly.
+ * the search request, not on the asset, and the queries of @similar and @visual embed the filters of
+ * the rules, which would evaluate them again, endlessly.
  */
 final class AttributeFilterRuleFields
 {
@@ -36,6 +37,7 @@ final class AttributeFilterRuleFields
         if (isset($node['field']) && is_string($node['field'])
             && in_array(strtolower($node['field']), [
                 SimilarBuiltInAttribute::getKey(),
+                VisualBuiltInAttribute::getKey(),
                 ScoreBuiltInAttribute::getKey(),
                 PositionBuiltInAttribute::getKey(),
             ], true)) {

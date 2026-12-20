@@ -19,6 +19,11 @@ class AssetEmbedding extends AbstractUuidEntity implements ESIndexableDependency
     use CreatedAtTrait;
     use UpdatedAtTrait;
 
+    /**
+     * The length of the vectors the "embedding" field of the asset index accepts.
+     */
+    final public const int DIMS = 512;
+
     #[ORM\OneToOne(targetEntity: Asset::class)]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private ?Asset $asset = null;

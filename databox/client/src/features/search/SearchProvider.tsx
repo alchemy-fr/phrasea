@@ -72,10 +72,15 @@ export type SearchContextValue = SearchState & {
     setGeolocation: (position: string | undefined) => void;
     /**
      * Adds or replaces a condition. `resetQuery` also clears the text query
-     * in the same navigation (a filter picked from the search input).
+     * in the same navigation (a filter picked from the search input),
+     * `resetSort` goes back to the default sort, by relevance.
      */
     upsertCondition: (
-        condition: AQLQuery & {renewId?: boolean; resetQuery?: boolean}
+        condition: AQLQuery & {
+            renewId?: boolean;
+            resetQuery?: boolean;
+            resetSort?: boolean;
+        }
     ) => void;
     removeCondition: (id: string) => void;
     resetWithCondition: (condition: AQLQuery) => void;
@@ -339,7 +344,7 @@ export function SearchProvider({
                 update({geolocation});
             },
             upsertCondition: condition => {
-                const {renewId, resetQuery, ...c} = condition;
+                const {renewId, resetQuery, resetSort, ...c} = condition;
                 trackSearch('upsertCondition', conditionField(c.query));
                 if (resetQuery) {
                     inputQuery.current = '';
@@ -356,6 +361,7 @@ export function SearchProvider({
                               renewId ? {...c, id: shortId()} : c
                           ),
                     ...(resetQuery ? {query: ''} : {}),
+                    ...(resetSort ? {sortBy: []} : {}),
                 }));
             },
             removeCondition: id => {

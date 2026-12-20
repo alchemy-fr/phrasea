@@ -34,7 +34,7 @@ import {parseAQL} from '../aql/parser';
 import {
     getOperatorArgNames,
     getOperatorArity,
-    getOperatorsForType,
+    getOperatorsForField,
     rawTypeMap,
 } from '../aql/validation';
 import {RawType} from '../aql/types';
@@ -289,7 +289,7 @@ export function ConditionRow({
         ? condition.leftOperand.field
         : '';
     const definition = definitions[field];
-    const operators = getOperatorsForType(definition?.type).filter(
+    const operators = getOperatorsForField(definition).filter(
         // "Has all of" only makes sense on multi-valued fields
         op => op !== AQLOperator.HAS_ALL_OF || definition?.multiple
     );
@@ -328,7 +328,7 @@ export function ConditionRow({
                     workspaceId={workspaceId}
                     onChange={def => {
                         const slug = aqlKey(def);
-                        const ops = getOperatorsForType(def?.type);
+                        const ops = getOperatorsForField(def);
                         const operator = ops.includes(condition.operator)
                             ? condition.operator
                             : ops[0];

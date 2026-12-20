@@ -124,6 +124,8 @@ built_in_attribute:
     name: Statut de l'asset
   similar:
     name: Similaire à
+  visual:
+    name: Contenu de l'image
 search:
   suggestion:
     type:

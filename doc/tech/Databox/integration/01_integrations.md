@@ -267,6 +267,8 @@ Main behavior:
 - Sends the rendition image to the similarity-embedder service (self-hosted, CLIP) to compute the vector. When the configured rendition is not an image (the preview of a document is a PDF, the one of a video is a video), the thumbnail rendition (`useAsThumbnail`) is used instead: documents and videos are searchable by similarity too.
 - Stores the vector in database (asset_embedding table) and reindexes the asset in Elasticsearch.
 - Similar assets are served by `GET /assets/{id}/similar` using an Elasticsearch kNN query filtered by permissions, and searched with the `@similar` built-in attribute of AQL (`@similar = "<asset ID>"`, `SimilarBuiltInAttribute`), which ranks the results by similarity.
+- The assets are also searched by a phrase describing their image, with the `@visual` built-in attribute of AQL (`@visual = "a man with a blue helmet"`, `VisualBuiltInAttribute`): the embedder computes the vector of the phrase (cached one day per model), compared to the ones of the images. The results below `SIMILARITY_TEXT_MIN_SCORE` are left out (see [Configuration](../configuration.md#search-in-the-images)).
+- The vectors of two models cannot be compared: each one is stored and indexed with its model (`embeddingModel`), and a search only retains the vectors of the model of its own vector. A document indexed without `embeddingModel` is retained.
 
 Configuration:
 
@@ -279,11 +281,27 @@ Client:
 - A workspace has `similarity: true` (workspace output) when it has an enabled Similarity integration: only then does the client show the similarity features of its assets.
 - The **Similar** tab of the asset side panel shows the 24 closest assets, and **Search similar assets** opens the search of the assets similar to the displayed one.
 - **Find similar**, in the actions of a single asset, opens the asset search with a `@similar` condition on that asset; the results show their similarity score.
+- **Search in the images: “…”**, the last suggestion of the search bar, adds a `@visual` condition on the text typed. It is offered as soon as a workspace has an enabled Similarity integration.
 
 Operational notes:
 
 - Requires the `similarity-embedder` (maintained in [alchemy-fr/phrasea-similarity-embedder](https://github.com/alchemy-fr/phrasea-similarity-embedder)) and `elasticsearch` (8.12 or later) services.
 - Backfill existing assets with `bin/console app:similarity:index` (assets already embedded are skipped unless `--force`).
+
+### Changing the model of the embedder
+
+The model is a setting of the image of `similarity-embedder`; `GET /healthz` on this service gives the current one (`model`, `dim`). Models such as `ViT-B-32` mostly understand English: a multilingual model makes the phrases of `@visual` usable in the other languages. The `asset` index only accepts vectors of 512 dimensions: the commands, the workers and the searches refuse a model giving another size.
+
+A candidate to evaluate is `xlm-roberta-base-ViT-B-32` with the weights `laion5b_s13b_b90k`, announced with 512 dimensions (to check on `/healthz`). Its tokenizer needs the Python package `transformers`, which the image of the embedder does not have.
+
+Follow this order:
+
+1. Repopulate the `asset` index if it does not hold `embeddingModel` yet: `bin/console fos:elastica:populate --index=asset`. Otherwise the vectors of the former model cannot be told from the new ones, and wrong results are returned.
+2. Publish the image of the embedder with the new model, and restart the service.
+3. Recompute the vectors of the former model: `bin/console app:similarity:index --outdated`.
+4. Calibrate `SIMILARITY_TEXT_MIN_SCORE` again: the scale of the similarities depends on the model.
+
+Until step 3 is over, the assets whose vector is not recomputed yet are missing from the results of `@visual`, and the similar assets of an asset are only the ones whose vector comes from the same model. The phrases embedded with the former model may still be used during the minute following the restart.
 
 ## Face Recognition integration (core.face_recognition)
 

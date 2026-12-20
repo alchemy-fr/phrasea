@@ -66,6 +66,28 @@ Notes:
   string: `location WITHIN CIRCLE (48.85, 2.35, "1500m")`. `WITHIN RECTANGLE` takes the
   top-left then the bottom-right corner.
 
+## Searching the content of the images
+
+Two built-in attributes rank the assets by their image rather than filtering on a value, from the
+embeddings computed by the [Similarity integration](./integration/01_integrations.md#similarity-integration-coresimilarity):
+
+```
+@similar = "<asset ID>"
+@visual = "a man with a blue helmet" AND @type STARTS WITH "image/"
+```
+
+- `@similar` ranks the assets by their visual similarity to an asset.
+- `@visual` ranks the assets by the similarity of their image to a phrase (1 to 500 characters). The
+  assets whose similarity is below `SIMILARITY_TEXT_MIN_SCORE` are left out (see
+  [Configuration](./configuration.md#search-in-the-images)). It only exists when a workspace has an
+  enabled Similarity integration. When the embedder does not answer, the search is refused (503).
+- Their only operator is `=` (`IS`), and they are neither facets nor sortable: the default sort, by
+  relevance, is the one that ranks the results.
+- They retain the 500 nearest assets at most. The rights of the user and the other conditions of the
+  search (collections, workspaces and the other `conditions[]` entries) apply before this limit: an
+  asset they leave out does not take the place of another. The conditions combined with them in the
+  same expression, and the text query, apply afterwards: prefer separate conditions.
+
 ## Comparing fields (script conditions)
 
 When the value of a condition depends on the asset (another field, or an expression or
@@ -171,7 +193,7 @@ The PHP evaluation reproduces the query exactly or denies: whatever it cannot re
   with `CONCAT` and `SUBSTRING` on texts and integers (`SUBSTRING` on ASCII text only), without
   integer overflow or division by zero;
 - the built-in attributes stored as document fields, `@deleted` and `@assetStatus`; `@similar`,
-  `@score` and `@position` are denied.
+  `@visual`, `@score` and `@position` are denied.
 
 It reads the document, not the index mapping: a field left out of the mapping by its field limit
 (`index.mapping.total_fields`), or a script reading a field absent from the mapping (an error in

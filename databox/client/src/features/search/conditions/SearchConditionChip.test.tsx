@@ -69,3 +69,35 @@ describe('@similar condition', () => {
         expect(screen.queryByTestId('similar-asset-thumb')).toBeNull();
     });
 });
+
+describe('@visual condition', () => {
+    afterEach(() => {
+        cleanup();
+        seedDefinitions({builtIn: []});
+    });
+
+    it('shows the phrase without any operator', () => {
+        seedDefinitions({
+            builtIn: [
+                {
+                    id: '@visual',
+                    slug: '@visual',
+                    searchSlug: '@visual',
+                    name: 'visual',
+                    displayName: 'Image content',
+                    type: AttributeType.Keyword,
+                    builtIn: true,
+                    enabled: true,
+                } as unknown as BuiltInAttribute,
+            ],
+        });
+
+        const {container} = renderCondition(
+            '@visual = "a man with a \\"blue\\" helmet"'
+        );
+
+        expect(container.textContent).toBe(
+            'Image content: a man with a "blue" helmet'
+        );
+    });
+});

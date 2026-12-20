@@ -11,6 +11,7 @@ import {
     RawType,
 } from './types';
 import {valueToString} from './serializer';
+import {BuiltInAttribute} from '../searchState';
 
 export type DefinitionIndex = Record<string, AttributeDefinitionOrBuiltIn>;
 
@@ -115,6 +116,15 @@ export function getOperatorsForType(
         default:
             return Object.values(AQLOperator);
     }
+}
+
+/** Operators allowed on a field: a phrase is only compared to the images */
+export function getOperatorsForField(
+    definition: AttributeDefinitionOrBuiltIn | undefined
+): AQLOperator[] {
+    return definition?.builtIn && definition.slug === BuiltInAttribute.Visual
+        ? [AQLOperator.EQ]
+        : getOperatorsForType(definition?.type);
 }
 
 /** Number of right operands for an operator: a number, `true` for variadic, 0 for none */
@@ -235,7 +245,7 @@ function validateCondition(node: AQLCondition, index: DefinitionIndex): void {
         return;
     }
     const op = node.operator;
-    if (!getOperatorsForType(def.type).includes(op)) {
+    if (!getOperatorsForField(def).includes(op)) {
         throw new AQLValidationError(
             `Field "${def.name}" is of type ${raw} and cannot be used with "${op}" operator.`
         );

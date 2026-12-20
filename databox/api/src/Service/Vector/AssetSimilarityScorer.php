@@ -69,7 +69,8 @@ final readonly class AssetSimilarityScorer
     /**
      * @param string[] $assetIds
      *
-     * @return array<string, float> the score of each asset having an embedding, by asset ID
+     * @return array<string, float> the score of each asset having an embedding computed by the
+     *                              same model as the one of the reference asset, by asset ID
      */
     public function score(string $referenceAssetId, array $assetIds): array
     {
@@ -78,27 +79,24 @@ final readonly class AssetSimilarityScorer
         }
 
         $rows = $this->em->createQueryBuilder()
-            ->select('IDENTITY(e.asset) AS assetId, e.vector')
+            ->select('IDENTITY(e.asset) AS assetId, e.vector, e.model')
             ->from(AssetEmbedding::class, 'e')
             ->andWhere('e.asset IN (:ids)')
             ->setParameter('ids', array_values(array_unique([$referenceAssetId, ...$assetIds])))
             ->getQuery()
             ->getArrayResult();
 
-        $vectors = [];
-        foreach ($rows as $row) {
-            $vectors[(string) $row['assetId']] = $row['vector'];
-        }
-
-        $reference = $vectors[$referenceAssetId] ?? null;
+        $embeddings = array_column($rows, null, 'assetId');
+        $reference = $embeddings[$referenceAssetId] ?? null;
         if (null === $reference) {
             return [];
         }
 
         $scores = [];
         foreach ($assetIds as $assetId) {
-            if (null !== ($vector = $vectors[$assetId] ?? null)) {
-                $scores[$assetId] = (1 + FaceMatcher::cosineSimilarity($reference, $vector)) / 2;
+            $embedding = $embeddings[$assetId] ?? null;
+            if (null !== $embedding && $embedding['model'] === $reference['model']) {
+                $scores[$assetId] = (1 + FaceMatcher::cosineSimilarity($reference['vector'], $embedding['vector'])) / 2;
             }
         }
 

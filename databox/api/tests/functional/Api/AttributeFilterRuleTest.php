@@ -61,6 +61,7 @@ class AttributeFilterRuleTest extends AbstractDataboxTestCase
     {
         return [
             'similar' => ['@similar = "f2b2a4b0-1b8e-4d6c-9d43-7b8a3f1f5e11"'],
+            'visual' => ['@visual = "a helmet"'],
             'score' => ['@score > 1'],
             'position' => ['@position = 1'],
             'nested' => ['@privacy = 5 OR (@similar = "f2b2a4b0-1b8e-4d6c-9d43-7b8a3f1f5e11")'],

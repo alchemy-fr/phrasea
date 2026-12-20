@@ -25,7 +25,7 @@ use Symfony\Contracts\Service\ResetInterface;
 final class AssetIndexPreloader implements ResetInterface
 {
     /**
-     * @var array<string, list<float>|null>
+     * @var array<string, array{vector: list<float>, model: string}|null>
      */
     private array $embeddings = [];
 
@@ -72,7 +72,7 @@ final class AssetIndexPreloader implements ResetInterface
         }
 
         foreach ($this->createEmbeddingQuery($assetIds)->getArrayResult() as $row) {
-            $this->embeddings[(string) $row['assetId']] = $row['vector'];
+            $this->embeddings[(string) $row['assetId']] = ['vector' => $row['vector'], 'model' => $row['model']];
         }
 
         foreach ($this->createRenditionQuery($assetIds)->getArrayResult() as $row) {
@@ -85,7 +85,7 @@ final class AssetIndexPreloader implements ResetInterface
     }
 
     /**
-     * @return list<float>|null
+     * @return array{vector: list<float>, model: string}|null
      */
     public function getEmbedding(string $assetId): ?array
     {
@@ -95,7 +95,7 @@ final class AssetIndexPreloader implements ResetInterface
 
         $row = $this->createEmbeddingQuery([$assetId])->getArrayResult()[0] ?? null;
 
-        return null !== $row ? $row['vector'] : null;
+        return null !== $row ? ['vector' => $row['vector'], 'model' => $row['model']] : null;
     }
 
     /**
@@ -141,7 +141,7 @@ final class AssetIndexPreloader implements ResetInterface
     private function createEmbeddingQuery(array $assetIds): Query
     {
         return $this->em->createQueryBuilder()
-            ->select('IDENTITY(e.asset) AS assetId', 'e.vector')
+            ->select('IDENTITY(e.asset) AS assetId', 'e.vector', 'e.model')
             ->from(AssetEmbedding::class, 'e')
             ->andWhere('e.asset IN (:ids)')
             ->setParameter('ids', $assetIds)

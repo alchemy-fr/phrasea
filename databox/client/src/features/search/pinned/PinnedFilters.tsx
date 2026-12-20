@@ -50,7 +50,7 @@ import {
 } from '../aql/types';
 import {
     getOperatorArity,
-    getOperatorsForType,
+    getOperatorsForField,
     rawTypeMap,
 } from '../aql/validation';
 import {
@@ -582,7 +582,7 @@ function DateFilter({filter, ast, onApply}: WidgetProps) {
 function defaultOperator(
     definition: AttributeDefinitionOrBuiltIn
 ): AQLOperator {
-    const operators = getOperatorsForType(definition.type);
+    const operators = getOperatorsForField(definition);
 
     return operators.includes(AQLOperator.CONTAINS)
         ? AQLOperator.CONTAINS

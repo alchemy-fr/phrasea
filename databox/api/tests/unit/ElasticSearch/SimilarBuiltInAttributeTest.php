@@ -34,6 +34,29 @@ class SimilarBuiltInAttributeTest extends TestCase
         $this->assertSame($knn, $query);
     }
 
+    public function testTheFiltersOfTheSearchAreGivenToTheKnnQuery(): void
+    {
+        $asset = new Asset();
+        $filters = [new Query\Term(['workspaceId' => 'w1'])];
+        $repository = $this->createStub(AssetRepository::class);
+        $repository->method('find')->willReturn($asset);
+        $similarAssetSearch = $this->createMock(SimilarAssetSearch::class);
+        $similarAssetSearch->expects($this->once())
+            ->method('createKnnQuery')
+            ->with('user-1', ['group-1'], $asset, 500, $filters)
+            ->willReturn(new Knn('embedding', [0.1, 0.2], 500));
+        $security = $this->createStub(Security::class);
+        $security->method('isGranted')->willReturn(true);
+
+        $attribute = new SimilarBuiltInAttribute($repository, $similarAssetSearch);
+        $attribute->setSecurity($security);
+        $attribute->createFilterQuery(self::ASSET_ID, ConditionOperatorEnum::EQUALS, [
+            'userId' => 'user-1',
+            'groupIds' => ['group-1'],
+            SimilarAssetSearch::OPT_SEARCH_FILTERS => $filters,
+        ]);
+    }
+
     public function testCreateFilterQueryReturnsMatchNoneWhenAssetIsMissing(): void
     {
         $attribute = $this->createAttribute(null, granted: false, knn: null);

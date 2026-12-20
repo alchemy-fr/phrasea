@@ -133,7 +133,7 @@ dispatch one message per asset to the workers.
 | `app:face-recognition:index`   | Runs the face detection on the assets                                                           | `--workspace`, `-w`; `--sync`: detect in the command instead of dispatching messages                       |
 | `app:face-recognition:photos`  | Gives each person of the face recognition list the photo of their best face                     | `--workspace`, `-w`                                                                                        |
 | `app:face-recognition:relink`  | Replays the matching of the detected faces against the persons (no detection)                   | `--workspace`, `-w`                                                                                        |
-| `app:similarity:index`         | Computes the embeddings of the assets                                                           | `--workspace`, `-w`; `--sync`: compute in the command; `--force`: recompute the existing embeddings       |
+| `app:similarity:index`         | Computes the embeddings of the assets                                                           | `--workspace`, `-w`; `--sync`: compute in the command; `--force`: recompute the existing embeddings; `--outdated`: only recompute the ones of another model than the current one of the embedder |
 
 See [Integrations](./integration/01_integrations.md).
 

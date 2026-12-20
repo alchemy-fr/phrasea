@@ -25,6 +25,6 @@ readonly class SimilarityEmbedHandler
             return;
         }
 
-        $this->assetEmbeddingManager->embedAsset($asset, $message->getRenditionName());
+        $this->assetEmbeddingManager->embedAsset($asset, $message->getRenditionName(), $message->isForce());
     }
 }

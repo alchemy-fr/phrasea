@@ -260,6 +260,26 @@ function HumanizedCondition({condition}: {condition: AQLCondition}) {
         );
     }
 
+    // "Image content: <phrase>": a phrase has no other operator
+    if (
+        field === BuiltInAttribute.Visual &&
+        condition.operator === AQLOperator.EQ
+    ) {
+        return (
+            <>
+                <span className="font-medium">
+                    {t('search.condition.visual', '{{label}}:', {label})}
+                </span>{' '}
+                <HumanizedValues
+                    values={values}
+                    isBetween={false}
+                    definition={definition}
+                    t={t}
+                />
+            </>
+        );
+    }
+
     return (
         <>
             <span className="font-medium">{label}</span>{' '}

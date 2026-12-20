@@ -34,8 +34,7 @@ final readonly class AssetEmbeddingManager
      */
     public function embedAsset(Asset $asset, string $renditionName, bool $force = false): bool
     {
-        $existingEmbedding = $this->em->getRepository(AssetEmbedding::class)
-            ->findOneBy(['asset' => $asset->getId()]);
+        $existingEmbedding = $this->getAssetEmbedding($asset);
         if (null !== $existingEmbedding && !$force) {
             return false;
         }
@@ -55,6 +54,10 @@ final readonly class AssetEmbeddingManager
             }
         }
 
+        if (AssetEmbedding::DIMS !== $result['dim']) {
+            throw new \UnexpectedValueException(sprintf('The model "%s" of the embedder computes vectors of %d dimensions, %d expected', $result['model'], $result['dim'], AssetEmbedding::DIMS));
+        }
+
         $embedding = $existingEmbedding ?? new AssetEmbedding();
         $embedding->setAsset($asset);
         $embedding->setVector($result['vector']);
@@ -66,14 +69,9 @@ final readonly class AssetEmbeddingManager
         return true;
     }
 
-    /**
-     * @return float[]|null
-     */
-    public function getAssetVector(Asset $asset): ?array
+    public function getAssetEmbedding(Asset $asset): ?AssetEmbedding
     {
-        $embedding = $this->em->getRepository(AssetEmbedding::class)
+        return $this->em->getRepository(AssetEmbedding::class)
             ->findOneBy(['asset' => $asset->getId()]);
-
-        return $embedding?->getVector();
     }
 }

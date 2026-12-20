@@ -211,7 +211,8 @@ While you type, suggestions appear (use ↑ and ↓, then Enter, or click):
 
 - assets, collections and workspaces whose name matches: a collection or a workspace limits the search to it;
 - **Filter by** a field, for a single word matching the name of an attribute or of a built-in field (type `@` to list the built-in fields): the field is written in the search bar as `field:`, and its values are then suggested;
-- the values of the chosen field: picking one adds a condition.
+- the values of the chosen field: picking one adds a condition;
+- **Search in the images**, the last suggestion, looks for what the images show (see [Searching the images with a phrase](#searching-the-images-with-a-phrase)).
 
 The button with a crosshair icon, **Search around me**, adds your position to the search (your browser asks for your permission).
 
@@ -303,6 +304,14 @@ When the workspaces have several geolocation attributes, choose the one to use a
 ### Similarity search
 
 When similarity is enabled for the workspace, **Find similar**, in the menu of an asset, runs a search of the visually similar assets. Each result shows its **Similarity** as a percentage. The **Similar** tab of the asset viewer shows the most similar assets, and **Search similar assets** opens them in the search.
+
+### Searching the images with a phrase
+
+When similarity is enabled for a workspace, you can describe the image you are looking for, even if it has no keyword. Type a phrase in the search bar, for example `a man with a blue helmet in the rain`, then pick **Search in the images: “…”**, at the end of the suggestions (pressing Enter directly still runs the text search).
+
+The phrase becomes a condition, **Image content**, and the closest images come first. Combine it with the other filters (collection, date, file type…), change the phrase by clicking on the condition, or save the search as any other.
+
+Describe what can be seen, in a few words. Depending on the model installed by your administrator, phrases in English may give better results.
 
 ### Faces
 

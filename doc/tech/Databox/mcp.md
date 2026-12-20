@@ -128,7 +128,9 @@ the IDs returned by `list_entities`, not the labels. The image of an entity is o
 | `find_similar_assets`          | Find the visually similar assets                                               |
 | `batch_update_attributes`      | Set, add, delete or replace attribute values on many assets (`machine` origin) |
 
-`search_assets` runs a saved search with `savedSearchId`: its query, conditions and sort apply, refined by
+`search_assets` searches the content of the images with the condition `@visual = "<phrase>"`, when
+`list_built_in_attributes` lists `@visual` (see [AQL](./aql.md#searching-the-content-of-the-images)).
+It runs a saved search with `savedSearchId`: its query, conditions and sort apply, refined by
 the given ones.
 
 ### Stories and attachments

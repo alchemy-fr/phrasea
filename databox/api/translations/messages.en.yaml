@@ -127,6 +127,8 @@ built_in_attribute:
         name: Asset Status
     similar:
         name: Similar to
+    visual:
+        name: Image content
 
 search:
     suggestion:

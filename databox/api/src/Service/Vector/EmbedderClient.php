@@ -40,6 +40,24 @@ class EmbedderClient
     }
 
     /**
+     * The model the embedder runs, as named in the results of embedImageFile() and embedText(), and
+     * the length of its vectors.
+     *
+     * @return array{model: string, dim: int}
+     */
+    public function getModelInfo(): array
+    {
+        $health = $this->clientExceptionListener->wrapClientRequest(fn (): array => $this->similarityEmbedderClient->request('GET', '/healthz', [
+            'timeout' => 5,
+        ])->toArray());
+
+        return [
+            'model' => $health['model'],
+            'dim' => $health['dim'],
+        ];
+    }
+
+    /**
      * @return array{vector: float[], model: string, dim: int}
      */
     public function embedText(string $text): array
@@ -48,7 +66,8 @@ class EmbedderClient
             'json' => [
                 'text' => $text,
             ],
-            'timeout' => 60,
+            // A user waits for the result of the search
+            'timeout' => 10,
         ])->toArray());
     }
 }

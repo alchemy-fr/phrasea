@@ -210,6 +210,12 @@ includes the resulting `highlight` part, and _Replay with profile_ gives the tim
 | `DATABOX_SEARCH_HIGHLIGHT_PREFIX_LENGTH`       | `0`     | `SEARCH_HIGHLIGHT_PREFIX_LENGTH` (API)       | With a fuzzy highlight, the leading characters an approximate word must share with the typed one; `0` keeps the setting of the search.                                                                                                                                                                                          |
 | `DATABOX_SEARCH_HIGHLIGHT_MAX_ANALYZED_OFFSET` | `0`     | `SEARCH_HIGHLIGHT_MAX_ANALYZED_OFFSET` (API) | The characters of each value the highlight analyzes, `0` for the index setting: the words beyond are not highlighted.                                                                                                                                                                                                           |
 
+## Search in the images
+
+| Variable                    | Default | Container variable                | Effect                                                                                                                                                                                                                                                               |
+| --------------------------- | ------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SIMILARITY_TEXT_MIN_SCORE` | `0.2`   | `SIMILARITY_TEXT_MIN_SCORE` (API) | Minimum similarity (cosine, from `-1` to `1`) between an image and the phrase of a [`@visual`](./aql.md#searching-the-content-of-the-images) condition. Higher: fewer results, closer to the phrase. To calibrate again after a change of the model of the embedder. |
+
 ## Integrations: instance variables
 
 The integration configurations resolve `${NAME}` from the secrets and variables of their workspace,
