@@ -6,7 +6,7 @@ namespace App\Consumer\Handler\Asset;
 
 use Alchemy\MessengerBundle\Attribute\MessengerMessage;
 
-#[MessengerMessage('heavy')]
+#[MessengerMessage('p2')]
 final readonly class AssetsDelete
 {
     /**

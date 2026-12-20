@@ -26,6 +26,14 @@ Deleting and restoring run in workers (`AssetsDelete`, `AssetsRestore`). Trashin
 [story](./stories.md) trashes its collection; deleting or restoring an asset updates the
 duplicate analyses of the [quarantine](./quarantine.md).
 
+A deletion requested from `POST /assets/delete-multiple`, `DELETE /assets/{id}` or the
+quarantine (`App\Service\Asset\AssetDeletionScheduler`) updates Elasticsearch before the API
+answers: the assets leave the searches at once, however busy the workers are. If Elasticsearch
+fails, the request fails and nothing is deleted. The database follows in the workers, by
+independent batches of 50 assets. When a batch fails, its assets are indexed again, so they
+reappear where they were (in the trash for a permanent deletion) until a retry succeeds. A
+restoration is only visible once its worker has run.
+
 `app:trash:empty` (daily at midnight) deletes for good the collections and assets trashed
 for longer than the **trash retention** of their workspace (`trashRetentionDelay`, 30 days by
 default; "Trash retention (days)" in the workspace form).
