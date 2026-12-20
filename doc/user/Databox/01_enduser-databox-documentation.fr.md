@@ -417,6 +417,16 @@ Les attributs que vous ne pouvez pas modifier sont marqués « lecture seule �
 
 **Annuler** et **Rétablir** annulent ou refont vos derniers changements avant l'enregistrement.
 
+### Auditer une liste d'entités
+
+Si vous gérez les valeurs d'une liste d'entités, **Auditer** sur sa page **Gérer la liste** vous indique les valeurs à soigner. Cliquez sur **Auditer** : l'audit tourne en tâche de fond, puis affiche un rapport daté.
+
+- Chaque valeur approuvée reçoit un score selon ses exemples (valeurs saisies ou acceptées par une personne), la diversité de leurs images et la part de ses suggestions IA acceptées ; **Comment le score est-il calculé ?** l'explique.
+- Les alertes signalent les valeurs inutilisées, celles qui ont peu d'exemples, peu ou trop de diversité, souvent refusées, et les doublons probables. Cliquez sur une alerte du résumé pour lister ses valeurs ; cliquez sur un en-tête de colonne pour trier.
+- **Doublons probables** regroupe les valeurs de même graphie ou à une lettre d'écart, ou dont un synonyme est une autre valeur : **Fusionner** n'en garde qu'une.
+
+Le rapport ne compte que les assets et les attributs que vous pouvez lire, et vous seul le voyez. **Auditer à nouveau** le remplace.
+
 ## Actions sur les assets
 
 ### Sélectionner des assets

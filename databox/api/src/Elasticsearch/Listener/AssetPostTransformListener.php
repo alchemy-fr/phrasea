@@ -85,6 +85,9 @@ final readonly class AssetPostTransformListener implements EventSubscriberInterf
         $values = $this->compileAttributeValues($asset);
         $document->set(AttributeInterface::VALUES_FIELD, !empty($values) ? $values : null);
 
+        $declined = $this->preloader->getDeclinedValues($asset->getId());
+        $document->set(AttributeInterface::DECLINED_VALUES_FIELD, !empty($declined) ? $declined : null);
+
         // Not ready yet
         //        $storyAttrs = [];
         //        foreach ($asset->getCollections() as $collectionAsset) {
@@ -196,7 +199,7 @@ final readonly class AssetPostTransformListener implements EventSubscriberInterf
      * value (an entity value is the entity ID, approved or not), for GET /attributes?definition=
      * (see AttributeValueSearch). The fallback values computed on the fly have no row: they are left out.
      *
-     * @return list<array{attributeId: string, definitionId: string, value?: string, origin: int}>
+     * @return list<array{attributeId: string, definitionId: string, value?: string, origin: int, validated: bool, originVendor?: string}>
      */
     private function compileAttributeValues(Asset $asset): array
     {
@@ -209,7 +212,11 @@ final readonly class AssetPostTransformListener implements EventSubscriberInterf
                 'attributeId' => $attribute->getId(),
                 'definitionId' => $attribute->getDefinition()->getId(),
                 'origin' => $attribute->getOrigin(),
+                'validated' => $attribute->isValidated(),
             ];
+            if (null !== $vendor = $attribute->getOriginVendor()) {
+                $entry['originVendor'] = $vendor;
+            }
             $value = $attribute->getValue();
             if (null !== $value && mb_strlen($value) <= self::VALUE_MAX_LENGTH) {
                 $entry['value'] = $value;

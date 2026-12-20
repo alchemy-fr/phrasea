@@ -20,8 +20,9 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * Accepts or declines the suggestions of an asset (values waiting for a review, written by an
- * integration): an accepted suggestion becomes a value of the asset, a declined one is kept,
- * unindexed, so that the same value is not suggested again.
+ * integration): an accepted suggestion becomes a value of the asset, a declined one is kept
+ * aside, so that the same value is not suggested again; the asset index only counts it
+ * (AttributeInterface::DECLINED_VALUES_FIELD).
  */
 final readonly class AttributeSuggestionReviewer
 {
@@ -105,9 +106,10 @@ final readonly class AttributeSuggestionReviewer
                 $action = self::ACCEPT === $decision ? AuditLogActionEnum::AttributeSuggestionAccepted : AuditLogActionEnum::AttributeSuggestionDeclined;
                 foreach ($assets as $assetId => $asset) {
                     $this->attributeRepository->resetAssetCache($asset);
+                    // Its values or its declined suggestions changed (see AssetIndexPreloader::getDeclinedValues())
+                    $this->deferredIndexListener->scheduleForUpdate($asset);
                     if (isset($changedDefinitions[$assetId])) {
-                        // The values of the asset changed: re-index it, run its "attributes update" workflows
-                        $this->deferredIndexListener->scheduleForUpdate($asset);
+                        // Run its "attributes update" workflows
                         $this->postFlushStack->addBusMessage(new AttributeChanged(
                             array_keys($changedDefinitions[$assetId]),
                             $assetId,

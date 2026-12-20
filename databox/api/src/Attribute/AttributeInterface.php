@@ -17,5 +17,11 @@ interface AttributeInterface
      * to list the values of a definition across the assets the user can read (see AttributeValueSearch).
      */
     final public const string VALUES_FIELD = 'attributeValues';
+    /**
+     * Nested field of the asset index holding the declined suggestions of the asset (definition, value),
+     * to count them (see AttributeValueSearch::countAudit()). Kept apart from VALUES_FIELD: a declined
+     * suggestion is no value of the asset.
+     */
+    final public const string DECLINED_VALUES_FIELD = 'declinedValues';
     final public const string NO_LOCALE = '_';
 }

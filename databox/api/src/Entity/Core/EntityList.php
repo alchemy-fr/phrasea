@@ -23,12 +23,15 @@ use App\Api\Filter\ExactSearchFilter;
 use App\Api\Model\Input\EntityHierarchyImportInput;
 use App\Api\Model\Input\ExportEntitiesInput;
 use App\Api\Model\Input\ImportEntitiesInput;
+use App\Api\Processor\AuditEntityListProcessor;
 use App\Api\Processor\ClearEntitiesProcessor;
 use App\Api\Processor\DeleteEntityListProcessor;
 use App\Api\Processor\ExportEntitiesProcessor;
 use App\Api\Processor\ExportEntityHierarchyProcessor;
 use App\Api\Processor\ImportEntitiesProcessor;
 use App\Api\Processor\ImportEntityHierarchyProcessor;
+use App\Api\Provider\EntityListAuditProvider;
+use App\Api\Provider\EntityListAuditTaskProvider;
 use App\Api\Provider\EntityListImportTaskProvider;
 use App\Audit\AuditableInterface;
 use App\Entity\Traits\OwnerIdTrait;
@@ -122,6 +125,31 @@ use Symfony\Component\Validator\Constraints as Assert;
             input: false,
             name: 'export_entity_hierarchy',
             processor: ExportEntityHierarchyProcessor::class
+        ),
+        new Post(
+            uriTemplate: '/entity-lists/{id}/audit',
+            status: 202,
+            description: 'Audit the approved values of the list in the background, with the rights of the current user: answers {taskId}, or the task of their audit still running on the list',
+            security: 'is_granted("'.EntityListVoter::EDIT_VALUES.'", object)',
+            input: false,
+            name: 'audit_entity_list',
+            processor: AuditEntityListProcessor::class,
+        ),
+        new Get(
+            uriTemplate: '/entity-lists/{id}/audit-tasks/{taskId}',
+            uriVariables: [
+                'id' => 'id',
+                'taskId' => 'taskId',
+            ],
+            description: 'State of an audit of the current user: {status, output, progress, itemTotal}',
+            name: 'audit_entity_list_task',
+            provider: EntityListAuditTaskProvider::class,
+        ),
+        new Get(
+            uriTemplate: '/entity-lists/{id}/audit',
+            description: 'The last audit of the list by the current user (204 without one): a score and alerts per value, and the probable duplicates',
+            name: 'get_entity_list_audit',
+            provider: EntityListAuditProvider::class,
         ),
         new Post(
             uriTemplate: '/entity-lists/{id}/clear',
