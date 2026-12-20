@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace App\Automation\Action;
 
 use App\Automation\AutomationBatch;
-use App\Consumer\Handler\Asset\AssetsDelete;
 use App\Security\Voter\AssetVoter;
+use App\Service\Asset\AssetDeletionScheduler;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
-use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
  * Moves the assets to the trash (soft delete, same check as DELETE /assets).
@@ -19,7 +18,7 @@ final class TrashAction extends AbstractAutomationAction
     public const string TYPE = 'trash';
 
     public function __construct(
-        private readonly MessageBusInterface $bus,
+        private readonly AssetDeletionScheduler $assetDeletionScheduler,
     ) {
     }
 
@@ -53,7 +52,7 @@ final class TrashAction extends AbstractAutomationAction
             return;
         }
 
-        $this->bus->dispatch(new AssetsDelete($ids));
+        $this->assetDeletionScheduler->trash($ids);
         foreach ($ids as $id) {
             $batch->state->markProcessed($id);
         }
