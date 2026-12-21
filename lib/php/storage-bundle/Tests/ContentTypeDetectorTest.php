@@ -56,6 +56,7 @@ class ContentTypeDetectorTest extends TestCase
             'gzip (svgz, prproj)' => [FormatSamples::svgz(), 'application/gzip'],
             'emf' => [FormatSamples::EMF, 'application/octet-stream'],
             'wmf' => [FormatSamples::WMF, 'application/octet-stream'],
+            'cr3' => [FormatSamples::CR3, 'application/octet-stream'],
             'indesign' => [FormatSamples::INDESIGN, 'application/octet-stream'],
             'after effects' => [FormatSamples::AFTER_EFFECTS, 'application/octet-stream'],
         ];
@@ -117,6 +118,7 @@ class ContentTypeDetectorTest extends TestCase
             [FormatSamples::MHT_WORD, 'saved-by-word.mht', 'application/x-mimearchive', 'text/plain', 'application/x-mimearchive'],
             [FormatSamples::EMF, 'a.emf', 'application/emf', 'application/octet-stream', 'application/emf'],
             [FormatSamples::WMF, 'a.wmf', 'application/wmf', 'application/octet-stream', 'application/wmf'],
+            [FormatSamples::CR3, 'a.cr3', 'image/x-canon-cr3', 'application/octet-stream', 'image/x-canon-cr3'],
             [FormatSamples::EPS, 'a.epsf', 'image/x-eps', 'application/postscript', 'application/postscript'],
             [FormatSamples::EPS, 'a.epsi', 'image/x-eps', 'application/postscript', 'application/postscript'],
             [FormatSamples::XML, 'a.xml', 'application/xml', 'text/xml', 'text/xml'],
@@ -290,6 +292,7 @@ class ContentTypeDetectorTest extends TestCase
             ['json longer than the head', 'application/json', 'text/plain'],
             ['ndjson', 'application/x-ndjson', 'application/x-ndjson'],
             ['dng', 'image/x-adobe-dng', 'image/tiff'],
+            ['cr3', 'image/x-canon-cr3', 'application/octet-stream'],
         ];
     }
 
