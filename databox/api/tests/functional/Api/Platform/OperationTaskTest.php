@@ -6,6 +6,8 @@ namespace App\Tests\Functional\Api\Platform;
 
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\MessengerBundle\Transport\TestTransport;
+use Alchemy\Workflow\Event\WorkflowEvent;
+use Alchemy\Workflow\State\Repository\StateRepositoryInterface;
 use Alchemy\Workflow\State\WorkflowState as ModelWorkflowState;
 use App\Consumer\Handler\IngestNextWorkspaceAsset;
 use App\Consumer\Handler\IngestNextWorkspaceAssetHandler;
@@ -133,6 +135,64 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         $this->assertSame('index_assets', $data['task']);
         $this->assertSame(OperationTask::STATUS_PENDING, $data['status']);
         $this->assertSame(['workspaceId' => 'ws'], $data['payload']);
+    }
+
+    public function testAWorkspaceIngestionCountsItsWorkflowsByStatus(): void
+    {
+        $task = $this->createTask(IngestWorkspaceAssetsTask::NAME, ['workspaceId' => 'ws'], OperationTask::STATUS_IN_PROGRESS);
+        $otherTask = $this->createTask(IngestWorkspaceAssetsTask::NAME, ['workspaceId' => 'ws'], OperationTask::STATUS_IN_PROGRESS, '-1 hour');
+        foreach ([
+            ModelWorkflowState::STATUS_STARTED,
+            ModelWorkflowState::STATUS_STARTED,
+            ModelWorkflowState::STATUS_SUCCESS,
+            ModelWorkflowState::STATUS_FAILURE,
+        ] as $status) {
+            $this->createWorkflow($task->getId(), $status);
+        }
+        $this->createWorkflow($otherTask->getId(), ModelWorkflowState::STATUS_CANCELLED);
+        $this->createWorkflow(null, ModelWorkflowState::STATUS_SUCCESS);
+        $indexTask = $this->createTask('index_assets', createdAt: '-2 hours');
+
+        $client = static::createClient();
+        $data = $client->request('GET', '/operation-tasks/'.$task->getId(), [
+            'headers' => $this->headers(KeycloakClientTestMock::ADMIN_UID),
+        ])->toArray();
+        $this->assertSame(['started' => 2, 'success' => 1, 'failure' => 1, 'cancelled' => 0], $data['workflowCounts']);
+
+        $data = $client->request('GET', '/operation-tasks/'.$otherTask->getId(), [
+            'headers' => $this->headers(KeycloakClientTestMock::ADMIN_UID),
+        ])->toArray();
+        $this->assertSame(['started' => 0, 'success' => 0, 'failure' => 0, 'cancelled' => 1], $data['workflowCounts']);
+
+        // Not for the other tasks
+        $data = $client->request('GET', '/operation-tasks/'.$indexTask->getId(), [
+            'headers' => $this->headers(KeycloakClientTestMock::ADMIN_UID),
+        ])->toArray();
+        $this->assertArrayNotHasKey('workflowCounts', $data);
+
+        // Never in the list
+        $data = $client->request('GET', '/operation-tasks', [
+            'headers' => $this->headers(KeycloakClientTestMock::ADMIN_UID),
+        ])->toArray();
+        $this->assertCount(3, $data['member']);
+        foreach ($data['member'] as $item) {
+            $this->assertArrayNotHasKey('workflowCounts', $item);
+        }
+    }
+
+    private function createWorkflow(?string $taskId, int $status): void
+    {
+        /** @var StateRepositoryInterface $stateRepository */
+        $stateRepository = self::getService(StateRepositoryInterface::class);
+        $state = new ModelWorkflowState(
+            $stateRepository,
+            'test',
+            new WorkflowEvent('test'),
+            null,
+            null !== $taskId ? [WorkspaceAssetIngester::CONTEXT_OPERATION_TASK_ID => $taskId] : [],
+        );
+        $state->setStatus($status);
+        $stateRepository->persistWorkflowState($state);
     }
 
     public function testUnknownTaskIs404(): void
@@ -300,6 +360,13 @@ final class OperationTaskTest extends AbstractDataboxTestCase
 
         $this->assertResponseStatusCodeSame(200);
         $this->assertSame(OperationTask::STATUS_CANCELLED, $data['status']);
+        // The workflows of the task only
+        $this->assertSame([
+            'started' => 0,
+            'success' => 0,
+            'failure' => 0,
+            'cancelled' => count($taskWorkflows),
+        ], $data['workflowCounts']);
         $em = self::getEntityManager();
         $em->clear();
         foreach ($taskWorkflows as $id) {

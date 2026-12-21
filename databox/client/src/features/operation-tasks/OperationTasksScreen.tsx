@@ -23,7 +23,11 @@ import {
     BanIcon,
 } from 'lucide-react';
 import {toast} from 'sonner';
-import {OperationTask, OperationTaskStatus} from '@/types/api';
+import {
+    OperationTask,
+    OperationTaskStatus,
+    type OperationTaskWorkflowCounts,
+} from '@/types/api';
 import {
     cancelOperationTask,
     deleteOperationTask,
@@ -601,7 +605,7 @@ function RunTaskForm({task}: {task: TaskType}) {
     );
 }
 
-function TaskDetails({id, types}: {id: string; types: TaskType[]}) {
+export function TaskDetails({id, types}: {id: string; types: TaskType[]}) {
     const {t, i18n} = useTranslation();
     const confirm = useConfirm();
     const router = useRouter();
@@ -731,6 +735,9 @@ function TaskDetails({id, types}: {id: string; types: TaskType[]}) {
                     {d.progression != null ? `${d.progression}%` : '—'}
                 </Row>
             </dl>
+            {d.workflowCounts ? (
+                <TaskWorkflowCounts taskId={d.id} counts={d.workflowCounts} />
+            ) : null}
             <div>
                 <div className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
                     {t('tasks.payload', 'Payload')}{' '}
@@ -757,6 +764,68 @@ function TaskDetails({id, types}: {id: string; types: TaskType[]}) {
                     </pre>
                 </div>
             ) : null}
+        </div>
+    );
+}
+
+/**
+ * The workflows started by the task, by status: each number opens them in the
+ * list of the workflows. Workflows, not assets: a deleted asset takes its
+ * workflows with it.
+ */
+function TaskWorkflowCounts({
+    taskId,
+    counts,
+}: {
+    taskId: string;
+    counts: OperationTaskWorkflowCounts;
+}) {
+    const {t} = useTranslation();
+    const statuses: {
+        status: keyof OperationTaskWorkflowCounts;
+        label: string;
+    }[] = [
+        {status: 'started', label: t('workflow.status.started', 'Started')},
+        {status: 'success', label: t('workflow.status.success', 'Success')},
+        {status: 'failure', label: t('workflow.status.failure', 'Failure')},
+        {
+            status: 'cancelled',
+            label: t('workflow.status.cancelled', 'Cancelled'),
+        },
+    ];
+
+    return (
+        <div data-testid="task-workflows">
+            <div className="mb-1 flex items-center gap-3 text-xs text-muted-foreground">
+                <span className="flex-1">
+                    {t('tasks.workflows.title', 'Workflows')}
+                </span>
+                <Link
+                    href={routes.workflows({task: taskId})}
+                    className="hover:text-foreground hover:underline"
+                    data-testid="task-workflows-all"
+                >
+                    {t('tasks.workflows.all', 'See all the workflows')}
+                </Link>
+            </div>
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {statuses.map(({status, label}) => (
+                    <li key={status}>
+                        <Link
+                            href={routes.workflows({task: taskId, status})}
+                            data-testid={`task-workflows-${status}`}
+                            className="block rounded-md border px-3 py-2 hover:bg-accent/40"
+                        >
+                            <span className="block text-xs text-muted-foreground">
+                                {label}
+                            </span>
+                            <span className="block text-lg font-semibold tabular-nums">
+                                {counts[status]}
+                            </span>
+                        </Link>
+                    </li>
+                ))}
+            </ul>
         </div>
     );
 }

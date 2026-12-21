@@ -110,6 +110,39 @@ class DoctrineStateRepository implements LockAwareStateRepositoryInterface, Tran
             ->getSingleColumnResult();
     }
 
+    /**
+     * The status of the last state of each job of the workflows, as getLastJobState() reads it,
+     * in a single query that unserializes no state.
+     *
+     * @param string[] $workflowIds
+     *
+     * @return array<string, array<string, int>> workflow ID => job ID => status
+     */
+    public function getLastJobStatuses(array $workflowIds): array
+    {
+        if (empty($workflowIds)) {
+            return [];
+        }
+
+        $rows = $this->em->getRepository($this->jobStateEntity)
+            ->createQueryBuilder('t')
+            ->select('IDENTITY(t.workflow) AS workflowId', 't.jobId AS jobId', 't.status AS status')
+            ->andWhere('t.workflow IN (:w)')
+            ->setParameter('w', array_values($workflowIds))
+            // The last state of a job overwrites the previous ones
+            ->addOrderBy('t.triggeredAt', 'ASC')
+            ->addOrderBy('t.number', 'ASC')
+            ->getQuery()
+            ->getScalarResult();
+
+        $statuses = [];
+        foreach ($rows as $row) {
+            $statuses[$row['workflowId']][$row['jobId']] = (int) $row['status'];
+        }
+
+        return $statuses;
+    }
+
     public function getJobStates(string $workflowId, string $jobId): array
     {
         $entities = $this->fetchJobStates($workflowId, $jobId);

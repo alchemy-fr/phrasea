@@ -285,11 +285,40 @@ administration offers **Cancel Workflow** on a started run and **Cancel job** on
 
 | Method and path                            | Security                         | Response                                                                                         |
 | ------------------------------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `GET /workflows`                           | authenticated                    | Summaries, the last started first: `id`, `name`, `status`, `number`, `eventName`, `startedAt`, `endedAt`, `duration`, `assetId`, `assetName`. Filters `asset` (ID or IRI, or `asset[]`), `status` (or `status[]`). |
+| `GET /workflows`                           | authenticated                    | Summaries, the last started first: `id`, `name`, `type`, `status`, `number`, `eventName`, `startedAt`, `endedAt`, `duration`, `assetId`, `assetName`, `workspaceId`, `operationTaskId`, `progress`. Filters and sorts below. |
 | `GET /workflows/{id}`                      | `READ` on the run                | The dump: `id`, `name`, `status`, `number`, `asset` (`id`, `name`), `event` (`name`, `inputs`), `context`, `startedAt`, `endedAt`, `duration`, and `stages[].jobs[]` (`jobId`, `name`, `needs`, `if`, `with`, `disabled`, `disabledReason`, then, once triggered, `stateId`, `status`, `number`, `inputs`, `outputs`, `triggeredAt`, `startedAt`, `endedAt`, `duration`, `skipReason`, `errors`). |
 | `POST /workflows/{id}/jobs/{jobId}/rerun`  | `EDIT` on the run                | The dump.                                                                                        |
 | `POST /workflows/{id}/cancel`              | `EDIT` on the run                | The dump.                                                                                        |
 | `PUT /assets/{id}/trigger-workflow`        | `EDIT` on the asset              | The asset; 409 while an ingest of the asset runs.                                                |
+
+The list returns every run to an admin; the other users only get the runs of the assets they
+can edit, and must filter on them (`?asset=`). The other filters only narrow that set:
+
+| Parameter                                  | Filter                                                                                                   |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `asset` (or `asset[]`)                     | The runs of an asset (ID or IRI).                                                                        |
+| `status` (or `status[]`)                   | `0` started, `1` success, `2` failure, `3` cancelled.                                                    |
+| `type` (or `type[]`)                       | The workflow, the run name without its `:` suffix: `asset-ingest`, `attributes-update`, `incoming-uploader-file`, `test`… |
+| `workspace` (or `workspace[]`)             | The runs of a workspace (UUID).                                                                          |
+| `operationTask` (or `operationTask[]`)     | The runs started by an [operation task](./operation-tasks.md) (UUID), e.g. a workspace ingestion.       |
+| `startedAt[after]`, `startedAt[before]`    | Bounds of the start date, both included (ISO 8601; without offset, the server time zone).               |
+| `order[startedAt]`, `order[endedAt]`       | `asc` or `desc`; the last started first by default. The runs starting or ending at the same second are ordered by `id`, in the same direction, so that pages never overlap. |
+
+An invalid UUID, date or order answers 400. Sorting on `endedAt` follows the PostgreSQL order of
+`NULL`: the runs without end date (started, cancelled before ending) come first in `desc`, last
+in `asc`.
+
+`type`, `workspaceId` and `operationTaskId` are columns of `workflow_state`, written when the
+run is saved: the type and the workspace from the run name (`asset-ingest:{workspaceId}`), or
+the `workspaceId` input of its event, the task from the `operationTaskId` of its context. The
+runs saved before those columns were filled by the migration with the same rules.
+
+`progress` is only set on the started runs: `total` (the jobs of the definition, the disabled
+ones left out), `done` (the jobs over, whatever their outcome), `failed` (in failure or error),
+`running` (the names of the triggered or running jobs). It is computed from the current
+definition of the run, loaded once per definition and event for the whole page, and the last
+states of the jobs of the page, read in one query; `null` when the definition can no longer be
+loaded.
 
 The dump is computed from the current definition of the run name
 (`App\Api\Serializer\Normalizer\WorkflowStateDumpNormalizer`): the jobs of an integration added
@@ -344,7 +373,17 @@ event of the asset channel goes through a `PusherMessage` on `p1`
   over count whatever their outcome, the disabled ones are left out.
 - **Workflows** (`/admin/workflows`, settings menu → **Workflows**, admins): every run of the
   instance, filtered by **All**, **Started**, **Success**, **Failure**, **Cancelled**
-  (`?status=`), with **Refresh** and **Load more**.
+  (`?status=`), **Type** (`?type=`), **Workspace** (`?workspace=`), **Started from** /
+  **To** (`?from=`, `?to=`, days in the browser time zone) and sorted by **Sort** (`?sort=`:
+  `started_desc` by default, `started_asc`, `ended_desc`, `ended_asc`); **Clear filters**
+  resets them all. `?task=` shows the runs of an operation task, as a **Task** chip leading to
+  the task (**Started by the task …**), removable. The filters live in the URL (`features/workflows/workflowFilters.ts`):
+  closing a run opened from the list comes back to the same filters. Each row shows the
+  workspace, the asset and, while the run is started, its progress (**`{done}`/`{total}`
+  jobs**, **Running:**). The list refreshes itself every 5 seconds while it shows started runs
+  (or the **Started** filter), up to three loaded pages; beyond, it waits for **Refresh** (**Not
+  refreshed automatically beyond 3 pages**).
+  **Load more** loads the next page.
 
 The administration (EasyAdmin) has **Workflows → Workflow States** and **Job States**: filters
 on status, name, asset, initiator and dates, **View** (opens the run in the client), and the
