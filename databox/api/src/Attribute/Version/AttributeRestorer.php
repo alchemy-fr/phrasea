@@ -296,14 +296,39 @@ final readonly class AttributeRestorer
      */
     private function apply(array $assets, array $changes, ?JwtInterface $userOrClient): void
     {
-        /** @var array<string, array<string, AttributeActionInput>> $actionsByWorkspace */
-        $actionsByWorkspace = [];
+        /** @var array<string, list<string>> $assetIdsByWorkspace */
+        $assetIdsByWorkspace = [];
+        foreach (array_keys($changes) as $assetId) {
+            $assetIdsByWorkspace[$assets[$assetId]->getWorkspaceId()][] = (string) $assetId;
+        }
+
+        // Every change of an asset goes in the same batch: its deletions and the values written
+        // again are then a single write, logged and versioned as such. The batches are bounded
+        // by assets, which also bounds the attribute IDs bound by a deletion.
+        foreach ($assetIdsByWorkspace as $workspaceId => $assetIds) {
+            foreach (array_chunk($assetIds, self::CHUNK) as $chunk) {
+                $input = new AssetAttributeBatchUpdateInput();
+                $input->actions = self::createActions(array_intersect_key($changes, array_flip($chunk)));
+                $this->batchAttributeManager->handleBatch((string) $workspaceId, [], $input, $userOrClient, true);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, array<string, array{definition: AttributeDefinition, locale: ?string, remove: list<string>, add: list<array<string, mixed>>}>> $changes
+     *
+     * @return list<AttributeActionInput> the deletions first: a single-valued attribute is then written again
+     */
+    private static function createActions(array $changes): array
+    {
+        /** @var array<string, AttributeActionInput> $actions */
+        $actions = [];
         foreach ($changes as $assetId => $assetChanges) {
-            $workspaceId = $assets[$assetId]->getWorkspaceId();
+            $assetId = (string) $assetId;
             foreach ($assetChanges as $change) {
                 $definition = $change['definition'];
                 if (!empty($change['remove'])) {
-                    $action = $actionsByWorkspace[$workspaceId]['delete|'.$definition->getId()] ??= self::createAction(BatchAttributeManager::ACTION_DELETE, $definition, null);
+                    $action = $actions['delete|'.$definition->getId()] ??= self::createAction(BatchAttributeManager::ACTION_DELETE, $definition, null);
                     $action->assets[] = $assetId;
                     array_push($action->ids, ...$change['remove']);
                 }
@@ -312,21 +337,15 @@ final readonly class AttributeRestorer
                     $type = $definition->isMultiple() ? BatchAttributeManager::ACTION_ADD : BatchAttributeManager::ACTION_SET;
                     unset($item['id']);
                     $actionKey = $type.'|'.$definition->getId().'|'.($change['locale'] ?? '').'|'.json_encode($item, JSON_THROW_ON_ERROR);
-                    $action = $actionsByWorkspace[$workspaceId][$actionKey] ??= self::createAction($type, $definition, $change['locale'], $item);
+                    $action = $actions[$actionKey] ??= self::createAction($type, $definition, $change['locale'], $item);
                     $action->assets[] = $assetId;
                 }
             }
         }
 
-        foreach ($actionsByWorkspace as $workspaceId => $actions) {
-            // The deletions first: a single-valued attribute is then written again
-            uksort($actions, static fn (string $a, string $b): int => [!str_starts_with($a, 'delete|'), $a] <=> [!str_starts_with($b, 'delete|'), $b]);
-            foreach (array_chunk(array_values($actions), InputLimits::MAX_IDS) as $chunk) {
-                $input = new AssetAttributeBatchUpdateInput();
-                $input->actions = $chunk;
-                $this->batchAttributeManager->handleBatch((string) $workspaceId, [], $input, $userOrClient, true);
-            }
-        }
+        uksort($actions, static fn (string $a, string $b): int => [!str_starts_with($a, 'delete|'), $a] <=> [!str_starts_with($b, 'delete|'), $b]);
+
+        return array_values($actions);
     }
 
     /**
