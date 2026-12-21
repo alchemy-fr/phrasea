@@ -130,3 +130,6 @@ search:
     type:
       asset: Asset
       collection: Kollektion
+
+basket:
+  default_name: Mein Korb

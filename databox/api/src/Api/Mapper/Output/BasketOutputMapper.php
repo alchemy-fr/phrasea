@@ -6,24 +6,24 @@ namespace App\Api\Mapper\Output;
 
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use App\Api\Model\Output\BasketOutput;
-use App\Api\Traits\UserLocaleTrait;
 use App\Entity\Basket\Basket;
 use App\Entity\Basket\BasketAsset;
 use App\Security\Voter\AbstractVoter;
 use App\Security\Voter\BasketVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 #[AsTaggedItem(index: BasketOutput::class)]
 class BasketOutputMapper implements OutputMapperInterface
 {
     use SecurityAwareTrait;
     use UserOutputTrait;
-    use UserLocaleTrait;
     use GroupsHelperTrait;
 
     public function __construct(
         private readonly EntityManagerInterface $em,
+        private readonly TranslatorInterface $translator,
     ) {
     }
 
@@ -44,10 +44,11 @@ class BasketOutputMapper implements OutputMapperInterface
         $output->isArchived = $data->isArchived();
 
         $highlights = $data->getElasticHighlights();
-        $output->setName($data->getName());
+        $name = $data->hasName() ? (string) $data->getName() : $this->translator->trans(Basket::DEFAULT_NAME_KEY);
+        $output->setName($name);
         $output->description = $data->getDescription();
         $output->descriptionHighlight = $highlights['description'][0] ?? $data->getDescription();
-        $output->setNameHighlight($highlights['name'][0] ?? $data->getName());
+        $output->setNameHighlight(self::getNameHighlight($highlights ?? [], $name));
 
         if ($this->hasGroup([
             Basket::GROUP_READ,
@@ -73,5 +74,26 @@ class BasketOutputMapper implements OutputMapperInterface
         }
 
         return $output;
+    }
+
+    /**
+     * An unnamed basket is indexed under its fallback name in every locale (one highlight
+     * fragment per matching locale): the fragment of the displayed one is picked.
+     *
+     * @param array<array<mixed>> $highlights
+     */
+    private static function getNameHighlight(array $highlights, string $displayedName): string
+    {
+        if (isset($highlights['name'][0])) {
+            return $highlights['name'][0];
+        }
+
+        foreach ($highlights['translatedNames'] ?? [] as $fragment) {
+            if (str_replace(['[hl]', '[/hl]'], '', $fragment) === $displayedName) {
+                return $fragment;
+            }
+        }
+
+        return $displayedName;
     }
 }

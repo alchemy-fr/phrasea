@@ -76,13 +76,13 @@ class BasketSearch extends AbstractSearch
             if (!empty($parsed['should'])) {
                 $searchQuery->setMinimumShouldMatch(1);
                 $multiMatch = new Query\MultiMatch();
-                $multiMatch->setFields(['name', 'description']);
+                $multiMatch->setFields(['name', 'translatedNames', 'description']);
                 $multiMatch->setQuery($parsed['should']);
                 $searchQuery->addShould($multiMatch);
             }
             foreach ($parsed['must'] as $must) {
                 $multiMatch = new Query\MultiMatch();
-                $multiMatch->setFields(['name', 'description']);
+                $multiMatch->setFields(['name', 'translatedNames', 'description']);
                 $multiMatch->setQuery($must);
                 $searchQuery->addMust($multiMatch);
             }
@@ -109,6 +109,11 @@ class BasketSearch extends AbstractSearch
                 'name' => [
                     'fragment_size' => 255,
                     'number_of_fragments' => 1,
+                ],
+                // one fragment per matching locale, to pick the one of the displayed name
+                'translatedNames' => [
+                    'fragment_size' => 255,
+                    'number_of_fragments' => 0,
                 ],
                 'description' => [
                     'fragment_size' => 255,

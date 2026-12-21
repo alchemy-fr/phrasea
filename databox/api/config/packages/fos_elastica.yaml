@@ -399,6 +399,11 @@ fos_elastica:
                 name:
                     type: text
                     analyzer: text
+                # fallback name of a basket without a name, in every enabled locale
+                translatedNames:
+                    property_path: false
+                    type: text
+                    analyzer: text
                 description:
                     type: text
                     analyzer: text
