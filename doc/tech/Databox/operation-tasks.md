@@ -109,10 +109,16 @@ Every operation requires `ROLE_ADMIN` (the `admin` or `databox-admin` role).
 | Method and path                     | Body / response                                                                                                                                                             |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /operation-tasks`              | The tasks, the last created first.                                                                                                                                          |
-| `GET /operation-tasks/{id}`         | One task: `task`, `payload`, `status`, `output`, `createdAt`, `startedAt`, `endedAt`, `progress`, `itemTotal`, `progression`, `estimated`, `remaining`, `ownerId`, `owner`. |
+| `GET /operation-tasks/{id}`         | One task: `task`, `payload`, `status`, `output`, `createdAt`, `startedAt`, `endedAt`, `progress`, `itemTotal`, `progression`, `estimated`, `remaining`, `ownerId`, `owner`, and `workflowCounts` for a workspace ingestion. |
 | `POST /operation-tasks`             | `{"task": "ingest_workspace_assets", "payload": {"workspaceId": "…", "concurrency": 5}}` (`task` required): creates and queues the task, answers it `Pending`.              |
 | `POST /operation-tasks/{id}/cancel` | No body: the task, `Cancelled`; 409 unless `Pending` or `In Progress`.                                                                                                      |
 | `DELETE /operation-tasks/{id}`      | 204; 409 unless `Completed`, `Failed` or `Cancelled`.                                                                                                                       |
+
+`workflowCounts` counts the ingest runs started by an `ingest_workspace_assets` task, by
+status: `{"started": 2, "success": 1250, "failure": 3, "cancelled": 0}` (every key present). It
+is only in the responses of one task (`GET /operation-tasks/{id}`, the cancellation), never in
+the list. The runs are those of `GET /workflows?operationTask={id}` (see
+[Workflows](./workflows.md#api)).
 
 ## Client screen
 
@@ -124,7 +130,7 @@ Every operation requires `ROLE_ADMIN` (the `admin` or `databox-admin` role).
 | `/admin/tasks`            | The history: label, owner, creation date, duration, **remaining** time, status badge (**Pending**, **In progress**, **Completed**, **Failed**, **Cancelled**), a progress ring while in progress; **Refresh**, **New task**, **Load more**; **No task yet** when empty.                                  |
 | `/admin/tasks/new`        | The catalog of the six types with their description.                                                                                                                                                                                                                                                     |
 | `/admin/tasks/new/[task]` | The form of a type: **Workspace**, then **Attribute** (picked in that workspace), **From locale** / **To locale** (**No locale** or the enabled locales of the workspace), **Assets processed at the same time** (ingestion, 10 when empty); **Run** starts it (**Task started**) and opens its details. |
-| `/admin/tasks/[id]`       | The details: **Owner**, **Created at**, **Started at**, **Ended at**, **Duration**, **Items**, **Progression**, **Payload** (copiable), **Output**; **Cancel the task** while it is pending or in progress, **Delete the task** once it is over. Refreshed every 3 seconds until the task is over.       |
+| `/admin/tasks/[id]`       | The details: **Owner**, **Created at**, **Started at**, **Ended at**, **Duration**, **Items**, **Progression**, **Payload** (copiable), **Output**, and, for a workspace ingestion, **Workflows**: the counts of its runs by status, each opening the **Workflows** list on the runs of the task with that status (**See all the workflows** without status); **Cancel the task** while it is pending or in progress, **Delete the task** once it is over. Refreshed every 3 seconds until the task is over. |
 
 The form of **Index assets** only offers the workspace (optional); `assetId` is only reachable
 through the API. The workspace of the attribute tasks is only used by the form, to pick the
