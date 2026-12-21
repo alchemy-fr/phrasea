@@ -133,18 +133,22 @@ about to run, while the containers of the previous version keep running
 3. what provisions the stack, one after the other: `elasticsearch-setup` with
    the `elasticsearch` profile, the configurator, `minio-setup` with the `minio`
    profile;
-4. the migration of the three APIs, in parallel, each line of their output
-   prefixed by their service;
+4. the migration of the APIs whose profile is active (`databox`, `expose`,
+   `uploader`), in parallel, each line of their output prefixed by their
+   service: an application left out of `COMPOSE_PROFILES` is neither migrated
+   nor populated;
 5. `docker compose up -d`, which replaces the containers;
 6. the `post` phase of the stack migrations.
 
 A failing `pre` stack migration or provisioning step stops the script; a failing
-API lets the other two finish, then stops it. Nothing is replaced in both cases:
+API lets the others finish, then stops it. Nothing is replaced in both cases:
 fix the cause and run the script again. A failing `post` stack migration stops
 it too, once the new version runs: run the script again to retry it. Ctrl+C stops and removes the containers of the migrations.
 
 The two scripts only differ by their settings: `bin/setup.sh` sets
-`COMPOSE_PROFILES` itself, with every infrastructure profile, and passes its
+`COMPOSE_PROFILES` itself, with every infrastructure and application profile,
+schedulers included (`databox-scheduler`, `expose-scheduler`,
+`uploader-scheduler`), and passes its
 arguments, when it has any, to the configurator as `CONFIGURATOR_PRESETS`;
 `bin/migrate.sh` keeps your `COMPOSE_PROFILES`. Both pass `MIGRATE_WAIT_TIMEOUT`
 and `CONFIGURATOR_PRESETS` to the containers when they are set.

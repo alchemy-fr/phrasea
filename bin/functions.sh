@@ -207,6 +207,21 @@ function migrate_infra_services {
   fi
 }
 
+# The APIs to migrate, among those of the active profiles: `docker compose run`
+# would start the service of a disabled application anyway (a Databox without
+# its Elasticsearch waiting for it, then failing).
+# Fails if the Compose configuration cannot be read.
+# Usage: services=$(migrate_api_services) || return
+function migrate_api_services {
+  local enabled service
+  enabled=$(docker compose config --services) || return 1
+  for service in uploader-api-php expose-api-php databox-api-php; do
+    if grep -qx "${service}" <<< "${enabled}"; then
+      echo "${service}"
+    fi
+  done
+}
+
 MIGRATE_PIDS=()
 MIGRATE_CONTAINERS=()
 
@@ -241,14 +256,23 @@ function migrate_interrupted {
 # run, while the previous version may still be running: the infrastructure of
 # the active profiles is started, then what provisions the stack (the users of
 # the bundled Elasticsearch, the configurator, the users of the bundled MinIO),
-# then the bin/migrate.sh of the APIs in parallel, their output prefixed by
-# their service.
+# then the bin/migrate.sh of the APIs whose profile is active, in parallel,
+# their output prefixed by their service.
 # Returns non-zero as soon as a provisioning step fails, or once the APIs are
 # done if any of them failed.
 # Usage: run_migrate
 function run_migrate {
-  local options=() presets=() service status=0 pid
-  local apis=(uploader-api-php expose-api-php databox-api-php)
+  local options=() presets=() apis=() service services status=0 pid
+
+  services=$(migrate_api_services) || return
+  if [ -n "${services}" ]; then
+    mapfile -t apis <<< "${services}"
+  fi
+  for service in uploader-api-php expose-api-php databox-api-php; do
+    if ! grep -qx "${service}" <<< "${services}"; then
+      echo "${service}: profile not active, not migrated."
+    fi
+  done
 
   if [ -n "${MIGRATE_WAIT_TIMEOUT}" ]; then
     options+=(-e "MIGRATE_WAIT_TIMEOUT=${MIGRATE_WAIT_TIMEOUT}")
