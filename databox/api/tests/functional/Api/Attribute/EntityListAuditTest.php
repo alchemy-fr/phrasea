@@ -19,6 +19,7 @@ use App\Entity\Core\EntityList;
 use App\Entity\Core\EntityListAudit;
 use App\Entity\Core\Workspace;
 use App\OperationTask\OperationTaskCancelledException;
+use App\OperationTask\OperationTaskPusher;
 use App\OperationTask\OperationTaskRegistry;
 use App\OperationTask\RunContext;
 use App\OperationTask\Task\AuditEntityListTask;
@@ -313,7 +314,7 @@ final class EntityListAuditTest extends AbstractSearchTestCase
         $em->getConnection()->update('operation_task', ['status' => OperationTask::STATUS_CANCELLED], ['id' => $task->getId()]);
 
         try {
-            self::getService(OperationTaskRegistry::class)->getTask(AuditEntityListTask::NAME)->handle($payload, new RunContext($task, $em, new BufferedOutput(), new NullOutput()));
+            self::getService(OperationTaskRegistry::class)->getTask(AuditEntityListTask::NAME)->handle($payload, new RunContext($task, $em, self::getService(OperationTaskPusher::class), new BufferedOutput(), new NullOutput()));
             $this->fail('The audit should have stopped');
         } catch (OperationTaskCancelledException) {
         }

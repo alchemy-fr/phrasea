@@ -18,6 +18,7 @@ final readonly class OperationTaskManager
         private EntityManagerInterface $em,
         private MessageBusInterface $bus,
         private OperationTaskRegistry $taskRegistry,
+        private OperationTaskPusher $pusher,
         private LoggerInterface $logger,
     ) {
     }
@@ -61,6 +62,7 @@ final readonly class OperationTaskManager
         $context = new RunContext(
             $task,
             $this->em,
+            $this->pusher,
             $output,
             new StreamOutput(fopen('/dev/null', 'w'))
         );
@@ -79,6 +81,7 @@ final readonly class OperationTaskManager
                 $task->appendOutput($output->fetch());
                 $this->em->persist($task);
                 $this->em->flush();
+                $this->pusher->status($task->getId(), OperationTask::STATUS_FAILED);
 
                 $this->logger->error(sprintf('Failed running task "%s" (%s): %s', $task->getTask(), $task->getId(), $e->getMessage()), [
                     'exception' => $e,
@@ -102,6 +105,7 @@ final readonly class OperationTaskManager
             // will complete it once every item has been processed.
             $this->em->persist($task);
             $this->em->flush();
+            $this->pusher->progress($task->getId());
 
             return;
         }
@@ -110,6 +114,7 @@ final readonly class OperationTaskManager
         $task->setEndedAt(new \DateTimeImmutable());
         $this->em->persist($task);
         $this->em->flush();
+        $this->pusher->status($task->getId(), OperationTask::STATUS_COMPLETED);
     }
 
     /**
@@ -132,7 +137,13 @@ final readonly class OperationTaskManager
 
         $this->em->refresh($task);
 
-        return $updated > 0;
+        if (0 === $updated) {
+            return false;
+        }
+
+        $this->pusher->status($task->getId(), OperationTask::STATUS_IN_PROGRESS);
+
+        return true;
     }
 
     /**
