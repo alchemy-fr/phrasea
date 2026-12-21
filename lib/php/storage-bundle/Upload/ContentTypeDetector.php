@@ -151,6 +151,10 @@ final readonly class ContentTypeDetector
         '#^image/x-(adobe-dng|canon-cr2|nikon-nef|nikon-nrw|sony-arw|sony-sr2|sony-srf|olympus-orf|panasonic-rw2|pentax-pef|samsung-srw)$#' => [
             'image/tiff',
         ],
+        // CR3 is ISO base media: libmagic does not know its "crx " brand
+        '#^image/x-canon-cr3$#' => [
+            self::UNKNOWN_TYPE,
+        ],
         // Web archives (.mht) are MIME messages, without their message headers when saved by Word
         '#^(application/x-mimearchive|message/rfc822)$#' => [
             'message/rfc822',
