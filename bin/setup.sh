@@ -13,7 +13,7 @@ set -e
 load-env
 check_default_secrets
 
-export COMPOSE_PROFILES="dashboard,databox,db,elasticsearch,expose,minio,rabbitmq,redis,uploader"
+export COMPOSE_PROFILES="dashboard,databox,databox-scheduler,db,elasticsearch,expose,expose-scheduler,minio,rabbitmq,redis,uploader,uploader-scheduler"
 if [ -n "${REPORT_API_URL}" ]; then
     COMPOSE_PROFILES="${COMPOSE_PROFILES},report"
 fi

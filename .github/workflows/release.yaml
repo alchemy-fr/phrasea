@@ -71,7 +71,7 @@ jobs:
       REGISTRY_NAMESPACE: ghcr.io/${{ github.repository_owner }}/ps-
       DOCKER_TAG: ${{ github.sha }}
       IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}
-      COMPOSE_PROFILES: databox,expose,uploader,db,rabbitmq,redis,minio,report,mailpit,elasticsearch,dashboard,configurator,indexer
+      COMPOSE_PROFILES: databox,expose,uploader,databox-scheduler,expose-scheduler,uploader-scheduler,db,rabbitmq,redis,minio,report,mailpit,elasticsearch,dashboard,configurator,indexer
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
