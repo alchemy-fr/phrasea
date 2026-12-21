@@ -24,6 +24,7 @@ done
 echo "## Setting up databox..."
 docker compose run --rm databox-api-php su app -c 'bin/console hautelook:fixtures:load --no-interaction \
 && FIXTURES_ANALYSIS_CACHE=1 php -d memory_limit=2G bin/console app:workspace:ingest-assets \
+&& php -d memory_limit=1G bin/console cache:clear --no-debug \
 && bin/console fos:elastica:populate --no-debug'
 
 echo "## Setting up expose..."
