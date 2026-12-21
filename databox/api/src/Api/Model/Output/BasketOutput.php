@@ -40,7 +40,7 @@ class BasketOutput extends AbstractUuidOutput
     protected ?array $assets = null;
 
     #[Groups([Basket::GROUP_LIST, Basket::GROUP_READ, WebhookSerializationInterface::DEFAULT_GROUP])]
-    private ?string $name = null;
+    private string $name;
 
     #[Groups([Basket::GROUP_LIST, WebhookSerializationInterface::DEFAULT_GROUP])]
     public ?string $description = null;
@@ -49,7 +49,7 @@ class BasketOutput extends AbstractUuidOutput
     public ?int $assetCount = null;
 
     #[Groups([Basket::GROUP_LIST, Basket::GROUP_READ])]
-    private ?string $nameHighlight = null;
+    private string $nameHighlight;
 
     #[Groups([Basket::GROUP_LIST, Basket::GROUP_READ])]
     public ?string $descriptionHighlight = null;
@@ -92,22 +92,22 @@ class BasketOutput extends AbstractUuidOutput
         $this->assets = $assets;
     }
 
-    public function getName(): ?string
+    public function getName(): string
     {
         return $this->name;
     }
 
-    public function setName(?string $name): void
+    public function setName(string $name): void
     {
         $this->name = $name;
     }
 
-    public function getNameHighlight(): ?string
+    public function getNameHighlight(): string
     {
         return $this->nameHighlight;
     }
 
-    public function setNameHighlight(?string $nameHighlight): void
+    public function setNameHighlight(string $nameHighlight): void
     {
         $this->nameHighlight = $nameHighlight;
     }

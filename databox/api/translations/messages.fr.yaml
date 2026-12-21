@@ -131,3 +131,6 @@ search:
     type:
       asset: Asset
       collection: Collection
+
+basket:
+  default_name: Mon panier
