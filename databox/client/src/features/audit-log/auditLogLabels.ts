@@ -31,6 +31,7 @@ export const AUDIT_LOG_ACTIONS: Record<string, string> = {
     workflow_triggered: 'Workflow triggered',
     workflow_job_rerun: 'Workflow job rerun',
     workflow_cancelled: 'Workflow cancelled',
+    workflow_retryable_jobs_retry: 'Retryable workflow jobs retried',
     automation_triggered: 'Automation triggered',
     workspace_terms_signed: 'Terms & Conditions signed',
     share_password_failed: 'Share password failed',

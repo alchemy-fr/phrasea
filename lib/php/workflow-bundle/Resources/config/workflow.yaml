@@ -34,6 +34,7 @@ services:
         class: Alchemy\Workflow\Trigger\MessengerJobTrigger
 
     Alchemy\Workflow\Message\JobConsumerHandler: ~
+    Alchemy\Workflow\Message\JobRetryExhaustedListener: ~
 
     alchemy.workflow.job_runner:
         class: Alchemy\Workflow\Runner\RuntimeRunner
@@ -48,10 +49,14 @@ services:
             - { name: alchemy_workflow.executor }
 
     Alchemy\Workflow\Executor\JobStateManager: ~
-    
+
     Alchemy\Workflow\Executor\JobExecutor:
         arguments:
             - !tagged_iterator alchemy_workflow.executor
+
+    # The application may alias JobErrorClassifierInterface to its own, to tell transient errors from final ones
+    Alchemy\Workflow\Executor\JobErrorClassifier: ~
+    Alchemy\Workflow\Executor\JobErrorClassifierInterface: '@Alchemy\Workflow\Executor\JobErrorClassifier'
 
     Alchemy\Workflow\Runner\RunnerInterface: '@alchemy.workflow.job_runner'
     Alchemy\Workflow\Trigger\JobTriggerInterface: '@alchemy.workflow.job_trigger'

@@ -1,17 +1,19 @@
 'use client';
 
-import type {CSSProperties} from 'react';
+import type {CSSProperties, ReactNode} from 'react';
 import Link from 'next/link';
 import {useTranslation} from 'react-i18next';
 import {useQuery} from '@tanstack/react-query';
 import {
     BanIcon,
     FastForwardIcon,
+    RefreshCwIcon,
     RotateCcwIcon,
     SettingsIcon,
     TriangleAlertIcon,
     XIcon,
 } from 'lucide-react';
+import {JobStatus} from '@/types/api';
 import type {WorkflowDetail, WorkflowJob} from '@/types/api';
 import {getWorkspace} from '@/lib/api/collections';
 import {joinRoutePath} from '@/lib/navigation/routePath';
@@ -59,6 +61,18 @@ export function JobDetailPanel({
         job,
         workflowWorkspaceId(workflow.name)
     );
+    // The first attempt goes without saying
+    const attemptField: [ReactNode, ReactNode][] =
+        job.attempt && job.attempt > 1
+            ? [
+                  [
+                      t('workflow.field.attempt', 'Attempt'),
+                      t('workflow.attempt', 'Attempt {{attempt}}', {
+                          attempt: job.attempt,
+                      }),
+                  ],
+              ]
+            : [];
 
     return (
         <aside
@@ -95,6 +109,7 @@ export function JobDetailPanel({
                             t('workflow.field.number', '#'),
                             job.number?.toString() ?? '-',
                         ],
+                        ...attemptField,
                         [
                             t('workflow.field.started_at', 'Started at'),
                             <RelativeDate key="start" date={job.startedAt} />,
@@ -137,6 +152,7 @@ export function JobDetailPanel({
                     <span>{t('workflow.field.job_id', 'Job ID')}</span>
                     <CopiableText value={job.jobId} />
                 </div>
+                <JobErrorKind job={job} />
                 {job.missing ? (
                     <div
                         data-testid="workflow-job-missing"
@@ -244,6 +260,46 @@ export function JobDetailPanel({
                 ) : null}
             </div>
         </aside>
+    );
+}
+
+/**
+ * Whether the error of a failed job is transient (it may be retried) or
+ * final.
+ */
+function JobErrorKind({job}: {job: WorkflowJob}) {
+    const {t} = useTranslation();
+
+    if (
+        job.retryable === undefined ||
+        (job.status !== JobStatus.Failure && job.status !== JobStatus.Error)
+    ) {
+        return null;
+    }
+
+    return job.retryable ? (
+        <div
+            data-testid="workflow-job-error-kind"
+            data-retryable="true"
+            className="flex items-start gap-2 rounded-md border border-warning/60 bg-warning/10 p-2 text-sm"
+        >
+            <RefreshCwIcon className="mt-0.5 size-4 shrink-0 text-warning-foreground" />
+            <span>
+                {t(
+                    'workflow.job_error_retryable',
+                    'Temporary error (can be retried)'
+                )}
+            </span>
+        </div>
+    ) : (
+        <div
+            data-testid="workflow-job-error-kind"
+            data-retryable="false"
+            className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive"
+        >
+            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
+            <span>{t('workflow.job_error_final', 'Final error')}</span>
+        </div>
     );
 }
 

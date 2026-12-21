@@ -119,6 +119,7 @@ final readonly class FileAnalysisUnblocker
                     break;
                 case JobState::STATUS_TRIGGERED:
                 case JobState::STATUS_RUNNING:
+                case JobState::STATUS_RETRYING:
                     if ($jobState->getTriggeredAt()->getDateTimeObject() < $before) {
                         // The worker died (or the message was lost) while running it.
                         $jobsToRerun[] = $jobId;

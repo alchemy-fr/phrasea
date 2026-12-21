@@ -6,7 +6,7 @@ export type WorkflowProgress = {
     total: number;
     /** Jobs over, whatever their outcome (skipped included) */
     done: number;
-    /** Jobs triggered or running */
+    /** Jobs triggered, running or waiting for a new attempt */
     running: WorkflowJob[];
     /** Jobs that failed or errored */
     failed: number;
@@ -23,6 +23,7 @@ const doneStatuses = new Set<JobStatus>([
 const runningStatuses = new Set<JobStatus>([
     JobStatus.Running,
     JobStatus.Triggered,
+    JobStatus.Retrying,
 ]);
 
 const failedStatuses = new Set<JobStatus>([JobStatus.Failure, JobStatus.Error]);

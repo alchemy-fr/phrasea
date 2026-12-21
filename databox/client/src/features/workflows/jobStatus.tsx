@@ -12,6 +12,7 @@ export type JobStatusKey =
     | 'running'
     | 'error'
     | 'cancelled'
+    | 'retrying'
     | 'none';
 
 const statusKeys: Record<JobStatus, JobStatusKey> = {
@@ -22,6 +23,7 @@ const statusKeys: Record<JobStatus, JobStatusKey> = {
     [JobStatus.Running]: 'running',
     [JobStatus.Error]: 'error',
     [JobStatus.Cancelled]: 'cancelled',
+    [JobStatus.Retrying]: 'retrying',
 };
 
 export function jobStatusKey(status: JobStatus | undefined): JobStatusKey {
@@ -47,6 +49,8 @@ export function jobStatusLabel(
             return t('workflow.job_status.error', 'Error');
         case 'cancelled':
             return t('workflow.job_status.cancelled', 'Cancelled');
+        case 'retrying':
+            return t('workflow.job_status.retrying', 'Retrying');
         default:
             return t('workflow.job_status.none', 'Not started');
     }
@@ -60,12 +64,18 @@ const dotClasses: Record<JobStatusKey, string> = {
     running: 'bg-warning',
     error: 'bg-background ring-2 ring-destructive ring-inset',
     cancelled: 'bg-muted-foreground',
+    retrying: 'bg-orange-400',
     none: 'border border-dashed border-muted-foreground/60',
 };
 
+const pulseClasses: Partial<Record<JobStatusKey, string>> = {
+    running: 'bg-warning',
+    retrying: 'bg-orange-400',
+};
+
 /**
- * Coloured dot of a job status, pulsing while the job runs (the legacy
- * `JobStatusIndicator`).
+ * Coloured dot of a job status, pulsing while the job runs or waits for a new
+ * attempt (the legacy `JobStatusIndicator`).
  */
 export function JobStatusDot({
     status,
@@ -81,8 +91,13 @@ export function JobStatusDot({
             data-status={key}
             className={cn('relative inline-flex size-3 shrink-0', className)}
         >
-            {key === 'running' ? (
-                <span className="absolute inset-0 animate-ping rounded-full bg-warning opacity-75" />
+            {pulseClasses[key] ? (
+                <span
+                    className={cn(
+                        'absolute inset-0 animate-ping rounded-full opacity-75',
+                        pulseClasses[key]
+                    )}
+                />
             ) : null}
             <span
                 className={cn(
@@ -103,7 +118,8 @@ export function canRerunJob(job: WorkflowJob): boolean {
         !job.missing &&
         job.status !== undefined &&
         job.status !== JobStatus.Running &&
-        job.status !== JobStatus.Triggered
+        job.status !== JobStatus.Triggered &&
+        job.status !== JobStatus.Retrying
     );
 }
 

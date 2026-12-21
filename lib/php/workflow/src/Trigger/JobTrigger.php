@@ -9,6 +9,7 @@ final readonly class JobTrigger
         private string $jobId,
         private string $jobStateId,
         private ?string $queue = null,
+        private bool $retryable = false,
     ) {
     }
 
@@ -33,5 +34,14 @@ final readonly class JobTrigger
     public function getQueue(): ?string
     {
         return $this->queue;
+    }
+
+    /**
+     * Whether a transient failure of the job is attempted again by a redelivery of its message,
+     * which only a real asynchronous transport does.
+     */
+    public function isRetryable(): bool
+    {
+        return $this->retryable;
     }
 }

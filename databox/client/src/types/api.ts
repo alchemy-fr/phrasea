@@ -1240,6 +1240,8 @@ export enum JobStatus {
     Running = 4,
     Error = 5,
     Cancelled = 6,
+    /** Failed with a transient error, waiting for a new automatic attempt */
+    Retrying = 7,
 }
 
 /**
@@ -1258,6 +1260,13 @@ export type WorkflowJob = {
     stateId?: string;
     status?: JobStatus;
     number?: number;
+    /** Number of the automatic attempt, from 1 (a rerun starts again from 1) */
+    attempt?: number;
+    /**
+     * Once the job failed: whether its error is transient (the job may be
+     * retried) or final
+     */
+    retryable?: boolean;
     inputs?: Record<string, unknown> | unknown[];
     outputs?: Record<string, unknown> | unknown[];
     triggeredAt?: string;

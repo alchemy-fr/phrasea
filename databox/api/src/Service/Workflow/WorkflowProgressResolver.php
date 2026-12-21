@@ -33,6 +33,7 @@ final readonly class WorkflowProgressResolver
     private const array RUNNING_STATUSES = [
         JobState::STATUS_TRIGGERED,
         JobState::STATUS_RUNNING,
+        JobState::STATUS_RETRYING,
     ];
     private const array FAILED_STATUSES = [
         JobState::STATUS_FAILURE,

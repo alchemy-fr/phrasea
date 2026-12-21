@@ -208,6 +208,8 @@ class DoctrineStateRepository implements LockAwareStateRepositoryInterface, Tran
 
             $this->statuses[$state->getId()] = $state;
             $this->statuses[$entity->getWorkflow()->getId()][$entity->getJobId()][] = $entity;
+            // A new state is the last one of its job, which an earlier read may have cached
+            unset($this->lastByJobId[$state->getWorkflowId()][$state->getJobId()]);
         }
 
         $entity->setState($state, $this->em);
@@ -240,6 +242,7 @@ class DoctrineStateRepository implements LockAwareStateRepositoryInterface, Tran
 
         $state = $this->createListQueryBuilder($workflowId, $jobId)
             ->addOrderBy('t.triggeredAt', 'DESC')
+            ->addOrderBy('t.number', 'DESC')
             ->setMaxResults(1)
             ->getQuery()
             ->getOneOrNullResult();

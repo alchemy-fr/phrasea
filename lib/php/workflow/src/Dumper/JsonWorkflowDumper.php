@@ -95,6 +95,8 @@ class JsonWorkflowDumper implements WorkflowDumperInterface
             'stateId' => $jobState->getId(),
             'status' => $jobState->getStatus(),
             'number' => $jobState->getNumber(),
+            'attempt' => $jobState->getAttempt(),
+            'retryable' => $jobState->isRetryable(),
             'inputs' => $jobState->getInputs(),
             'outputs' => $jobState->getOutputs(),
             'triggeredAt' => $jobState->getTriggeredAt()->formatAtom(),

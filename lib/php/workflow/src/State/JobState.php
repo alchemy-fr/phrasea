@@ -16,6 +16,11 @@ final class JobState
     final public const int STATUS_RUNNING = 4;
     final public const int STATUS_ERROR = 5;
     final public const int STATUS_CANCELLED = 6;
+    /**
+     * The attempt failed with a transient error: the job message is to be redelivered
+     * by Messenger, which runs a new attempt. Not a final status.
+     */
+    final public const int STATUS_RETRYING = 7;
 
     final public const array STATUS_LABELS = [
         self::STATUS_TRIGGERED => 'triggered',
@@ -25,6 +30,7 @@ final class JobState
         self::STATUS_RUNNING => 'running',
         self::STATUS_ERROR => 'error',
         self::STATUS_CANCELLED => 'cancelled',
+        self::STATUS_RETRYING => 'retrying',
     ];
 
     private readonly string $id;
@@ -41,6 +47,26 @@ final class JobState
     private readonly MicroDateTime $triggeredAt;
     private ?MicroDateTime $startedAt = null;
     private ?MicroDateTime $endedAt = null;
+
+    /**
+     * Number of the automatic attempt, from 1; a manual rerun starts again from 1.
+     */
+    private int $attempt = 1;
+
+    /**
+     * Null while the job has not failed, then whether its error is transient.
+     */
+    private ?bool $retryable = null;
+
+    /**
+     * ID of the state of the next attempt, once created.
+     */
+    private ?string $retriedBy = null;
+
+    /**
+     * A retained job is running until it is continued from outside: it is not interrupted.
+     */
+    private bool $retained = false;
 
     public function __construct(
         private readonly string $workflowId,
@@ -172,6 +198,10 @@ final class JobState
             'skipReason' => $this->skipReason,
             'id' => $this->id,
             'number' => $this->number,
+            'attempt' => $this->attempt,
+            'retryable' => $this->retryable,
+            'retriedBy' => $this->retriedBy,
+            'retained' => $this->retained,
         ];
     }
 
@@ -189,6 +219,10 @@ final class JobState
         $this->errors = $data['errors'] ?? [];
         $this->skipReason = $data['skipReason'] ?? null;
         $this->number = $data['number'] ?? 0;
+        $this->attempt = $data['attempt'] ?? 1;
+        $this->retryable = $data['retryable'] ?? null;
+        $this->retriedBy = $data['retriedBy'] ?? null;
+        $this->retained = $data['retained'] ?? false;
     }
 
     public function getSteps(): array
@@ -211,5 +245,45 @@ final class JobState
     public function getNumber(): int
     {
         return $this->number;
+    }
+
+    public function getAttempt(): int
+    {
+        return $this->attempt;
+    }
+
+    public function setAttempt(int $attempt): void
+    {
+        $this->attempt = $attempt;
+    }
+
+    public function isRetryable(): ?bool
+    {
+        return $this->retryable;
+    }
+
+    public function setRetryable(?bool $retryable): void
+    {
+        $this->retryable = $retryable;
+    }
+
+    public function getRetriedBy(): ?string
+    {
+        return $this->retriedBy;
+    }
+
+    public function setRetriedBy(?string $retriedBy): void
+    {
+        $this->retriedBy = $retriedBy;
+    }
+
+    public function isRetained(): bool
+    {
+        return $this->retained;
+    }
+
+    public function setRetained(bool $retained): void
+    {
+        $this->retained = $retained;
     }
 }

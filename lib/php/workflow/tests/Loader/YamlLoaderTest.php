@@ -32,4 +32,12 @@ class YamlLoaderTest extends TestCase
         $this->assertSame('heavy', $workflow->getJobs()['download']->getQueue());
         $this->assertNull($workflow->getJobs()['notify']->getQueue());
     }
+
+    public function testLoadRetryOnInterruption(): void
+    {
+        $loader = new YamlLoader();
+
+        $this->assertTrue($loader->load(__DIR__.'/../fixtures/retry.yaml')->getJobs()['flaky']->isRetryOnInterruption());
+        $this->assertFalse($loader->load(__DIR__.'/../fixtures/retry-no-interruption.yaml')->getJobs()['flaky']->isRetryOnInterruption());
+    }
 }

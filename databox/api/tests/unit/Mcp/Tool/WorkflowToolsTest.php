@@ -44,6 +44,14 @@ class WorkflowToolsTest extends AbstractToolTestCase
         $this->assertLastRequest('POST', '/workflows/w1/jobs/core.rendition%3Abuild/rerun', body: []);
     }
 
+    public function testRetryRetryableJobs(): void
+    {
+        $this->kernel->willRespond(['count' => 3], 202);
+
+        $this->assertSame(['count' => 3], $this->tools->retryRetryableJobs('ws1'));
+        $this->assertLastRequest('POST', '/workspaces/ws1/workflows/retry-retryable-jobs', body: []);
+    }
+
     public function testCancel(): void
     {
         $this->kernel->willRespond(['id' => 'w1', 'status' => 3]);

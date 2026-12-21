@@ -73,11 +73,15 @@ class WorkflowUpdateEventTest extends AbstractWorkflowTestCase
         $this->assertSame([WorkflowState::STATUS_SUCCESS], $updates);
     }
 
-    public function testRetriedJobEndsTheWorkflow(): void
+    public function testInterruptedJobEndsTheWorkflow(): void
     {
         $workflowState = $this->orchestrator->startWorkflow('Echo something');
         $intro = $this->trigger->shift();
         $this->assertSame('intro', $intro->getJobId());
+        // Its worker stopped while it was running
+        $introState = $this->stateRepository->getLastJobState($workflowState->getId(), 'intro');
+        $introState->setStatus(JobState::STATUS_RUNNING);
+        $this->stateRepository->persistJobState($introState);
 
         ($this->handler)(new JobConsumer($intro->getWorkflowId(), $intro->getJobId(), $intro->getJobStateId()), 1);
 

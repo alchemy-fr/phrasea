@@ -55,4 +55,42 @@ class DoctrineStateRepositoryTest extends AbstractDataboxTestCase
         ], $repository->getLastJobStatuses([$first->getId(), $second->getId()]));
         $this->assertSame([], $repository->getLastJobStatuses([]));
     }
+
+    public function testTheRetryableFlagSetInSqlReachesTheState(): void
+    {
+        self::bootKernel();
+        /** @var DoctrineStateRepository $repository */
+        $repository = self::getContainer()->get(StateRepositoryInterface::class);
+        $workflow = new WorkflowState($repository, 'test', new WorkflowEvent('test'));
+        $repository->persistWorkflowState($workflow);
+        $failed = new JobState($workflow->getId(), 'a', JobState::STATUS_FAILURE);
+        $repository->persistJobState($failed);
+
+        // As the migration flags the failures of the interrupted jobs
+        self::getEntityManager()->getConnection()->executeStatement('UPDATE job_state SET retryable = ? WHERE id = ?', [true, $failed->getId()], ['boolean']);
+        self::getEntityManager()->clear();
+        $repository->flush();
+
+        $this->assertTrue($repository->getJobState($workflow->getId(), $failed->getId())->isRetryable());
+    }
+
+    public function testANewStateIsTheLastOneOfItsJob(): void
+    {
+        self::bootKernel();
+        /** @var DoctrineStateRepository $repository */
+        $repository = self::getContainer()->get(StateRepositoryInterface::class);
+        $workflow = new WorkflowState($repository, 'test', new WorkflowEvent('test'));
+        $repository->persistWorkflowState($workflow);
+        $first = new JobState($workflow->getId(), 'a', JobState::STATUS_RETRYING, null, 0);
+        $first->setRetryable(true);
+        $repository->persistJobState($first);
+        $this->assertSame($first->getId(), $repository->getLastJobState($workflow->getId(), 'a')->getId());
+
+        // The next attempt, created within the same second
+        $next = $repository->createJobState($workflow->getId(), 'a');
+        $repository->persistJobState($next);
+
+        $this->assertSame(1, $next->getNumber());
+        $this->assertSame($next->getId(), $repository->getLastJobState($workflow->getId(), 'a')->getId());
+    }
 }

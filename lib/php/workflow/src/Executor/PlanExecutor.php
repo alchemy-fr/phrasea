@@ -31,6 +31,6 @@ final readonly class PlanExecutor
         $planner = new WorkflowPlanner([$workflow]);
         $plan = null === $event ? $planner->planAll() : $planner->planEvent($event);
 
-        $this->jobExecutor->executeJob($workflowState, $plan->getJob($jobTrigger->getJobId()), $jobTrigger->getJobStateId(), $workflow->getEnv()->getArrayCopy());
+        $this->jobExecutor->executeJob($workflowState, $plan->getJob($jobTrigger->getJobId()), $jobTrigger->getJobStateId(), $workflow->getEnv()->getArrayCopy(), $jobTrigger->isRetryable());
     }
 }

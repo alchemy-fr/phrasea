@@ -116,6 +116,7 @@ class McpTest extends AbstractDataboxTestCase
             'list_workflows',
             'get_workflow',
             'rerun_workflow_job',
+            'retry_retryable_jobs',
             'cancel_workflow',
             'reprocess_asset',
             'list_field_types',

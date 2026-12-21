@@ -130,6 +130,7 @@ final class WorkflowOrchestrator
                 if (null !== $jobState && in_array($jobState->getStatus(), [
                     JobState::STATUS_TRIGGERED,
                     JobState::STATUS_RUNNING,
+                    JobState::STATUS_RETRYING,
                 ], true)) {
                     $jobState->setStatus(JobState::STATUS_CANCELLED);
                     $this->stateRepository->persistJobState($jobState);
@@ -169,16 +170,14 @@ final class WorkflowOrchestrator
         $this->flush();
     }
 
-    private function wrapInTransaction(callable $callback): void
+    private function wrapInTransaction(callable $callback): mixed
     {
         try {
             if ($this->stateRepository instanceof TransactionalStateRepositoryInterface) {
-                $this->stateRepository->transactional($callback);
-
-                return;
+                return $this->stateRepository->transactional($callback);
             }
 
-            $callback();
+            return $callback();
         } catch (\Throwable $e) {
             $this->updatedWorkflows = [];
 
@@ -238,13 +237,55 @@ final class WorkflowOrchestrator
     public function rerunJobs(string $workflowId, ?string $jobIdFilter = null, ?array $expectedStatuses = null, ?array $jobInputs = null): void
     {
         $this->wrapInTransaction(function () use ($workflowId, $jobIdFilter, $expectedStatuses, $jobInputs): void {
-            $this->doRerunJobs($workflowId, $jobIdFilter, $expectedStatuses, $jobInputs);
+            $this->doRerunJobs(
+                $workflowId,
+                $jobIdFilter,
+                null === $expectedStatuses ? null : static fn (JobState $jobState): bool => in_array($jobState->getStatus(), $expectedStatuses, true),
+                $jobInputs,
+            );
         });
 
         $this->flush();
     }
 
-    private function doRerunJobs(string $workflowId, ?string $jobIdFilter, ?array $expectedStatuses, ?array $jobInputs): void
+    /**
+     * Runs again the jobs that failed with a transient error after their last automatic attempt.
+     *
+     * @return int The number of jobs run again
+     */
+    public function retryRetryableJobs(string $workflowId): int
+    {
+        $count = $this->wrapInTransaction(fn (): int => $this->doRerunJobs(
+            $workflowId,
+            null,
+            static fn (JobState $jobState): bool => JobState::STATUS_FAILURE === $jobState->getStatus() && true === $jobState->isRetryable(),
+            null,
+        ));
+
+        $this->flush();
+
+        return $count;
+    }
+
+    /**
+     * The job of a workflow run, as planned for its event.
+     */
+    public function getJob(string $workflowId, string $jobId): Job
+    {
+        $workflowState = $this->stateRepository->getWorkflowState($workflowId);
+        $event = $workflowState->getEvent();
+        $planner = new WorkflowPlanner([$this->loadWorkflowByName($workflowState->getWorkflowName(), $event)]);
+        $plan = null === $event ? $planner->planAll() : $planner->planEvent($event);
+
+        return $plan->getJob($jobId);
+    }
+
+    /**
+     * @param (\Closure(JobState): bool)|null $jobStateFilter Selects the jobs by their last state; null for any job having one
+     *
+     * @return int The number of jobs run again
+     */
+    private function doRerunJobs(string $workflowId, ?string $jobIdFilter, ?\Closure $jobStateFilter, ?array $jobInputs): int
     {
         if ($this->stateRepository instanceof LockAwareStateRepositoryInterface) {
             $this->stateRepository->acquireWorkflowLock($workflowId);
@@ -269,7 +310,7 @@ final class WorkflowOrchestrator
                 }
 
                 $jobState = $this->stateRepository->getLastJobState($workflowId, $jobId);
-                if (null !== $jobState && (null === $expectedStatuses || in_array($jobState->getStatus(), $expectedStatuses, true))) {
+                if (null !== $jobState && (null === $jobStateFilter || $jobStateFilter($jobState))) {
                     if (!$job->isDisabled()) {
                         $jobsToTrigger[] = $job;
                     }
@@ -295,6 +336,8 @@ final class WorkflowOrchestrator
         if ($this->stateRepository instanceof LockAwareStateRepositoryInterface) {
             $this->stateRepository->releaseWorkflowLock($workflowId);
         }
+
+        return count($jobsToTrigger);
     }
 
     private function loadWorkflowByName(string $name, ?WorkflowEvent $event): Workflow

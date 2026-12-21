@@ -6,6 +6,7 @@ namespace Alchemy\Workflow\Tests\State;
 
 use Alchemy\Workflow\Date\MicroDateTime;
 use Alchemy\Workflow\Event\WorkflowEvent;
+use Alchemy\Workflow\State\JobState;
 use Alchemy\Workflow\State\Repository\MemoryStateRepository;
 use Alchemy\Workflow\State\WorkflowState;
 use PHPUnit\Framework\TestCase;
@@ -41,5 +42,36 @@ class SerializationStateTest extends TestCase
         $this->assertInstanceOf(MicroDateTime::class, $unserialized->getStartedAt());
         $this->assertInstanceOf(MicroDateTime::class, $unserialized->getEndedAt());
         $this->assertEquals($state->getEndedAt(), $unserialized->getEndedAt());
+    }
+
+    public function testJobStateSerializationKeepsTheAttempts(): void
+    {
+        $state = new JobState('42', 'job', JobState::STATUS_RETRYING, 'state-1', 1);
+        $state->setAttempt(3);
+        $state->setRetryable(true);
+        $state->setRetriedBy('state-2');
+        $state->setRetained(true);
+
+        $unserialized = unserialize(serialize($state));
+
+        $this->assertSame(JobState::STATUS_RETRYING, $unserialized->getStatus());
+        $this->assertSame(3, $unserialized->getAttempt());
+        $this->assertTrue($unserialized->isRetryable());
+        $this->assertSame('state-2', $unserialized->getRetriedBy());
+        $this->assertTrue($unserialized->isRetained());
+    }
+
+    public function testJobStateSerializedBeforeTheAttemptsHasDefaults(): void
+    {
+        $data = new JobState('42', 'job', JobState::STATUS_FAILURE, 'state-1')->__serialize();
+        unset($data['attempt'], $data['retryable'], $data['retriedBy'], $data['retained']);
+        $serialized = sprintf('O:%d:"%s":%s', strlen(JobState::class), JobState::class, substr(serialize($data), 2));
+
+        $unserialized = unserialize($serialized);
+
+        $this->assertSame(1, $unserialized->getAttempt());
+        $this->assertNull($unserialized->isRetryable());
+        $this->assertNull($unserialized->getRetriedBy());
+        $this->assertFalse($unserialized->isRetained());
     }
 }

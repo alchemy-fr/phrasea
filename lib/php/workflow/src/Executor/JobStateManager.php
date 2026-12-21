@@ -38,6 +38,39 @@ final class JobStateManager
         return $this->stateRepository->getJobState($workflowId, $jobStateId);
     }
 
+    /**
+     * Locks and returns the last automatic attempt of a job state: a redelivered job message
+     * still refers to the first attempt, whose next ones are chained by their "retriedBy".
+     */
+    public function acquireLastAttemptLock(string $workflowId, string $jobStateId): ?JobState
+    {
+        $this->acquireJobLock($workflowId, $jobStateId);
+        $state = $this->getJobState($workflowId, $jobStateId);
+
+        $seen = [$jobStateId => true];
+        while (null !== $state && null !== ($next = $state->getRetriedBy()) && !isset($seen[$next])) {
+            $seen[$next] = true;
+            $this->acquireJobLock($workflowId, $next);
+            if (null === $nextState = $this->getJobState($workflowId, $next)) {
+                break;
+            }
+
+            $state = $nextState;
+        }
+
+        return $state;
+    }
+
+    public function getLastJobState(string $workflowId, string $jobId): ?JobState
+    {
+        return $this->stateRepository->getLastJobState($workflowId, $jobId);
+    }
+
+    public function createJobState(string $workflowId, string $jobId): JobState
+    {
+        return $this->stateRepository->createJobState($workflowId, $jobId);
+    }
+
     public function releaseJobLock(string $workflowId, string $jobStateId): void
     {
         if ($this->stateRepository instanceof LockAwareStateRepositoryInterface) {

@@ -16,6 +16,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 #[ORM\Table(name: 'job_state')]
 #[ORM\Index(name: 'workflow_job', columns: ['workflow_id', 'job_id'])]
+#[ORM\Index(name: 'job_state_status_retryable', columns: ['status', 'retryable'])]
 class JobState
 {
     #[ORM\Column(type: Types::TEXT)]
@@ -26,6 +27,12 @@ class JobState
 
     #[ORM\Column(type: Types::SMALLINT)]
     protected int $status;
+
+    /**
+     * Whether the error of a failed job is transient, so that the failures can be retried in bulk.
+     */
+    #[ORM\Column(type: Types::BOOLEAN, nullable: true)]
+    protected ?bool $retryable = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     protected \DateTimeImmutable $triggeredAt;
@@ -76,12 +83,17 @@ class JobState
         $this->startedAt = $state->getStartedAt()?->getDateTimeObject();
         $this->status = $state->getStatus();
         $this->number = $state->getNumber();
+        $this->retryable = $state->isRetryable();
     }
 
     public function getJobState(): ModelJobState
     {
         if (null === $this->jobState) {
             $this->jobState = unserialize($this->getState());
+            // Rows flagged in SQL, whose serialized state predates the flag
+            if (null === $this->jobState->isRetryable() && null !== $this->retryable) {
+                $this->jobState->setRetryable($this->retryable);
+            }
         }
 
         return $this->jobState;
@@ -140,5 +152,15 @@ class JobState
     public function getNumber(): int
     {
         return $this->number;
+    }
+
+    public function isRetryable(): ?bool
+    {
+        return $this->retryable;
+    }
+
+    public function getAttempt(): int
+    {
+        return $this->getJobState()->getAttempt();
     }
 }
