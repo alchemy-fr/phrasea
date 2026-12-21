@@ -26,6 +26,7 @@ use App\Api\Processor\DeleteWorkspaceLogoProcessor;
 use App\Api\Processor\DeleteWorkspaceTermsPdfProcessor;
 use App\Api\Processor\FlushWorkspaceProcessor;
 use App\Api\Processor\InputMapperProcessor;
+use App\Api\Processor\RetryRetryableJobsProcessor;
 use App\Api\Processor\SignWorkspaceTermsProcessor;
 use App\Api\Processor\UploadWorkspaceLogoProcessor;
 use App\Api\Processor\UploadWorkspaceTermsPdfProcessor;
@@ -64,6 +65,15 @@ use Symfony\Component\Validator\Constraints as Assert;
             input: false,
             processor: FlushWorkspaceProcessor::class,
             name: 'flush'
+        ),
+        new Post(
+            uriTemplate: '/workspaces/{id}/workflows/retry-retryable-jobs',
+            status: 202,
+            throwOnNotFound: true,
+            security: 'is_granted("EDIT", object)',
+            input: false,
+            processor: RetryRetryableJobsProcessor::class,
+            name: 'retry_retryable_jobs'
         ),
         new Post(
             uriTemplate: '/workspaces/{id}/terms/sign',

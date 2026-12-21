@@ -51,6 +51,7 @@ class JsonDumperTest extends AbstractDumperTestCase
                             'disabled' => false,
                             'stateId' => 'intro-0',
                             'number' => 0,
+                            'attempt' => 1,
                         ],
                         [
                             'jobId' => 'never-called',
@@ -65,6 +66,7 @@ class JsonDumperTest extends AbstractDumperTestCase
                             'disabled' => false,
                             'stateId' => 'never-called-0',
                             'number' => 0,
+                            'attempt' => 1,
                             'skipReason' => 'Condition not met: env.WF_TEST == "bar"',
                         ],
                     ],
@@ -91,6 +93,7 @@ class JsonDumperTest extends AbstractDumperTestCase
                             'disabled' => false,
                             'stateId' => 'content-0',
                             'number' => 0,
+                            'attempt' => 1,
                         ],
                         [
                             'jobId' => 'content_bis',
@@ -110,6 +113,7 @@ class JsonDumperTest extends AbstractDumperTestCase
                             'disabled' => false,
                             'stateId' => 'content_bis-0',
                             'number' => 0,
+                            'attempt' => 1,
                         ],
                     ],
                 ],
@@ -164,12 +168,42 @@ class JsonDumperTest extends AbstractDumperTestCase
                 'stateId' => 'removed-0',
                 'status' => JobState::STATUS_RUNNING,
                 'number' => 0,
+                'attempt' => 1,
                 'outputs' => [],
                 'triggeredAt' => $out['missingJobs'][0]['triggeredAt'],
                 'startedAt' => '2000-05-12T12:12:44.424242+00:00',
                 'duration' => '-',
             ],
         ], $out['missingJobs']);
+    }
+
+    public function testAttemptAndRetryableAreDumped(): void
+    {
+        $workflowId = '42';
+        $intro = new JobState($workflowId, 'intro', JobState::STATUS_FAILURE, id: 'intro-1', number: 1);
+        $intro->setAttempt(2);
+        $intro->setRetryable(true);
+        $neverCalled = new JobState($workflowId, 'never-called', JobState::STATUS_SKIPPED, id: 'never-called-0');
+
+        $stateRepository = $this->createStub(StateRepositoryInterface::class);
+        $stateRepository->method('getJobIds')->willReturn(['intro', 'never-called']);
+        $stateRepository->method('getLastJobState')->willReturnCallback(static fn (string $wid, string $jobId): ?JobState => match ($jobId) {
+            'intro' => $intro,
+            'never-called' => $neverCalled,
+            default => null,
+        });
+        $workflowState = new WorkflowState($stateRepository, 'foo', null, $workflowId);
+
+        $output = new BufferedOutput();
+        (new JsonWorkflowDumper())->dumpWorkflow($workflowState, $this->createPlanner(['echoer.yaml'])->planAll(), $output);
+        $jobs = json_decode($output->fetch(), true, 512, JSON_THROW_ON_ERROR)['stages'][0]['jobs'];
+
+        $this->assertSame('intro', $jobs[0]['jobId']);
+        $this->assertSame(2, $jobs[0]['attempt']);
+        $this->assertTrue($jobs[0]['retryable']);
+        $this->assertSame('never-called', $jobs[1]['jobId']);
+        $this->assertSame(1, $jobs[1]['attempt']);
+        $this->assertArrayNotHasKey('retryable', $jobs[1]);
     }
 
     public function testNoMissingJobsKeyWhenEveryJobIsPlanned(): void

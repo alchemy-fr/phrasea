@@ -119,7 +119,7 @@ final readonly class QuarantineAnalysisRerunner
     private function rerunJobs(string $workflowId, array $jobStates): QuarantineAnalysisRerunResult
     {
         foreach ($jobStates as $jobState) {
-            if (in_array($jobState->getStatus(), [JobState::STATUS_TRIGGERED, JobState::STATUS_RUNNING], true)) {
+            if (in_array($jobState->getStatus(), [JobState::STATUS_TRIGGERED, JobState::STATUS_RUNNING, JobState::STATUS_RETRYING], true)) {
                 return new QuarantineAnalysisRerunResult(reason: self::REASON_ANALYSIS_IN_PROGRESS, workflowId: $workflowId);
             }
         }

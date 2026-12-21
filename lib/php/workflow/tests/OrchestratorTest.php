@@ -12,8 +12,10 @@ use Alchemy\Workflow\Model\Job;
 use Alchemy\Workflow\Repository\WorkflowRepositoryInterface;
 use Alchemy\Workflow\State\JobState;
 use Alchemy\Workflow\State\WorkflowState;
+use Alchemy\Workflow\Tests\Action\FlakyAction;
 use Alchemy\Workflow\Tests\Action\RefusingAction;
 use Alchemy\Workflow\Tests\Action\SkippingAction;
+use Alchemy\Workflow\Tests\Action\TransientError;
 use Alchemy\Workflow\Tests\Repository\EventRecordingWorkflowRepository;
 use Alchemy\Workflow\Tests\Trigger\QueuedJobTrigger;
 use Alchemy\Workflow\Trigger\JobQueueResolverInterface;
@@ -264,6 +266,41 @@ EOF, $output->fetch());
             $this->assertSame('run', $event->getName());
             $this->assertSame(['foo' => 'bar'], $event->getInputs()->getArrayCopy());
         }
+    }
+
+    public function testRetryableFailuresAreRetriedInBulk(): void
+    {
+        [$orchestrator, $stateRepository] = $this->createOrchestrator(['retry.yaml'], null, actions: [
+            FlakyAction::class => new FlakyAction([new TransientError('Storage unavailable')]),
+        ]);
+
+        // Run synchronously, the transient failure cannot be attempted again
+        $workflowId = $orchestrator->startWorkflow('Retry')->getId();
+        $failed = $stateRepository->getLastJobState($workflowId, 'flaky');
+        $this->assertSame(JobState::STATUS_FAILURE, $failed->getStatus());
+        $this->assertTrue($failed->isRetryable());
+        $this->assertSame(WorkflowState::STATUS_FAILURE, $stateRepository->getWorkflowState($workflowId)->getStatus());
+
+        $this->assertSame(1, $orchestrator->retryRetryableJobs($workflowId));
+
+        $retried = $stateRepository->getLastJobState($workflowId, 'flaky');
+        $this->assertNotSame($failed->getId(), $retried->getId());
+        $this->assertSame(JobState::STATUS_SUCCESS, $retried->getStatus());
+        $this->assertSame(1, $retried->getAttempt());
+        $this->assertSame(0, $orchestrator->retryRetryableJobs($workflowId));
+    }
+
+    public function testFinalFailuresAreNotRetriedInBulk(): void
+    {
+        [$orchestrator, $stateRepository] = $this->createOrchestrator(['retry.yaml'], null, actions: [
+            FlakyAction::class => new FlakyAction([new \LogicException('Unsupported file')]),
+        ]);
+
+        $workflowId = $orchestrator->startWorkflow('Retry')->getId();
+        $this->assertFalse($stateRepository->getLastJobState($workflowId, 'flaky')->isRetryable());
+
+        $this->assertSame(0, $orchestrator->retryRetryableJobs($workflowId));
+        $this->assertCount(1, $stateRepository->getJobStates($workflowId, 'flaky'));
     }
 
     /**
