@@ -22,7 +22,7 @@ It is stored in the `audit_log` table, one row per action.
 | `asset_moved`                                             | the reference collection of an asset changes                                                  | `oldCollectionId`, `newCollectionId`                                                 |
 | `asset_substituted`                                       | the source file of an asset changes                                                           | `oldSourceId`, `newSourceId`, `keepVersion`                                          |
 | `asset_added_to_collection` / `asset_removed_from_collection` | an asset is linked to / unlinked from a collection                                        | `collectionId`, `collectionTitle`                                                    |
-| `asset_attribute_changed`                                 | attributes of an asset change (one entry per asset and per batch)                             | `changes`: `[{definitionId, definitionName, locale, op, old, new}]`                  |
+| `asset_attribute_changed`                                 | attributes of an asset change (one entry per asset and per batch)                             | `changes`: `[{definitionId, definitionName, locale, op}]`, see [Attribute versions](./attribute-versions.md) |
 | `asset_quarantine_bypassed`                               | a quarantined asset is accepted despite its file analysis                                     |                                                                                      |
 | `asset_quarantine_analysis_rerun`                         | the content check or the analysis of a quarantined asset is run again                         | `workflowId`, `jobIds` (the jobs rerun), or `ingestDispatched` (a new ingest)        |
 | `asset_detected_type_accepted`                            | the source file of a quarantined asset gets the type detected from its content               | `from`, `to` (MIME types), `fileName` (before its extension changes)                 |
@@ -94,9 +94,12 @@ client, a click on the `#…` of an entry filters on it). `meta` holds the `uri`
 
 ## Attribute values
 
-The old and new values of the attributes are always stored (`asset_attribute_changed`):
-the audit log may hold personal or confidential data entered in attributes. Keep its
-retention short enough.
+`asset_attribute_changed` only names the changed definitions of the asset (with the locale and
+the action), not their values: the values are kept by the
+[attribute versions](./attribute-versions.md), whose `operationId` is the `correlationId` of the
+entry. The history of the values follows the settings of each workspace (on by default, kept
+forever unless a retention delay is set) and may hold personal or confidential data entered in
+attributes.
 
 ## Retention
 

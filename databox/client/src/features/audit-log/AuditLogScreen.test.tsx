@@ -189,4 +189,44 @@ describe('AuditLogScreen', () => {
         expect(changes.textContent).toContain('Old title');
         expect(changes.textContent).toContain('New title');
     });
+
+    it('lists the changed attributes of an entry without values', async () => {
+        api.getAuditLogs.mockResolvedValue({
+            total: 1,
+            items: [
+                {
+                    ...logs[0],
+                    data: {
+                        changes: [
+                            {
+                                definitionId: 'd1',
+                                definitionName: 'Title',
+                                locale: null,
+                                op: 'set',
+                            },
+                            {
+                                definitionId: 'd2',
+                                definitionName: 'Keywords',
+                                locale: 'fr',
+                                op: 'delete',
+                            },
+                        ],
+                    },
+                },
+            ],
+        });
+        renderScreen();
+
+        fireEvent.click(await screen.findByTestId('audit-log-toggle'));
+
+        expect(screen.queryByTestId('audit-log-changes')).toBeNull();
+        const changes = screen.getByTestId('audit-log-attribute-changes');
+        expect(changes.textContent).toContain('Title');
+        expect(changes.textContent).toContain('Set');
+        expect(changes.textContent).toContain('Keywords · fr');
+        expect(changes.textContent).toContain('Deleted');
+        expect(screen.getByTestId('audit-log-details').textContent).toContain(
+            'attribute history'
+        );
+    });
 });

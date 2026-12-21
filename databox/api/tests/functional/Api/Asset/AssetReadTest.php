@@ -52,6 +52,7 @@ final class AssetReadTest extends AbstractDataboxTestCase
         $this->assertSame([
             'edit' => true,
             'editAttributes' => true,
+            'attributeHistory' => true,
             'share' => true,
             'delete' => true,
             'editPermissions' => false,
@@ -71,6 +72,7 @@ final class AssetReadTest extends AbstractDataboxTestCase
         $this->assertSame([
             'edit' => true,
             'editAttributes' => true,
+            'attributeHistory' => true,
             'share' => true,
             'delete' => true,
             'editPermissions' => true,
@@ -119,6 +121,7 @@ final class AssetReadTest extends AbstractDataboxTestCase
             $this->assertSame([
                 'edit' => false,
                 'editAttributes' => false,
+                'attributeHistory' => false,
                 'share' => false,
                 'delete' => false,
                 'editPermissions' => false,
@@ -239,17 +242,17 @@ final class AssetReadTest extends AbstractDataboxTestCase
      */
     public static function aclProvider(): iterable
     {
-        $none = ['edit' => false, 'editAttributes' => false, 'share' => false, 'delete' => false, 'editPermissions' => false, 'readDiscussion' => true, 'postDiscussion' => true];
+        $none = ['edit' => false, 'editAttributes' => false, 'attributeHistory' => false, 'share' => false, 'delete' => false, 'editPermissions' => false, 'readDiscussion' => true, 'postDiscussion' => true];
 
         yield 'VIEW' => [PermissionInterface::VIEW, $none];
         // EDIT only allows editing attributes, OPERATOR only the asset itself (two distinct bits)
-        yield 'VIEW + EDIT' => [PermissionInterface::VIEW | PermissionInterface::EDIT, array_merge($none, ['editAttributes' => true])];
+        yield 'VIEW + EDIT' => [PermissionInterface::VIEW | PermissionInterface::EDIT, array_merge($none, ['editAttributes' => true, 'attributeHistory' => true])];
         yield 'VIEW + OPERATOR' => [PermissionInterface::VIEW | PermissionInterface::OPERATOR, array_merge($none, ['edit' => true])];
-        yield 'VIEW + EDIT + OPERATOR' => [PermissionInterface::VIEW | PermissionInterface::EDIT | PermissionInterface::OPERATOR, array_merge($none, ['edit' => true, 'editAttributes' => true])];
+        yield 'VIEW + EDIT + OPERATOR' => [PermissionInterface::VIEW | PermissionInterface::EDIT | PermissionInterface::OPERATOR, array_merge($none, ['edit' => true, 'editAttributes' => true, 'attributeHistory' => true])];
         yield 'VIEW + DELETE' => [PermissionInterface::VIEW | PermissionInterface::DELETE, array_merge($none, ['delete' => true])];
         yield 'VIEW + SHARE' => [PermissionInterface::VIEW | PermissionInterface::SHARE, array_merge($none, ['share' => true])];
         // OWNER does not imply SHARE nor changing permissions
-        yield 'OWNER' => [PermissionInterface::OWNER, array_merge($none, ['edit' => true, 'editAttributes' => true, 'delete' => true])];
+        yield 'OWNER' => [PermissionInterface::OWNER, array_merge($none, ['edit' => true, 'editAttributes' => true, 'attributeHistory' => true, 'delete' => true])];
     }
 
     /**

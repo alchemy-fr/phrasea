@@ -169,6 +169,7 @@ export enum EntityName {
     File = 'files',
     Workflow = 'workflows',
     AuditLog = 'audit-logs',
+    AttributeVersion = 'attribute-versions',
     WorkspaceSecret = 'workspace-secrets',
     WorkspaceEnv = 'workspace-envs',
     SystemEnv = 'system-envs',
@@ -300,6 +301,10 @@ export interface Workspace
     trashRetentionDelay?: number;
     assetDefaultStatus?: AssetStatus;
     fileAnalysisRequired?: boolean;
+    /** Whether the changes of the attribute values are versioned */
+    attributeHistoryEnabled?: boolean;
+    /** Days the attribute versions are kept, 0 for ever */
+    attributeHistoryRetentionDelay?: number;
     discussionMode?: DiscussionMode;
     /** Path of the rendition files in the export archives, the default one when null */
     exportFileNameTemplate?: string | null;
@@ -663,6 +668,8 @@ export interface Asset
     extends
         WithCapabilities<{
             editAttributes: boolean;
+            /** editAttributes, in a workspace keeping the attribute history */
+            attributeHistory?: boolean;
             share: boolean;
             /** Single asset only, as editPermissions */
             readDiscussion: boolean;
@@ -1342,8 +1349,79 @@ export type AuditLogAttributeChange = {
     definitionName?: string | null;
     locale?: string | null;
     op: 'set' | 'add' | 'delete' | 'replace';
-    old: string[];
-    new: string[];
+    /** Only in the entries logged before the attribute versions */
+    old?: string[];
+    new?: string[];
+};
+
+/** A value removed by an attribute version, with its metadata */
+export type AttributeVersionValue = {
+    /** Null for a long text whose change is given by `textDiff` */
+    value: string | null;
+    position?: number;
+    origin?: string | null;
+    originVendor?: string | null;
+    originVendorContext?: string | null;
+    originUserId?: string | null;
+    confidence?: number | null;
+    locked?: boolean;
+    annotations?: unknown;
+};
+
+/** A part of the change of a long text */
+export type AttributeTextDiffHunk = {
+    op: 'equal' | 'removed' | 'added';
+    text: string;
+};
+
+/** A change of an attribute (asset, definition, locale) */
+export type AttributeVersion = Entity & {
+    assetId: string;
+    definitionId: string;
+    definitionName?: string | null;
+    multiple: boolean;
+    locale?: string | null;
+    removed: AttributeVersionValue[];
+    added: string[];
+    textDiff?: AttributeTextDiffHunk[] | null;
+    createdAt: string;
+    /** Shared by the versions of a single write (a batch update...) */
+    operationId?: string | null;
+    actorType: AuditLogActorType;
+    userId?: string | null;
+    userName?: string | null;
+    clientId?: string | null;
+    /** The user may restore this definition */
+    restorable: boolean;
+};
+
+/** POST /attribute-versions/restore: exactly one of versionIds, operationId, date */
+export type AttributeRestoreInput = {
+    versionIds?: string[];
+    operationId?: string;
+    /** The `next` of the previous answer, for an operation */
+    cursor?: string;
+    /** ISO date, with `assets` */
+    date?: string;
+    assets?: string[];
+    definitionIds?: string[];
+    dryRun?: boolean;
+    /** Also restore the attributes changed since */
+    overwrite?: boolean;
+};
+
+/** Counts of attributes (asset, definition, locale) */
+export type AttributeRestoreResult = {
+    assets: number;
+    changes: number;
+    conflicts: number;
+    notEditable: number;
+    unchanged: number;
+    /** History broken by a change made outside of it */
+    unavailable: number;
+    next: string | null;
+    /** The date is older than the retention of the history */
+    truncated: boolean;
 };
 
 /** An entry of the audit log (admins) */

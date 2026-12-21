@@ -173,9 +173,11 @@ class AssetOutputMapper implements OutputMapperInterface
             && $this->isGranted(AssetVoter::DISCUSSION_READ, $data);
 
         if ($this->hasGroup([Asset::GROUP_LIST], $context)) {
+            $editAttributes = $this->isGranted(AssetVoter::EDIT_ATTRIBUTES, $data);
             $capabilities = [
                 'edit' => $this->isGranted(AbstractVoter::EDIT, $data),
-                'editAttributes' => $this->isGranted(AssetVoter::EDIT_ATTRIBUTES, $data),
+                'editAttributes' => $editAttributes,
+                'attributeHistory' => $editAttributes && true === $data->getWorkspace()?->isAttributeHistoryEnabled(),
                 'share' => $this->isGranted(AssetVoter::SHARE, $data),
                 'delete' => $this->isGranted(AbstractVoter::DELETE, $data),
             ];

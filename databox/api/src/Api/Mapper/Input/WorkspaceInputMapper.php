@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Api\Mapper\Input;
 
 use Alchemy\AuthBundle\Security\JwtUser;
+use Alchemy\MessengerBundle\Listener\PostFlushStack;
 use App\Api\Model\Input\WorkspaceInput;
 use App\Api\Processor\WithOwnerIdProcessorTrait;
+use App\Attribute\Version\AttributeVersionRecorder;
+use App\Consumer\Handler\Attribute\PurgeWorkspaceAttributeVersions;
 use App\Entity\Core\AssetStatusEnum;
 use App\Entity\Core\Workspace;
 use App\Service\Workspace\TermsManager;
@@ -19,6 +22,7 @@ class WorkspaceInputMapper extends AbstractInputMapper implements InputMapperInt
 
     public function __construct(
         private readonly TermsManager $termsManager,
+        private readonly PostFlushStack $postFlushStack,
     ) {
     }
 
@@ -59,6 +63,19 @@ class WorkspaceInputMapper extends AbstractInputMapper implements InputMapperInt
         }
         if (null !== $data->trashRetentionDelay) {
             $object->setTrashRetentionDelay((int) $data->trashRetentionDelay);
+        }
+        if (null !== $data->attributeHistoryEnabled) {
+            if (!$isNew && !$data->attributeHistoryEnabled && $object->isAttributeHistoryEnabled()) {
+                // The versions recorded so far are deleted, not the ones of a later reactivation
+                $this->postFlushStack->addBusMessage(new PurgeWorkspaceAttributeVersions(
+                    $object->getId(),
+                    AttributeVersionRecorder::nextSequence(),
+                ));
+            }
+            $object->setAttributeHistoryEnabled($data->attributeHistoryEnabled);
+        }
+        if (null !== $data->attributeHistoryRetentionDelay) {
+            $object->setAttributeHistoryRetentionDelay((int) $data->attributeHistoryRetentionDelay);
         }
         if (null !== $data->attachTermsToExports) {
             $object->setAttachTermsToExports($data->attachTermsToExports);

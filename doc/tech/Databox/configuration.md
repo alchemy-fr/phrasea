@@ -155,6 +155,9 @@ with the `IMAGICK_VERSION` of `databox/api/Dockerfile`.
 | ---------------------------------- | ------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABOX_AUDIT_LOG_RETENTION_DAYS` | `365`   | `AUDIT_LOG_RETENTION_DAYS` (API)  | Days the audit log entries are kept: the daily `app:audit-log:purge` deletes the older ones; `0` keeps them forever. See [Audit log](./audit-log.md). |
 
+The history of the attribute values has no variable: it is a setting of each workspace (on by
+default, with an optional retention delay). See [Attribute versions](./attribute-versions.md).
+
 ## Secrets
 
 | Variable                     | Default                    | Container variable                                 | Effect                                                                                                                                        |
@@ -266,3 +269,4 @@ the results, ignored while it is `define-me`), `NOTIFICATIONS_ENABLED`, `SCHEDUL
 - [Ticketing](./ticketing.md)
 - [Access control](./access-control.md)
 - [Audit log](./audit-log.md)
+- [Attribute versions](./attribute-versions.md)
