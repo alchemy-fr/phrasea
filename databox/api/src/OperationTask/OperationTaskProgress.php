@@ -17,6 +17,7 @@ final readonly class OperationTaskProgress
 {
     public function __construct(
         private EntityManagerInterface $em,
+        private OperationTaskPusher $pusher,
     ) {
     }
 
@@ -60,6 +61,8 @@ final readonly class OperationTaskProgress
         )
             ->setParameter('id', $taskId)
             ->execute();
+
+        $this->pusher->progress($taskId);
     }
 
     /**
@@ -69,7 +72,7 @@ final readonly class OperationTaskProgress
      */
     public function finalizeIfComplete(string $taskId): void
     {
-        $this->em->createQuery(
+        $updated = $this->em->createQuery(
             sprintf(
                 'UPDATE %s t SET t.status = :completed, t.endedAt = :now
                  WHERE t.id = :id
@@ -84,5 +87,9 @@ final readonly class OperationTaskProgress
             ->setParameter('now', new \DateTimeImmutable(), Types::DATETIME_IMMUTABLE)
             ->setParameter('id', $taskId)
             ->execute();
+
+        if ($updated > 0) {
+            $this->pusher->status($taskId, OperationTask::STATUS_COMPLETED);
+        }
     }
 }

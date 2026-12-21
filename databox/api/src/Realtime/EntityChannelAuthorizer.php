@@ -6,6 +6,7 @@ namespace App\Realtime;
 
 use Alchemy\CoreBundle\Entity\AbstractUuidEntity;
 use Alchemy\CoreBundle\Pusher\ChannelAuthorizerInterface;
+use App\Entity\Admin\OperationTask;
 use App\Entity\Basket\Basket;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetExport;
@@ -34,6 +35,8 @@ final readonly class EntityChannelAuthorizer implements ChannelAuthorizerInterfa
         RealtimeChannel::BASKET => Basket::class,
         RealtimeChannel::EXPORT => AssetExport::class,
         RealtimeChannel::WORKFLOW => WorkflowState::class,
+        // Granted to the admins only (AdminVoter): no other voter supports a task
+        RealtimeChannel::OPERATION_TASK => OperationTask::class,
     ];
 
     public function __construct(

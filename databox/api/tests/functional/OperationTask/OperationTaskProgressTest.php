@@ -10,6 +10,8 @@ use App\Tests\Functional\AbstractDataboxTestCase;
 
 class OperationTaskProgressTest extends AbstractDataboxTestCase
 {
+    use OperationTaskEventsTrait;
+
     private function createRunningTask(int $itemTotal): string
     {
         $em = self::getEntityManager();
@@ -50,10 +52,15 @@ class OperationTaskProgressTest extends AbstractDataboxTestCase
         $this->assertSame(1, $this->findTask($taskId)->getProgress());
     }
 
+    private function createProgress(): OperationTaskProgress
+    {
+        return new OperationTaskProgress(self::getEntityManager(), $this->createTaskPusher());
+    }
+
     public function testTheLastItemCompletesTheTask(): void
     {
         $taskId = $this->createRunningTask(2);
-        $progress = self::getService(OperationTaskProgress::class);
+        $progress = $this->createProgress();
 
         $progress->increment($taskId);
         $progress->finalizeIfComplete($taskId);
@@ -65,12 +72,20 @@ class OperationTaskProgressTest extends AbstractDataboxTestCase
         $task = $this->findTask($taskId);
         $this->assertSame(2, $task->getProgress());
         $this->assertSame(OperationTask::STATUS_COMPLETED, $task->getStatus());
+
+        // Already completed
+        $progress->finalizeIfComplete($taskId);
+
+        $this->assertSame([
+            ['progress', []],
+            ['status', ['status' => OperationTask::STATUS_COMPLETED]],
+        ], $this->getTaskEvents($taskId));
     }
 
     public function testACancelledTaskIsNotCompleted(): void
     {
         $taskId = $this->createRunningTask(1);
-        $progress = self::getService(OperationTaskProgress::class);
+        $progress = $this->createProgress();
         self::getEntityManager()->getConnection()->update('operation_task', [
             'status' => OperationTask::STATUS_CANCELLED,
         ], ['id' => $taskId]);
@@ -81,5 +96,6 @@ class OperationTaskProgressTest extends AbstractDataboxTestCase
         $task = $this->findTask($taskId);
         $this->assertSame(1, $task->getProgress());
         $this->assertSame(OperationTask::STATUS_CANCELLED, $task->getStatus());
+        $this->assertSame([['progress', []]], $this->getTaskEvents($taskId));
     }
 }

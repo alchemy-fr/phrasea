@@ -7,6 +7,7 @@ namespace App\Listener;
 use Alchemy\Workflow\Listener\WorkflowUpdateEvent;
 use Alchemy\Workflow\State\WorkflowState;
 use App\Consumer\Handler\IngestNextWorkspaceAsset;
+use App\OperationTask\OperationTaskPusher;
 use App\OperationTask\WorkspaceIngestDriver;
 use App\Service\Asset\WorkspaceAssetIngester;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -24,6 +25,7 @@ final readonly class WorkspaceIngestWorkflowListener
 {
     public function __construct(
         private WorkspaceIngestDriver $driver,
+        private OperationTaskPusher $taskPusher,
         private MessageBusInterface $bus,
     ) {
     }
@@ -45,7 +47,11 @@ final readonly class WorkspaceIngestWorkflowListener
             return;
         }
 
-        if ($this->driver->onWorkflowEnded($taskId, $assetId) && $this->driver->isInProgress($taskId)) {
+        $handOver = $this->driver->onWorkflowEnded($taskId, $assetId) && $this->driver->isInProgress($taskId);
+        // Every workflow end changes the summary of the task's workflows
+        $this->taskPusher->progress($taskId);
+
+        if ($handOver) {
             $this->bus->dispatch(new IngestNextWorkspaceAsset($taskId));
         }
     }

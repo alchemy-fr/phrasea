@@ -17,6 +17,7 @@ final class RunContext
     public function __construct(
         private OperationTask $taskEntity,
         private EntityManagerInterface $em,
+        private OperationTaskPusher $pusher,
         private BufferedOutput $output,
         private OutputInterface $progressBarOutput,
     ) {
@@ -55,6 +56,7 @@ final class RunContext
         $this->taskEntity->setProgress(0);
         $this->taskEntity->setItemTotal($total);
         $this->flush();
+        $this->pusher->progress($this->taskEntity->getId());
     }
 
     public function advance(int $step = 1): void
@@ -77,6 +79,7 @@ final class RunContext
         $this->taskEntity->setRemaining(Helper::formatTime($this->progressBar->getRemaining(), 2));
         $this->taskEntity->setProgress($this->progressBar->getProgress());
         $this->flush();
+        $this->pusher->progress($this->taskEntity->getId());
     }
 
     private function reload(): void

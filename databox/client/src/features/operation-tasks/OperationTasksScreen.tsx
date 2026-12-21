@@ -5,11 +5,7 @@ import {useState} from 'react';
 import Link from 'next/link';
 import {useParams, useRouter} from 'next/navigation';
 import {useTranslation} from 'react-i18next';
-import {
-    useInfiniteQuery,
-    useQuery,
-    useQueryClient,
-} from '@tanstack/react-query';
+import {useInfiniteQuery, useQueryClient} from '@tanstack/react-query';
 import {
     ArrowLeftIcon,
     CheckCircle2Icon,
@@ -31,7 +27,6 @@ import {
 import {
     cancelOperationTask,
     deleteOperationTask,
-    getOperationTask,
     getOperationTasks,
     runOperationTask,
 } from '@/lib/api/misc';
@@ -54,6 +49,12 @@ import {usePageTrail} from '@/components/layout/layoutStore';
 import {routes} from '@/lib/routes';
 import {ScrollablePage} from '@/components/layout/ScrollablePage';
 import {parseTaskPath, TaskView} from './parseTaskPath';
+import {
+    isCancellable,
+    listQueryKey,
+    operationTaskQueryKey,
+    useOperationTask,
+} from './useOperationTask';
 
 type TaskField = {
     name: string;
@@ -251,8 +252,6 @@ function StatusBadge({status}: {status: OperationTaskStatus}) {
             );
     }
 }
-
-const listQueryKey = ['operation-tasks'];
 
 function backRoute(view: TaskView): string | undefined {
     switch (view.type) {
@@ -610,12 +609,7 @@ export function TaskDetails({id, types}: {id: string; types: TaskType[]}) {
     const confirm = useConfirm();
     const router = useRouter();
     const queryClient = useQueryClient();
-    const task = useQuery({
-        queryKey: ['operation-task', id],
-        queryFn: () => getOperationTask(id),
-        refetchInterval: q =>
-            q.state.data && isCancellable(q.state.data) ? 3000 : false,
-    });
+    const task = useOperationTask(id);
     const d = task.data;
     if (task.isError) {
         return <EmptyState title={t('tasks.not_found', 'Task not found')} />;
@@ -635,7 +629,7 @@ export function TaskDetails({id, types}: {id: string; types: TaskType[]}) {
                 confirmLabel: t('tasks.cancel', 'Cancel the task'),
                 onConfirm: async () => {
                     queryClient.setQueryData<OperationTask>(
-                        ['operation-task', id],
+                        operationTaskQueryKey(id),
                         await cancelOperationTask(id)
                     );
                 },
@@ -659,7 +653,7 @@ export function TaskDetails({id, types}: {id: string; types: TaskType[]}) {
                 onConfirm: () => deleteOperationTask(id),
             })
         ) {
-            queryClient.removeQueries({queryKey: ['operation-task', id]});
+            queryClient.removeQueries({queryKey: operationTaskQueryKey(id)});
             void queryClient.invalidateQueries({queryKey: listQueryKey});
             toast.success(t('tasks.deleted_toast', 'Task deleted'));
             router.push(routes.operationTasks());
@@ -837,13 +831,6 @@ function Row({label, children}: {label: string; children: React.ReactNode}) {
             <dd>{children}</dd>
         </div>
     );
-}
-
-function isCancellable(task: OperationTask): boolean {
-    return [
-        OperationTaskStatus.Pending,
-        OperationTaskStatus.InProgress,
-    ].includes(task.status);
 }
 
 function isTerminated(task: OperationTask): boolean {

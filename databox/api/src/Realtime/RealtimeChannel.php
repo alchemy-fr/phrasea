@@ -21,6 +21,10 @@ final class RealtimeChannel
     public const string EXPORT = PusherManager::PRIVATE_PREFIX.'export-';
     public const string WORKFLOW = PusherManager::PRIVATE_PREFIX.'workflow-';
     public const string THREAD = PusherManager::PRIVATE_PREFIX.'thread-';
+    /**
+     * Not `operation-task-`: the realtime admin page takes what precedes the first dash as the channel type.
+     */
+    public const string OPERATION_TASK = PusherManager::PRIVATE_PREFIX.'task-';
 
     public static function workspace(string $workspaceId): string
     {
@@ -45,6 +49,11 @@ final class RealtimeChannel
     public static function export(string $exportId): string
     {
         return self::EXPORT.$exportId;
+    }
+
+    public static function operationTask(string $taskId): string
+    {
+        return self::OPERATION_TASK.$taskId;
     }
 
     /**

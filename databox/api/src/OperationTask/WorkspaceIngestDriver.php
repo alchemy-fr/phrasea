@@ -43,6 +43,7 @@ final class WorkspaceIngestDriver
         private readonly AssetRepository $assetRepository,
         private readonly WorkspaceAssetIngester $ingester,
         private readonly OperationTaskProgress $taskProgress,
+        private readonly OperationTaskPusher $taskPusher,
         private readonly WorkflowOrchestrator $workflowOrchestrator,
         private readonly LoggerInterface $logger,
     ) {
@@ -54,7 +55,10 @@ final class WorkspaceIngestDriver
     public function startNext(string $taskId): void
     {
         while (null !== $item = $this->claimNextAsset($taskId)) {
-            if ($this->start($item)) {
+            $running = $this->start($item);
+            // The workflows started change the summary of the task's workflows
+            $this->taskPusher->progress($taskId);
+            if ($running) {
                 return;
             }
 

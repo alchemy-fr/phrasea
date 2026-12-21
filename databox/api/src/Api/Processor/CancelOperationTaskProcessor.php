@@ -7,6 +7,7 @@ namespace App\Api\Processor;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Admin\OperationTask;
+use App\OperationTask\OperationTaskPusher;
 use App\OperationTask\WorkspaceIngestDriver;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
@@ -24,6 +25,7 @@ final readonly class CancelOperationTaskProcessor implements ProcessorInterface
     public function __construct(
         private EntityManagerInterface $em,
         private WorkspaceIngestDriver $workspaceIngestDriver,
+        private OperationTaskPusher $taskPusher,
     ) {
     }
 
@@ -54,6 +56,7 @@ final readonly class CancelOperationTaskProcessor implements ProcessorInterface
         }
 
         $this->workspaceIngestDriver->cancelRunningWorkflows($data->getId());
+        $this->taskPusher->status($data->getId(), OperationTask::STATUS_CANCELLED);
 
         $this->em->refresh($data);
 

@@ -17,10 +17,12 @@ use App\Entity\Admin\OperationTask;
 use App\Entity\Admin\OperationTaskItem;
 use App\Entity\Workflow\WorkflowState;
 use App\OperationTask\OperationTaskManager;
+use App\OperationTask\OperationTaskPusher;
 use App\OperationTask\Task\IngestWorkspaceAssetsTask;
 use App\Service\Asset\WorkspaceAssetIngester;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\InterceptedTransports;
+use App\Tests\Functional\OperationTask\OperationTaskEventsTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -29,6 +31,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 final class OperationTaskTest extends AbstractDataboxTestCase
 {
+    use OperationTaskEventsTrait;
+
     private const array WORKFLOW_QUEUES = [
         WorkerQueue::P2,
         WorkerQueue::HEAVY,
@@ -295,7 +299,10 @@ final class OperationTaskTest extends AbstractDataboxTestCase
      */
     private function cancel(string $id, ?string $userId = KeycloakClientTestMock::ADMIN_UID): array
     {
-        return static::createClient()->request('POST', '/operation-tasks/'.$id.'/cancel', [
+        $client = static::createClient();
+        static::getContainer()->set(OperationTaskPusher::class, $this->createTaskPusher());
+
+        return $client->request('POST', '/operation-tasks/'.$id.'/cancel', [
             'headers' => $this->headers($userId),
             'json' => [],
         ])->toArray(false);
@@ -332,6 +339,9 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         $task = $this->findTask($task->getId());
         $this->assertSame(OperationTask::STATUS_CANCELLED, $task->getStatus());
         $this->assertNotNull($task->getEndedAt());
+        $this->assertSame([
+            ['status', ['status' => OperationTask::STATUS_CANCELLED]],
+        ], $this->getTaskEvents($task->getId()));
     }
 
     public function testCancellingAWorkspaceIngestionCancelsItsRunningWorkflows(): void
@@ -405,6 +415,7 @@ final class OperationTaskTest extends AbstractDataboxTestCase
         $task = $this->findTask($task->getId());
         $this->assertSame($status, $task->getStatus());
         $this->assertNull($task->getEndedAt());
+        $this->assertSame([], $this->getTaskEvents($task->getId()));
     }
 
     public function testCancellingAnUnknownTaskIs404(): void

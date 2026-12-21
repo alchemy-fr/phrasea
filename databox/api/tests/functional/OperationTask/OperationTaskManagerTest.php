@@ -16,6 +16,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
 
 class OperationTaskManagerTest extends AbstractDataboxTestCase
 {
+    use OperationTaskEventsTrait;
+
     private const string TASK_NAME = 'fake_task';
 
     /**
@@ -61,6 +63,7 @@ class OperationTaskManagerTest extends AbstractDataboxTestCase
             self::getEntityManager(),
             self::getService(MessageBusInterface::class),
             new OperationTaskRegistry(new ServiceLocator([self::TASK_NAME => static fn () => $task])),
+            $this->createTaskPusher(),
             new NullLogger(),
         );
 
@@ -113,6 +116,43 @@ class OperationTaskManagerTest extends AbstractDataboxTestCase
         $this->assertSame(OperationTask::STATUS_COMPLETED, $task->getStatus());
         $this->assertNotNull($task->getStartedAt());
         $this->assertSame(100, $task->getProgression());
+        $this->assertSame([
+            ['status', ['status' => OperationTask::STATUS_IN_PROGRESS]],
+            ['progress', []],
+            ['status', ['status' => OperationTask::STATUS_COMPLETED]],
+        ], $this->getTaskEvents($task->getId()));
+    }
+
+    public function testAFailingTaskSignalsItsFailure(): void
+    {
+        [$manager] = $this->createManager(static function (): void {
+            throw new \RuntimeException('Boom');
+        });
+        $task = $this->createTask();
+
+        $manager->handleTask($task);
+
+        $this->assertSame(OperationTask::STATUS_FAILED, $this->findTask($task->getId())->getStatus());
+        $this->assertSame([
+            ['status', ['status' => OperationTask::STATUS_IN_PROGRESS]],
+            ['status', ['status' => OperationTask::STATUS_FAILED]],
+        ], $this->getTaskEvents($task->getId()));
+    }
+
+    public function testADeferredCompletionOnlySignalsAProgress(): void
+    {
+        [$manager] = $this->createManager(static function (RunContext $context): void {
+            $context->deferCompletion();
+        });
+        $task = $this->createTask();
+
+        $manager->handleTask($task);
+
+        $this->assertSame(OperationTask::STATUS_IN_PROGRESS, $this->findTask($task->getId())->getStatus());
+        $this->assertSame([
+            ['status', ['status' => OperationTask::STATUS_IN_PROGRESS]],
+            ['progress', []],
+        ], $this->getTaskEvents($task->getId()));
     }
 
     public function testATaskCancelledBeforeItStartsIsNotRun(): void
@@ -128,6 +168,7 @@ class OperationTaskManagerTest extends AbstractDataboxTestCase
         $task = $this->findTask($task->getId());
         $this->assertSame(OperationTask::STATUS_CANCELLED, $task->getStatus());
         $this->assertNull($task->getStartedAt());
+        $this->assertSame([], $this->getTaskEvents($task->getId()));
     }
 
     public function testATaskCancelledWhileRunningStopsAtItsNextProgressUpdate(): void
@@ -149,5 +190,10 @@ class OperationTaskManagerTest extends AbstractDataboxTestCase
         $task = $this->findTask($taskId);
         $this->assertSame(OperationTask::STATUS_CANCELLED, $task->getStatus());
         $this->assertSame(1, $task->getProgress());
+        // Nothing more: the cancelled status is sent by whoever cancels the task
+        $this->assertSame([
+            ['status', ['status' => OperationTask::STATUS_IN_PROGRESS]],
+            ['progress', []],
+        ], $this->getTaskEvents($taskId));
     }
 }

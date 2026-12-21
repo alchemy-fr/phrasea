@@ -7,16 +7,12 @@ import {WorkflowStatus} from '@/types/api';
 import {getAssetWorkflows, getWorkflow} from '@/lib/api/misc';
 import {useChannelEvent, useRealtime} from '@/lib/realtime/RealtimeProvider';
 import {assetChannel, workflowChannel} from '@/lib/realtime/channels';
+import {
+    RUNNING_POLL_MS,
+    RUNNING_POLL_REALTIME_MS,
+} from '@/lib/realtime/polling';
 import {assetWorkflowsQueryKey} from './useAssetWorkflowRuns';
 import {computeWorkflowProgress} from './workflowProgress';
-
-/**
- * How often a running run is read again: the realtime events may be missed
- * (reconnection, event sent before the subscription), so they are not the
- * only source of the progress.
- */
-export const RUNNING_POLL_MS = 3_000;
-export const RUNNING_POLL_REALTIME_MS = 30_000;
 
 /**
  * The last run started on the asset and, while it runs, the progress over its
