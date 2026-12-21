@@ -26,6 +26,10 @@ export const exportChannel = (exportId: string) =>
 export const workflowChannel = (workflowId: string) =>
     `${PRIVATE_PREFIX}workflow-${workflowId}`;
 
+/** Not `operation-task-`: the realtime admin page takes what precedes the first dash as the channel type */
+export const operationTaskChannel = (taskId: string) =>
+    `${PRIVATE_PREFIX}task-${taskId}`;
+
 /**
  * @param threadKey `<objectKey>:<objectId>`, normalized on subscription
  */

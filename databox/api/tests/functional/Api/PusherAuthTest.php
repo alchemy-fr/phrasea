@@ -9,6 +9,7 @@ use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\Workflow\State\Repository\StateRepositoryInterface;
 use Alchemy\Workflow\State\WorkflowState as ModelWorkflowState;
+use App\Entity\Admin\OperationTask;
 use App\Entity\Core\AssetExport;
 use App\Entity\Core\DiscussionModeEnum;
 use App\Entity\Core\File;
@@ -249,6 +250,27 @@ class PusherAuthTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(403);
     }
 
+    public function testOnlyAdminsMayFollowATask(): void
+    {
+        $em = self::getEntityManager();
+        $task = new OperationTask();
+        $task->setTask('index_assets');
+        $task->setOwnerId(KeycloakClientTestMock::USER_UID);
+        $em->persist($task);
+        $em->flush();
+        $channel = RealtimeChannel::operationTask($task->getId());
+
+        $this->authorize($channel, KeycloakClientTestMock::ADMIN_UID);
+        $this->assertResponseStatusCodeSame(200);
+
+        // Not even its owner, who is not an admin
+        $this->authorize($channel, KeycloakClientTestMock::USER_UID);
+        $this->assertResponseStatusCodeSame(403);
+
+        $this->authorize($channel, null);
+        $this->assertResponseStatusCodeSame(401);
+    }
+
     public function testThreadIsGrantedOnItsObjectBeforeItExists(): void
     {
         $workspace = $this->createWorkspace(['ownerId' => KeycloakClientTestMock::USER_UID]);
@@ -325,6 +347,7 @@ class PusherAuthTest extends AbstractDataboxTestCase
             'public asset channel' => ['asset-'.$uuid, KeycloakClientTestMock::USER_UID],
             'public channel, anonymous' => ['assets', null],
             'unknown asset' => [RealtimeChannel::ASSET.$uuid, KeycloakClientTestMock::USER_UID],
+            'unknown task' => [RealtimeChannel::OPERATION_TASK.$uuid, KeycloakClientTestMock::ADMIN_UID],
             'invalid id' => [RealtimeChannel::WORKSPACE.'foo', KeycloakClientTestMock::USER_UID],
             'unknown thread object' => [RealtimeChannel::THREAD.'foo.'.$uuid, KeycloakClientTestMock::USER_UID],
             'unknown prefix' => ['private-foo-'.$uuid, KeycloakClientTestMock::USER_UID],

@@ -114,12 +114,15 @@ followed without an account.
 | `private-basket-{id}`             | idem                                        | whoever may `READ` the basket                                     |
 | `private-export-{id}`             | idem                                        | whoever may `READ` the export (`AssetExport`)                     |
 | `private-workflow-{id}`           | idem                                        | whoever may read the workflow state, i.e. `EDIT` its asset        |
+| `private-task-{id}`               | idem                                        | whoever may `READ` the [operation task](./operation-tasks.md) (`OperationTask`): the admins only (`ROLE_ADMIN`), its owner included only if admin |
 | `private-thread-{objectKey}.{id}` | idem                                        | whoever may read the discussion (authenticated, see [discussions](./discussions.md)); the thread may not exist yet |
 
 `EntityChannelAuthorizer` loads the object by its UUID and asks the voters with the current
 security token, so the anonymous visitors and the [impersonated users](./impersonation.md)
 get exactly their own rights. An unknown or malformed id is refused. The channel names are
-built by `App\Realtime\RealtimeChannel`.
+built by `App\Realtime\RealtimeChannel`. The channel of a task is `private-task-{id}`, not
+`private-operation-task-{id}`: the **Channels by type** of the administration page take what
+precedes the first dash as the type.
 
 ## Events
 
@@ -140,6 +143,8 @@ built by `App\Realtime\RealtimeChannel`.
 | `export`    | `ready`                             | none                                                        | idem                                                                    | direct |
 | `export`    | `error`                             | `error`                                                     | idem                                                                    | direct |
 | `thread`    | `message` / `message-delete`        | `id`                                                        | `App\Service\Discussion\DiscussionPusher`                               | bus    |
+| `task`      | `status`                            | `status` (the new status of the task)                       | `App\OperationTask\OperationTaskPusher`: the task started, completed, failed or was cancelled | direct |
+| `task`      | `progress`                          | none                                                        | idem: the progress, the output or the workflows of the task changed; at most one per second per task and per process | direct |
 | `user`      | `notification`                      | `id`, `subject`, `content`, `data.uri`, `createdAt`         | `Alchemy\NotifierBundle\Channel\InAppChannel` (in-app notifications)    | bus    |
 
 Some payloads are deliberately empty or minimal because the channel is granted on a lower
@@ -168,8 +173,11 @@ disabled in the `test` environment. The in-app notification channel and event co
 - `useChannelEvent(channel, event, callback, enabled)`: subscribes for the lifetime of a
   component; `useRealtime()` gives `enabled` and `subscribe()`.
 - `channels.ts`: the channel builders (`workspaceChannel`, `assetChannel`, `fileChannel`,
-  `basketChannel`, `exportChannel`, `workflowChannel`, `threadChannel`), mirroring
-  `App\Realtime\RealtimeChannel`.
+  `basketChannel`, `exportChannel`, `workflowChannel`, `operationTaskChannel`,
+  `threadChannel`), mirroring `App\Realtime\RealtimeChannel`.
+- `polling.ts`: how often an object still running is read again, the realtime events being
+  possibly missed (`RUNNING_POLL_REALTIME_MS`, 30 s, with realtime; `RUNNING_POLL_MS`, 3 s,
+  without).
 - `renditionUpdates.tsx`: `RenditionUpdateFeed`, mounted once in the app shell, subscribes
   to the `workspace` channel of every workspace whose assets are displayed (and those
   declared with `useWatchWorkspaces`, e.g. the quarantine queue) instead of one channel per
@@ -187,6 +195,7 @@ Main listeners:
 | Face recognition panel                                 | `asset`: `integration:core.face_recognition`                |
 | Basket integrations (Expose sync)                      | `basket`: `integration:phrasea.expose`                      |
 | Discussions                                            | `thread`: `message`, `message-delete`                       |
+| Operation task details (`TaskDetails`, `useOperationTask`) | `task`: `status`, `progress`, while the task is pending or in progress |
 | Notifications menu                                     | `private-user-{id}`: `notification` (shown as a toast)      |
 
 ## Administration

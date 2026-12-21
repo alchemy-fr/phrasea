@@ -83,6 +83,22 @@ A task calling `RunContext::start($total)`, `advance()` and `finish()` updates `
 also returns `progression` (percentage, null while the total is unknown). The fanned-out
 ingestion counts its assets with atomic SQL increments instead, when their workflows end.
 
+Each change is signaled, once written in the database, on the `private-task-{id}` channel
+(admins only, see [Realtime updates](./realtime.md)) by `App\OperationTask\OperationTaskPusher`:
+
+- `status`, with the new `status`, whenever the task starts, completes, fails or is cancelled;
+  never when the row did not change (a task already cancelled or completed);
+- `progress`, without payload, at each step of `RunContext`, at each asset counted, when the
+  workflows of an asset of an ingestion start and when each of them ends (its **Workflows**
+  counts change). At most one per second per task in a worker process: a task may advance
+  thousands of times per second.
+
+The events are hints: the details page reads the task again through the API, at once on a
+`status` event and on its subscription, one second after a `progress` event (which also
+covers the events dropped by the limit). It reads it again every 30 seconds as well in case
+an event is missed, every 3 seconds when realtime is not configured, and not at all once the
+task is over.
+
 ### Cancellation
 
 `POST /operation-tasks/{id}/cancel` sets a `Pending` or `In Progress` task to `Cancelled`
@@ -130,7 +146,7 @@ the list. The runs are those of `GET /workflows?operationTask={id}` (see
 | `/admin/tasks`            | The history: label, owner, creation date, duration, **remaining** time, status badge (**Pending**, **In progress**, **Completed**, **Failed**, **Cancelled**), a progress ring while in progress; **Refresh**, **New task**, **Load more**; **No task yet** when empty.                                  |
 | `/admin/tasks/new`        | The catalog of the six types with their description.                                                                                                                                                                                                                                                     |
 | `/admin/tasks/new/[task]` | The form of a type: **Workspace**, then **Attribute** (picked in that workspace), **From locale** / **To locale** (**No locale** or the enabled locales of the workspace), **Assets processed at the same time** (ingestion, 10 when empty); **Run** starts it (**Task started**) and opens its details. |
-| `/admin/tasks/[id]`       | The details: **Owner**, **Created at**, **Started at**, **Ended at**, **Duration**, **Items**, **Progression**, **Payload** (copiable), **Output**, and, for a workspace ingestion, **Workflows**: the counts of its runs by status, each opening the **Workflows** list on the runs of the task with that status (**See all the workflows** without status); **Cancel the task** while it is pending or in progress, **Delete the task** once it is over. Refreshed every 3 seconds until the task is over. |
+| `/admin/tasks/[id]`       | The details: **Owner**, **Created at**, **Started at**, **Ended at**, **Duration**, **Items**, **Progression**, **Payload** (copiable), **Output**, and, for a workspace ingestion, **Workflows**: the counts of its runs by status, each opening the **Workflows** list on the runs of the task with that status (**See all the workflows** without status); **Cancel the task** while it is pending or in progress, **Delete the task** once it is over. Kept up to date by realtime until the task is over (see [Progress](#progress)). |
 
 The form of **Index assets** only offers the workspace (optional); `assetId` is only reachable
 through the API. The workspace of the attribute tasks is only used by the form, to pick the
