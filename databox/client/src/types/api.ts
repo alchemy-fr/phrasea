@@ -1207,6 +1207,15 @@ export type OperationTask = Entity & {
     itemTotal?: string;
     progress?: string;
     createdAt: string;
+    /** The workflows started by a workspace ingestion, by status (task page only) */
+    workflowCounts?: OperationTaskWorkflowCounts;
+};
+
+export type OperationTaskWorkflowCounts = {
+    started: number;
+    success: number;
+    failure: number;
+    cancelled: number;
 };
 
 export enum WorkflowStatus {
@@ -1278,6 +1287,25 @@ export type Workflow = Entity & {
     duration?: string | null;
     assetId?: string | null;
     assetName?: string | null;
+    /** `name` before its first `:`, e.g. `asset-ingest` */
+    type?: string | null;
+    workspaceId?: string | null;
+    /** The operation task that started the run */
+    operationTaskId?: string | null;
+    /** Only for a running run, when its definition could be loaded */
+    progress?: WorkflowRunProgress | null;
+};
+
+/** Progress of a running run over the jobs of its definition */
+export type WorkflowRunProgress = {
+    /** Jobs of the run, the disabled ones left out */
+    total: number;
+    /** Jobs over, whatever their outcome (skipped included) */
+    done: number;
+    /** Jobs that failed or errored */
+    failed: number;
+    /** Names of the jobs triggered or running */
+    running: string[];
 };
 
 /** A workflow run with its plan (GET /workflows/{id}, rerun, cancel) */

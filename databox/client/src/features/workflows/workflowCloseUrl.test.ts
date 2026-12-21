@@ -35,4 +35,10 @@ describe('workflowCloseUrl', () => {
             '/admin/workflows'
         );
     });
+
+    it('keeps the filters of the list of all the runs', () => {
+        expect(
+            workflowCloseUrl('/admin/workflows?task=t&sort=started_asc', 'a')
+        ).toBe('/admin/workflows?task=t&sort=started_asc');
+    });
 });

@@ -36,6 +36,10 @@ final readonly class WorkflowStateOutputMapper implements OutputMapperInterface
         $output->startedAt = $data->getStartedAt();
         $output->endedAt = $data->getEndedAt();
         $output->duration = $data->getDurationString();
+        $output->type = $data->getType();
+        $output->workspaceId = $data->getWorkspaceId();
+        $output->operationTaskId = $data->getOperationTaskId();
+        $output->progress = $data->getProgress();
 
         if (null !== $asset = $data->getAsset()) {
             $output->assetId = $asset->getId();

@@ -1,3 +1,8 @@
+import {
+    type WorkflowFilters,
+    writeWorkflowFilters,
+} from '@/features/workflows/workflowFilters';
+
 /**
  * Central route builders. Dialog screens (manage, view...) are real routes so
  * they can be shared and restored from the URL; they are rendered as
@@ -40,8 +45,12 @@ export const routes = {
     /** A run with one of its jobs selected */
     workflowJob: (id: string, jobId: string) =>
         `/workflows/${id}/jobs/${encodeURIComponent(jobId)}`,
-    /** Every workflow run (admins) */
-    workflows: () => '/admin/workflows',
+    /** Every workflow run (admins), filtered */
+    workflows: (filters?: WorkflowFilters) => {
+        const query = filters ? writeWorkflowFilters(filters) : '';
+
+        return query ? `/admin/workflows?${query}` : '/admin/workflows';
+    },
     attributesEditor: () => '/attributes/editor',
     quarantine: (assetId?: string) =>
         assetId ? `/quarantine?asset=${assetId}` : '/quarantine',

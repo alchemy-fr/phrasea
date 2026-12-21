@@ -14,15 +14,21 @@ use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\QueryParameter;
 use App\Api\Filter\ExactSearchFilter;
+use App\Api\Model\Output\WorkflowProgressOutput;
 use App\Api\Model\Output\WorkflowStateOutput;
 use App\Api\Processor\CancelWorkflowProcessor;
 use App\Api\Processor\RerunWorkflowJobProcessor;
+use App\Api\Provider\WorkflowStateCollectionProvider;
 use App\Api\Serializer\Normalizer\WorkflowStateDumpNormalizer;
 use App\Entity\Core\Asset;
+use App\Service\Asset\WorkspaceAssetIngester;
 use App\Service\Workflow\Event\IncomingUploaderFileWorkflowEvent;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping as ORM;
+use Ramsey\Uuid\Doctrine\UuidType;
+use Ramsey\Uuid\Uuid;
+use Ramsey\Uuid\UuidInterface;
 
 #[ApiResource(
     shortName: 'workflows',
@@ -73,14 +79,59 @@ use Doctrine\ORM\Mapping as ORM;
                     schema: ['type' => 'integer'],
                 ),
                 'status[]' => new QueryParameter(property: 'status', openApi: false),
+                'type' => new QueryParameter(
+                    filter: ExactSearchFilter::class,
+                    property: 'type',
+                    description: 'Workflow name before its first ":", e.g. "asset-ingest"',
+                ),
+                'type[]' => new QueryParameter(property: 'type', openApi: false),
+                'workspace' => new QueryParameter(
+                    filter: ExactSearchFilter::class,
+                    property: 'workspaceId',
+                    schema: ['type' => 'string', 'format' => 'uuid'],
+                ),
+                'workspace[]' => new QueryParameter(property: 'workspaceId', openApi: false),
+                'operationTask' => new QueryParameter(
+                    filter: ExactSearchFilter::class,
+                    property: 'operationTaskId',
+                    schema: ['type' => 'string', 'format' => 'uuid'],
+                    description: 'The operation task that started the workflows',
+                ),
+                'operationTask[]' => new QueryParameter(property: 'operationTaskId', openApi: false),
+                // Applied by WorkflowStateExtension
+                'startedAt[after]' => new QueryParameter(
+                    schema: ['type' => 'string', 'format' => 'date-time'],
+                    castToArray: false,
+                ),
+                'startedAt[before]' => new QueryParameter(
+                    schema: ['type' => 'string', 'format' => 'date-time'],
+                    castToArray: false,
+                ),
+                'order[startedAt]' => new QueryParameter(
+                    schema: ['type' => 'string', 'enum' => ['asc', 'desc']],
+                    castToArray: false,
+                ),
+                'order[endedAt]' => new QueryParameter(
+                    schema: ['type' => 'string', 'enum' => ['asc', 'desc']],
+                    description: 'The workflows without end date (running or cancelled) come first in "desc", last in "asc"',
+                    castToArray: false,
+                ),
             ],
+            provider: WorkflowStateCollectionProvider::class,
         )],
 )]
 #[ORM\Entity]
+#[ORM\Index(name: 'workflow_state_type_started_at', columns: ['type', 'started_at'])]
+#[ORM\Index(name: 'workflow_state_workspace_started_at', columns: ['workspace_id', 'started_at'])]
+// With the id: the runs without end date tie on NULL, by thousands
+#[ORM\Index(name: 'workflow_state_ended_at_id', columns: ['ended_at', 'id'])]
+#[ORM\Index(name: 'workflow_state_task_started_at', columns: ['operation_task_id', 'started_at'], options: ['where' => '(operation_task_id IS NOT NULL)'])]
+#[ORM\Index(name: 'workflow_state_task_status_started_at', columns: ['operation_task_id', 'status', 'started_at'], options: ['where' => '(operation_task_id IS NOT NULL)'])]
 class WorkflowState extends BaseWorkflowState
 {
     final public const string INITIATOR_ID = 'initiatorId';
     final public const string GROUP_LIST = 'workflow:index';
+    private const int TYPE_LENGTH = 100;
 
     #[ORM\Column(type: Types::STRING, length: 36, nullable: true)]
     private ?string $initiatorId = null;
@@ -95,6 +146,30 @@ class WorkflowState extends BaseWorkflowState
      */
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
     private ?int $number = null;
+
+    /**
+     * The workflow name before its first ":" (e.g. "asset-ingest" for "asset-ingest:<workspace id>").
+     */
+    #[ORM\Column(type: Types::STRING, length: self::TYPE_LENGTH, nullable: true)]
+    private ?string $type = null;
+
+    /**
+     * No foreign key: the workflows outlive their workspace.
+     */
+    #[ORM\Column(type: UuidType::NAME, nullable: true)]
+    private ?UuidInterface $workspaceId = null;
+
+    /**
+     * The operation task that started the workflow (WorkspaceAssetIngester::CONTEXT_OPERATION_TASK_ID).
+     * No foreign key: the workflows outlive their task.
+     */
+    #[ORM\Column(type: UuidType::NAME, nullable: true)]
+    private ?UuidInterface $operationTaskId = null;
+
+    /**
+     * Set by WorkflowStateCollectionProvider, for a running workflow.
+     */
+    private ?WorkflowProgressOutput $progress = null;
 
     #[\Override]
     public function setState(ModelWorkflowState $state, EntityManagerInterface $em): void
@@ -114,6 +189,18 @@ class WorkflowState extends BaseWorkflowState
         if (isset($context[self::INITIATOR_ID])) {
             $this->initiatorId = $context[self::INITIATOR_ID];
         }
+
+        // Same rules as the backfill of the existing rows (Version20261221100000)
+        $name = $state->getWorkflowName();
+        $parts = explode(':', $name);
+        $this->type = substr($parts[0], 0, self::TYPE_LENGTH);
+        $this->workspaceId = self::toUuid($parts[1] ?? null) ?? self::toUuid($event?->getInputs()['workspaceId'] ?? null);
+        $this->operationTaskId = self::toUuid($context[WorkspaceAssetIngester::CONTEXT_OPERATION_TASK_ID] ?? null);
+    }
+
+    private static function toUuid(mixed $value): ?UuidInterface
+    {
+        return \is_string($value) && Uuid::isValid($value) ? Uuid::fromString($value) : null;
     }
 
     public function getInitiatorId(): ?string
@@ -134,5 +221,30 @@ class WorkflowState extends BaseWorkflowState
     public function setNumber(?int $number): void
     {
         $this->number = $number;
+    }
+
+    public function getType(): ?string
+    {
+        return $this->type;
+    }
+
+    public function getWorkspaceId(): ?string
+    {
+        return null !== $this->workspaceId ? (string) $this->workspaceId : null;
+    }
+
+    public function getOperationTaskId(): ?string
+    {
+        return null !== $this->operationTaskId ? (string) $this->operationTaskId : null;
+    }
+
+    public function getProgress(): ?WorkflowProgressOutput
+    {
+        return $this->progress;
+    }
+
+    public function setProgress(?WorkflowProgressOutput $progress): void
+    {
+        $this->progress = $progress;
     }
 }

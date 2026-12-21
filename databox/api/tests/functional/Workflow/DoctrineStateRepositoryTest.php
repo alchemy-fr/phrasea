@@ -6,6 +6,7 @@ namespace App\Tests\Functional\Workflow;
 
 use Alchemy\Workflow\Event\WorkflowEvent;
 use Alchemy\Workflow\Exception\WorkflowStateNotFoundException;
+use Alchemy\Workflow\State\JobState;
 use Alchemy\Workflow\State\Repository\StateRepositoryInterface;
 use Alchemy\Workflow\State\WorkflowState;
 use Alchemy\WorkflowBundle\Doctrine\DoctrineStateRepository;
@@ -28,5 +29,30 @@ class DoctrineStateRepositoryTest extends AbstractDataboxTestCase
 
         $this->expectException(WorkflowStateNotFoundException::class);
         $repository->transactional(fn () => $repository->acquireWorkflowLock($state->getId()));
+    }
+
+    public function testTheLastJobStatusesOfSeveralWorkflowsAreReadAtOnce(): void
+    {
+        self::bootKernel();
+        /** @var DoctrineStateRepository $repository */
+        $repository = self::getContainer()->get(StateRepositoryInterface::class);
+        $first = new WorkflowState($repository, 'test', new WorkflowEvent('test'));
+        $second = new WorkflowState($repository, 'test', new WorkflowEvent('test'));
+        $other = new WorkflowState($repository, 'test', new WorkflowEvent('test'));
+        foreach ([$first, $second, $other] as $state) {
+            $repository->persistWorkflowState($state);
+        }
+        // Failed, then rerun within the same second: its number tells the last state
+        $repository->persistJobState(new JobState($first->getId(), 'a', JobState::STATUS_FAILURE, null, 0));
+        $repository->persistJobState(new JobState($first->getId(), 'a', JobState::STATUS_RUNNING, null, 1));
+        $repository->persistJobState(new JobState($first->getId(), 'b', JobState::STATUS_SKIPPED));
+        $repository->persistJobState(new JobState($second->getId(), 'a', JobState::STATUS_SUCCESS));
+        $repository->persistJobState(new JobState($other->getId(), 'a', JobState::STATUS_ERROR));
+
+        $this->assertEquals([
+            $first->getId() => ['a' => JobState::STATUS_RUNNING, 'b' => JobState::STATUS_SKIPPED],
+            $second->getId() => ['a' => JobState::STATUS_SUCCESS],
+        ], $repository->getLastJobStatuses([$first->getId(), $second->getId()]));
+        $this->assertSame([], $repository->getLastJobStatuses([]));
     }
 }

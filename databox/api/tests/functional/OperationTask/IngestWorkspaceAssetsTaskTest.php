@@ -144,6 +144,9 @@ final class IngestWorkspaceAssetsTaskTest extends AbstractDataboxTestCase
             foreach ($workflows as $workflow) {
                 $this->assertSame(ModelWorkflowState::STATUS_STARTED, $workflow->getStatus());
                 $this->assertSame($taskId, $workflow->getContext()[WorkspaceAssetIngester::CONTEXT_OPERATION_TASK_ID]);
+                $this->assertSame($taskId, $workflow->getOperationTaskId());
+                $this->assertSame($this->workspace->getId(), $workflow->getWorkspaceId());
+                $this->assertSame('asset-ingest', $workflow->getType());
                 $this->assertSame('custom_owner', $workflow->getInitiatorId());
             }
         }

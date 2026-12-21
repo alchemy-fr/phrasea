@@ -11,6 +11,7 @@ import {
     visitAssetView,
     visitAssets,
 } from './lib/app';
+import {databoxUrl} from '../lib/urls';
 
 /** Opens the last run of the asset from the workflow tab of its viewer */
 function openLastRun(assetId) {
@@ -147,5 +148,39 @@ describe('Workflows', () => {
         cy.get('body').type('{esc}');
         cy.url().should('match', /\/admin\/workflows$/);
         cy.getBySel('workflows-screen').should('be.visible');
+    });
+
+    it('filters the runs on a workspace, sorts them and keeps both once a run is closed', () => {
+        cy.visit(`${databoxUrl}/admin/workflows`);
+        cy.getBySel('workflows-screen').within(() => {
+            cy.getBySel('workflows-row', {timeout: 30000}).should('have.length.at.least', 1);
+            cy.get('#workflows-workspace').click();
+        });
+        cy.get('[cmdk-input]').type(ctx.workspace.name);
+        cy.get('[cmdk-item], [role=option]').contains(ctx.workspace.name, {timeout: 20000}).click();
+        cy.url().should('include', `workspace=${ctx.workspace.id}`);
+        cy.getBySel('workflows-screen').within(() => {
+            // At least the ingest of the uploaded asset and the two runs started again above
+            cy.getBySel('workflows-row', {timeout: 30000}).should('have.length.at.least', 3);
+            cy.getBySel('workflows-row-workspace').each($w => {
+                expect($w.text()).to.contain(ctx.workspace.name);
+            });
+            cy.getBySel('workflows-row').first().find('a').first().invoke('attr', 'href').as('lastStarted');
+            cy.get('#workflows-sort').click();
+        });
+        cy.get('[role=option]').contains('First started').click();
+        cy.url().should('include', 'sort=started_asc');
+        cy.get('@lastStarted').then(lastStarted => {
+            cy.getBySel('workflows-row').first().find('a').first().should('not.have.attr', 'href', lastStarted);
+        });
+
+        cy.getBySel('workflows-row').first().find('a').first().click();
+        routeDialog().should('be.visible');
+        cy.get('body').type('{esc}');
+        cy.url().should('include', '/admin/workflows?').and('include', `workspace=${ctx.workspace.id}`).and('include', 'sort=started_asc');
+        cy.get('#workflows-sort').should('contain', 'First started');
+
+        cy.getBySel('workflows-clear-filters').click();
+        cy.url().should('match', /\/admin\/workflows$/);
     });
 });

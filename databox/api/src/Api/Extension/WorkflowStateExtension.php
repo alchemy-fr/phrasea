@@ -12,13 +12,22 @@ use App\Api\Traits\ParameterValuesTrait;
 use App\Entity\Core\Asset;
 use App\Entity\Workflow\WorkflowState;
 use App\Security\Voter\AbstractVoter;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use Ramsey\Uuid\Uuid;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * Every workflow run is listed to admins; the other users only get the runs of
- * the assets they can edit, and must filter on them (`?asset=`).
+ * the assets they can edit, and must filter on them (`?asset=`). The filters
+ * only narrow this restriction.
+ *
+ * Also the only place setting the order: the requested one, `startedAt` DESC by
+ * default, then always `id` in the same direction, so that the pages neither repeat
+ * nor skip runs started (or ended) within the same second. `endedAt` keeps the NULL
+ * order of PostgreSQL: the runs without end date (running or cancelled) come first
+ * in DESC, last in ASC.
  */
 class WorkflowStateExtension implements QueryCollectionExtensionInterface
 {
@@ -56,7 +65,55 @@ class WorkflowStateExtension implements QueryCollectionExtensionInterface
             }
         }
 
-        $queryBuilder->addOrderBy($rootAlias.'.startedAt', 'DESC');
+        $this->applyDateBounds($queryBuilder, $queryNameGenerator, $rootAlias, $operation);
+        $this->applyOrder($queryBuilder, $rootAlias, $operation);
+    }
+
+    private function applyDateBounds(QueryBuilder $queryBuilder, QueryNameGeneratorInterface $queryNameGenerator, string $rootAlias, ?Operation $operation): void
+    {
+        if (null === $operation) {
+            return;
+        }
+
+        foreach (['after' => '>=', 'before' => '<='] as $bound => $operator) {
+            $value = self::getParameterValue($operation, 'startedAt['.$bound.']');
+            if (!\is_string($value) || '' === $value) {
+                continue;
+            }
+
+            try {
+                // Stored without time zone, in the default one
+                $date = new \DateTimeImmutable($value)->setTimezone(new \DateTimeZone(date_default_timezone_get()));
+            } catch (\Exception $e) {
+                throw new BadRequestHttpException(sprintf('Invalid date "%s"', $value), $e);
+            }
+
+            $parameterName = $queryNameGenerator->generateParameterName('startedAt');
+            $queryBuilder
+                ->andWhere(sprintf('%s.startedAt %s :%s', $rootAlias, $operator, $parameterName))
+                ->setParameter($parameterName, $date, Types::DATETIME_IMMUTABLE);
+        }
+    }
+
+    private function applyOrder(QueryBuilder $queryBuilder, string $rootAlias, ?Operation $operation): void
+    {
+        $orders = [];
+        foreach (['startedAt', 'endedAt'] as $field) {
+            $direction = null !== $operation ? self::getParameterValue($operation, 'order['.$field.']') : null;
+            if (null === $direction || '' === $direction) {
+                continue;
+            }
+            if (!\is_string($direction) || !\in_array($direction = strtoupper($direction), ['ASC', 'DESC'], true)) {
+                throw new BadRequestHttpException(sprintf('Invalid order on "%s": "asc" or "desc" expected', $field));
+            }
+            $orders[$field] = $direction;
+        }
+        $orders = $orders ?: ['startedAt' => 'DESC'];
+
+        foreach ($orders as $field => $direction) {
+            $queryBuilder->addOrderBy($rootAlias.'.'.$field, $direction);
+        }
+        $queryBuilder->addOrderBy($rootAlias.'.id', reset($orders));
     }
 
     /**

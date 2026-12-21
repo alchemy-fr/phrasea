@@ -29,11 +29,11 @@ import {
     UserType,
     Workflow,
     WorkflowDetail,
-    WorkflowStatus,
 } from '@/types/api';
 import type {MultipartUpload} from './upload';
 import type {SourceFileInput} from './assets';
 import {toIris} from '@/lib/utils/iri';
+import type {WorkflowApiFilters} from '@/features/workflows/workflowFilters';
 
 // Baskets -------------------------------------------------------------------
 
@@ -778,16 +778,22 @@ export async function getAssetWorkflows(
 }
 
 /**
- * Workflow runs, the last started first. Without `asset`, only admins get
- * any. `url` is the `next` link of a previous page.
+ * Workflow runs, the last started first unless `order` says otherwise.
+ * Without `asset`, only admins get any. `url` is the `next` link of a
+ * previous page.
  */
 export async function getWorkflows({
     asset,
     status,
+    type,
+    workspace,
+    operationTask,
+    startedAfter,
+    startedBefore,
+    order,
     url,
-}: {
+}: WorkflowApiFilters & {
     asset?: string;
-    status?: WorkflowStatus;
     url?: string;
 } = {}): Promise<Page<Workflow>> {
     if (url) {
@@ -799,6 +805,15 @@ export async function getWorkflows({
             params: {
                 ...(asset ? {asset: `/${EntityName.Asset}/${asset}`} : {}),
                 ...(status !== undefined ? {status} : {}),
+                ...(type ? {type} : {}),
+                ...(workspace ? {workspace} : {}),
+                ...(operationTask ? {operationTask} : {}),
+                ...(startedAfter ? {'startedAt[after]': startedAfter} : {}),
+                ...(startedBefore ? {'startedAt[before]': startedBefore} : {}),
+                ...(order?.startedAt
+                    ? {'order[startedAt]': order.startedAt}
+                    : {}),
+                ...(order?.endedAt ? {'order[endedAt]': order.endedAt} : {}),
             },
         })
     );

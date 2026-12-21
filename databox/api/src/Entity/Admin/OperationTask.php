@@ -117,6 +117,15 @@ class OperationTask extends AbstractUuidEntity
 
     public ?UserOutput $owner = null;
 
+    /**
+     * Workflows started by a workspace ingestion, by status (started, success, failure,
+     * cancelled): set by OperationTaskNormalizer on the item operations only.
+     *
+     * @var array<string, int>|null
+     */
+    #[ApiProperty(writable: false)]
+    public ?array $workflowCounts = null;
+
     public function getTask(): ?string
     {
         return $this->task;
