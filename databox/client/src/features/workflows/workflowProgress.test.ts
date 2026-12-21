@@ -91,4 +91,14 @@ describe('computeWorkflowProgress', () => {
             'Preview',
         ]);
     });
+
+    it('counts a job waiting for a new attempt as running', () => {
+        const progress = computeWorkflowProgress(
+            run([{name: 'OCR', status: JobStatus.Retrying, attempt: 2}])
+        );
+
+        expect(progress.done).toBe(0);
+        expect(progress.failed).toBe(0);
+        expect(progress.running.map(j => j.name)).toEqual(['OCR']);
+    });
 });

@@ -20,6 +20,7 @@ class ConsoleWorkflowDumper implements WorkflowDumperInterface
         JobState::STATUS_TRIGGERED => '⌛',
         JobState::STATUS_RUNNING => '⚙️',
         JobState::STATUS_SUCCESS => '✅',
+        JobState::STATUS_RETRYING => '🔁',
     ];
 
     public function dumpWorkflow(WorkflowState $state, Plan $plan, OutputInterface $output): void

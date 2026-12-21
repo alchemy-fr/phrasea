@@ -1,0 +1,7 @@
+name: Retry without interruption
+
+jobs:
+  flaky:
+    retry-on-interruption: false
+    steps:
+      - uses: Alchemy\Workflow\Tests\Action\FlakyAction

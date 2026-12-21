@@ -112,6 +112,20 @@ final class WorkflowProgressResolverTest extends TestCase
         $this->assertEquals(new WorkflowProgressOutput(total: 3, done: 0, failed: 0, running: ['Extract']), $progress[$run->getId()]);
     }
 
+    public function testARetryingJobIsRunning(): void
+    {
+        $run = $this->createRun('wf');
+        $this->workflowRepository->method('loadWorkflowByName')->willReturn(self::createDefinition());
+        // extract failed with a transient error: its message is to be redelivered
+        $this->stateRepository->method('getLastJobStatuses')->willReturn([
+            $run->getId() => ['extract' => JobState::STATUS_RETRYING],
+        ]);
+
+        $progress = $this->createResolver()->resolve([$run]);
+
+        $this->assertEquals(new WorkflowProgressOutput(total: 3, done: 0, failed: 0, running: ['Extract']), $progress[$run->getId()]);
+    }
+
     public function testFailedJobsAreDoneAndCounted(): void
     {
         $run = $this->createRun('wf');

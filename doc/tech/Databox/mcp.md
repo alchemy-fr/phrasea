@@ -217,6 +217,7 @@ Starting an import (an instructions file) stays in the client and the API.
 | `list_workflows`                  | List the workflow runs (of given assets, all of them for an admin)                  |
 | `get_workflow`                    | Get a workflow run with its jobs                                                    |
 | `rerun_workflow_job`              | Run a job of a workflow run again                                                   |
+| `retry_retryable_jobs`            | Run again the jobs of a workspace that failed with a transient error                |
 | `cancel_workflow`                 | Cancel a running workflow run                                                       |
 | `reprocess_asset`                 | Run the ingest workflow of an asset again (`409` while one is running)              |
 | `check_quarantined_assets`        | Tell which resolution each quarantined asset is eligible to                         |

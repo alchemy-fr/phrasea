@@ -19,6 +19,7 @@ class Job
     private ?string $result = null;
     private bool $continueOnError = false;
     private bool $continueOnSkip = false;
+    private bool $retryOnInterruption = true;
     private bool $disabled = false;
     private ?string $disabledReason = null;
     private array $metadata = [];
@@ -95,6 +96,20 @@ class Job
     public function setContinueOnSkip(bool $continueOnSkip): void
     {
         $this->continueOnSkip = $continueOnSkip;
+    }
+
+    /**
+     * Whether a job found still running when its message comes back (the worker was stopped
+     * or crashed) is attempted again; a job that cannot be run twice fails instead.
+     */
+    public function isRetryOnInterruption(): bool
+    {
+        return $this->retryOnInterruption;
+    }
+
+    public function setRetryOnInterruption(bool $retryOnInterruption): void
+    {
+        $this->retryOnInterruption = $retryOnInterruption;
     }
 
     public function getOutputs(): array

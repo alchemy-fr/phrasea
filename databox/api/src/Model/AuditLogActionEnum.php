@@ -42,6 +42,7 @@ enum AuditLogActionEnum: int
     case AttributeSuggestionDeclined = 31;
     case AssetDetectedTypeAccepted = 32;
     case AssetQuarantineAnalysisRerun = 33;
+    case WorkflowRetryableJobsRetry = 34;
 
     /**
      * The stable identifier of the action exposed by the API (e.g. "asset_moved").

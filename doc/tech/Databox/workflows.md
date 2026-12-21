@@ -135,6 +135,7 @@ jobs:
 | `jobs.{id}.if`           | Condition (Symfony ExpressionLanguage over `inputs`, `env`, `jobs`, `steps`). `Class::method` calls the method of that action with the job context. Not met, the job is `skipped`.                                                           |
 | `jobs.{id}.continue-on-skip` | A skipped job still satisfies the needs of its dependents. Without it, the dependents of a skipped job never run.                                                                                                                        |
 | `jobs.{id}.continue-on-error` | A failing job does not end the workflow in failure right away: the jobs not needing it go on.                                                                                                                                          |
+| `jobs.{id}.retry-on-interruption` | `false`: a job interrupted while running (a worker killed or restarted) fails for good instead of being retried. `true` by default. See [Transient errors and automatic retries](#transient-errors-and-automatic-retries). |
 | `jobs.{id}.queue`        | Messenger transport of the job (`heavy`, `heavy_low`…); `p2` by default. See [Databox workers](./workers.md#workflow-jobs).                                                                                                                  |
 | `jobs.{id}.with`         | Inputs of the job, merged over the event inputs.                                                                                                                                                                                             |
 | `jobs.{id}.outputs`      | Values exposed to the other jobs (`jobs.{id}.outputs.{key}`).                                                                                                                                                                                |
@@ -192,9 +193,9 @@ transports: see [Bulk origin](./workers.md#bulk-origin).
   jobs that became ready (`WorkflowOrchestrator::continueWorkflow()`, under a lock of the run).
 - A job message whose job is no longer `triggered` is ignored when it is `cancelled`; a job
   message of a deleted run is dropped (the runs are deleted with their asset).
-- A job message handled again by a Messenger retry (its first handling was interrupted by an
-  error) is not run twice: it marks the job `failure` with the error `Job timeout error`, then
-  continues the run.
+- A job failing with a transient error is retried by Messenger, and a job interrupted while
+  running is retried when its message is delivered again: see
+  [Transient errors and automatic retries](#transient-errors-and-automatic-retries).
 - A step may keep its job `running` (`RunContext::retainJob()`): the job is ended later by
   `WorkflowOrchestrator::continueJob()`, from a callback (Phraseanet renditions, moderation).
 - The run ends once every enabled job of every stage is over: `success`, or `failure` if a
@@ -213,6 +214,10 @@ transports: see [Bulk origin](./workers.md#bulk-origin).
 |             |       | `running`   | `4`   |
 |             |       | `error`     | `5`   |
 |             |       | `cancelled` | `6`   |
+|             |       | `retrying`  | `7`   |
+
+`retrying` is the status of a job that failed with a transient error and waits for its next
+attempt: like `running`, it is not over, so the run stays `started` and its dependents wait.
 
 `error` is the status of a job whose `if` could not be evaluated ("Error while evaluating if
 condition: …"): it does not end the run, which stays `started` until the job is rerun or the
@@ -252,6 +257,81 @@ check: those never process a refused file. A workspace created from the administ
 Content Check integration, needed by its default integrations; an integration added afterwards
 must declare it in its needs. See [Quarantine](./quarantine.md).
 
+### Transient errors and automatic retries
+
+A failed job carries `retryable`: `true` when its error is transient (it may succeed if the job
+runs again), `false` when it is final. The error, and each previous exception of its chain until
+one gives a verdict, is classified by `Alchemy\Workflow\Executor\JobErrorClassifier`
+(service `Alchemy\Workflow\Executor\JobErrorClassifierInterface`, to decorate or replace):
+
+| Transient (`retryable: true`)                                                                                         | Final (`retryable: false`)                                                     |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `Alchemy\Workflow\Exception\RetryableJobExceptionInterface`, Messenger `RecoverableExceptionInterface`               | `Alchemy\Workflow\Exception\UnrecoverableJobExceptionInterface`, Messenger `UnrecoverableExceptionInterface` |
+| RabbitMQ unreachable (Messenger `TransportException`, `AMQPConnectionException`, `AMQPChannelException`)              | a [refused job](#refused-jobs) (`JobRefusalExceptionInterface`)                |
+| database deadlock, lock wait timeout or lost connection (DBAL `RetryableException`, `ConnectionException`)            | a step ending the job in failure without exception                             |
+| HTTP: network error, 5xx answer, 429 answer (HttpClient)                                                              | HTTP: any other 4xx answer                                                     |
+| S3: network error, 5xx or 429 answer (`AwsException`, also as the previous exception of a Flysystem one)              | an error of the `if` evaluation (`error` status)                               |
+| lock not obtained (Lock `LockConflictedException`, `LockAcquiringException`)                                          | any other exception                                                            |
+
+When the job message comes from a transport consumed by a worker (not `sync://`), a transient
+failure sets the job `retrying` and throws `Alchemy\Workflow\Exception\JobRetryException` out
+of the handler: Messenger sends the message again after the delay of the `retry_strategy` of the
+transport. The new delivery creates the next attempt of the job: a new job state with the same
+inputs, `attempt` one more, and the previous state turns `failure` (`retryable: true`). Once the
+retries are exhausted, the job ends in `failure` (`retryable: true`), the run continues
+(`Alchemy\Workflow\Message\JobRetryExhaustedListener`), and the message goes to the `failed`
+transport; retrying it from there (administration, **Messenger Failed Events**) only continues the run,
+without running the job again: use the [bulk retry](#retrying-the-retryable-failures-in-bulk).
+A final error, or a transient one handled synchronously, ends the job in `failure`
+right away.
+
+The retries follow the Messenger `retry_strategy` of each transport (by default 3 retries, after
+1, 2 and 4 seconds). To change it, in `databox/api/config/packages/messenger.yaml`:
+
+```yaml
+framework:
+    messenger:
+        transports:
+            heavy:
+                dsn: '%alchemy_messenger.amqp_transport_dsn%/heavy'
+                options: '%alchemy_messenger.amqp_transport_options%'
+                retry_strategy:
+                    max_retries: 5
+                    delay: 10000    # ms before the first retry
+                    multiplier: 3   # 10 s, 30 s, 90 s…
+                    max_delay: 600000
+```
+
+A job message delivered again while its job is still `running` means that the worker handling it
+was interrupted (killed, restarted, out of memory): the job fails with the error
+`Job interrupted`, which is transient, and is retried like above, unless its definition sets
+`retry-on-interruption: false` (a job that must not run twice), in which case it ends in
+`failure` and the run continues. A job kept `running` by its step (`retainJob()`) is waiting
+for its callback, not interrupted: its message is ignored. A `running` or `retrying` state
+replaced by a rerun since is cancelled when its message comes back.
+
+The `attempt` of a job state starts at `1` at each trigger or rerun; the `number` of the state
+counts every execution of the job in the run, attempts included.
+
+#### Retrying the retryable failures in bulk
+
+The jobs whose last state is a `failure` with `retryable: true` (retries exhausted, transient
+error handled synchronously, failures from before the classification flagged by the migration:
+`Job timeout error`, `Could not connect to the AMQP server`) can be retried all at once, in the
+runs that were not cancelled:
+
+- `POST /workspaces/{id}/workflows/retry-retryable-jobs` (`EDIT` on the workspace): the jobs of
+  the runs of the workspace; answers **202** with `{"count": n}`, the number of jobs to retry;
+- the MCP tool `retry_retryable_jobs` (same endpoint);
+- the administration, **Job States** → **Retry all retryable failures** (every workspace), and the
+  batch action **Retry failed jobs** on the selected job states (only the `failure` ones are retried).
+
+The retries run in the background (`App\Consumer\Handler\Workflow\RetryRetryableJobs` on
+`p2`, by batches of 100 runs, `WorkflowOrchestrator::retryRetryableJobs()` for each), like
+**Retry job**: the job is triggered again with a new state, and the run goes back to `started`.
+Each request is written to the [audit log](./audit-log.md) (**Retryable workflow jobs retried**,
+with the `count`).
+
 ## Run numbering
 
 - A run gets a `number`: its rank among the runs of the same workflow name on the same asset,
@@ -266,7 +346,8 @@ must declare it in its needs. See [Quarantine](./quarantine.md).
 triggers the job again with a new job state (input `rerun: true`), if the job already has a
 state in the run and is not disabled; the run goes back to `started`. The jobs already run
 after it are not rerun; the jobs that had not run yet are triggered once it succeeds. The
-client offers **Rerun** on a job that is over (not **Triggered** nor **Running**).
+client offers **Rerun** on a job that is over (not **Triggered**, **Running** nor
+**Retrying**).
 
 In the administration, a job state offers **Retry job** when it failed
 (`WorkflowOrchestrator::retryFailedJobs()`, `failure` and `error` jobs) and **Rerun job**
@@ -275,7 +356,7 @@ otherwise.
 ## Cancelling a workflow
 
 `POST /workflows/{id}/cancel` (`App\Api\Processor\CancelWorkflowProcessor`) sets the run to
-`cancelled` and its `triggered` and `running` jobs to `cancelled`: their pending messages are
+`cancelled` and its `triggered`, `running` and `retrying` jobs to `cancelled`: their pending messages are
 ignored and no other job is triggered. A step already running is not interrupted. A run already
 ended, or failed, is left as it is. The client offers **Cancel** while the run is `started`; the
 administration offers **Cancel Workflow** on a started run and **Cancel job** on a running job
@@ -286,10 +367,11 @@ administration offers **Cancel Workflow** on a started run and **Cancel job** on
 | Method and path                            | Security                         | Response                                                                                         |
 | ------------------------------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `GET /workflows`                           | authenticated                    | Summaries, the last started first: `id`, `name`, `type`, `status`, `number`, `eventName`, `startedAt`, `endedAt`, `duration`, `assetId`, `assetName`, `workspaceId`, `operationTaskId`, `progress`. Filters and sorts below. |
-| `GET /workflows/{id}`                      | `READ` on the run                | The dump: `id`, `name`, `status`, `number`, `asset` (`id`, `name`), `event` (`name`, `inputs`), `context`, `startedAt`, `endedAt`, `duration`, and `stages[].jobs[]` (`jobId`, `name`, `needs`, `if`, `with`, `disabled`, `disabledReason`, then, once triggered, `stateId`, `status`, `number`, `inputs`, `outputs`, `triggeredAt`, `startedAt`, `endedAt`, `duration`, `skipReason`, `errors`). |
+| `GET /workflows/{id}`                      | `READ` on the run                | The dump: `id`, `name`, `status`, `number`, `asset` (`id`, `name`), `event` (`name`, `inputs`), `context`, `startedAt`, `endedAt`, `duration`, and `stages[].jobs[]` (`jobId`, `name`, `needs`, `if`, `with`, `disabled`, `disabledReason`, then, once triggered, `stateId`, `status`, `number`, `attempt`, `retryable` (once failed), `inputs`, `outputs`, `triggeredAt`, `startedAt`, `endedAt`, `duration`, `skipReason`, `errors`). |
 | `POST /workflows/{id}/jobs/{jobId}/rerun`  | `EDIT` on the run                | The dump.                                                                                        |
 | `POST /workflows/{id}/cancel`              | `EDIT` on the run                | The dump.                                                                                        |
 | `PUT /assets/{id}/trigger-workflow`        | `EDIT` on the asset              | The asset; 409 while an ingest of the asset runs.                                                |
+| `POST /workspaces/{id}/workflows/retry-retryable-jobs` | `EDIT` on the workspace | 202, `{"count": n}`: see [Retrying the retryable failures in bulk](#retrying-the-retryable-failures-in-bulk). |
 
 The list returns every run to an admin; the other users only get the runs of the assets they
 can edit, and must filter on them (`?asset=`). The other filters only narrow that set:
@@ -315,7 +397,7 @@ runs saved before those columns were filled by the migration with the same rules
 
 `progress` is only set on the started runs: `total` (the jobs of the definition, the disabled
 ones left out), `done` (the jobs over, whatever their outcome), `failed` (in failure or error),
-`running` (the names of the triggered or running jobs). It is computed from the current
+`running` (the names of the triggered, running or retrying jobs). It is computed from the current
 definition of the run, loaded once per definition and event for the whole page, and the last
 states of the jobs of the page, read in one query; `null` when the definition can no longer be
 loaded.
@@ -359,8 +441,9 @@ event of the asset channel goes through a `PusherMessage` on `p1`
 - **Run** (`/workflows/[id]`, `/workflows/[id]/jobs/[jobId]` for a selected job, opened as a
   dialog over the current page): the runs of the asset on the left (**Runs**, with **Run a new
   workflow**), the graph of the jobs by stage, the job panel on the right (**Status**,
-  **Duration**, **#**, **Started at**, **Ended at**, **Job ID**, **Depends on**,
-  **Condition**, **Inputs**, **Outputs**, **Errors**, the skip or disabled reason, **Rerun**,
+  **Duration**, **#**, **Attempt** from the second one, **Started at**, **Ended at**, **Job ID**, **Depends on**,
+  **Condition**, **Inputs**, **Outputs**, **Errors**, the skip or disabled reason, **Temporary error (can be retried)** or **Final error** on
+  a failed job, **Rerun**,
   and **Edit integration** for a job of an integration). The header shows the asset, the
   dates, the duration, the event, **Refresh**, **Cancel**, and **Show details** (event
   inputs, **Context**). The screen follows the `private-workflow-{id}` events. Closing it leads
@@ -386,8 +469,9 @@ event of the asset channel goes through a `PusherMessage` on `p1`
   **Load more** loads the next page.
 
 The administration (EasyAdmin) has **Workflows → Workflow States** and **Job States**: filters
-on status, name, asset, initiator and dates, **View** (opens the run in the client), and the
-cancel, retry and rerun actions above.
+on status, name, asset, initiator and dates (**Job States**: also **Retryable**), **View** (opens
+the run in the client), and the cancel, retry and rerun actions above. **Job States** shows the
+**Attempt** and **Retryable** of each state.
 
 ## Required permissions
 
@@ -397,6 +481,7 @@ cancel, retry and rerun actions above.
 | List every run (`GET /workflows` unfiltered)        | admin (`ROLE_ADMIN`: role `admin` or `databox-admin`); others get nothing |
 | Read a run, follow its channel                      | `EDIT` on its asset, or admin                                             |
 | Rerun a job, cancel a run                           | `EDIT` on its asset, or admin                                             |
+| Retry the retryable failures of a workspace         | `EDIT` on the workspace                                                   |
 | Run the ingest again (`trigger-workflow`)           | `EDIT` on the asset                                                       |
 
 A run without asset (`Upload`) is only readable by admins (`App\Security\Voter\WorkflowStateVoter`).

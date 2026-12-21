@@ -83,6 +83,21 @@ final readonly class WorkflowTools
      * @return array<string, mixed>
      */
     #[McpTool(
+        name: 'retry_retryable_jobs',
+        description: 'Run again, in the background, the jobs of the workflow runs of a workspace whose automatic attempts all failed with a transient error (storage, database or message queue unavailable…): the jobs failing for good are left alone. Requires the right to edit the workspace. Returns {count}, the number of jobs to run again.',
+        annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, idempotentHint: false),
+    )]
+    public function retryRetryableJobs(
+        #[Schema(description: 'Workspace ID (UUID)')]
+        string $workspaceId,
+    ): array {
+        return $this->client->post(sprintf('/workspaces/%s/workflows/retry-retryable-jobs', rawurlencode($workspaceId)));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    #[McpTool(
         name: 'cancel_workflow',
         description: 'Cancel a running workflow run: its pending jobs are not run. Returns the workflow run.',
         annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: true),

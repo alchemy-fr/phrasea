@@ -7,6 +7,7 @@ namespace Alchemy\Workflow\Executor;
 use Alchemy\Workflow\Date\MicroDateTime;
 use Alchemy\Workflow\Exception\ConcurrencyException;
 use Alchemy\Workflow\Exception\JobRefusalExceptionInterface;
+use Alchemy\Workflow\Exception\JobRetryException;
 use Alchemy\Workflow\Exception\JobSkipExceptionInterface;
 use Alchemy\Workflow\Executor\Action\ActionRegistryInterface;
 use Alchemy\Workflow\Executor\Expression\ExpressionParser;
@@ -17,6 +18,7 @@ use Alchemy\Workflow\State\Inputs;
 use Alchemy\Workflow\State\JobState;
 use Alchemy\Workflow\State\WorkflowState;
 use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 use Psr\Log\NullLogger;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -26,6 +28,7 @@ final readonly class JobExecutor
     private LoggerInterface $logger;
     private OutputInterface $output;
     private EnvContainer $envs;
+    private JobErrorClassifierInterface $errorClassifier;
 
     public function __construct(
         private iterable $executors,
@@ -35,10 +38,12 @@ final readonly class JobExecutor
         ?OutputInterface $output = null,
         ?LoggerInterface $logger = null,
         ?EnvContainer $envs = null,
+        ?JobErrorClassifierInterface $errorClassifier = null,
     ) {
         $this->logger = $logger ?? new NullLogger();
         $this->output = $output ?? new NullOutput();
         $this->envs = $envs ?? new EnvContainer();
+        $this->errorClassifier = $errorClassifier ?? new JobErrorClassifier();
     }
 
     private function shouldBeSkipped(JobExecutionContext $context, Job $job): bool
@@ -63,7 +68,13 @@ final readonly class JobExecutor
         return false;
     }
 
-    public function executeJob(WorkflowState $workflowState, Job $job, string $jobStateId, array $env = []): void
+    /**
+     * @param bool $retryable Whether the job message is redelivered after a JobRetryException:
+     *                        a transient failure then ends the attempt in the "retrying" status
+     *
+     * @throws JobRetryException once the attempt is persisted in the "retrying" status
+     */
+    public function executeJob(WorkflowState $workflowState, Job $job, string $jobStateId, array $env = [], bool $retryable = false): void
     {
         $context = $this->jobStateManager->wrapInTransaction(function () use ($workflowState, $job, $jobStateId, $env): ?JobExecutionContext {
             $workflowId = $workflowState->getId();
@@ -113,6 +124,7 @@ final readonly class JobExecutor
                     $this->logger->error($error);
                     $jobState->addError($error);
                     $jobState->setStatus(JobState::STATUS_ERROR);
+                    $jobState->setRetryable(false);
                     $this->jobStateManager->persistJobState($jobState);
 
                     return null;
@@ -148,12 +160,20 @@ final readonly class JobExecutor
             return;
         }
 
-        $this->runJob($context, $job);
+        $retryCause = $this->runJob($context, $job, $retryable);
 
         $this->jobStateManager->flushEvents();
+
+        $jobState = $context->getJobState();
+        if (JobState::STATUS_RETRYING === $jobState->getStatus()) {
+            throw new JobRetryException($jobState->getWorkflowId(), $jobState->getId(), $retryCause);
+        }
     }
 
-    private function runJob(JobExecutionContext $context, Job $job): void
+    /**
+     * @return \Throwable|null The transient error the attempt failed with, when it is to be attempted again
+     */
+    private function runJob(JobExecutionContext $context, Job $job, bool $retryable): ?\Throwable
     {
         $jobState = $context->getJobState();
 
@@ -166,6 +186,9 @@ final readonly class JobExecutor
         $output->writeln(sprintf('Running job <info>%s</info>', $job->getId()));
 
         $endStatus = JobState::STATUS_SUCCESS;
+        // A transient error is attempted again only if no step failed for good
+        $finalError = false;
+        $transientError = null;
 
         foreach ($job->getSteps() as $step) {
             $stepState = $jobState->initStep($step->getId());
@@ -189,6 +212,9 @@ final readonly class JobExecutor
                 $jobCallable($runContext);
                 if (null !== $runContext->getEndStatus()) {
                     $endStatus = $runContext->getEndStatus();
+                    if (JobState::STATUS_FAILURE === $endStatus) {
+                        $finalError = true;
+                    }
                 }
             } catch (\Throwable $e) {
                 if ($e instanceof JobSkipExceptionInterface && $e->shouldSkipJob()) {
@@ -201,6 +227,7 @@ final readonly class JobExecutor
                     ]);
                 } elseif ($e instanceof JobRefusalExceptionInterface) {
                     $endStatus = JobState::STATUS_FAILURE;
+                    $finalError = true;
                     $jobState->addError($e->getMessage());
                     $this->logger->warning(sprintf('Job %s refused: %s', $job->getId(), $e->getMessage()), [
                         'exception' => $e,
@@ -210,10 +237,17 @@ final readonly class JobExecutor
                 } else {
                     $endStatus = JobState::STATUS_FAILURE;
                     $jobState->addException($e);
-                    $this->logger->error($e->getMessage(), [
+                    if ($this->errorClassifier->isRetryable($e)) {
+                        $transientError ??= $e;
+                    } else {
+                        $finalError = true;
+                    }
+
+                    $this->logger->log($retryable && !$finalError ? LogLevel::WARNING : LogLevel::ERROR, $e->getMessage(), [
                         'exception' => $e,
                         'step' => $step->getId(),
                         'job' => $job->getId(),
+                        'attempt' => $jobState->getAttempt(),
                     ]);
                 }
 
@@ -227,18 +261,32 @@ final readonly class JobExecutor
 
                 if ($runContext->isRetainJob()) {
                     $this->extractOutputs($job, $context);
+                    $jobState->setRetained(true);
                     $this->jobStateManager->persistJobState($jobState, releaseLock: false);
 
-                    return;
+                    return null;
                 }
             }
         }
 
         $this->extractOutputs($job, $context);
 
+        $retryCause = null;
+        if (JobState::STATUS_FAILURE === $endStatus) {
+            $jobState->setRetryable(!$finalError && null !== $transientError);
+            if ($retryable && $jobState->isRetryable()) {
+                // Written along with the end of the attempt: a concurrent continuation of the workflow
+                // never sees it failed, which would end the workflow.
+                $endStatus = JobState::STATUS_RETRYING;
+                $retryCause = $transientError;
+            }
+        }
+
         $jobState->setEndedAt(new MicroDateTime());
         $jobState->setStatus($endStatus);
         $this->jobStateManager->persistJobState($jobState, releaseLock: false);
+
+        return $retryCause;
     }
 
     private function getJobCallable(Step $step, JobExecutionContext $context, RunContext $runContext): callable

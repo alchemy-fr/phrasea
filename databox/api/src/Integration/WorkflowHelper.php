@@ -11,6 +11,8 @@ abstract class WorkflowHelper
 {
     /**
      * @param array<string, mixed> $metadata
+     * @param bool                 $retryOnInterruption false for an action that must not run twice: the job fails
+     *                                                  when its worker stops while running it
      */
     public static function createIntegrationJob(
         IntegrationConfig $config,
@@ -19,6 +21,7 @@ abstract class WorkflowHelper
         ?string $nameSuffix = null,
         array $metadata = [],
         ?string $queue = null,
+        bool $retryOnInterruption = true,
     ): Job {
         $workspaceIntegration = $config->getWorkspaceIntegration();
         $integration = $config->getIntegration();
@@ -34,6 +37,7 @@ abstract class WorkflowHelper
         $job = new Job($id);
         $job->setMetadata($metadata);
         $job->setQueue($queue);
+        $job->setRetryOnInterruption($retryOnInterruption);
         $job->setName($name);
         if (is_subclass_of($action, IfActionInterface::class)) {
             $job->setIf($action.'::evaluateIf');
