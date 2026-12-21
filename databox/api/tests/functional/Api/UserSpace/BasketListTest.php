@@ -8,6 +8,7 @@ use Alchemy\AclBundle\Model\AccessControlEntryInterface;
 use Alchemy\AclBundle\Security\PermissionInterface;
 use App\Entity\Basket\Basket;
 use App\Tests\Functional\AbstractSearchTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * GET /baskets (served by Elasticsearch).
@@ -148,6 +149,48 @@ final class BasketListTest extends AbstractSearchTestCase
                 $this->assertSame('Selection for holidays', $member['description']);
             }
         }
+    }
+
+    public function testUnnamedBasketIsListedWithAFallbackName(): void
+    {
+        $unnamed = $this->createBasket(['ownerId' => self::USER]);
+        $named = $this->createBasket(['name' => 'Selection', 'ownerId' => self::USER]);
+        $this->reindex();
+
+        $response = $this->api('GET', '/baskets', self::USER, headers: ['Accept-Language' => 'fr-FR,fr;q=0.9']);
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
+        $names = [];
+        foreach ($this->members($response->toArray()) as $member) {
+            $names[$member['id']] = [$member['name'], $member['nameHighlight']];
+        }
+
+        $this->assertSame(['Mon panier', 'Mon panier'], $names[$unnamed->getId()] ?? null);
+        $this->assertSame(['Selection', 'Selection'], $names[$named->getId()] ?? null);
+    }
+
+    #[DataProvider('getFallbackNameQueries')]
+    public function testQueryMatchesTheFallbackNameInAnyLocale(string $query, string $acceptLanguage, string $expectedHighlight): void
+    {
+        $unnamed = $this->createBasket(['ownerId' => self::USER]);
+        $this->createBasket(['name' => 'Selection', 'ownerId' => self::USER]);
+        $this->reindex();
+
+        $response = $this->api('GET', '/baskets', self::USER, query: ['query' => $query], headers: ['Accept-Language' => $acceptLanguage]);
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
+        $members = $this->members($response->toArray());
+
+        $this->assertSame([$unnamed->getId()], array_column($members, 'id'));
+        $this->assertSame($expectedHighlight, $members[0]['nameHighlight']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function getFallbackNameQueries(): iterable
+    {
+        yield 'name of the user locale' => ['panier', 'fr', 'Mon [hl]panier[/hl]'];
+        yield 'name of another locale' => ['korb', 'fr', 'Mon panier'];
+        yield 'english name' => ['basket', 'en', 'My [hl]basket[/hl]'];
     }
 
     public function testListIsPaginated(): void

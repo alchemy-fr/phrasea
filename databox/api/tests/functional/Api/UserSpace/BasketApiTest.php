@@ -318,12 +318,14 @@ final class BasketApiTest extends AbstractDataboxTestCase
         $basketId = $data['id'];
         $this->assertSame(1, $data['assetCount']);
         $this->assertSame(self::USER, $data['owner']['id']);
+        $this->assertSame('My basket', $data['name']);
+        $this->assertSame('My basket', $data['nameHighlight']);
 
         $em = self::getEntityManager();
         $em->clear();
         $baskets = $em->getRepository(Basket::class)->findBy(['ownerId' => self::USER]);
         $this->assertCount(1, $baskets);
-        // The implicit basket has no name
+        // The implicit basket has no stored name: the fallback name only exists in the output
         $this->assertNull($baskets[0]->getName());
 
         // Second call reuses the same basket
@@ -335,6 +337,38 @@ final class BasketApiTest extends AbstractDataboxTestCase
 
         $em->clear();
         $this->assertSame(1, $em->getRepository(Basket::class)->count(['ownerId' => self::USER]));
+    }
+
+    #[DataProvider('getFallbackNameLocales')]
+    public function testUnnamedBasketGetsALocalizedFallbackName(?string $acceptLanguage, string $expectedName): void
+    {
+        $unnamed = $this->createBasket(['ownerId' => self::USER]);
+        $blank = $this->createBasket(['name' => '', 'ownerId' => self::USER]);
+        $named = $this->createBasket(['name' => 'Selection', 'ownerId' => self::USER]);
+
+        $headers = null !== $acceptLanguage ? ['Accept-Language' => $acceptLanguage] : [];
+        foreach ([
+            [$unnamed, $expectedName],
+            [$blank, $expectedName],
+            [$named, 'Selection'],
+        ] as [$basket, $name]) {
+            $response = $this->api('GET', '/baskets/'.$basket->getId(), self::USER, headers: $headers);
+            $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
+            $data = $response->toArray();
+            $this->assertSame($name, $data['name']);
+            $this->assertSame($name, $data['nameHighlight']);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string|null, string}>
+     */
+    public static function getFallbackNameLocales(): iterable
+    {
+        yield 'no header' => [null, 'My basket'];
+        yield 'fr' => ['fr-FR,fr;q=0.9', 'Mon panier'];
+        yield 'de' => ['de', 'Mein Korb'];
+        yield 'unsupported locale' => ['es', 'My basket'];
     }
 
     public function testDefaultBasketIsTheOldestOwnedBasket(): void

@@ -170,6 +170,11 @@ class Basket extends AbstractUuidEntity implements AuditableInterface, WithOwner
     final public const string GROUP_LIST = 'basket:index';
     final public const string GROUP_WRITE = 'basket:w';
 
+    /**
+     * Translation key (messages domain) of the name shown for a basket without a name.
+     */
+    final public const string DEFAULT_NAME_KEY = 'basket.default_name';
+
     #[Assert\NotBlank]
     #[Assert\Length(max: 255)]
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
@@ -202,6 +207,15 @@ class Basket extends AbstractUuidEntity implements AuditableInterface, WithOwner
     public function getName(): ?string
     {
         return $this->name;
+    }
+
+    /**
+     * The basket created on the fly by "add to default basket" has no stored name:
+     * it is displayed and indexed under a translated fallback name.
+     */
+    public function hasName(): bool
+    {
+        return null !== $this->name && '' !== trim($this->name);
     }
 
     public function setName(?string $name): void
