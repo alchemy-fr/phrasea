@@ -112,8 +112,11 @@ describe('Search', () => {
             cy.contains('button', 'Select a field').click();
         });
         cy.get('[cmdk-item], [role=option]').contains('Keywords').click();
+        // Until the field list is unmounted, closing it gives the focus back to its trigger: keystrokes would be lost
+        cy.contains('[cmdk-item]', 'Keywords').should('not.exist');
         cy.dialog('first').within(() => {
             cy.get('input[type=text]').last().type('odd');
+            cy.get('input[type=text]').last().should('have.value', 'odd');
             cy.contains('button', /^Add$/).click();
         });
         waitForResults(2);
