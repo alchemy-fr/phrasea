@@ -41,7 +41,8 @@ use Gedmo\SoftDeleteable\SoftDeleteableListener as GedmoSoftDeleteableListener;
 final class AuditLogListener
 {
     /**
-     * Turned off by the writers that log the attribute changes themselves (BatchAttributeManager).
+     * Turned off by the writers that log the attribute changes themselves (BatchAttributeManager,
+     * AttributeSuggestionReviewer).
      */
     public static bool $trackAttributes = true;
 
@@ -427,9 +428,11 @@ final class AuditLogListener
     }
 
     /**
-     * @param array<int, array{asset: Asset, changes: list<array{definitionId: string, definitionName: string|null, locale: string|null, op: string, old: list<mixed>, new: list<mixed>}>}> $attributeChanges
-     * @param list<mixed>                                                                                                                                                                   $old
-     * @param list<mixed>                                                                                                                                                                   $new
+     * The values only give the operation: they are versioned apart (see AttributeVersionListener).
+     *
+     * @param array<int, array{asset: Asset, changes: list<array{definitionId: string, definitionName: string|null, locale: string|null, op: string}>}> $attributeChanges
+     * @param list<mixed>                                                                                                                               $old              the values before
+     * @param list<mixed>                                                                                                                               $new              the values after
      */
     private function addAttributeChange(array &$attributeChanges, Attribute $attribute, array $old, array $new, ?string $locale): void
     {
@@ -446,17 +449,15 @@ final class AuditLogListener
             'definitionName' => $definition->getName(),
             'locale' => $locale,
             'op' => empty($old) ? ($definition->isMultiple() ? 'add' : 'set') : (empty($new) ? 'delete' : 'set'),
-            'old' => $old,
-            'new' => $new,
         ];
     }
 
     /**
      * One change per definition and locale, the values of a multi-valued attribute put together.
      *
-     * @param list<array{definitionId: string, definitionName: string|null, locale: string|null, op: string, old: list<mixed>, new: list<mixed>}> $changes
+     * @param list<array{definitionId: string, definitionName: string|null, locale: string|null, op: string}> $changes
      *
-     * @return list<array{definitionId: string, definitionName: string|null, locale: string|null, op: string, old: list<mixed>, new: list<mixed>}>
+     * @return list<array{definitionId: string, definitionName: string|null, locale: string|null, op: string}>
      */
     public static function mergeAttributeChanges(array $changes): array
     {
@@ -468,8 +469,6 @@ final class AuditLogListener
                 continue;
             }
 
-            $merged[$key]['old'] = [...$merged[$key]['old'], ...$change['old']];
-            $merged[$key]['new'] = [...$merged[$key]['new'], ...$change['new']];
             if ($merged[$key]['op'] !== $change['op']) {
                 $merged[$key]['op'] = 'set';
             }

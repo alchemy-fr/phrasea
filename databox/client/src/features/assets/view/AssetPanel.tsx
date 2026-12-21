@@ -11,6 +11,7 @@ import {
 import {useTranslation} from 'react-i18next';
 import {
     DatabaseIcon,
+    FileClockIcon,
     HistoryIcon,
     ImagesIcon,
     InfoIcon,
@@ -50,6 +51,7 @@ import {AssetEditTab} from '@/features/assets/manage/tabs/AssetEditTab';
 import {AssetRenditionsTab} from '@/features/assets/manage/tabs/AssetRenditionsTab';
 import {AssetSimilarTab} from '@/features/assets/manage/tabs/AssetSimilarTab';
 import {AssetVersionsTab} from '@/features/assets/manage/tabs/AssetVersionsTab';
+import {AssetAttributeHistoryTab} from '@/features/assets/manage/tabs/AssetAttributeHistoryTab';
 import {AssetPermissionsTab} from '@/features/assets/manage/tabs/AssetPermissionsTab';
 import {AssetWorkflowTab} from '@/features/assets/manage/tabs/AssetWorkflowTab';
 import {AssetOperationsTab} from '@/features/assets/manage/tabs/AssetOperationsTab';
@@ -76,6 +78,7 @@ export const assetPanelTabs = [
     'renditions',
     'similar',
     'versions',
+    'history',
     'permissions',
     'workflow',
     'operations',
@@ -188,6 +191,13 @@ function useTabs(
             icon: <HistoryIcon />,
             component: AssetVersionsTab,
             enabled: !!asset.capabilities.edit,
+        },
+        {
+            id: 'history',
+            title: t('asset.manage.attribute_history', 'Attribute history'),
+            icon: <FileClockIcon />,
+            component: AssetAttributeHistoryTab,
+            enabled: !!asset.capabilities.attributeHistory,
         },
         {
             id: 'permissions',

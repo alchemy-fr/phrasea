@@ -30,3 +30,7 @@ The suggestions of an asset are listed by `GET /attributes?assetId=<id>&status=r
 The decisions are logged in the [audit log](audit-log.md) (`attribute_suggestion_accepted`, `attribute_suggestion_declined`); writing a suggestion is not a change of the asset attributes.
 
 The writes of the batch updates (`POST /assets/{id}/attributes`, `/attributes/batch-update`) target the valid values: `set`, `add`, `replace` and `delete` (but by `id`/`ids`) leave the suggestions untouched, unless their `status` names another one.
+
+# History of the values
+
+The changes of the attribute values are versioned, per workspace: the history of an asset is shown in its **Attribute history** tab, and previous values can be restored on one asset or on a selection. See [Attribute versions](attribute-versions.md).

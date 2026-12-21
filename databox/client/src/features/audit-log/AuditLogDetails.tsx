@@ -62,12 +62,69 @@ function ChangeTable({
 function attributeRows(changes: AuditLogAttributeChange[]) {
     return changes.map((c, i) => ({
         key: `${c.definitionId}-${c.locale ?? ''}-${i}`,
-        label: [c.definitionName ?? c.definitionId, c.locale]
-            .filter(Boolean)
-            .join(' · '),
+        label: attributeLabel(c),
         old: formatValues(c.old ?? []),
         new: formatValues(c.new ?? []),
     }));
+}
+
+function attributeLabel(change: AuditLogAttributeChange): string {
+    return [change.definitionName ?? change.definitionId, change.locale]
+        .filter(Boolean)
+        .join(' · ');
+}
+
+/**
+ * The changed attributes of an entry without values: the values are kept by
+ * the attribute history of the asset.
+ */
+function AttributeChangeList({changes}: {changes: AuditLogAttributeChange[]}) {
+    const {t} = useTranslation();
+    const opLabels: Record<AuditLogAttributeChange['op'], string> = {
+        set: t('audit_log.details.op.set', 'Set'),
+        add: t('audit_log.details.op.add', 'Values added'),
+        delete: t('audit_log.details.op.delete', 'Deleted'),
+        replace: t('audit_log.details.op.replace', 'Text replaced'),
+    };
+
+    return (
+        <div className="space-y-1">
+            <table
+                className="w-full text-xs"
+                data-testid="audit-log-attribute-changes"
+            >
+                <thead className="text-left text-muted-foreground">
+                    <tr>
+                        <th className="py-1 pr-3 font-medium">
+                            {t('audit_log.details.attribute', 'Attribute')}
+                        </th>
+                        <th className="py-1 font-medium">
+                            {t('audit_log.details.change', 'Change')}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {changes.map((c, i) => (
+                        <tr
+                            key={`${c.definitionId}-${c.locale ?? ''}-${i}`}
+                            className="border-t align-top"
+                        >
+                            <td className="py-1 pr-3 font-medium">
+                                {attributeLabel(c)}
+                            </td>
+                            <td className="py-1">{opLabels[c.op] ?? c.op}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+            <p className="text-xs text-muted-foreground">
+                {t(
+                    'audit_log.details.attribute_history_hint',
+                    'The values are kept in the attribute history of the asset.'
+                )}
+            </p>
+        </div>
+    );
 }
 
 function fieldRows(changes: Record<string, FieldChange>) {
@@ -93,7 +150,8 @@ function fieldRows(changes: Record<string, FieldChange>) {
 }
 
 /**
- * The details of an entry: the changes before → after when there are, the raw data otherwise.
+ * The details of an entry: the changes before → after when there are (the
+ * changed attributes only, for the attribute changes), the raw data otherwise.
  */
 export function AuditLogDetails({log}: {log: AuditLog}) {
     const {t} = useTranslation();
@@ -107,10 +165,12 @@ export function AuditLogDetails({log}: {log: AuditLog}) {
         log.action === 'asset_attribute_changed' &&
         Array.isArray(data.changes)
     ) {
-        table = (
-            <ChangeTable
-                rows={attributeRows(data.changes as AuditLogAttributeChange[])}
-            />
+        const changes = data.changes as AuditLogAttributeChange[];
+        // The entries logged before the attribute versions hold the values
+        table = changes.some(c => c.old || c.new) ? (
+            <ChangeTable rows={attributeRows(changes)} />
+        ) : (
+            <AttributeChangeList changes={changes} />
         );
     } else if (
         log.action === 'object_updated' &&

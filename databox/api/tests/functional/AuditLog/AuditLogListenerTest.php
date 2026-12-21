@@ -8,6 +8,7 @@ use Alchemy\AuthBundle\Security\JwtOauthClient;
 use Alchemy\AuthBundle\Security\JwtUser;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use App\Audit\AuditIgnore;
+use App\Entity\Core\AttributeVersion;
 use App\Entity\Core\Collection;
 use App\Entity\Core\File;
 use App\Entity\Core\Workspace;
@@ -191,12 +192,21 @@ class AuditLogListenerTest extends AbstractDataboxTestCase
 
         $log = $this->findLog(AuditLogActionEnum::AssetAttributeChanged, $asset->getId());
         $changes = array_column($log->getData()['changes'], null, 'definitionName');
-        $this->assertSame('set', $changes['Title']['op']);
-        $this->assertSame(['Old title'], $changes['Title']['old']);
-        $this->assertSame(['New title'], $changes['Title']['new']);
+        // The values are versioned apart (AttributeVersion), the operation ID links both
+        $this->assertSame([
+            'definitionId' => $title->getId(),
+            'definitionName' => 'Title',
+            'locale' => null,
+            'op' => 'set',
+        ], $changes['Title']);
         $this->assertSame('delete', $changes['Keywords']['op']);
-        $this->assertSame(['sea'], $changes['Keywords']['old']);
-        $this->assertSame([], $changes['Keywords']['new']);
+        $this->assertArrayNotHasKey('old', $changes['Keywords']);
+
+        $operationIds = array_unique(array_map(
+            static fn (AttributeVersion $version): ?string => $version->getOperationId(),
+            self::getEntityManager()->getRepository(AttributeVersion::class)->findBy(['asset' => $asset->getId()]),
+        ));
+        $this->assertSame([$log->getCorrelationId()], array_values($operationIds));
     }
 
     public function testOAuthClientIsTheActor(): void

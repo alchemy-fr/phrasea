@@ -9,6 +9,7 @@ import {
     DownloadIcon,
     ExternalLinkIcon,
     FolderInputIcon,
+    HistoryIcon,
     InfoIcon,
     MonitorIcon,
     PencilIcon,
@@ -41,6 +42,7 @@ import {ReplaceSourceDialog} from './ReplaceSourceDialog';
 import {SaveAsDialog} from './SaveAsDialog';
 import {OpenLocallyDialog} from './OpenLocallyDialog';
 import {CreateStoryDialog} from './CreateStoryDialog';
+import {RestoreAttributesDialog} from '@/features/attributes/versions/RestoreAttributesDialog';
 import {AssetRoiDialog} from '@/features/assets/roi/AssetRoiDialog';
 import {isClipApplicable} from '@/features/clip/clip';
 import {useOptionalResults} from '@/features/search/useOptionalResults';
@@ -87,6 +89,8 @@ export type ActionContext = {
     createStory?: boolean;
     /** Search the assets visually similar */
     similar?: boolean;
+    /** Restore the attribute values of a date */
+    restoreAttributes?: boolean;
 };
 
 export const defaultActionContext: Required<ActionContext> = {
@@ -107,6 +111,7 @@ export const defaultActionContext: Required<ActionContext> = {
     pin: true,
     createStory: true,
     similar: true,
+    restoreAttributes: true,
 };
 
 /** Where the actions are offered, sent with their analytics event */
@@ -370,6 +375,23 @@ export function useAssetActions(
                             router.push(routes.attributesEditor());
                         }
                     },
+                });
+            }
+            if (ctx.restoreAttributes) {
+                manage.push({
+                    id: 'restore-attributes',
+                    bulk: true,
+                    disabled: !can('attributeHistory'),
+                    label: t(
+                        'asset.actions.restore_attributes',
+                        'Restore attributes'
+                    ),
+                    icon: <HistoryIcon />,
+                    run: () =>
+                        openModal(RestoreAttributesDialog, {
+                            assets,
+                            onComplete: complete,
+                        }),
                 });
             }
             if (ctx.share) {

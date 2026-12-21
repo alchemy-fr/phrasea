@@ -2,6 +2,8 @@
     "@context": {
         "@vocab": "http://localhost/docs.jsonld#",
         "assetDefaultStatus": "WorkspaceOutput/assetDefaultStatus",
+        "attributeHistoryEnabled": "WorkspaceOutput/attributeHistoryEnabled",
+        "attributeHistoryRetentionDelay": "WorkspaceOutput/attributeHistoryRetentionDelay",
         "capabilities": "WorkspaceOutput/capabilities",
         "createdAt": "WorkspaceOutput/createdAt",
         "discussionMode": "WorkspaceOutput/discussionMode",
@@ -26,6 +28,8 @@
     "@id": "/workspaces/<workspace>",
     "@type": "workspace",
     "assetDefaultStatus": 0,
+    "attributeHistoryEnabled": true,
+    "attributeHistoryRetentionDelay": 0,
     "capabilities": {
         "createAsset": true,
         "createCollection": true,

@@ -175,6 +175,8 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
     private const string CONFIG_ATTACH_TERMS_TO_EXPORTS = 'attachTermsToExports';
     private const string CONFIG_EXPORT_FILE_NAME_TEMPLATE = 'exportFileNameTemplate';
     private const string CONFIG_DISCUSSION = 'discussion';
+    private const string CONFIG_ATTRIBUTE_HISTORY_ENABLED = 'attributeHistoryEnabled';
+    private const string CONFIG_ATTRIBUTE_HISTORY_RETENTION_DELAY = 'attributeHistoryRetentionDelay';
 
     final public const string TR_FIELD_NAME = 'name';
 
@@ -316,6 +318,44 @@ class Workspace extends AbstractUuidEntity implements AuditableInterface, SoftDe
     public function setTrashRetentionDelay(int $days): void
     {
         $this->config[self::CONFIG_TRASH_RETENTION_DELAY] = $days;
+    }
+
+    /**
+     * Whether the attribute changes of its assets are versioned (see AttributeVersion).
+     */
+    public function isAttributeHistoryEnabled(): bool
+    {
+        return $this->config[self::CONFIG_ATTRIBUTE_HISTORY_ENABLED] ?? true;
+    }
+
+    public function setAttributeHistoryEnabled(bool $enabled): void
+    {
+        if ($enabled) {
+            unset($this->config[self::CONFIG_ATTRIBUTE_HISTORY_ENABLED]);
+
+            return;
+        }
+
+        $this->config[self::CONFIG_ATTRIBUTE_HISTORY_ENABLED] = false;
+    }
+
+    /**
+     * The number of days the attribute versions are kept, 0 for no limit.
+     */
+    public function getAttributeHistoryRetentionDelay(): int
+    {
+        return $this->config[self::CONFIG_ATTRIBUTE_HISTORY_RETENTION_DELAY] ?? 0;
+    }
+
+    public function setAttributeHistoryRetentionDelay(int $days): void
+    {
+        if (0 === $days) {
+            unset($this->config[self::CONFIG_ATTRIBUTE_HISTORY_RETENTION_DELAY]);
+
+            return;
+        }
+
+        $this->config[self::CONFIG_ATTRIBUTE_HISTORY_RETENTION_DELAY] = $days;
     }
 
     public function setAssetDefaultStatus(?AssetStatusEnum $status): void

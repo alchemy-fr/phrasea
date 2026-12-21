@@ -81,6 +81,7 @@ export function AssetVersionsTab({asset}: AssetTabProps) {
                                     openModal(SaveAsDialog, {
                                         asset,
                                         file: v.file,
+                                        fileVersion: v,
                                     })
                                 }
                             >
