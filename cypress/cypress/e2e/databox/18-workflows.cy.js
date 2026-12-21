@@ -165,7 +165,8 @@ describe('Workflows', () => {
             cy.getBySel('workflows-row-workspace').each($w => {
                 expect($w.text()).to.contain(ctx.workspace.name);
             });
-            cy.getBySel('workflows-row').first().find('a').first().invoke('attr', 'href').as('lastStarted');
+            // Static: a query alias would be read again from the sorted list
+            cy.getBySel('workflows-row').first().find('a').first().invoke('attr', 'href').as('lastStarted', {type: 'static'});
             cy.get('#workflows-sort').click();
         });
         cy.get('[role=option]').contains('First started').click();

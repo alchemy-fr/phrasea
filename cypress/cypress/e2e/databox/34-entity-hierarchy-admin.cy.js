@@ -73,6 +73,16 @@ describe('Entity hierarchy administration', () => {
                         actions: [{action: 'set', definitionId: def.id, value: ctx.e.paris.id}],
                     },
                 })
+            )
+            // The impact of a move counts the attribute values from the search index, fed asynchronously
+            .then(() =>
+                cy.waitUntil(
+                    () =>
+                        apiRequest({path: `/attribute-entities/${ctx.e.france.id}/hierarchy-impact`}).then(
+                            body => body.attributeCount === 1
+                        ),
+                    {timeout: 60000, interval: 500, message: 'City value of the asset indexed'}
+                )
             );
     });
 
