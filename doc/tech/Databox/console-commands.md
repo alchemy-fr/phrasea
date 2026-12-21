@@ -170,12 +170,14 @@ The scheduler triggers them every minute; the command is meant for development. 
 | Command                        | Purpose                                                                                                                       | Arguments and options                                                                         |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `app:audit-log:purge`          | Deletes, by batches, the audit log entries older than the retention delay                                                     | `--days`: instead of `AUDIT_LOG_RETENTION_DAYS` (`365` when empty; `0` keeps everything)      |
+| `app:attribute-versions:purge` | Deletes, by batches, the attribute versions older than the retention delay of their workspace, and all those of the workspaces whose history is off | none                                                                                          |
 | `app:trash:empty`              | Deletes for good the collections and assets of each workspace that stayed in the trash longer than its trash retention delay | none                                                                                          |
 | `app:secrets:generate-key-pair` | Prints a new key pair for the encryption of the workspace secrets                                                            | none                                                                                          |
 
 The printed keys go to `DATABOX_SECRETS_PUBLIC_KEY` and `DATABOX_SECRETS_SECRET_KEY` (the `.env`
 values are public: change them in production). See [Audit log](./audit-log.md),
-[Asset lifecycle](./asset-lifecycle.md) and [Secrets](./secrets.md).
+[Attribute versions](./attribute-versions.md), [Asset lifecycle](./asset-lifecycle.md) and
+[Secrets](./secrets.md).
 
 ## Configuration and setup
 
@@ -205,6 +207,7 @@ The periodic tasks are planned by Symfony Scheduler in `databox/api/src/Schedule
 | `app:file:unblock-analyses`                    | hourly                           |
 | `app:trash:empty`                              | daily (`#midnight`)              |
 | `app:audit-log:purge`                          | daily                            |
+| `app:attribute-versions:purge`                 | daily                            |
 | `alchemy:storage:prune-multipart-uploads`      | daily                            |
 
 The tasks run one after the other in one process, at a minute derived from each task (hashed

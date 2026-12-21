@@ -147,6 +147,7 @@
     ],
     "attributesEditedAt": "<date>",
     "capabilities": {
+        "attributeHistory": true,
         "delete": true,
         "edit": true,
         "editAttributes": true,

@@ -71,6 +71,8 @@ class WorkspaceOutputMapper implements OutputMapperInterface
         ], $context)) {
             $output->setLocaleFallbacks($data->getLocaleFallbacks());
             $output->trashRetentionDelay = $data->getTrashRetentionDelay();
+            $output->attributeHistoryEnabled = $data->isAttributeHistoryEnabled();
+            $output->attributeHistoryRetentionDelay = $data->getAttributeHistoryRetentionDelay();
             $output->assetDefaultStatus = $data->getAssetDefaultStatus();
             $output->fileAnalysisRequired = $data->isFileAnalysisRequired();
             $output->discussionMode = $data->getDiscussionMode();

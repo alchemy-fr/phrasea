@@ -78,6 +78,12 @@ class WorkspaceOutput extends AbstractUuidOutput
     public ?int $trashRetentionDelay = null;
 
     #[Groups([Workspace::GROUP_READ])]
+    public ?bool $attributeHistoryEnabled = null;
+
+    #[Groups([Workspace::GROUP_READ])]
+    public ?int $attributeHistoryRetentionDelay = null;
+
+    #[Groups([Workspace::GROUP_READ])]
     public ?AssetStatusEnum $assetDefaultStatus = null;
 
     #[Groups([Workspace::GROUP_READ])]

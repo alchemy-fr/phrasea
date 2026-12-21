@@ -17,6 +17,17 @@ class WorkspaceInput extends AbstractOwnerIdInput
     #[Assert\Range(min: 0, max: 365 * 2)]
     public int|string|null $trashRetentionDelay = null;
 
+    /**
+     * Whether the attribute changes are versioned. Turning it off deletes the versions already recorded.
+     */
+    public ?bool $attributeHistoryEnabled = null;
+
+    /**
+     * Number of days the attribute versions are kept, 0 for no limit.
+     */
+    #[Assert\Range(min: 0, max: 3650)]
+    public int|string|null $attributeHistoryRetentionDelay = null;
+
     public ?bool $public = null;
     /**
      * @var string[]|null

@@ -19,6 +19,7 @@ use App\Consumer\Stamp\AuditContextStamp;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
+use App\Entity\Core\AttributeVersion;
 use App\Entity\Core\Collection;
 use App\Entity\Core\Workspace;
 use App\Model\AuditActorTypeEnum;
@@ -75,7 +76,7 @@ class AuditLogActionsTest extends AbstractDataboxTestCase
         $this->findLog(AuditLogActionEnum::ObjectRestored, $collection->getId());
     }
 
-    public function testAttributeBatchLogsOldAndNewValuesOncePerAsset(): void
+    public function testAttributeBatchLogsTheChangedDefinitionsOncePerAsset(): void
     {
         $title = $this->createAttributeDefinition(['name' => 'Title']);
         $keywords = $this->createAttributeDefinition(['name' => 'Keywords', 'multiple' => true]);
@@ -91,6 +92,7 @@ class AuditLogActionsTest extends AbstractDataboxTestCase
             ],
         ]);
         $this->purgeLogs();
+        self::getEntityManager()->createQueryBuilder()->delete(AttributeVersion::class, 'v')->getQuery()->execute();
 
         $input = new AssetAttributeBatchUpdateInput();
         $input->actions = [
@@ -108,16 +110,23 @@ class AuditLogActionsTest extends AbstractDataboxTestCase
 
         $log = $this->findLog(AuditLogActionEnum::AssetAttributeChanged, $a1->getId());
         $changes = array_column($log->getData()['changes'], null, 'definitionName');
-        $this->assertSame('replace', $changes['Title']['op']);
-        $this->assertSame(['Blue sea'], $changes['Title']['old']);
-        $this->assertSame(['Red sea'], $changes['Title']['new']);
+        $this->assertSame([
+            'definitionId' => $title->getId(),
+            'definitionName' => 'Title',
+            'locale' => null,
+            'op' => 'replace',
+        ], $changes['Title']);
         $this->assertSame('add', $changes['Keywords']['op']);
-        $this->assertSame(['sea'], $changes['Keywords']['old']);
-        $this->assertEqualsCanonicalizing(['sea', 'wave'], $changes['Keywords']['new']);
+        $this->assertArrayNotHasKey('new', $changes['Keywords']);
 
-        $log = $this->findLog(AuditLogActionEnum::AssetAttributeChanged, $a2->getId());
-        $this->assertCount(1, $log->getData()['changes'], 'The deletion of no value changes nothing');
-        $this->assertSame(['Red sky'], $log->getData()['changes'][0]['new']);
+        $log2 = $this->findLog(AuditLogActionEnum::AssetAttributeChanged, $a2->getId());
+        $this->assertCount(1, $log2->getData()['changes'], 'The deletion of no value changes nothing');
+        $this->assertSame('Title', $log2->getData()['changes'][0]['definitionName']);
+
+        // The values are versioned with the correlation ID of the entries as operation ID
+        $versions = self::getEntityManager()->getRepository(AttributeVersion::class)->findBy(['operationId' => $log->getCorrelationId()]);
+        $this->assertCount(3, $versions);
+        $this->assertSame($log->getCorrelationId(), $log2->getCorrelationId());
     }
 
     public function testAttributeSetAndDeleteInABatch(): void
@@ -136,7 +145,7 @@ class AuditLogActionsTest extends AbstractDataboxTestCase
         $manager->handleBatch($asset->getWorkspaceId(), [$asset->getId()], $input, null);
 
         $change = $this->findLog(AuditLogActionEnum::AssetAttributeChanged, $asset->getId())->getData()['changes'][0];
-        $this->assertSame(['set', ['Before'], ['After']], [$change['op'], $change['old'], $change['new']]);
+        $this->assertSame(['set', $title->getId()], [$change['op'], $change['definitionId']]);
 
         $this->purgeLogs();
         $input->actions = [self::action(BatchAttributeManager::ACTION_DELETE, $title->getId(), null)];
@@ -148,7 +157,7 @@ class AuditLogActionsTest extends AbstractDataboxTestCase
         }
 
         $change = $this->findLog(AuditLogActionEnum::AssetAttributeChanged, $asset->getId())->getData()['changes'][0];
-        $this->assertSame(['delete', ['After'], []], [$change['op'], $change['old'], $change['new']]);
+        $this->assertSame('delete', $change['op']);
         $this->assertNull($change['locale']);
     }
 
@@ -185,20 +194,16 @@ class AuditLogActionsTest extends AbstractDataboxTestCase
             $changes[$change['locale'] ?? 'none'] = $change;
         }
         $this->assertCount(2, $changes);
-        $this->assertSame([$name->getId(), 'Name', null, 'delete', ['AAA'], []], [
-            $changes['none']['definitionId'],
-            $changes['none']['definitionName'],
-            $changes['none']['locale'],
-            $changes['none']['op'],
-            $changes['none']['old'],
-            $changes['none']['new'],
-        ]);
-        $this->assertSame([$name->getId(), 'Name', 'en', [], ['AAA en']], [
+        $this->assertSame([
+            'definitionId' => $name->getId(),
+            'definitionName' => 'Name',
+            'locale' => null,
+            'op' => 'delete',
+        ], $changes['none']);
+        $this->assertSame([$name->getId(), 'Name', 'en'], [
             $changes['en']['definitionId'],
             $changes['en']['definitionName'],
             $changes['en']['locale'],
-            $changes['en']['old'],
-            $changes['en']['new'],
         ]);
     }
 

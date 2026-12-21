@@ -262,6 +262,7 @@
             ],
             "attributesEditedAt": "<date>",
             "capabilities": {
+                "attributeHistory": true,
                 "delete": true,
                 "edit": true,
                 "editAttributes": true,
@@ -430,6 +431,7 @@
             ],
             "attributesEditedAt": "<date>",
             "capabilities": {
+                "attributeHistory": true,
                 "delete": true,
                 "edit": true,
                 "editAttributes": true,

@@ -110,7 +110,7 @@ class BatchAttributeManager
         DeferredIndexListener::disable();
         $assetsId ??= [];
 
-        // The DQL writes are invisible to the audit listener: the values are compared before and after
+        // The DQL writes are invisible to the audit and version listeners: the values are compared before and after
         $auditedAssetIds = $assetsId;
         $operations = [];
         foreach ($input->actions as $action) {
@@ -124,7 +124,7 @@ class BatchAttributeManager
         $auditedAssetIds = array_values(array_unique($auditedAssetIds));
 
         try {
-            $this->em->wrapInTransaction(fn () => $this->attributeChangeAuditor->audit($auditedAssetIds, $operations, function () use ($userOrClient, $input, $assetsId, $workspaceId, $dispatchUpdateEvent): void {
+            $this->em->wrapInTransaction(fn () => $this->attributeChangeAuditor->audit($workspaceId, $auditedAssetIds, $operations, function () use ($userOrClient, $input, $assetsId, $workspaceId, $dispatchUpdateEvent): void {
                 $updatedAssets = [];
                 $changedAttributeDefinitions = [];
 

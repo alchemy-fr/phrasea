@@ -80,6 +80,12 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
     const [analysisRequired, setAnalysisRequired] = useState(
         !!workspace.fileAnalysisRequired
     );
+    const [historyEnabled, setHistoryEnabled] = useState(
+        workspace.attributeHistoryEnabled ?? true
+    );
+    const [historyRetention, setHistoryRetention] = useState(
+        String(workspace.attributeHistoryRetentionDelay ?? 0)
+    );
     const [discussionMode, setDiscussionMode] = useState(
         workspace.discussionMode ?? DiscussionMode.Open
     );
@@ -109,6 +115,8 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
         retention,
         defaultStatus,
         analysisRequired,
+        historyEnabled,
+        historyRetention,
         discussionMode,
         exportTemplate,
         termsText,
@@ -146,6 +154,10 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
                 trashRetentionDelay: retention ? Number(retention) : undefined,
                 assetDefaultStatus: Number(defaultStatus) as AssetStatus,
                 fileAnalysisRequired: analysisRequired,
+                attributeHistoryEnabled: historyEnabled,
+                attributeHistoryRetentionDelay: historyRetention
+                    ? Number(historyRetention)
+                    : 0,
                 discussionMode,
                 // An empty string restores the default naming
                 exportFileNameTemplate: exportTemplate.trim(),
@@ -289,6 +301,48 @@ export function WorkspaceEditTab({workspace, refresh}: WorkspaceTabProps) {
                     onCheckedChange={setAnalysisRequired}
                 />
             </LabeledControl>
+            <LabeledControl
+                label={t(
+                    'workspace.attribute_history',
+                    'Keep the attribute history'
+                )}
+                description={
+                    historyEnabled || !workspace.attributeHistoryEnabled
+                        ? t(
+                              'workspace.attribute_history_help',
+                              'The changes of the attribute values are kept, to be restored.'
+                          )
+                        : t(
+                              'workspace.attribute_history_off_help',
+                              'Saving deletes the history of the attribute values of this workspace.'
+                          )
+                }
+            >
+                <Switch
+                    checked={historyEnabled}
+                    onCheckedChange={setHistoryEnabled}
+                />
+            </LabeledControl>
+            {historyEnabled ? (
+                <FormRow
+                    label={t(
+                        'workspace.attribute_history_retention',
+                        'Attribute history retention (days)'
+                    )}
+                    help={t(
+                        'workspace.attribute_history_retention_help',
+                        '0 keeps the history forever.'
+                    )}
+                >
+                    <Input
+                        type="number"
+                        min={0}
+                        max={3650}
+                        value={historyRetention}
+                        onChange={e => setHistoryRetention(e.target.value)}
+                    />
+                </FormRow>
+            ) : null}
             <FormRow
                 label={t('workspace.discussion_mode', 'Discussions')}
                 help={discussionModeHelp[discussionMode]}

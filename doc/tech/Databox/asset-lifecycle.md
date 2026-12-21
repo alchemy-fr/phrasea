@@ -102,7 +102,11 @@ its `versionName` or its date (`v-Y-m-d_H-i-s`).
 
 Client: asset panel → **Versions** (editors), with download, "Save as…" (a "New asset", a
 "Rendition of this asset", or "Replace source file of this asset") and delete. "Replace source
-file": "The current file is kept as a version. Renditions will be regenerated."
+file": "The current file is kept as a version. Renditions will be regenerated." When the
+workspace keeps the attribute history, "Also restore the attributes as they were with this file"
+restores the attributes at the date of the file version once the file is replaced (with a
+preview of the changes); the file versions themselves hold no attribute. See
+[Attribute versions](./attribute-versions.md).
 
 ## Relationships
 

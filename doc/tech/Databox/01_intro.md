@@ -89,6 +89,7 @@ through this API envelope, which applies the permissions and the business rules.
 
 - [Metadata](./metadata.md)
 - [Attribute initial values](./Attributes.mdx)
+- [Attribute versions](./attribute-versions.md)
 - [Renditions](./Renditions.mdx)
 - [File analyzers](./FileAnalyzers.mdx)
 - [Regions of interest](./roi.md)

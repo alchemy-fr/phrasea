@@ -15,8 +15,9 @@ const push = vi.fn();
 vi.mock('next/navigation', () => ({
     useRouter: () => ({push}),
 }));
+const openModal = vi.hoisted(() => vi.fn());
 vi.mock('@alchemy/ui/modals/ModalProvider', () => ({
-    useModals: () => ({openModal: vi.fn()}),
+    useModals: () => ({openModal}),
 }));
 vi.mock('@/lib/auth/AuthProvider', () => ({
     useAuth: () => ({isAuthenticated: true}),
@@ -45,6 +46,7 @@ function asset(
             edit: true,
             delete: true,
             editAttributes: true,
+            attributeHistory: true,
             share: true,
             ...caps,
         },
@@ -88,6 +90,7 @@ describe('useAssetActions', () => {
             'copy',
             'create-story',
             'replace',
+            'restore-attributes',
             'delete',
         ]) {
             expect(actions[id], id).toBeDefined();
@@ -193,5 +196,23 @@ describe('useAssetActions', () => {
             actionsOf([asset('a', {}, true, false), asset('b', {}, true, true)])
                 .similar.disabled
         ).toBe(true);
+    });
+
+    it('restores the attributes of a selection when every asset keeps its history', () => {
+        openModal.mockClear();
+        const assets = [asset('a'), asset('b')];
+        const actions = actionsOf(assets);
+        expect(actions['restore-attributes'].disabled).toBeFalsy();
+        actions['restore-attributes'].run();
+        expect(openModal).toHaveBeenCalledWith(
+            expect.any(Function),
+            expect.objectContaining({assets})
+        );
+
+        const mixed = actionsOf([
+            asset('a'),
+            asset('b', {attributeHistory: false}),
+        ]);
+        expect(mixed['restore-attributes'].disabled).toBe(true);
     });
 });
