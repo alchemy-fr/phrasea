@@ -15,7 +15,7 @@ final class PreviewRawConfigTest extends TestCase
         $transformations = $config['image']['transformations'];
 
         self::assertSame('extract_embedded_preview', $transformations[0]['module']);
-        foreach (['image/x-adobe-dng', 'image/x-canon-cr2', 'image/x-sony-arw', 'image/x-panasonic-rw2'] as $mimeType) {
+        foreach (['image/x-adobe-dng', 'image/x-canon-cr2', 'image/x-canon-cr3', 'image/x-sony-arw', 'image/x-panasonic-rw2'] as $mimeType) {
             self::assertContains($mimeType, $transformations[0]['options']['eligible_types']);
         }
         self::assertNotContains('image/x-panasonic-raw2', $transformations[0]['options']['eligible_types']);
