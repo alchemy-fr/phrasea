@@ -313,6 +313,29 @@ replaced by a rerun since is cancelled when its message comes back.
 The `attempt` of a job state starts at `1` at each trigger or rerun; the `number` of the state
 counts every execution of the job in the run, attempts included.
 
+#### Why Messenger retries the jobs
+
+The automatic retries belong to Messenger, not to `WorkflowOrchestrator`:
+
+- the delay between two attempts is a delayed redelivery of the message by the broker. The
+  orchestrator can only trigger a job right away, and retrying a transient error without waiting
+  rarely helps;
+- a worker interrupted while running a job can only be detected through the redelivery of its
+  unacknowledged message by the transport.
+
+Hence the limits:
+
+- only the jobs triggered by `Alchemy\Workflow\Trigger\MessengerJobTrigger` and consumed by a
+  worker are retried. With `RuntimeJobTrigger` (the tests of `lib/php/workflow`),
+  `SymfonyConsoleJobTrigger` or a `sync://` transport, a transient failure ends the job in
+  `failure` (`retryable: true`) right away, and only the
+  [bulk retry](#retrying-the-retryable-failures-in-bulk) runs it again. Databox always triggers
+  its jobs through Messenger;
+- the number of retries and their delays are set per transport (`retry_strategy`), not per job:
+  a job that needs other ones goes on a transport of its own (`jobs.{id}.queue`);
+- `JobRetryExhaustedListener` handles a `WorkerMessageFailedEvent`, an event of the Messenger
+  worker. It ends the job in failure once the retries are exhausted.
+
 #### Retrying the retryable failures in bulk
 
 The jobs whose last state is a `failure` with `retryable: true` (retries exhausted, transient
