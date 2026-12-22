@@ -242,6 +242,22 @@ class JobConsumerHandlerTest extends AbstractWorkflowTestCase
         $this->assertCount(1, $this->stateRepository->getJobStates($workflowId, 'flaky'));
     }
 
+    public function testInterruptedJobFailsWhenItLeftTheWorkflow(): void
+    {
+        $workflowId = $this->start();
+        $state = $this->stateRepository->createJobState($workflowId, 'removed');
+        $state->setStatus(JobState::STATUS_RUNNING);
+        $this->stateRepository->persistJobState($state);
+        $this->messages['removed'] = new JobConsumer($workflowId, 'removed', $state->getId());
+
+        $this->assertNull($this->deliver('removed'));
+
+        $state = $this->lastState($workflowId, 'removed');
+        $this->assertSame(JobState::STATUS_FAILURE, $state->getStatus());
+        $this->assertTrue($state->isRetryable());
+        $this->assertSame([JobConsumerHandler::INTERRUPTED_ERROR], $state->getErrors());
+    }
+
     /**
      * @param list<\Throwable> $errors The errors of the successive runs of the "flaky" job
      */
