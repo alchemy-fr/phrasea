@@ -199,4 +199,10 @@ class AttributeDefinitionOutput extends AbstractUuidOutput implements CacheableE
 
     #[Groups([AttributeDefinition::GROUP_LIST, AttributeDefinition::GROUP_READ])]
     public ?int $target = null;
+
+    /**
+     * Operation task copying the values of the original, in the response of a duplication with "copyValues" only.
+     */
+    #[Groups([AttributeDefinition::GROUP_READ])]
+    public ?string $valuesCopyTaskId = null;
 }

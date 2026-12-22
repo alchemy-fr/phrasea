@@ -100,12 +100,17 @@ export function deleteAttributeDefinition(id: string): Promise<void> {
     return api.delete(`/${EntityName.AttributeDefinition}/${id}`);
 }
 
+/**
+ * @param copyValues also copy the values of the assets, in the background:
+ * the returned definition then holds `valuesCopyTaskId`
+ */
 export function duplicateAttributeDefinition(
-    id: string
+    id: string,
+    {copyValues}: {copyValues: boolean}
 ): Promise<AttributeDefinition> {
     return api.post<AttributeDefinition>(
         `/${EntityName.AttributeDefinition}/${id}/duplicate`,
-        {}
+        {copyValues}
     );
 }
 

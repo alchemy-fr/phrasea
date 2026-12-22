@@ -211,13 +211,17 @@ describe('Workspace administration', () => {
         expectToastText(/saved/);
     });
 
-    /** Duplicates the item named `name`, then checks the copy is listed, selected and edited */
-    function duplicateDefinition(name) {
+    /**
+     * Duplicates the item named `name` (after `confirm`, when the duplication asks something), then
+     * checks the copy is listed, selected and edited
+     */
+    function duplicateDefinition(name, confirm = () => {}) {
         routeDialog().within(() => {
             cy.getBySel('definition-item').contains(name).closest('[data-testid=definition-item]').find('[data-testid=definition-menu]').click({force: true});
         });
         // The menu is portaled to <body>, out of the dialog
         cy.getBySel('definition-duplicate').click();
+        confirm();
         expectToastText('Copy created');
         routeDialog().within(() => {
             cy.getBySel('definition-item').contains(`${name} (copy)`).closest('[data-testid=definition-item]').should('have.class', 'border-primary');
@@ -228,7 +232,14 @@ describe('Workspace administration', () => {
     it('duplicates an attribute definition', () => {
         cy.visit(`${databoxUrl}/workspaces/${ctx.workspace.id}/manage/attributes`);
         routeDialog().getBySel('definition-item').should('have.length', 5);
-        duplicateDefinition('Author');
+        duplicateDefinition('Author', () => {
+            // Until it is gone, the closing menu holds the pointer events of the page
+            cy.get('[role=menu]').should('not.exist');
+            cy.getBySel('form-dialog').should('contain', 'Duplicate "Author"?');
+            cy.getBySel('form-dialog').find('[role=checkbox]').should('have.attr', 'aria-checked', 'false');
+            cy.getBySel('form-dialog').contains('button', 'Duplicate').click();
+            cy.getBySel('form-dialog').should('not.exist');
+        });
         routeDialog().getBySel('definition-item').should('have.length', 6);
     });
 

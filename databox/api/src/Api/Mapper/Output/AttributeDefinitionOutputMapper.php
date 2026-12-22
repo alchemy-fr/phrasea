@@ -78,6 +78,7 @@ class AttributeDefinitionOutputMapper implements OutputMapperInterface
         $output->fillFromName = $data->isFillFromName();
         $output->namePriority = $data->getNamePriority();
         $output->useAsName = $data->isUseAsName();
+        $output->valuesCopyTaskId = $data->valuesCopyTaskId;
 
         if ($this->hasGroup(AttributeDefinition::GROUP_LIST, $context)) {
             $output->labels = $data->getLabels();

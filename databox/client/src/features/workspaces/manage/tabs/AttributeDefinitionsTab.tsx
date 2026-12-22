@@ -1,6 +1,7 @@
 'use client';
 
 import {useState} from 'react';
+import {useRouter} from 'next/navigation';
 import {useTranslation} from 'react-i18next';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {LockIcon, SaveIcon} from 'lucide-react';
@@ -32,6 +33,8 @@ import {
 } from '@/components/form/TranslatableField';
 import {LocalizedCodeField} from '@/components/form/code/LocalizedCodeField';
 import {MetadataTagsField} from '@/components/form/MetadataTagsField';
+import {AppRole, useAuth} from '@/lib/auth/AuthProvider';
+import {routes} from '@/lib/routes';
 import {iri} from '@/lib/utils/iri';
 import {useDefinitionsStore} from '@/features/attributes/definitionsStore';
 import {useDirtyState} from '@alchemy/ui/navigation/unsavedChanges';
@@ -74,6 +77,10 @@ export const aiPromptAttributeTypes: string[] = [
 export function AttributeDefinitionsTab({workspace}: WorkspaceTabProps) {
     const {t} = useTranslation();
     const queryClient = useQueryClient();
+    const router = useRouter();
+    const confirm = useConfirm();
+    const {hasRole} = useAuth();
+    const isAdmin = hasRole(AppRole.DataboxAdmin) || hasRole(AppRole.Admin);
     const definitions = useInfiniteList<AttributeDefinition>({
         queryKey: ['attribute-definitions', 'manage', workspace.id],
         fetchPage: ({query, url, signal}) =>
@@ -103,6 +110,58 @@ export function AttributeDefinitionsTab({workspace}: WorkspaceTabProps) {
         await queryClient.invalidateQueries({
             queryKey: ['attribute-definitions'],
         });
+    };
+
+    const duplicate = async (
+        d: AttributeDefinition
+    ): Promise<AttributeDefinition | null> => {
+        const copyValues = {current: false};
+        const confirmed = await confirm({
+            title: t('attribute_def.duplicate_title', 'Duplicate "{{name}}"?', {
+                name: d.displayName ?? d.name,
+            }),
+            confirmLabel: t('definition.duplicate', 'Duplicate'),
+            children: (
+                <CopyValuesField
+                    onChange={v => {
+                        copyValues.current = v;
+                    }}
+                />
+            ),
+        });
+        if (!confirmed) {
+            return null;
+        }
+
+        const copy = await duplicateAttributeDefinition(d.id, {
+            copyValues: copyValues.current,
+        });
+        const taskId = copy.valuesCopyTaskId;
+        if (taskId) {
+            toast.info(
+                t(
+                    'attribute_def.duplicate_values_started',
+                    'Copying the asset values in the background'
+                ),
+                // The operation tasks are only readable by the admins
+                isAdmin
+                    ? {
+                          action: {
+                              label: t(
+                                  'attribute_def.duplicate_values_task',
+                                  'View the task'
+                              ),
+                              onClick: () =>
+                                  router.push(
+                                      routes.operationTaskDetails(taskId)
+                                  ),
+                          },
+                      }
+                    : undefined
+            );
+        }
+
+        return copy;
     };
 
     return (
@@ -144,7 +203,7 @@ export function AttributeDefinitionsTab({workspace}: WorkspaceTabProps) {
                     {!d.editable ? <LockIcon className="size-3.5" /> : null}
                 </>
             )}
-            onDuplicate={d => duplicateAttributeDefinition(d.id)}
+            onDuplicate={duplicate}
             onDelete={d => deleteAttributeDefinition(d.id)}
             createLabel={t('attribute_def.create', 'New attribute')}
             renderForm={(d, onSaved) => (
@@ -795,6 +854,29 @@ function ReindexAssetsField({onChange}: {onChange: (v: boolean) => void}) {
                           'Search, facets and sorting on this attribute stay incomplete until the next full reindex.'
                       )
             }
+        >
+            <Checkbox
+                checked={checked}
+                onCheckedChange={v => {
+                    setChecked(v === true);
+                    onChange(v === true);
+                }}
+            />
+        </LabeledControl>
+    );
+}
+
+function CopyValuesField({onChange}: {onChange: (v: boolean) => void}) {
+    const {t} = useTranslation();
+    const [checked, setChecked] = useState(false);
+
+    return (
+        <LabeledControl
+            label={t('attribute_def.duplicate_values', 'Copy the asset values')}
+            description={t(
+                'attribute_def.duplicate_values_help',
+                'The values and suggestions of every asset are copied to the new attribute, in the background.'
+            )}
         >
             <Checkbox
                 checked={checked}

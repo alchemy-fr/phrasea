@@ -70,6 +70,8 @@ type TaskType = {
     label: string;
     description: string;
     fields: TaskField[];
+    /** Started from another screen: named in the history, not in the catalog */
+    internal?: boolean;
 };
 
 function useTaskTypes(): TaskType[] {
@@ -212,6 +214,13 @@ function useTaskTypes(): TaskType[] {
                 },
             ],
         },
+        {
+            id: 'copy_attribute_values',
+            label: t('tasks.copy_values', 'Copy attribute values'),
+            description: '',
+            fields: [],
+            internal: true,
+        },
     ];
 }
 
@@ -274,10 +283,11 @@ export function OperationTasksScreen() {
     const params = useParams<{path?: string[]}>();
     const view = parseTaskPath(params?.path);
     const types = useTaskTypes();
+    const startableTypes = types.filter(tp => !tp.internal);
     const back = backRoute(view);
     const runType =
         view.type === 'run'
-            ? types.find(tp => tp.id === view.taskType)
+            ? startableTypes.find(tp => tp.id === view.taskType)
             : undefined;
 
     // Where the user is, shown in the top bar with the way back to the assets
@@ -312,7 +322,7 @@ export function OperationTasksScreen() {
                     {view.type === 'list' ? <TaskList types={types} /> : null}
 
                     {view.type === 'catalog' ? (
-                        <TaskCatalog types={types} />
+                        <TaskCatalog types={startableTypes} />
                     ) : null}
 
                     {view.type === 'run' && runType ? (

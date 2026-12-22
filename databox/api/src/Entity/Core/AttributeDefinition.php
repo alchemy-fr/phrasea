@@ -61,6 +61,27 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
         new Patch(security: 'is_granted("'.AbstractVoter::EDIT.'", object)', processor: InputMapperProcessor::class),
         new Post(
             uriTemplate: '/attribute-definitions/{id}/duplicate',
+            openapi: new OpenApiOperation(
+                summary: 'Duplicate an attribute definition',
+                description: 'Creates a copy of the definition in its workspace. The values of the assets are copied in the background on demand: the response then holds the ID of the operation task ("valuesCopyTaskId").',
+                requestBody: new RequestBody(
+                    content: new \ArrayObject([
+                        'application/json' => [
+                            'schema' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'copyValues' => [
+                                        'description' => 'Also copy the values and the suggestions of every asset',
+                                        'type' => 'boolean',
+                                        'default' => false,
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ]),
+                    required: false,
+                ),
+            ),
             throwOnNotFound: true,
             security: 'is_granted("'.AbstractVoter::EDIT.'", object)',
             input: false,
@@ -416,6 +437,11 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
 
     #[ORM\Column(type: Types::BOOLEAN, nullable: false, options: ['default' => true])]
     private bool $enabled = true;
+
+    /**
+     * Operation task copying the values of the original, on a definition just duplicated.
+     */
+    public ?string $valuesCopyTaskId = null;
 
     public function __construct()
     {
