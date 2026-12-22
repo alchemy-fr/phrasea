@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional\Consumer\Handler\Attribute;
+
+use App\Attribute\Type\EntityAttributeType;
+use App\Attribute\Type\TextAttributeType;
+use App\Consumer\Handler\Attribute\AttributeMigrateFromEntityList;
+use App\Consumer\Handler\Attribute\AttributeMigrateFromEntityListHandler;
+use App\Consumer\Handler\Attribute\AttributeMigrateToEntityList;
+use App\Consumer\Handler\Attribute\AttributeMigrateToEntityListHandler;
+use App\Entity\Core\Attribute;
+use App\Entity\Core\AttributeDefinition;
+use App\Entity\Core\AttributeEntity;
+use App\Entity\Core\EntityList;
+use App\Tests\Functional\AbstractDataboxTestCase;
+use App\Tests\Functional\Api\Attribute\AttributeApiTestTrait;
+use Ramsey\Uuid\Uuid;
+
+/**
+ * Conversion of the stored values when the type of an attribute changes to or from an entity list.
+ */
+final class AttributeMigrateEntityListTest extends AbstractDataboxTestCase
+{
+    use AttributeApiTestTrait;
+
+    public function testTextsBecomeEntitiesOfTheList(): void
+    {
+        $list = $this->createEntityList(['name' => 'Products', 'approveNewValues' => true]);
+        $boot = $this->createEntity($list, 'Boot');
+        $definition = $this->createAttributeDefinition(['name' => 'Product', 'type' => EntityAttributeType::NAME, 'list' => $list]);
+        $first = $this->createValue($definition, 'Dress');
+        $second = $this->createValue($definition, 'Dress');
+        $existing = $this->createValue($definition, 'Boot');
+        $converted = $this->createValue($definition, $boot->getId());
+
+        $this->migrateToEntityList($definition);
+
+        $entities = $this->getListEntities($list);
+        $this->assertSame(['Boot', 'Dress'], array_keys($entities));
+        $this->assertSame($entities['Dress']->getId(), $this->getValue($first));
+        $this->assertSame($entities['Dress']->getId(), $this->getValue($second));
+        $this->assertSame(AttributeEntity::STATUS_APPROVED, $entities['Dress']->getStatus());
+        $this->assertSame($boot->getId(), $this->getValue($existing));
+        $this->assertSame($boot->getId(), $this->getValue($converted));
+
+        // A second delivery of the message changes nothing
+        $this->migrateToEntityList($definition);
+        $this->assertSame(['Boot', 'Dress'], array_keys($this->getListEntities($list)));
+        $this->assertSame($entities['Dress']->getId(), $this->getValue($first));
+    }
+
+    public function testTheApprovedHomonymIsPreferred(): void
+    {
+        $list = $this->createEntityList(['name' => 'People']);
+        $this->createEntity($list, 'Alice', ['status' => AttributeEntity::STATUS_PENDING]);
+        $approved = $this->createEntity($list, 'Alice', ['status' => AttributeEntity::STATUS_APPROVED]);
+        $this->createEntity($list, 'Alice', ['status' => AttributeEntity::STATUS_REJECTED]);
+        $definition = $this->createAttributeDefinition(['name' => 'Person', 'type' => EntityAttributeType::NAME, 'list' => $list]);
+        $attribute = $this->createValue($definition, 'Alice');
+
+        $this->migrateToEntityList($definition);
+
+        $this->assertSame($approved->getId(), $this->getValue($attribute));
+    }
+
+    public function testEntitiesBecomeTextsAndTextsAreKept(): void
+    {
+        $list = $this->createEntityList(['name' => 'Products']);
+        $boot = $this->createEntity($list, 'Boot');
+        $definition = $this->createAttributeDefinition(['name' => 'Product', 'type' => TextAttributeType::NAME]);
+        $entityValue = $this->createValue($definition, $boot->getId());
+        $textValue = $this->createValue($definition, 'Dress');
+
+        self::getService(AttributeMigrateFromEntityListHandler::class)(
+            new AttributeMigrateFromEntityList($definition->getId(), $list->getId(), false)
+        );
+
+        $this->assertSame('Boot', $this->getValue($entityValue));
+        $this->assertSame('Dress', $this->getValue($textValue));
+    }
+
+    private function migrateToEntityList(AttributeDefinition $definition): void
+    {
+        // PostgreSQL function, missing from the SQLite database of the tests
+        $connection = self::getEntityManager()->getConnection()->getNativeConnection();
+        if ($connection instanceof \Pdo\Sqlite) {
+            $connection->createFunction('gen_random_uuid', static fn (): string => Uuid::uuid4()->toString(), 0);
+        } elseif ($connection instanceof \PDO && 'sqlite' === $connection->getAttribute(\PDO::ATTR_DRIVER_NAME)) {
+            $connection->sqliteCreateFunction('gen_random_uuid', static fn (): string => Uuid::uuid4()->toString(), 0);
+        }
+
+        self::getService(AttributeMigrateToEntityListHandler::class)(new AttributeMigrateToEntityList($definition->getId(), false));
+    }
+
+    private function createValue(AttributeDefinition $definition, string $value): string
+    {
+        $attribute = new Attribute();
+        $attribute->setAsset($this->createAsset());
+        $attribute->setDefinition($definition);
+        $attribute->setOrigin(Attribute::ORIGIN_HUMAN);
+        $attribute->setValue($value);
+        $em = self::getEntityManager();
+        $em->persist($attribute);
+        $em->flush();
+
+        return $attribute->getId();
+    }
+
+    private function getValue(string $attributeId): ?string
+    {
+        $em = self::getEntityManager();
+        $em->clear();
+
+        return $em->find(Attribute::class, $attributeId)?->getValue();
+    }
+
+    /**
+     * @return array<string, AttributeEntity> by value
+     */
+    private function getListEntities(EntityList $list): array
+    {
+        $em = self::getEntityManager();
+        $em->clear();
+        $entities = [];
+        foreach ($em->getRepository(AttributeEntity::class)->findBy(['list' => $list->getId()], ['value' => 'ASC']) as $entity) {
+            $entities[$entity->getValue()] = $entity;
+        }
+
+        return $entities;
+    }
+}
