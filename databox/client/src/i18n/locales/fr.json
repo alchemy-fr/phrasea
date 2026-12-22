@@ -1222,6 +1222,8 @@
     "facets.pin": "Épingler en haut",
     "facets.reset": "Rétablir par défaut",
     "facets.reset.title": "Rétablir les facettes par défaut ?",
+    "facets.search_more": "Affinez la recherche pour voir plus de valeurs",
+    "facets.search_value": "Rechercher une valeur",
     "facets.settings": "Paramètres des facettes",
     "facets.settings_help": "Glissez pour réordonner les facettes, basculez leur visibilité.",
     "facets.show": "Afficher la facette",

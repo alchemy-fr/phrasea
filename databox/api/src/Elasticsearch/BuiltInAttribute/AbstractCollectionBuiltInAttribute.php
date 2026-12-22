@@ -75,10 +75,14 @@ abstract class AbstractCollectionBuiltInAttribute extends AbstractBuiltInAttribu
             }
             $preferredLocales = $this->getPreferredLocales($collection->getWorkspace());
             $levels = [];
+            $parentId = null;
             $pColl = $collection;
             while ($pColl) {
                 if (!$this->security->isGranted(AbstractVoter::READ, $pColl)) {
                     break;
+                }
+                if (1 === count($levels)) {
+                    $parentId = $pColl->getId();
                 }
 
                 $levels[] = $pColl->getTranslatedField(Collection::TR_FIELD_NAME, $preferredLocales, $pColl->getName()) ?? $pColl->getId();
@@ -92,6 +96,12 @@ abstract class AbstractCollectionBuiltInAttribute extends AbstractBuiltInAttribu
             $bucket['key'] = [
                 'value' => $collection->getId(),
                 'label' => implode(' / ', array_reverse($levels)),
+                'item' => [
+                    'id' => $collection->getId(),
+                    'name' => $levels[0],
+                    // Nests the buckets: null as well when the parent is not readable
+                    'parentId' => $parentId,
+                ],
             ];
 
             return $bucket;

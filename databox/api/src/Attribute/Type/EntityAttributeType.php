@@ -132,7 +132,58 @@ final class EntityAttributeType extends TextAttributeType
     {
         $entities = DoctrineUtil::getIndexFromIds($this->repository, array_map(fn ($b) => $b['key'], $buckets));
         $this->preloadAncestors($entities);
-        $buckets = $this->addAncestorBuckets($buckets, $entities);
+
+        return $this->formatBuckets($this->addAncestorBuckets($buckets, $entities), $entities);
+    }
+
+    /**
+     * Same as normalizeBuckets() for values aggregated by branch (BRANCH_FIELD): the count of an entity
+     * already includes its descendants, so no ancestor is added. The labels of the ancestors of each
+     * entity (placeholders left out), from the top, are in "path".
+     *
+     * @param list<array<string, mixed>> $buckets
+     *
+     * @return list<array<string, mixed>|null>
+     */
+    public function normalizeBranchBuckets(array $buckets): array
+    {
+        $entities = DoctrineUtil::getIndexFromIds($this->repository, array_column($buckets, 'key'));
+        $this->repository->preloadAncestors(array_values($entities));
+
+        return array_map(function (?array $bucket) use ($entities): ?array {
+            if (null !== $bucket) {
+                $bucket['key']['item']['path'] = $this->getAncestorLabels($entities[$bucket['key']['value']]);
+            }
+
+            return $bucket;
+        }, $this->formatBuckets($buckets, $entities));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getAncestorLabels(AttributeEntity $entity): array
+    {
+        $labels = [];
+        $ancestor = $entity->getParent();
+        for ($level = 0; null !== $ancestor && $level < 100; ++$level) {
+            if (!$ancestor->isPlaceholder()) {
+                array_unshift($labels, (string) $this->getTranslatedValue($ancestor));
+            }
+            $ancestor = $ancestor->getParent();
+        }
+
+        return $labels;
+    }
+
+    /**
+     * @param list<array<string, mixed>>     $buckets
+     * @param array<string, AttributeEntity> $entities by ID
+     *
+     * @return list<array<string, mixed>|null> null for the buckets without entity
+     */
+    private function formatBuckets(array $buckets, array $entities): array
+    {
         $this->imageSetManager->preload(array_map(fn (AttributeEntity $entity) => $entity->getImage(), array_values($entities)));
 
         return array_map(function (array $bucket) use ($entities): ?array {

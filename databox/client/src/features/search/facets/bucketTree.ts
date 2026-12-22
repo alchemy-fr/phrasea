@@ -8,8 +8,8 @@ export type BucketNode = {
 };
 
 /**
- * Nests the buckets of an entity facet under their parent (`item.parentId`,
- * set for the entities of a hierarchical list). A bucket whose parent is not
+ * Nests the buckets of a facet under their parent (`item.parentId`, set for the
+ * collections and for the entities of a hierarchical list). A bucket whose parent is not
  * among the buckets stays at the top. The order of the buckets is kept.
  */
 export function buildBucketTree(buckets: FacetBucket[]): BucketNode[] {
@@ -44,6 +44,24 @@ export function someInBranch(
     return (
         predicate(node.value) ||
         node.children.some(c => someInBranch(c, predicate))
+    );
+}
+
+/**
+ * Whether a node is opened from the start: to show a selected descendant, or
+ * to go down to the first actual choice (it is alone at its level, or has a
+ * single child).
+ */
+export function isInitiallyOpen(
+    node: BucketNode,
+    siblings: BucketNode[],
+    isSelected: (value: string) => boolean
+): boolean {
+    return (
+        node.children.length > 0 &&
+        (siblings.length === 1 ||
+            node.children.length === 1 ||
+            node.children.some(c => someInBranch(c, isSelected)))
     );
 }
 

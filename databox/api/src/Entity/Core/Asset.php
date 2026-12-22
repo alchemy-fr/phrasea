@@ -75,6 +75,7 @@ use App\Api\Processor\TriggerAssetWorkflowProcessor;
 use App\Api\Processor\UnfollowProcessor;
 use App\Api\Provider\AssetCollectionProvider;
 use App\Api\Provider\AssetDuplicatesProvider;
+use App\Api\Provider\AssetFacetValuesProvider;
 use App\Api\Provider\AssetGeoClusterProvider;
 use App\Api\Provider\AssetMetricsProvider;
 use App\Api\Provider\ItemElasticsearchDocumentProvider;
@@ -170,6 +171,55 @@ use Symfony\Component\Validator\Constraints as Assert;
                 'bounds' => new QueryParameter(
                     schema: ['type' => 'string'],
                     description: 'Area to cluster: "top,left,bottom,right" (latitudes and longitudes)',
+                    castToArray: false,
+                ),
+                'collection' => new QueryParameter(
+                    schema: ['type' => 'string'],
+                    description: 'Collection the assets directly belong to',
+                ),
+                'conditions' => new QueryParameter(
+                    schema: ['type' => 'array<string>'],
+                    description: 'Use AQL condition to filter assets',
+                ),
+                'workspaces' => new QueryParameter(
+                    schema: ['type' => 'array<string>'],
+                    description: 'Workspaces ID',
+                ),
+                'parents' => new QueryParameter(
+                    schema: ['type' => 'array<string>'],
+                    description: 'Parent collections ID (recursive)',
+                ),
+                'story' => new QueryParameter(
+                    schema: ['type' => 'string'],
+                    description: 'Story asset ID',
+                ),
+                'query' => new QueryParameter(
+                    schema: ['type' => 'string'],
+                    description: 'Search query',
+                ),
+                'savedSearch' => new QueryParameter(
+                    schema: ['type' => 'string'],
+                    description: 'Saved search ID: its query (unless one is given) and conditions (combined with the given ones) apply',
+                    castToArray: false,
+                ),
+            ],
+        ),
+        new GetCollection(
+            uriTemplate: '/assets/facet-values',
+            description: 'Searches a text in the values of a facet, among all those of the assets matching the search',
+            name: 'facet_values',
+            provider: AssetFacetValuesProvider::class,
+            parameters: [
+                'facet' => new QueryParameter(
+                    schema: ['type' => 'string'],
+                    description: 'Facet key (e.g. "@collection" or "title_text_s")',
+                    required: true,
+                    castToArray: false,
+                ),
+                'search' => new QueryParameter(
+                    schema: ['type' => 'string'],
+                    description: 'Text to find in the labels of the values (1 to 50 characters)',
+                    required: true,
                     castToArray: false,
                 ),
                 'collection' => new QueryParameter(

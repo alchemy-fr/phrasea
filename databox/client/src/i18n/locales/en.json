@@ -1222,6 +1222,8 @@
     "facets.pin": "Pin to top",
     "facets.reset": "Reset to default",
     "facets.reset.title": "Reset facets to default?",
+    "facets.search_more": "Refine the search to see more values",
+    "facets.search_value": "Search a value",
     "facets.settings": "Facet settings",
     "facets.settings_help": "Drag to reorder facets, toggle their visibility.",
     "facets.show": "Show facet",

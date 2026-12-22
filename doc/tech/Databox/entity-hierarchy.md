@@ -188,6 +188,11 @@ holding one of its descendants. The facet aggregates the values themselves (`id`
 them are added to its buckets once the search answered (`EntityAttributeType::normalizeBuckets()`),
 each one counting the values of its branch.
 
+The search of a value in a facet (`GET /assets/facet-values`) aggregates `branch` instead: a parent
+level counts the distinct assets of its branch. Its count is lower than the one of the facet when an
+asset holds several values of the branch. The entities are first found by their label in the
+`attribute_entity` index, translations included (`translatedValues`).
+
 **Upgrade:** the `attribute_entity` index gets new fields (`parentId`, `ancestorIds`, `depth`,
 `placeholder`). Populate it again once deployed (`bin/console fos:elastica:populate --index=attribute_entity`;
 with Docker Compose, `bin/migrate.sh` does it), otherwise the search-as-you-type of hierarchical attributes finds nothing.

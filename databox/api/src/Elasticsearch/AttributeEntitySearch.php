@@ -86,6 +86,49 @@ class AttributeEntitySearch extends AbstractSearch
     }
 
     /**
+     * The IDs of the approved entities of the lists whose value or one of its translations matches the
+     * text, the last word being a prefix, up to the result window.
+     *
+     * No right applies: the caller answers for the lists.
+     *
+     * @param string[] $listIds
+     *
+     * @return list<string>
+     */
+    public function findIdsByLabel(array $listIds, string $text): array
+    {
+        if ([] === $listIds) {
+            return [];
+        }
+
+        // The "text" analyzer of the main fields ignores the accents, the one of the sub-fields does not
+        $fields = [];
+        foreach (['value', 'translatedValues'] as $field) {
+            array_push($fields, $field, $field.'.suggest', $field.'.suggest._2gram', $field.'.suggest._3gram');
+        }
+        $match = new Query\MultiMatch();
+        $match->setQuery($text);
+        $match->setType(Query\MultiMatch::TYPE_BOOL_PREFIX);
+        $match->setOperator(Query\MultiMatch::OPERATOR_AND);
+        $match->setFields($fields);
+
+        $filterQuery = new Query\BoolQuery();
+        $filterQuery->addFilter(new Query\Terms('listId', $listIds));
+        $filterQuery->addFilter(new Query\Term(['placeholder' => false]));
+        $filterQuery->addFilter(new Query\Term(['status' => (string) AttributeEntity::STATUS_APPROVED]));
+        $filterQuery->addMust($match);
+
+        $query = new Query($filterQuery);
+        $query->setSource(false);
+        $query->setSize(self::MAX_RESULT_WINDOW);
+
+        return array_values(array_map(
+            static fn (Result $result): string => (string) $result->getId(),
+            $this->index->search($query)->getResults(),
+        ));
+    }
+
+    /**
      * The matches in the order of the hierarchy (each entity before its children, the siblings in their order), up to
      * the result window: all their IDs are fetched to be sorted in SQL, each page then loads its entities.
      *

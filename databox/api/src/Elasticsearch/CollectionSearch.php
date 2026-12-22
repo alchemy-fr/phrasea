@@ -15,6 +15,8 @@ use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Repository\Core\CollectionRepository;
 use App\Security\Voter\AbstractVoter;
 use Elastica\Query;
+use Elastica\Result;
+use FOS\ElasticaBundle\Elastica\Index;
 use FOS\ElasticaBundle\Finder\PaginatedFinderInterface;
 use Pagerfanta\Adapter\AdapterInterface;
 use Pagerfanta\Pagerfanta;
@@ -67,6 +69,8 @@ class CollectionSearch extends AbstractSearch
     public function __construct(
         #[Autowire(service: 'fos_elastica.finder.collection')]
         private readonly PaginatedFinderInterface $finder,
+        #[Autowire(service: 'fos_elastica.index.collection')]
+        private readonly Index $index,
         private readonly QueryStringParser $queryStringParser,
         private readonly CollectionRepository $collectionRepository,
     ) {
@@ -146,6 +150,32 @@ class CollectionSearch extends AbstractSearch
         $this->executeSearch($data->getCurrentPageResults(...));
 
         return $data;
+    }
+
+    /**
+     * The absolute paths of the collections the user may list whose name matches the text, the last
+     * word being a prefix, up to the result window. The text is taken as is: it has no search syntax.
+     *
+     * @param string[] $groupIds
+     *
+     * @return list<string>
+     *
+     * @throws NoWorkspaceAllowedException
+     */
+    public function findPathsByName(?string $userId, array $groupIds, string $text, mixed $workspaceIds = null): array
+    {
+        $filterQuery = new Query\BoolQuery();
+        $this->applyFilters($filterQuery, $userId, $groupIds, ['deep' => true, 'workspaces' => $workspaceIds]);
+        $filterQuery->addMust(self::createNameMatch($text));
+
+        $query = new Query($filterQuery);
+        $query->setSource(['absolutePath']);
+        $query->setSize(self::MAX_RESULT_WINDOW);
+
+        return array_values(array_map(
+            static fn (Result $result): string => (string) $result->getSource()['absolutePath'],
+            $this->index->search($query)->getResults(),
+        ));
     }
 
     /**
