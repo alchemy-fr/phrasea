@@ -84,7 +84,7 @@ The EasyAdmin back office of the API is at `/admin` of `EXPOSE_API_URL`
 | Publications  | Publications, Profiles, Assets, Sub-definitions, Multipart Uploads                                           |
 | Notifications | Broadcasts, Subscribers, In-app Notifications, Pending Digests, Preferences                                  |
 | Maintenance   | Messenger Failed Events, Queues (technical role only)                                                        |
-| Settings      | Env Vars, Global Config, Realtime                                                                            |
+| Settings      | Global Config, Realtime                                                                                      |
 | Dev           | PHP Info (technical role only)                                                                               |
 
 The back office edits what the client does not: the description, translations, CSS, logo
