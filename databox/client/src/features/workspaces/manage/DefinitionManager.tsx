@@ -73,8 +73,11 @@ type Props<D extends DefinitionItem> = {
         onCancel: () => void
     ) => ReactNode;
     onDelete?: (item: D) => Promise<void>;
-    /** Creates a copy of the item (server side), which is then selected */
-    onDuplicate?: (item: D) => Promise<D>;
+    /**
+     * Creates a copy of the item (server side), which is then selected.
+     * Resolves to null when the user gave up.
+     */
+    onDuplicate?: (item: D) => Promise<D | null>;
     onSort?: (ids: string[]) => Promise<void>;
     onChanged: () => void;
     filter?: (item: D, query: string) => boolean;
@@ -202,6 +205,9 @@ export function DefinitionManager<D extends DefinitionItem>({
                   setDuplicating(item.id);
                   try {
                       const copy = await onDuplicate(item);
+                      if (!copy) {
+                          return;
+                      }
                       onChanged();
                       setCreated(copy);
                       navigate([copy.id]);

@@ -14,6 +14,17 @@ The **AI prompt** of an attribute definition (`aiPrompt`, up to 4000 characters)
 
 It is offered for the types the integration can fill: `text`, `textarea`, `html`, `keyword`, `number`, `boolean`, `date`, `date_time` and `entity` (the terms of the entity list). An empty prompt removes it. It is kept when the definition is duplicated and in the workspace templates.
 
+# Duplicating a definition
+
+`POST /attribute-definitions/{id}/duplicate` (**Duplicate** in the menu of an attribute, with the `EDIT` right on the definition) creates a copy of the definition in its workspace, named after the original (_"Title (copy)"_), without its key nor its translated names.
+
+The values of the assets are not copied, unless the optional body asks for it: `{"copyValues": true}` (**Copy the asset values** in the dialog). They are then copied in the background by a `copy_attribute_values` [operation task](operation-tasks.md), whose ID is the `valuesCopyTaskId` of the response; only the admins can follow it.
+
+- Every value is copied with its [status](#status-of-a-value), suggestions included, as well as its locale, position, origin, confidence, lock and annotations. Its dates are those of the copy.
+- The face signatures (see `core.face_recognition` in [Databox integrations](integration/01_integrations.md)) are not copied.
+- An asset having a value (or a suggestion) on the copy already is left as it is: what was typed meanwhile is never overwritten.
+- The copy is the initial filling of the attribute: it writes neither a version in the [history of the values](#history-of-the-values) nor an entry in the audit log for each asset.
+
 # Status of a value
 
 Each attribute value has a status (`status` of `/attributes`):
