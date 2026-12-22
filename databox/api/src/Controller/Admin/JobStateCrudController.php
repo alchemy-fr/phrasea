@@ -66,6 +66,7 @@ class JobStateCrudController extends AbstractAdminCrudController
         $retryRetryable = Action::new('retryRetryableJobs', 'Retry all retryable failures', 'fas fa-redo')
             ->askConfirmation('Run again every job whose automatic attempts failed with a transient error?', 'Retry')
             ->linkToCrudAction('retryRetryableJobs')
+            ->renderAsForm()
             ->createAsGlobalAction();
 
         $batchRetry = Action::new('batchRetryJobs', 'Retry failed jobs', 'fas fa-redo')
@@ -99,7 +100,7 @@ class JobStateCrudController extends AbstractAdminCrudController
         return $this->returnToReferer($context);
     }
 
-    #[AdminRoute(path: '/retry-retryable', name: 'retry_retryable_jobs')]
+    #[AdminRoute(path: '/retry-retryable', name: 'retry_retryable_jobs', options: ['methods' => ['POST']])]
     public function retryRetryableJobs(): RedirectResponse
     {
         $count = $this->retryableJobsRetrier->retry();
