@@ -49,15 +49,29 @@ final readonly class EntityHttpCacheListener
 
     /**
      * Children inherit the security method of their ancestors and embed their parent,
-     * which embeds its children in turn.
+     * which embeds its children in turn: the siblings show the publication too.
      */
     private function invalidatePublicationTreeCache(Publication $publication): void
     {
         if (null !== $parent = $publication->getParent()) {
-            $this->invalidatePublicationCache($parent);
+            $this->invalidateParentCache($parent, $publication);
         }
 
         $this->invalidateDescendantsCache($publication);
+    }
+
+    /**
+     * Purges the parent and its children, except the given one, left to the caller.
+     */
+    private function invalidateParentCache(Publication $parent, Publication $child): void
+    {
+        $this->invalidatePublicationCache($parent);
+
+        foreach ($parent->getChildren() as $sibling) {
+            if ($sibling !== $child) {
+                $this->invalidatePublicationCache($sibling);
+            }
+        }
     }
 
     private function invalidateDescendantsCache(Publication $publication): void
@@ -116,7 +130,7 @@ final readonly class EntityHttpCacheListener
             // The moved publication now exposes its new parent: the old one is only in the change set.
             $oldParent = $args->getObjectManager()->getUnitOfWork()->getEntityChangeSet($entity)['parent'][0] ?? null;
             if ($oldParent instanceof Publication) {
-                $this->invalidatePublicationCache($oldParent);
+                $this->invalidateParentCache($oldParent, $entity);
             }
         } elseif ($entity instanceof Asset) {
             // The subtitles removed from the asset are only in the change set.

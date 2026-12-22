@@ -132,6 +132,6 @@ The anonymous reads of the publications are cached by the proxy cache of `expose
 
 When a publication, a profile or an asset changes, `EntityHttpCacheListener` has
 `ProxyCachePurger` purge the URLs concerned (the publication by id and by slug, its parent and
-descendants, their assets and the WebVTT files), in every variant nginx may keep (`Accept` header,
-with and without the client origin). The stylesheet (`style.{hash}.css`) is cached by the browsers for 90 days, its URL
+descendants, their assets and the WebVTT files, and its siblings without their assets), in every
+variant nginx may keep (`Accept` header, with and without the client origin). The stylesheet (`style.{hash}.css`) is cached by the browsers for 90 days, its URL
 changing with its content.

@@ -22,8 +22,10 @@ A sub-publication:
   (see [Access](./access.md#security-methods));
 - is not opened by the share links of its ancestors.
 
-The client shows the parent, the publication and its children in a drawer, and the root and the
-parent in a breadcrumb. A child is only listed to the readers allowed to read it.
+The client shows the parent, the publication among its siblings and its children in a drawer, and
+the root and the parent in a breadcrumb. A child or a sibling is only listed to the readers allowed
+to read it. The siblings come from `parent.children`, where the API gives the requested publication
+as an IRI; they are not listed to a reader without access to the details of the parent.
 
 Deleting a publication deletes its assets and its sub-publications.
 

@@ -144,6 +144,12 @@ export type PublicationRef = {
     title?: string | null;
     translations?: Translations | null;
     parentId?: string | null;
+    /**
+     * Only set on the `parent` of a publication whose details the reader may
+     * access. The publication embedding it is a circular reference there: the
+     * API gives its IRI (`/publications/{id}`) instead of an object.
+     */
+    children?: (PublicationRef | string)[];
 };
 
 /**

@@ -103,9 +103,10 @@ Les autres fichiers sont représentés par l'icône de leur type.
 ### Sous-publications
 
 Quand une publication a des sous-publications (ou en est une), le tiroir de navigation, ouvert
-par le bouton de menu de la barre du haut, affiche sa parente, la publication elle-même et ses
-sous-publications. Un fil d'Ariane au-dessus du titre ramène aux publications parentes. Seules
-les sous-publications que vous avez le droit de voir sont listées.
+par le bouton de menu de la barre du haut, affiche sa parente, les autres sous-publications de
+cette parente, la publication elle-même et ses sous-publications. Un fil d'Ariane au-dessus du
+titre ramène aux publications parentes. Seules les sous-publications que vous avez le droit de
+voir sont listées.
 
 ### Publications protégées
 
