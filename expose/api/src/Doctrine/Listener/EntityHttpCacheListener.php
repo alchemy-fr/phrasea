@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Doctrine\Listener;
 
 use App\Entity\Asset;
-use App\Entity\EnvVar;
 use App\Entity\Publication;
 use App\Entity\PublicationProfile;
 use App\Http\Cache\ProxyCachePurger;
@@ -33,9 +32,7 @@ final readonly class EntityHttpCacheListener
     {
         $entity = $args->getObject();
 
-        if ($entity instanceof EnvVar) {
-            $this->proxyCachePurger->purgeRoute('global_config');
-        } elseif ($entity instanceof Publication) {
+        if ($entity instanceof Publication) {
             $this->invalidatePublicationTreeCache($entity);
         } elseif ($entity instanceof Asset) {
             $this->invalidateAssetCache($entity);
