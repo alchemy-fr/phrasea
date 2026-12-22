@@ -277,8 +277,9 @@ final class EntityAttributeType extends TextAttributeType
             return null;
         }
 
+        // An attribute changed to this type holds plain text until its values are converted (AttributeMigrateToEntityList)
         $value = trim($value);
-        if (empty($value)) {
+        if (!Uuid::isValid($value)) {
             return null;
         }
 

@@ -34,12 +34,11 @@ readonly class AttributeMigrateFromEntityListHandler
         $entityList = DoctrineUtil::findStrict($this->em, EntityList::class, $message->listId);
 
         $this->em->getConnection()->executeQuery(<<<SQL
-                UPDATE attribute a
+                UPDATE attribute AS a
                 SET value = e.value
-                FROM attribute_entity e
-                WHERE a.definition_id = :def AND e.list_id = :list AND e.id = a.value::uuid;
+                FROM attribute_entity AS e
+                WHERE a.definition_id = :def AND e.list_id = :list AND CAST(e.id AS TEXT) = a.value
             SQL, [
-            'ws' => $attributeDefinition->getWorkspaceId(),
             'list' => $entityList->getId(),
             'def' => $attributeDefinition->getId(),
         ]);

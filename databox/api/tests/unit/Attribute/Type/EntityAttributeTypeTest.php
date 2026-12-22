@@ -53,6 +53,7 @@ class EntityAttributeTypeTest extends AbstractAttributeTypeTestCase
             ...parent::getDenormalizationCases(),
             'empty' => ['', null],
             'single_space' => [' ', null],
+            'text_not_converted_yet' => ['Harbour Dress', null],
         ];
     }
 
@@ -63,6 +64,7 @@ class EntityAttributeTypeTest extends AbstractAttributeTypeTestCase
             ...parent::getElasticsearchNormalizationCases(),
             'empty' => ['', null],
             'single_space' => [' ', null],
+            'text_not_converted_yet' => ['Harbour Dress', null],
         ];
     }
 
@@ -74,6 +76,14 @@ class EntityAttributeTypeTest extends AbstractAttributeTypeTestCase
             ['foo', ['Invalid entity ID']],
             ['17e9152c-fa5f-4f53-83ac-62674f6f6f8d', null],
         ];
+    }
+
+    public function testTextIsNeverLookedUpAsAnEntityId(): void
+    {
+        $this->repository->expects($this->never())->method('find');
+
+        $this->assertNull($this->getType()->denormalizeValue('Harbour Dress'));
+        $this->assertSame('', $this->getType()->getStringValue('Harbour Dress', 'en'));
     }
 
     public function testNormalizeValueUsesEntityId(): void
