@@ -142,7 +142,8 @@ final readonly class JobConsumerHandler
         $jobState->setRetryable(true);
         $jobState->setEndedAt(new MicroDateTime());
 
-        if ($retryable && $this->orchestrator->getJob($jobState->getWorkflowId(), $jobState->getJobId())->isRetryOnInterruption()) {
+        // A job no longer in the workflow is not run again: it fails, so that the workflow can end
+        if ($retryable && true === $this->orchestrator->findJob($jobState->getWorkflowId(), $jobState->getJobId())?->isRetryOnInterruption()) {
             $jobState->setStatus(JobState::STATUS_RETRYING);
             $this->jobStateManager->persistJobState($jobState);
 

@@ -269,15 +269,26 @@ final class WorkflowOrchestrator
 
     /**
      * The job of a workflow run, as planned for its event.
+     *
+     * @return Job|null null when the workflow or the job no longer exists (e.g. its integration was disabled since)
      */
-    public function getJob(string $workflowId, string $jobId): Job
+    public function findJob(string $workflowId, string $jobId): ?Job
     {
         $workflowState = $this->stateRepository->getWorkflowState($workflowId);
         $event = $workflowState->getEvent();
-        $planner = new WorkflowPlanner([$this->loadWorkflowByName($workflowState->getWorkflowName(), $event)]);
+        $workflow = $this->workflowRepository->loadWorkflowByName($workflowState->getWorkflowName(), $event);
+        if (null === $workflow) {
+            return null;
+        }
+
+        $planner = new WorkflowPlanner([$workflow]);
         $plan = null === $event ? $planner->planAll() : $planner->planEvent($event);
 
-        return $plan->getJob($jobId);
+        try {
+            return $plan->getJob($jobId);
+        } catch (\InvalidArgumentException) {
+            return null;
+        }
     }
 
     /**
