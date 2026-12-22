@@ -13,6 +13,7 @@ use App\Attribute\Type\TextAttributeType;
 use App\Elasticsearch\AQL\AQLParser;
 use App\Elasticsearch\AQL\AQLToESQuery;
 use App\Elasticsearch\AQL\UnsupportedEvaluationException;
+use App\Elasticsearch\Facet\FacetField;
 use App\Elasticsearch\Mapping\FieldInfoDto;
 use App\Elasticsearch\Mapping\FieldNameResolver;
 use App\Entity\Core\AttributeDefinition;
@@ -522,6 +523,72 @@ class AttributeSearch
     }
 
     /**
+     * The fields aggregated by the facets of the attribute definitions. Those sharing a key without
+     * sharing their best locale give several fields for one facet: the last one is aggregated.
+     *
+     * @param string[] $groupIds
+     *
+     * @return list<FacetField>
+     */
+    private function getFacetFields(?string $userId, array $groupIds): array
+    {
+        $attributeTypes = array_map(fn (AttributeTypeInterface $attributeType): string => $attributeType::getName(), array_filter($this->typeRegistry->getTypes(), fn (AttributeTypeInterface $attributeType): bool => $attributeType->supportsAggregation()));
+
+        /** @var AttributeDefinition[] $attributeDefinitions */
+        $attributeDefinitions = $this->getDefinitionRepository()
+            ->getSearchableAttributes($userId, $groupIds, [
+                AttributeDefinitionRepository::OPT_FACET_ENABLED => true,
+                AttributeDefinitionRepository::OPT_TYPES => $attributeTypes,
+            ]);
+
+        $facets = [];
+        $definitionsByField = [];
+        foreach ($attributeDefinitions as $definition) {
+            $fieldName = $this->fieldNameResolver->getFieldNameFromDefinition($definition);
+            $type = $this->typeRegistry->getStrictType($definition->getType());
+
+            $l = $type->isLocaleAware() && $definition->isTranslatable() ?
+                ($this->getBestWorkspaceLocale($definition->getWorkspace()) ?? AttributeInterface::NO_LOCALE)
+                : AttributeInterface::NO_LOCALE;
+
+            $field = sprintf('%s.%s.%s', AttributeInterface::ATTRIBUTES_FIELD, $l, $fieldName);
+
+            $definitionsByField[$field][] = $definition;
+            $facets[$field] = new FacetField($fieldName, $field, $type, $l, $definitionsByField[$field]);
+        }
+
+        return array_values($facets);
+    }
+
+    /**
+     * The field aggregated by the facet of an attribute key, with every definition of the key.
+     *
+     * @param string[] $groupIds
+     *
+     * @return FacetField|null null when the user has no such facet
+     */
+    public function getFacetField(?string $userId, array $groupIds, string $key): ?FacetField
+    {
+        $facets = array_values(array_filter(
+            $this->getFacetFields($userId, $groupIds),
+            static fn (FacetField $facet): bool => $facet->key === $key,
+        ));
+        if ([] === $facets || !$this->isReadableAttributeKey($userId, $groupIds, $key)) {
+            return null;
+        }
+
+        $facet = array_last($facets);
+
+        return new FacetField(
+            $facet->key,
+            $facet->field,
+            $facet->type,
+            $facet->locale,
+            array_merge(...array_map(static fn (FacetField $f): array => $f->definitions, $facets)),
+        );
+    }
+
+    /**
      * @param string[]             $groupIds
      * @param array<string, mixed> $options
      *
@@ -536,30 +603,10 @@ class AttributeSearch
         $position = $options['context']['position'] ?? null;
         $deducedMissing = [];
 
-        $attributeTypes = array_map(fn (AttributeTypeInterface $attributeType): string => $attributeType::getName(), array_filter($this->typeRegistry->getTypes(), fn (AttributeTypeInterface $attributeType): bool => $attributeType->supportsAggregation()));
-
-        /** @var AttributeDefinition[] $attributeDefinitions */
-        $attributeDefinitions = $this->getDefinitionRepository()
-            ->getSearchableAttributes($userId, $groupIds, [
-                AttributeDefinitionRepository::OPT_FACET_ENABLED => true,
-                AttributeDefinitionRepository::OPT_TYPES => $attributeTypes,
-            ]);
-
-        $facets = [];
-        foreach ($attributeDefinitions as $definition) {
-            $fieldName = $this->fieldNameResolver->getFieldNameFromDefinition($definition);
-            $type = $this->typeRegistry->getStrictType($definition->getType());
-
-            $l = $type->isLocaleAware() && $definition->isTranslatable() ?
-                ($this->getBestWorkspaceLocale($definition->getWorkspace()) ?? AttributeInterface::NO_LOCALE)
-                : AttributeInterface::NO_LOCALE;
-
-            $field = sprintf('%s.%s.%s', AttributeInterface::ATTRIBUTES_FIELD, $l, $fieldName);
-
-            if (isset($facets[$field])) {
-                continue;
-            }
-            $facets[$field] = true;
+        foreach ($this->getFacetFields($userId, $groupIds) as $facet) {
+            $fieldName = $facet->key;
+            $type = $facet->type;
+            $definition = $facet->definitions[0];
 
             $displayName = $definition->getTranslatedField(AttributeDefinition::TR_FIELD_NAME, $this->getPreferredLocales($definition->getWorkspace()), $definition->getName());
 
@@ -567,8 +614,8 @@ class AttributeSearch
                 'displayName' => $displayName,
                 'sortable' => $definition->isSortable(),
             ];
-            if (AttributeInterface::NO_LOCALE !== $l) {
-                $meta['locale'] = $l;
+            if (AttributeInterface::NO_LOCALE !== $facet->locale) {
+                $meta['locale'] = $facet->locale;
             }
             if (TextAttributeType::getName() !== $type::getName()) {
                 $meta['type'] = $type::getName();
@@ -577,8 +624,7 @@ class AttributeSearch
                 $meta['facetType'] = $type->getFacetType();
             }
 
-            $subField = $type->getAggregationField();
-            $fullFieldName = $field.($subField ? '.'.$subField : '');
+            $fullFieldName = $facet->getAggregationField();
 
             // Values of the workspaces where the user cannot read the key must not be counted:
             // the aggregations are then nested in a filter aggregation, unwrapped by FacetHandler.

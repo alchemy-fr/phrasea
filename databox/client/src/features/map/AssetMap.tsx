@@ -40,7 +40,7 @@ import type {Asset} from '@/types/api';
 import {
     GeoBounds,
     GeoCluster,
-    geoClusterSearch,
+    searchScope,
     getAsset,
     getAssetsByIds,
     getGeoClusters,
@@ -330,7 +330,7 @@ function MapView({
     // Clusters ---------------------------------------------------------------
 
     // Sorting changes no position: it is left out of the key
-    const clusterSearch = geoClusterSearch(results.searchOptions);
+    const clusterSearch = searchScope(results.searchOptions);
     const clusters = useQuery({
         queryKey: [
             'geo-clusters',

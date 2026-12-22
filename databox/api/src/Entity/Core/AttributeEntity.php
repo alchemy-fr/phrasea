@@ -467,6 +467,16 @@ class AttributeEntity extends AbstractUuidEntity implements AuditableInterface, 
     }
 
     /**
+     * Used by ES.
+     *
+     * @return list<string>
+     */
+    public function getTranslatedValues(): array
+    {
+        return array_values(array_unique($this->translations ?? []));
+    }
+
+    /**
      * @param array<string, string>|null $translations
      */
     public function setTranslations(?array $translations): void

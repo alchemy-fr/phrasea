@@ -8,6 +8,11 @@
                 {
                     "doc_count": 2,
                     "key": {
+                        "item": {
+                            "id": "<root>",
+                            "name": "Root",
+                            "parentId": null
+                        },
                         "label": "Root",
                         "value": "<root>"
                     }
@@ -15,6 +20,11 @@
                 {
                     "doc_count": 1,
                     "key": {
+                        "item": {
+                            "id": "<child>",
+                            "name": "Child",
+                            "parentId": "<root>"
+                        },
                         "label": "Root / Child",
                         "value": "<child>"
                     }

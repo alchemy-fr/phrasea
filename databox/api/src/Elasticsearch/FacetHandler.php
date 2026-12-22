@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Elasticsearch;
 
 use App\Attribute\AttributeTypeRegistry;
+use App\Attribute\Type\EntityAttributeType;
 use App\Attribute\Type\TextAttributeType;
 use App\Elasticsearch\BuiltInAttribute\BuiltInAttributeRegistry;
+use App\Elasticsearch\Facet\FacetField;
 use Elastica\Aggregation\Missing;
 use Elastica\Query;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -55,6 +57,53 @@ final readonly class FacetHandler
     }
 
     /**
+     * The field aggregated by the facet of a built-in attribute, null when the user has no such facet.
+     */
+    public function getBuiltInFacetField(string $key): ?FacetField
+    {
+        $builtInAttribute = $this->builtInAttributeRegistry->getBuiltInAttribute($key);
+        if (null === $builtInAttribute || !$builtInAttribute->isFacet() || !$builtInAttribute->isEnabled()) {
+            return null;
+        }
+
+        return new FacetField(
+            $builtInAttribute::getKey(),
+            $builtInAttribute::getName(),
+            $this->attributeTypeRegistry->getStrictType($builtInAttribute->getType()),
+            builtIn: $builtInAttribute,
+        );
+    }
+
+    /**
+     * Normalizes the buckets of the values found in a facet (see FacetValueMatcher): the entities are
+     * counted by branch, they come with their path instead of their ancestors.
+     *
+     * @param list<array<string, mixed>> $buckets
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function normalizeFoundBuckets(FacetField $facet, array $buckets): array
+    {
+        if (null !== $facet->builtIn) {
+            $buckets = self::filterBuckets($facet->builtIn->normalizeBuckets($buckets));
+        }
+
+        return self::filterBuckets($facet->type instanceof EntityAttributeType
+            ? $facet->type->normalizeBranchBuckets($buckets)
+            : $facet->type->normalizeBuckets($buckets));
+    }
+
+    /**
+     * @param array<array<string, mixed>|null> $buckets
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function filterBuckets(array $buckets): array
+    {
+        return array_values(array_filter($buckets, static fn (?array $bucket): bool => null !== $bucket));
+    }
+
+    /**
      * @param array<string, mixed> $facets
      * @param string[]             $deducedMissing the facets of single-valued fields that have no "missing" aggregation
      * @param int                  $total          the number of documents matching the search
@@ -87,7 +136,7 @@ final readonly class FacetHandler
             $builtInAttribute = $this->builtInAttributeRegistry->getBuiltInAttribute($k);
             if ($builtInAttribute) {
                 try {
-                    $f['buckets'] = array_values(array_filter($builtInAttribute->normalizeBuckets($f['buckets']), fn ($value): bool => null !== $value));
+                    $f['buckets'] = self::filterBuckets($builtInAttribute->normalizeBuckets($f['buckets']));
                 } catch (\Throwable $e) {
                     throw new \Exception(sprintf('Error normalizing buckets with "%s" facet: %s', $builtInAttribute::getKey(), $e->getMessage()), 0, $e);
                 }
@@ -95,7 +144,7 @@ final readonly class FacetHandler
 
             $type = $this->attributeTypeRegistry->getStrictType($f['meta']['type'] ?? TextAttributeType::NAME);
             try {
-                $f['buckets'] = array_values(array_filter($type->normalizeBuckets($f['buckets']), fn ($value): bool => null !== $value));
+                $f['buckets'] = self::filterBuckets($type->normalizeBuckets($f['buckets']));
             } catch (\Throwable $e) {
                 throw new \Exception(sprintf('Error normalizing buckets of the "%s" facet with "%s" type: %s', $k, $type::getName(), $e->getMessage()), 0, $e);
             }

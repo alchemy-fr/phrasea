@@ -19,6 +19,9 @@ use App\Elasticsearch\BuiltInAttribute\CustomSortBuiltInAttributeInterface;
 use App\Elasticsearch\BuiltInAttribute\DeletedBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\DirectCollectionBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\FileIdBuiltInAttribute;
+use App\Elasticsearch\Facet\ContainsPattern;
+use App\Elasticsearch\Facet\FacetValueMatcher;
+use App\Elasticsearch\Facet\FacetValueResult;
 use App\Elasticsearch\Geo\GeoCluster;
 use App\Elasticsearch\Geo\GeoClusterResult;
 use App\Entity\Core\Asset;
@@ -52,6 +55,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class AssetSearch extends AbstractSearch
 {
     final public const int MAX_GEO_CLUSTERS = 2000;
+    final public const int MAX_FACET_SEARCH_LENGTH = 50;
 
     /**
      * Marks an order resolved from a saved search, whose fields may have disappeared since it was saved.
@@ -128,6 +132,7 @@ class AssetSearch extends AbstractSearch
         private readonly EsRequestRecorder $esRequestRecorder,
         private readonly AssetHighlight $assetHighlight,
         private readonly AssetPermissionPreloader $assetPermissionPreloader,
+        private readonly FacetValueMatcher $facetValueMatcher,
     ) {
     }
 
@@ -501,6 +506,82 @@ class AssetSearch extends AbstractSearch
             bounds: isset($geoAgg['bounds']['bounds']) ? self::normalizeGeoBounds($geoAgg['bounds']['bounds']) : null,
             clusters: $clusters,
         );
+    }
+
+    /**
+     * The values of a facet whose label matches a text, among all those of the assets matching the search.
+     *
+     * The same answer is given to an unknown facet and to one the user may not read.
+     *
+     * @param string[]             $groupIds
+     * @param string               $facet    the key of the facet (e.g. "@collection", "title_text_s")
+     * @param array<string, mixed> $options
+     *
+     * @throws BadRequestHttpException the values of the facet, or this text, cannot be searched
+     */
+    public function facetValues(
+        ?string $userId,
+        array $groupIds,
+        string $facet,
+        string $search,
+        array $options = [],
+    ): FacetValueResult {
+        $facetField = $this->facetHandler->getBuiltInFacetField($facet)
+            ?? $this->attributeSearch->getFacetField($userId, $groupIds, $facet);
+        $search = trim($search);
+        if (null === $facetField || !$facetField->hasSearchableValues() || '' === $search || mb_strlen($search) > self::MAX_FACET_SEARCH_LENGTH) {
+            throw self::createInvalidFacetSearchException();
+        }
+
+        [$query] = $this->buildQuery($userId, $groupIds, $options);
+        try {
+            $match = $this->facetValueMatcher->match($facetField, $search, $userId, $groupIds, $options);
+        } catch (\InvalidArgumentException $e) {
+            throw self::createInvalidFacetSearchException($e);
+        }
+        if (null === $match) {
+            return new FacetValueResult();
+        }
+
+        $terms = new Aggregation\Terms(FacetHandler::VISIBLE_AGG);
+        $terms->setField($match->field);
+        $terms->setSize($match->size);
+        if (is_array($match->include)) {
+            $terms->setIncludeAsExactMatch($match->include);
+        } elseif (null !== $match->include) {
+            $terms->setInclude($match->include);
+        }
+
+        // Values the user cannot read must neither be listed nor counted
+        $visibility = null === $facetField->builtIn ? $this->attributeSearch->createVisibilityQuery($userId, $groupIds, $facet) : null;
+        $query->addAggregation((new Aggregation\Filter('values', $visibility ?? new Query\MatchAll()))->addAggregation($terms));
+        $query->setSize(0);
+        $query->setTrackTotalHits(false);
+
+        $result = $this->index->search($query)->getAggregation('values')[FacetHandler::VISIBLE_AGG];
+        $buckets = $result['buckets'];
+        if (null === $match->labelFilter) {
+            return new FacetValueResult(
+                $this->facetHandler->normalizeFoundBuckets($facetField, array_slice($buckets, 0, FacetValueMatcher::MAX_VALUES)),
+                count($buckets) > FacetValueMatcher::MAX_VALUES,
+            );
+        }
+
+        $buckets = array_values(array_filter(
+            $this->facetHandler->normalizeFoundBuckets($facetField, $buckets),
+            static fn (array $bucket): bool => ContainsPattern::matches((string) (is_array($bucket['key']) ? $bucket['key']['label'] : $bucket['key']), $match->labelFilter),
+        ));
+
+        return new FacetValueResult(
+            array_slice($buckets, 0, FacetValueMatcher::MAX_VALUES),
+            // The values left out of the aggregation have not been compared to the text
+            count($buckets) > FacetValueMatcher::MAX_VALUES || $result['sum_other_doc_count'] > 0,
+        );
+    }
+
+    private static function createInvalidFacetSearchException(?\Throwable $previous = null): BadRequestHttpException
+    {
+        return new BadRequestHttpException(sprintf('The values of this facet cannot be searched: "facet" must be the key of a facet listing values and "search" a text of 1 to %d characters', self::MAX_FACET_SEARCH_LENGTH), $previous);
     }
 
     /**

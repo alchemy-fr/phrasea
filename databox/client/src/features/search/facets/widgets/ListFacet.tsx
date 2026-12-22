@@ -1,19 +1,20 @@
 'use client';
 
-import {useState} from 'react';
+import {useCallback, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {ChevronDownIcon, ChevronRightIcon} from 'lucide-react';
 import {AttributeType, type Facet, type FacetBucket} from '@/types/api';
 import type {FacetWidgetProps} from '../FacetsPanel';
 import {useFacetCondition} from '../useFacetCondition';
-import {resolveBucket} from '../buckets';
+import {collectionName, resolveBucket} from '../buckets';
 import {
     buildBucketTree,
     isBucketTree,
-    someInBranch,
+    isInitiallyOpen,
     type BucketNode,
 } from '../bucketTree';
 import {Checkbox} from '@alchemy/ui/ui/controls';
+import {useAutoExpand} from '@/features/collections/tree/autoExpand';
 import {formatAttributeString} from '@/features/attributes/types/registry';
 import {useFormatContext} from '@/features/attributes/AttributeValue';
 import {EntityChip} from '@/components/chips';
@@ -36,6 +37,7 @@ export function ListFacet({name, facet}: FacetWidgetProps) {
                       <BucketTreeNode
                           key={node.value}
                           node={node}
+                          siblings={tree}
                           facet={facet}
                           isSelected={isSelected}
                           toggle={toggle}
@@ -88,29 +90,40 @@ export function ListFacet({name, facet}: FacetWidgetProps) {
 }
 
 /**
- * An entity of a hierarchical list: selecting it also finds the assets of its
- * descendants, which are then shown as selected.
+ * A collection, or an entity of a hierarchical list: selecting it also finds
+ * the assets of its descendants, which are then shown as selected.
  */
 function BucketTreeNode({
     node,
+    siblings,
     facet,
     isSelected,
     toggle,
+    nested = false,
     implied = false,
 }: {
     node: BucketNode;
+    /** The nodes of its level, itself included */
+    siblings: BucketNode[];
     facet: Facet;
     isSelected: (value: string) => boolean;
     toggle: (value: string) => void;
+    /** Shown under its parent */
+    nested?: boolean;
     /** An ancestor is selected */
     implied?: boolean;
 }) {
     const {t} = useTranslation();
     const selected = isSelected(node.value);
     const hasChildren = node.children.length > 0;
-    const [open, setOpen] = useState(() =>
-        node.children.some(c => someInBranch(c, isSelected))
+    const shouldOpen = isInitiallyOpen(node, siblings, isSelected);
+    // Undefined until it is opened or closed, by the user or not
+    const [opened, setOpened] = useState<boolean | undefined>(
+        shouldOpen || undefined
     );
+    const open = !!opened;
+    const autoOpen = useCallback(() => setOpened(o => o ?? true), []);
+    useAutoExpand(shouldOpen, autoOpen);
 
     return (
         <li>
@@ -119,7 +132,7 @@ function BucketTreeNode({
                     type="button"
                     className="flex size-5 shrink-0 items-center justify-center text-muted-foreground disabled:invisible"
                     disabled={!hasChildren}
-                    onClick={() => setOpen(o => !o)}
+                    onClick={() => setOpened(!open)}
                     aria-expanded={hasChildren ? open : undefined}
                     aria-label={t('common.toggle', 'Toggle')}
                 >
@@ -133,6 +146,9 @@ function BucketTreeNode({
                     className="min-w-0 flex-1"
                     bucket={node.bucket}
                     facet={facet}
+                    // At the top, the label tells the parents left out
+                    label={nested ? collectionName(node.bucket) : undefined}
+                    title={resolveBucket(node.bucket).label}
                     selected={selected || implied}
                     // Still unchecked when it was selected before its ancestor
                     disabled={implied && !selected}
@@ -145,9 +161,11 @@ function BucketTreeNode({
                         <BucketTreeNode
                             key={child.value}
                             node={child}
+                            siblings={node.children}
                             facet={facet}
                             isSelected={isSelected}
                             toggle={toggle}
+                            nested
                             implied={implied || selected}
                         />
                     ))}
@@ -157,9 +175,12 @@ function BucketTreeNode({
     );
 }
 
-function BucketRow({
+export function BucketRow({
     bucket,
     facet,
+    label: customLabel,
+    path,
+    title,
     selected,
     disabled,
     onToggle,
@@ -167,6 +188,11 @@ function BucketRow({
 }: {
     bucket: FacetBucket;
     facet: Facet;
+    /** Shown instead of the label of the bucket */
+    label?: string;
+    /** The parents of the value, shown under it */
+    path?: string;
+    title?: string;
     selected: boolean;
     disabled?: boolean;
     onToggle: () => void;
@@ -180,14 +206,16 @@ function BucketRow({
     // display label: only format raw scalar keys.
     const labelled = bucket.key !== null && typeof bucket.key === 'object';
     const display =
-        type && !labelled && typeof value !== 'object'
+        customLabel ??
+        (type && !labelled && typeof value !== 'object'
             ? formatAttributeString(type, value, undefined, ctx) || label
-            : label;
+            : label);
 
     return (
         <label
             data-testid="facet-value"
             data-selected={selected ? 'true' : undefined}
+            title={title}
             className={cn(
                 'flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-accent/60',
                 selected && 'bg-primary/10',
@@ -202,6 +230,11 @@ function BucketRow({
             />
             <span className="min-w-0 flex-1 truncate">
                 <BucketLabel type={type} item={item} label={display} />
+                {path ? (
+                    <span className="block truncate text-xs text-muted-foreground">
+                        {path}
+                    </span>
+                ) : null}
             </span>
             <span className="text-xs text-muted-foreground tabular-nums">
                 {formatNumber(bucket.doc_count, i18n.language)}

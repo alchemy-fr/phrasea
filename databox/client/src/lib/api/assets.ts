@@ -15,6 +15,7 @@ import {
     ESDebugRequest,
     ESDocumentState,
     ESTimings,
+    FacetBucket,
     Facets,
     HydraCollection,
     MatomoMediaMetrics,
@@ -218,19 +219,19 @@ export type GeoClusterResult = {
 };
 
 /** The options of a search that select its assets: sorting and paging aside */
-export type GeoClusterSearch = Pick<
+export type SearchScope = Pick<
     SearchAssetsOptions,
     'query' | 'conditions' | 'savedSearch' | 'workspaces' | 'parents' | 'story'
 >;
 
-export function geoClusterSearch({
+export function searchScope({
     query,
     conditions,
     savedSearch,
     workspaces,
     parents,
     story,
-}: SearchAssetsOptions): GeoClusterSearch {
+}: SearchAssetsOptions): SearchScope {
     return {query, conditions, savedSearch, workspaces, parents, story};
 }
 
@@ -238,7 +239,7 @@ export function geoClusterSearch({
  * Clusters on a tile grid the positions of the assets matching a search.
  */
 export async function getGeoClusters(
-    search: GeoClusterSearch,
+    search: SearchScope,
     {
         field,
         precision,
@@ -264,6 +265,35 @@ export async function getGeoClusters(
                   )
                 : undefined,
         },
+        signal,
+    });
+}
+
+export type FacetValuesResult = {
+    /** The most frequent values first, in the format of the facets */
+    buckets: FacetBucket[];
+    /** Other values may match */
+    hasMore: boolean;
+};
+
+/**
+ * Searches a text among all the values of a facet, not only the ones listed by
+ * the facet, for the assets matching a search.
+ */
+export async function getFacetValues(
+    scope: SearchScope,
+    {
+        facet,
+        search,
+    }: {
+        /** The facet key (`@collection`, `title_text_s`) */
+        facet: string;
+        search: string;
+    },
+    signal?: AbortSignal
+): Promise<FacetValuesResult> {
+    return api.get<FacetValuesResult>(`/${EntityName.Asset}/facet-values`, {
+        params: {...scope, facet, search},
         signal,
     });
 }

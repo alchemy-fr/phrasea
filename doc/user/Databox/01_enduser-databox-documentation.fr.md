@@ -241,6 +241,8 @@ Des filtres épinglés peuvent aussi s'afficher avant les pastilles (voir [Profi
 L'onglet **Facettes** liste, pour les résultats en cours, les valeurs des champs configurés comme facettes, avec le nombre d'assets pour chaque valeur.
 
 - Cochez une ou plusieurs valeurs pour ne garder que les assets correspondants (plusieurs valeurs d'une même facette se combinent en OU). **Manquant** garde les assets sans valeur.
+- Les collections, et les valeurs d'une liste hiérarchique, s'affichent en arbre : cocher un niveau garde aussi les assets des niveaux inférieurs. Les flèches ouvrent et ferment les branches ; celles qui mènent à une valeur cochée, ou au premier niveau où un choix se présente, sont déjà ouvertes.
+- Une facette ne liste que ses valeurs les plus fréquentes. Pour en trouver une autre, cliquez sur la loupe à droite de son titre (**Rechercher une valeur**) et tapez une partie de la valeur : la recherche porte sur toutes les valeurs présentes dans les résultats en cours, sans tenir compte de la casse ni des accents. Pour une collection ou une valeur de liste, tapez le début de ses mots ; le chemin de ses parents s'affiche sous son nom. Échap efface la recherche, puis la ferme.
 - Pour une date, déplacez les poignées du curseur pour choisir une période ; **Effacer le filtre** la retire.
 - Les boutons qui apparaissent au survol du titre d'une facette l'épinglent en haut (**Épingler en haut**) ou la masquent (**Masquer la facette**).
 

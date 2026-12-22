@@ -1,6 +1,6 @@
 'use client';
 
-import {useMemo, useState} from 'react';
+import {useMemo, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {toast} from 'sonner';
 import {
@@ -11,6 +11,7 @@ import {
     EyeOffIcon,
     MoreVerticalIcon,
     PinIcon,
+    SearchIcon,
     Settings2Icon,
 } from 'lucide-react';
 import {AttributeType, Facet, FacetType} from '@/types/api';
@@ -35,6 +36,11 @@ import {DateHistogramFacet} from './widgets/DateHistogramFacet';
 import {GeoDistanceFacet} from './widgets/GeoDistanceFacet';
 import {useModals} from '@alchemy/ui/modals/ModalProvider';
 import {FacetSettingsDialog} from './FacetSettingsDialog';
+import {
+    FacetValueResults,
+    FacetValueSearchInput,
+    isSearchableFacet,
+} from './FacetValueSearch';
 import {cn} from '@alchemy/ui/utils/cn';
 import {Skeleton} from '@alchemy/ui/ui/misc';
 import {ExploreEntityListButton} from '@/features/entities/explore/ExploreEntityListButton';
@@ -58,6 +64,12 @@ export function FacetsPanel() {
     // those entries reset the overrides instead of shadowing them.
     const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
     const [defaultCollapsed, setDefaultCollapsed] = useState(false);
+
+    // The text searched in the values of each facet whose search is open
+    const [searches, setSearches] = useState<
+        Record<string, string | undefined>
+    >({});
+    const searchButtons = useRef<Record<string, HTMLButtonElement | null>>({});
 
     const setAllCollapsed = (value: boolean) => {
         setDefaultCollapsed(value);
@@ -146,6 +158,18 @@ export function FacetsPanel() {
     const isOpen = (name: string) => !(collapsed[name] ?? defaultCollapsed);
     const toggleOpen = (name: string) =>
         setCollapsed(prev => ({...prev, [name]: isOpen(name)}));
+    const setSearch = (name: string, text: string | undefined) =>
+        setSearches(prev => ({...prev, [name]: text}));
+    const isSearching = (name: string) =>
+        isOpen(name) && searches[name] !== undefined;
+    const toggleSearch = (name: string) => {
+        if (isSearching(name)) {
+            setSearch(name, undefined);
+        } else {
+            setCollapsed(prev => ({...prev, [name]: false}));
+            setSearch(name, searches[name] ?? '');
+        }
+    };
 
     if (!facets && loading) {
         return (
@@ -238,6 +262,34 @@ export function FacetsPanel() {
                                 ) : null}
                             </span>
                         </button>
+                        {isSearchableFacet(facet) ? (
+                            <Tooltip
+                                content={t(
+                                    'facets.search_value',
+                                    'Search a value'
+                                )}
+                            >
+                                <Button
+                                    ref={el => {
+                                        searchButtons.current[name] = el;
+                                    }}
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={t(
+                                        'facets.search_value',
+                                        'Search a value'
+                                    )}
+                                    aria-pressed={isSearching(name)}
+                                    onClick={() => toggleSearch(name)}
+                                    className={cn(
+                                        'text-muted-foreground',
+                                        isSearching(name) && 'text-primary'
+                                    )}
+                                >
+                                    <SearchIcon />
+                                </Button>
+                            </Tooltip>
+                        ) : null}
                         <span className="flex items-center opacity-0 transition-opacity group-hover/facet:opacity-100 focus-within:opacity-100">
                             <Tooltip
                                 content={
@@ -278,7 +330,30 @@ export function FacetsPanel() {
                     </div>
                     {isOpen(name) ? (
                         <div className="px-2 pb-2">
-                            <FacetWidget name={name} facet={facet} />
+                            {searches[name] !== undefined ? (
+                                <>
+                                    <FacetValueSearchInput
+                                        value={searches[name]}
+                                        onValueChange={text =>
+                                            setSearch(name, text)
+                                        }
+                                        onClose={() => {
+                                            setSearch(name, undefined);
+                                            searchButtons.current[
+                                                name
+                                            ]?.focus();
+                                        }}
+                                    />
+                                    <FacetValueResults
+                                        name={name}
+                                        facet={facet}
+                                        text={searches[name]}
+                                    />
+                                </>
+                            ) : null}
+                            {searches[name]?.trim() ? null : (
+                                <FacetWidget name={name} facet={facet} />
+                            )}
                             {isEntityFacet(facet) ? (
                                 <FacetExplore name={name} />
                             ) : null}

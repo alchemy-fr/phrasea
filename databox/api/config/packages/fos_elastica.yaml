@@ -450,6 +450,15 @@ fos_elastica:
                             max_shingle_size: 3
                         raw:
                             type: keyword
+                # The labels shown in the other languages (see AttributeEntitySearch::findIdsByLabel())
+                translatedValues:
+                    type: text
+                    analyzer: text
+                    fields:
+                        suggest:
+                            type: search_as_you_type
+                            doc_values: false
+                            max_shingle_size: 3
                 workspaceId:
                     type: keyword
                 parentId:

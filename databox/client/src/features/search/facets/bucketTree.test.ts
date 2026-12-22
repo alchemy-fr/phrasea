@@ -1,6 +1,12 @@
 import {describe, expect, it} from 'vitest';
 import type {FacetBucket} from '@/types/api';
-import {buildBucketTree, isBucketTree, someInBranch} from './bucketTree';
+import {
+    type BucketNode,
+    buildBucketTree,
+    isBucketTree,
+    isInitiallyOpen,
+    someInBranch,
+} from './bucketTree';
 
 function bucket(id: string, parentId: string | null, count = 1): FacetBucket {
     return {
@@ -60,5 +66,63 @@ describe('buildBucketTree', () => {
         expect(someInBranch(europe.children[0], v => v === 'europe')).toBe(
             false
         );
+    });
+});
+
+describe('isInitiallyOpen', () => {
+    function openNodes(
+        nodes: BucketNode[],
+        isSelected: (value: string) => boolean = () => false
+    ): string[] {
+        return nodes.flatMap(n => [
+            ...(isInitiallyOpen(n, nodes, isSelected) ? [n.value] : []),
+            ...openNodes(n.children, isSelected),
+        ]);
+    }
+
+    it('goes down to the first choice', () => {
+        const tree = buildBucketTree([
+            bucket('monde', null),
+            bucket('europe', 'monde'),
+            bucket('france', 'europe'),
+            bucket('idf', 'france'),
+            bucket('indre', 'france'),
+            bucket('paris', 'idf'),
+            bucket('versailles', 'idf'),
+            bucket('tours', 'indre'),
+            bucket('amboise', 'indre'),
+        ]);
+
+        expect(openNodes(tree)).toEqual(['monde', 'europe', 'france']);
+    });
+
+    it('opens a node with a single child among others', () => {
+        const tree = buildBucketTree([
+            bucket('a', null),
+            bucket('a1', 'a'),
+            bucket('b', null),
+            bucket('b1', 'b'),
+            bucket('b2', 'b'),
+        ]);
+
+        expect(openNodes(tree)).toEqual(['a']);
+    });
+
+    it('shows the selected values', () => {
+        const tree = buildBucketTree([
+            bucket('a', null),
+            bucket('a1', 'a'),
+            bucket('a2', 'a'),
+            bucket('a11', 'a1'),
+            bucket('a12', 'a1'),
+            bucket('b', null),
+            bucket('b1', 'b'),
+            bucket('b2', 'b'),
+        ]);
+
+        expect(openNodes(tree)).toEqual([]);
+        expect(openNodes(tree, v => v === 'a12')).toEqual(['a', 'a1']);
+        // The value itself does not have to be open
+        expect(openNodes(tree, v => v === 'a')).toEqual([]);
     });
 });

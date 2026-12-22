@@ -241,6 +241,8 @@ Pinned filters can also appear before the chips (see [Display profiles and pinne
 The **Facets** tab lists, for the current results, the values of the fields configured as facets, with the number of assets for each value.
 
 - Check one or more values to keep only the matching assets (several values of the same facet are combined with OR). **Missing** keeps the assets without a value.
+- The collections, and the values of a hierarchical list, are shown as a tree: checking a level also keeps the assets of the levels below it. The arrows open and close the branches; those leading to a checked value, or to the first level where there is a choice, are already open.
+- A facet only lists its most frequent values. To find another one, click the magnifying glass next to its title (**Search a value**) and type a part of it: the search covers all the values found in the current results, whatever the case and the accents. For a collection or a value of a list, type the beginning of its words; the path of its parents is shown under its name. Escape clears the search, then closes it.
 - For a date, move the handles of the slider to choose a period; **Clear filter** removes it.
 - The buttons that appear when you hover the title of a facet pin it to the top (**Pin to top**) or hide it (**Hide facet**).
 
