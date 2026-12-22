@@ -145,13 +145,13 @@ API lets the others finish, then stops it. Nothing is replaced in both cases:
 fix the cause and run the script again. A failing `post` stack migration stops
 it too, once the new version runs: run the script again to retry it. Ctrl+C stops and removes the containers of the migrations.
 
-The two scripts only differ by their settings: `bin/setup.sh` sets
-`COMPOSE_PROFILES` itself, with every infrastructure and application profile,
-schedulers included (`databox-scheduler`, `expose-scheduler`,
-`uploader-scheduler`), and passes its
+The two scripts only differ by their settings: until the migration of the APIs
+included, `bin/setup.sh` replaces your `COMPOSE_PROFILES` by every infrastructure
+and application profile, so that everything is provisioned, and it passes its
 arguments, when it has any, to the configurator as `CONFIGURATOR_PRESETS`;
-`bin/migrate.sh` keeps your `COMPOSE_PROFILES`. Both pass `MIGRATE_WAIT_TIMEOUT`
-and `CONFIGURATOR_PRESETS` to the containers when they are set.
+`bin/migrate.sh` keeps your `COMPOSE_PROFILES` all along. Both start the services
+of your `COMPOSE_PROFILES` at the end, and pass `MIGRATE_WAIT_TIMEOUT` and
+`CONFIGURATOR_PRESETS` to the containers when they are set.
 
 Running `bin/migrate.sh` on an up-to-date stack migrates nothing (the CI checks
 it right after `bin/setup.sh test`).
@@ -208,10 +208,11 @@ case "$1" in
 esac
 ```
 
-| Script                         | Phase  | What it does                                                                                                           |
-|--------------------------------|--------|------------------------------------------------------------------------------------------------------------------------|
-| `20261215-postgresql-18.sh`    | `pre`  | Stops the stack and copies the former PostgreSQL volume into the PostgreSQL 18 one ([details](./postgre-migration.md)) |
-| `20261221-databox-populate.sh` | `post` | Rebuilds every Databox index when they do not fit the version ([details](#reindex-of-databox))                          |
+| Script                                   | Phase  | What it does                                                                                                                                                        |
+|------------------------------------------|--------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `20261215-postgresql-18.sh`              | `pre`  | Stops the stack and copies the former PostgreSQL volume into the PostgreSQL 18 one ([details](./postgre-migration.md))                                              |
+| `20261221-compose-scheduler-profiles.sh` | `post` | Adds the `<app>-scheduler` profile to the `COMPOSE_PROFILES` of `.env.local` for each application it lists, after a backup of the file, and starts these schedulers |
+| `20261221-databox-populate.sh`           | `post` | Rebuilds every Databox index when they do not fit the version ([details](#reindex-of-databox))                                                                      |
 
 ### Reindex of Databox
 
