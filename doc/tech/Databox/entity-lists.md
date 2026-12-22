@@ -28,7 +28,10 @@ and has a `name`, unique in the workspace, and options, all off by default:
 An attribute definition of type `entity` names its list (`entityList`, "Entity list" in the
 attribute form). Deleting a list deletes its values and the definitions bound to it.
 Changing the type of a definition to or from `entity` migrates its values in a worker
-(`AttributeMigrateToEntityList`, `AttributeMigrateFromEntityList`).
+(`AttributeMigrateToEntityList`, `AttributeMigrateFromEntityList`). To a list, each distinct text
+becomes a value of the list, approved or pending according to `approveNewValues`, unless the
+list already has a value of the same name, which is then used. Among homonyms, the approved one
+comes first, then the closest to the root of the hierarchy.
 
 `App\Entity\Core\AttributeEntity` (`/attribute-entities`) is a value: `value`, `note` (tells
 two values of the same name apart), `translations` (by locale), `synonyms` (by locale),
