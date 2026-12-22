@@ -314,3 +314,7 @@ level from three choices:
 
 The EasyAdmin **Permissions** menu holds "Workspace permissions", "Collection permissions",
 "Asset permissions", "Basket permissions" and "All permissions (advanced)".
+
+In the asset view, the **Access** tab of the **Audit** dialog lists who may see the asset with the
+origin of each right, and tests the access of a given user (see
+[Audit of an asset](./audit-log.md#audit-of-an-asset)).

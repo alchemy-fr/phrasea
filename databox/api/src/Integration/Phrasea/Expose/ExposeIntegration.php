@@ -43,7 +43,10 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
     use UserActionsTrait;
 
     public const string NAME = 'phrasea.expose';
-    private const string DATA_PUBLICATION_ID = 'publication_id';
+    /**
+     * The name of the data of a basket synchronization (see readPublicationData()).
+     */
+    public const string DATA_PUBLICATION_ID = 'publication_id';
     private const string DATA_PUBLICATION = 'publication';
     public const string MISSING_TOKEN_MESSAGE = 'You have not authorized the Expose integration, or its authorization has expired: authorize it again from the Integrations tab, then retry.';
     private const int MAX_RENDITIONS = 20;
@@ -241,7 +244,7 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
         $data->setValue([
             'id' => $publicationId,
             'title' => $publication['title'],
-            'url' => $config['clientUrl'].'/'.$publicationId,
+            'url' => self::getPublicationUrl($config, $publicationId),
             'editUrl' => $config['clientUrl'].'/publications/'.$publicationId.'/edit',
             'ignoreRoi' => $publication['ignoreRoi'],
             'renditions' => $renditions,
@@ -249,6 +252,11 @@ class ExposeIntegration extends AbstractIntegration implements UserActionsIntegr
             'skippedTotal' => $publication['skippedTotal'],
         ]);
         $data->setName(self::DATA_PUBLICATION);
+    }
+
+    public static function getPublicationUrl(IntegrationConfig $config, string $publicationId): string
+    {
+        return $config['clientUrl'].'/'.$publicationId;
     }
 
     /**

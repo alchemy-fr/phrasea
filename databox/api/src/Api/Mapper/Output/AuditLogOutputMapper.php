@@ -7,6 +7,7 @@ namespace App\Api\Mapper\Output;
 use App\Api\Model\Output\AuditLogOutput;
 use App\Entity\Log\AuditLog;
 use App\Service\Log\AuditLogManager;
+use App\Service\Log\AuditLogRedactor;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
 #[AsTaggedItem(index: AuditLogOutput::class)]
@@ -14,6 +15,7 @@ final readonly class AuditLogOutputMapper implements OutputMapperInterface
 {
     public function __construct(
         private AuditLogManager $auditLogManager,
+        private AuditLogRedactor $auditLogRedactor,
     ) {
     }
 
@@ -27,6 +29,8 @@ final readonly class AuditLogOutputMapper implements OutputMapperInterface
      */
     public function map(object $data, array $context = []): object
     {
+        $visibility = $this->auditLogRedactor->resolveVisibility($data);
+
         $output = new AuditLogOutput();
         $output->setId($data->getId());
         $output->date = $data->getDate();
@@ -39,14 +43,14 @@ final readonly class AuditLogOutputMapper implements OutputMapperInterface
         ] : null;
         $output->impersonatorId = $data->getImpersonatorId();
         $output->clientId = $data->getClientId();
-        $output->ip = $data->getIp();
+        $output->ip = $visibility->full ? $data->getIp() : null;
         $output->objectType = $this->auditLogManager->getObjectTypeKeyOf($data->getObjectType());
         $output->objectId = $data->getObjectId();
         $output->objectLabel = $data->getObjectLabel();
         $output->workspaceId = $data->getWorkspaceId();
         $output->correlationId = $data->getCorrelationId();
-        $output->data = $data->getData();
-        $output->meta = $data->getMeta();
+        $output->data = $this->auditLogRedactor->redactData($data, $visibility);
+        $output->meta = $visibility->full ? $data->getMeta() : [];
 
         return $output;
     }

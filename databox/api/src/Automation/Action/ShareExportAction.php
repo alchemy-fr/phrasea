@@ -23,6 +23,7 @@ use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Share;
 use App\Entity\Core\Workspace;
 use App\Repository\Automation\AutomationShareRepository;
+use App\Security\ClientUrlHelper;
 use App\Security\Voter\AbstractVoter;
 use App\Security\Voter\AssetVoter;
 use App\Security\Voter\AttributeDefinitionVoter;
@@ -85,7 +86,7 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
         private readonly AttributesResolver $attributesResolver,
         private readonly AttributeTypeRegistry $attributeTypeRegistry,
         private readonly AssetNameResolver $assetNameResolver,
-        private readonly string $databoxClientBaseUrl,
+        private readonly ClientUrlHelper $clientUrlHelper,
         private readonly TemporaryFiles $temporaryFiles,
     ) {
     }
@@ -432,7 +433,7 @@ final class ShareExportAction extends AbstractAutomationAction implements Automa
             $this->assetNameResolver->resolveNameAsString($asset, $attributes),
             null !== $collection && $this->isGranted(AbstractVoter::READ, $collection) ? $collection->getName() : null,
             $asset->getCreatedAt()?->format(\DateTimeInterface::ATOM),
-            null !== $share ? sprintf('%s/s/%s/%s', rtrim($this->databoxClientBaseUrl, '/'), $share->getId(), $share->getToken()) : null,
+            null !== $share ? $this->clientUrlHelper->generateShareUrl($share) : null,
         ];
 
         $urls = null !== $share ? $this->renditionUrlGenerator->getRenditionUrls($share, $asset) : [];

@@ -5,8 +5,10 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {I18nextProvider} from 'react-i18next';
 import {createI18n} from '@/i18n';
 import type {Asset} from '@/types/api';
+import {AssetAuditDialog} from '@/features/assets/audit/AssetAuditDialog';
 import {
     useAssetActions,
+    type ActionContext,
     type ActionSurface,
     type AssetAction,
 } from './useAssetActions';
@@ -66,11 +68,13 @@ const wrapper = ({children}: PropsWithChildren) => (
 
 function actionsOf(
     assets: Asset[],
-    surface?: ActionSurface
+    surface?: ActionSurface,
+    context?: ActionContext
 ): Record<string, AssetAction> {
-    const {result} = renderHook(() => useAssetActions(assets, {surface}), {
-        wrapper,
-    });
+    const {result} = renderHook(
+        () => useAssetActions(assets, {surface, context}),
+        {wrapper}
+    );
 
     return Object.fromEntries(result.current.flat().map(a => [a.id, a]));
 }
@@ -111,6 +115,34 @@ describe('useAssetActions', () => {
         // Its renditions may still be opened
         expect(actions['open-locally'].disabled).toBeFalsy();
         expect(actions.share.disabled).toBeFalsy();
+    });
+
+    it('audits a single asset whose permissions the user manages, where asked to', () => {
+        const managed = asset('a', {editPermissions: true});
+        const audit = {audit: true};
+
+        const action = actionsOf([managed], 'viewer', audit).audit;
+        expect(action.label).toBe('Audit');
+        expect(action.testId).toBe('asset-action-audit');
+        openModal.mockClear();
+        action.run();
+        expect(openModal).toHaveBeenCalledWith(AssetAuditDialog, {
+            asset: managed,
+        });
+
+        // A trashed asset is audited too
+        const trashed = {...managed, deleted: true};
+        expect(actionsOf([trashed], 'viewer', audit).audit).toBeDefined();
+
+        expect(actionsOf([managed]).audit).toBeUndefined();
+        expect(actionsOf([asset('b')], 'viewer', audit).audit).toBeUndefined();
+        expect(
+            actionsOf(
+                [managed, asset('b', {editPermissions: true})],
+                'viewer',
+                audit
+            ).audit
+        ).toBeUndefined();
     });
 
     it('greys out single-asset actions on a selection', () => {

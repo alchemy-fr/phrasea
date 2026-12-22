@@ -40,16 +40,22 @@ export function AssetViewActions({
     const {t} = useTranslation();
     const {isAuthenticated} = useAuth();
     const groups = useAssetActions([asset], {
-        context: {open: false, info: false, basket: true},
+        context: {open: false, info: false, basket: true, audit: true},
         surface: 'viewer',
     });
     // Editing happens in the side panel, next to the media
     const primary = groups
         .flat()
         .filter(a =>
-            ['download', 'edit', 'roi', 'share', 'delete', 'restore'].includes(
-                a.id
-            )
+            [
+                'download',
+                'edit',
+                'roi',
+                'share',
+                'audit',
+                'delete',
+                'restore',
+            ].includes(a.id)
         )
         .map(a =>
             a.id === 'edit'
@@ -128,7 +134,12 @@ export function AssetViewActions({
                     <AssetMenuItems
                         assets={[asset]}
                         variant="dropdown"
-                        context={{open: false, info: false, edit: false}}
+                        context={{
+                            open: false,
+                            info: false,
+                            edit: false,
+                            audit: true,
+                        }}
                         surface="viewer"
                     />
                 </DropdownMenuContent>
