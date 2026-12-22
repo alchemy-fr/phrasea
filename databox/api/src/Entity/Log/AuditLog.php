@@ -9,9 +9,14 @@ use Alchemy\TrackBundle\Entity\AbstractLog;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\QueryParameter;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\Api\Model\Output\AuditLogOutput;
+use App\Api\Provider\AssetAuditLogCollectionProvider;
+use App\Api\Provider\AssetAuditLogExportProvider;
 use App\Api\Provider\AuditLogCollectionProvider;
+use App\Entity\Core\Asset;
 use App\Model\AuditActorTypeEnum;
 use App\Model\AuditLogActionEnum;
 use Doctrine\DBAL\Types\Types;
@@ -61,6 +66,84 @@ use Ramsey\Uuid\UuidInterface;
                 'page' => new QueryParameter(schema: ['type' => 'integer'], castToArray: false),
             ],
             provider: AuditLogCollectionProvider::class,
+        ),
+        // After Get(): the IRI of an entry is the one of the first item operation.
+        // The providers check the right to manage the permissions of the asset.
+        new GetCollection(
+            uriTemplate: '/assets/{id}/audit-logs',
+            uriVariables: [
+                'id' => new Link(fromClass: Asset::class, identifiers: ['id']),
+            ],
+            openapi: new OpenApiOperation(
+                summary: 'The history of an asset',
+                description: 'The entries of the asset and of the readable shares holding it, for the users managing its permissions. Only the admins get the whole of each entry.',
+            ),
+            security: 'is_granted("'.JwtUser::IS_AUTHENTICATED_FULLY.'")',
+            name: 'asset_audit_logs',
+            provider: AssetAuditLogCollectionProvider::class,
+            parameters: [
+                'action' => new QueryParameter(
+                    schema: ['type' => 'string'],
+                    description: 'Action key(s), e.g. "asset_moved"',
+                ),
+                'action[]' => new QueryParameter(property: 'action', openApi: false),
+                'actorType' => new QueryParameter(
+                    schema: ['type' => 'string', 'enum' => ['user', 'oauth_client', 'system', 'anonymous']],
+                    castToArray: false,
+                ),
+                'userId' => new QueryParameter(
+                    schema: ['type' => 'string'],
+                    description: 'The acting user, or the admin impersonating them',
+                    castToArray: false,
+                ),
+                'date[after]' => new QueryParameter(
+                    schema: ['type' => 'string', 'format' => 'date-time'],
+                    castToArray: false,
+                ),
+                'date[before]' => new QueryParameter(
+                    schema: ['type' => 'string', 'format' => 'date-time'],
+                    castToArray: false,
+                ),
+                'limit' => new QueryParameter(schema: ['type' => 'integer'], castToArray: false),
+                'page' => new QueryParameter(schema: ['type' => 'integer'], castToArray: false),
+            ],
+        ),
+        new Get(
+            uriTemplate: '/assets/{id}/audit-logs/export',
+            uriVariables: [
+                'id' => new Link(fromClass: Asset::class, identifiers: ['id']),
+            ],
+            openapi: new OpenApiOperation(
+                summary: 'The history of an asset, as a CSV file',
+                description: 'The entries of /assets/{id}/audit-logs.',
+            ),
+            security: 'is_granted("'.JwtUser::IS_AUTHENTICATED_FULLY.'")',
+            name: 'asset_audit_logs_export',
+            provider: AssetAuditLogExportProvider::class,
+            parameters: [
+                'action' => new QueryParameter(
+                    schema: ['type' => 'string'],
+                    description: 'Action key(s), e.g. "asset_moved"',
+                ),
+                'action[]' => new QueryParameter(property: 'action', openApi: false),
+                'actorType' => new QueryParameter(
+                    schema: ['type' => 'string', 'enum' => ['user', 'oauth_client', 'system', 'anonymous']],
+                    castToArray: false,
+                ),
+                'userId' => new QueryParameter(
+                    schema: ['type' => 'string'],
+                    description: 'The acting user, or the admin impersonating them',
+                    castToArray: false,
+                ),
+                'date[after]' => new QueryParameter(
+                    schema: ['type' => 'string', 'format' => 'date-time'],
+                    castToArray: false,
+                ),
+                'date[before]' => new QueryParameter(
+                    schema: ['type' => 'string', 'format' => 'date-time'],
+                    castToArray: false,
+                ),
+            ],
         ),
     ],
     normalizationContext: [

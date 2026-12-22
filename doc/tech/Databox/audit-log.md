@@ -108,6 +108,57 @@ attributes.
 (`DATABOX_AUDIT_LOG_RETENTION_DAYS` in `.env`, 365 by default, `0` keeps them forever).
 The `databox-scheduler` runs it every night; `--days` overrides the delay.
 
+## Audit of an asset
+
+The **Audit** button of the asset view answers "where is this asset, who can see it, what
+happened to it?". It is offered to the admins and to the users allowed to edit the
+permissions of the asset (`editPermissions` capability), also for an asset in the trash or in
+quarantine. The dialog has four tabs:
+
+- **Distribution**: the [share links](./shares.md) holding the asset, the
+  [baskets](./baskets.md) holding it, the Expose publications synchronized with these baskets,
+  its collections and stories.
+- **Access**: the effective privacy with what gives it, the additional conditions (access to the
+  workspace, terms, attribute filter rules, trash, quarantine), every user and group with a right
+  and where it comes from (ownership or access control entry, on the asset, a collection, a story
+  or the workspace). **Test a user** tells what a given user may do on the asset, and why they
+  cannot see it.
+- **History**: the entries of the asset and of the shares holding it that the user may read, with
+  a CSV export. The changes of the baskets are not included: they are logged on the basket.
+- **Downloads**: the `asset_downloaded` entries of the asset.
+
+What the user may not reach stays hidden: the link of a share they cannot read, the name of a
+basket (only counted), collection or story they cannot read. The people with an access are always
+named.
+
+### What is not known
+
+- The Expose publications are deduced from the synchronized baskets, Expose is not queried: those
+  made by an automation, and those left online after a synchronization is stopped, are not listed.
+  At most 50 refused assets are recorded per synchronization: beyond, the state of an asset not
+  recorded is unknown.
+- The downloads from a public share link are not logged.
+- The entries older than the [retention](#retention) are deleted.
+- The members of the groups are not listed, nor are the admins, who access every asset.
+
+### What only the admins see
+
+In the entries served to a user who is not an admin (`AuditLogRedactor`), `ip` and `meta` are left
+out, and `data` is limited to:
+
+| Action                                                        | `data`                                                                                                                     |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `asset_attribute_changed`                                     | the changes of the attributes the user may see, without the values the oldest entries hold                                  |
+| `attribute_suggestion_accepted` / `_declined`                 | the suggestions of the attributes the user may see, without their value                                                    |
+| `asset_moved`                                                 | the collections which still exist and which the user may read                                                              |
+| `asset_added_to_collection` / `asset_removed_from_collection` | the collection, on the same condition                                                                                       |
+| `asset_downloaded`                                            | `renditions`                                                                                                               |
+| `permission_*`                                                | everything                                                                                                                 |
+| `object_updated`                                              | the changed fields; their values only for `privacy`, `status`, `name`, `enabled`, `startsAt` and `expiresAt`, `{redacted: true}` for the others |
+| any other                                                     | nothing                                                                                                                    |
+
+An action whose `data` a user may see has to be added to `AuditLogRedactor`.
+
 ## API
 
 `GET /audit-logs` (admins only, `ROLE_ADMIN`), the last entry first, 50 per page
@@ -125,6 +176,18 @@ The `databox-scheduler` runs it every night; `--days` overrides the delay.
 | `date[after]`, `date[before]` | ISO 8601 dates, inclusive                                |
 
 `GET /audit-logs/{id}` returns one entry.
+
+The [audit of an asset](#audit-of-an-asset) takes the right to edit its permissions:
+
+| Endpoint                                 | Returns                                                                                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /assets/{id}/audit`                 | `shares`, `baskets` and `hiddenBasketCount`, `publications`, `access` (`privacy`, `privacySource`, `conditions`, `grants`), `retentionDays` (0: unlimited)       |
+| `GET /assets/{id}/audit-access?userId=…` | what this user may do (`permissions`), why they cannot view the asset (`denials`), `available: false` for a user who cannot sign in. Nothing is logged            |
+| `GET /assets/{id}/audit-logs`            | the entries of the asset and of its readable shares, with the filters `action[]`, `actorType`, `userId`, `date[after]`, `date[before]`, `limit` and `page` |
+| `GET /assets/{id}/audit-logs/export`     | the same entries as a CSV file, with the same filters, not paginated                                                                                         |
+
+In the CSV file, a cell beginning with `=`, `+`, `-`, `@`, a tab or a carriage return is prefixed
+with an apostrophe, so that a spreadsheet does not run it as a formula.
 
 ## Difference with the change log
 

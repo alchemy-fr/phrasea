@@ -2,10 +2,17 @@
 
 import {Fragment, type ReactNode} from 'react';
 import {useTranslation} from 'react-i18next';
+import type {TFunction} from 'i18next';
 import type {AuditLog, AuditLogAttributeChange} from '@/types/api';
 
 type FieldChange =
-    [unknown, unknown] | {added?: unknown[]; removed?: unknown[]};
+    | [unknown, unknown]
+    | {
+          added?: unknown[];
+          removed?: unknown[];
+          /** The values are only shown to the admins */
+          redacted?: boolean;
+      };
 
 function formatValue(value: unknown): string {
     if (value === null || value === undefined) {
@@ -127,7 +134,7 @@ function AttributeChangeList({changes}: {changes: AuditLogAttributeChange[]}) {
     );
 }
 
-function fieldRows(changes: Record<string, FieldChange>) {
+function fieldRows(changes: Record<string, FieldChange>, t: TFunction) {
     return Object.entries(changes).map(([field, change]) => {
         if (Array.isArray(change)) {
             return {
@@ -135,6 +142,15 @@ function fieldRows(changes: Record<string, FieldChange>) {
                 label: field,
                 old: formatValue(change[0]),
                 new: formatValue(change[1]),
+            };
+        }
+
+        if (change.redacted) {
+            return {
+                key: field,
+                label: field,
+                old: '',
+                new: t('audit_log.details.redacted', 'Changed (values hidden)'),
             };
         }
 
@@ -180,7 +196,7 @@ export function AuditLogDetails({log}: {log: AuditLog}) {
     ) {
         table = (
             <ChangeTable
-                rows={fieldRows(data.changes as Record<string, FieldChange>)}
+                rows={fieldRows(data.changes as Record<string, FieldChange>, t)}
             />
         );
     }
@@ -215,7 +231,7 @@ export function AuditLogDetails({log}: {log: AuditLog}) {
                         <dd className="font-mono">{log.ip}</dd>
                     </>
                 ) : null}
-                {!Array.isArray(log.meta)
+                {log.meta && !Array.isArray(log.meta)
                     ? Object.entries(log.meta).map(([k, v]) => (
                           <Fragment key={k}>
                               <dt>{k}</dt>

@@ -55,4 +55,24 @@ class BasketRepository extends ServiceEntityRepository
             ->getQuery()
             ->getSingleScalarResult() ?? 0;
     }
+
+    /**
+     * The basket items of an asset, with their basket, the first added first. The same basket comes
+     * back for each of its items on the asset.
+     *
+     * @return BasketAsset[]
+     */
+    public function getItemsOfAsset(string $assetId): array
+    {
+        return $this->getEntityManager()->createQueryBuilder()
+            ->select('t', 'b')
+            ->from(BasketAsset::class, 't')
+            ->innerJoin('t.basket', 'b')
+            ->andWhere('t.asset = :asset')
+            ->setParameter('asset', $assetId)
+            ->addOrderBy('t.createdAt', 'ASC')
+            ->addOrderBy('t.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
 }

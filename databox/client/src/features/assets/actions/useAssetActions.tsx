@@ -24,6 +24,7 @@ import {
     PinOffIcon,
     ScanSearchIcon,
     ScanIcon,
+    ScrollTextIcon,
 } from 'lucide-react';
 import {toast} from 'sonner';
 import type {Asset} from '@/types/api';
@@ -43,6 +44,7 @@ import {SaveAsDialog} from './SaveAsDialog';
 import {OpenLocallyDialog} from './OpenLocallyDialog';
 import {CreateStoryDialog} from './CreateStoryDialog';
 import {RestoreAttributesDialog} from '@/features/attributes/versions/RestoreAttributesDialog';
+import {AssetAuditDialog} from '@/features/assets/audit/AssetAuditDialog';
 import {AssetRoiDialog} from '@/features/assets/roi/AssetRoiDialog';
 import {isClipApplicable} from '@/features/clip/clip';
 import {useOptionalResults} from '@/features/search/useOptionalResults';
@@ -91,6 +93,8 @@ export type ActionContext = {
     similar?: boolean;
     /** Restore the attribute values of a date */
     restoreAttributes?: boolean;
+    /** Distribution, accesses and history of the asset */
+    audit?: boolean;
 };
 
 export const defaultActionContext: Required<ActionContext> = {
@@ -112,6 +116,8 @@ export const defaultActionContext: Required<ActionContext> = {
     createStory: true,
     similar: true,
     restoreAttributes: true,
+    // Its capability is only known on a fully loaded asset, not in the lists
+    audit: false,
 };
 
 /** Where the actions are offered, sent with their analytics event */
@@ -502,6 +508,19 @@ export function useAssetActions(
                     run: () => openModal(AssetRoiDialog, {asset: single}),
                 });
             }
+        }
+        if (
+            ctx.audit &&
+            isAuthenticated &&
+            single?.capabilities.editPermissions
+        ) {
+            manage.push({
+                id: 'audit',
+                label: t('asset.actions.audit', 'Audit'),
+                icon: <ScrollTextIcon />,
+                testId: 'asset-action-audit',
+                run: () => openModal(AssetAuditDialog, {asset: single}),
+            });
         }
         if (manage.length > 0) {
             groups.push(manage);

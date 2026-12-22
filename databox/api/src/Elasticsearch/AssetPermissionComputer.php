@@ -321,7 +321,7 @@ final class AssetPermissionComputer
      * The privacy a collection gives to its assets: a private (or private in workspace) collection
      * lists its name but keeps its assets secret (CollectionVoter::ASSET_VIEW).
      */
-    private static function getAssetPrivacyOpenedByCollection(int $collectionPrivacy): int
+    public static function getAssetPrivacyOpenedByCollection(int $collectionPrivacy): int
     {
         return match ($collectionPrivacy) {
             WorkspaceItemPrivacyInterface::PRIVATE_IN_WORKSPACE,

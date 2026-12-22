@@ -27,6 +27,7 @@ use App\Entity\Core\Workspace;
 use App\Model\AssetTypeEnum;
 use App\Model\AutomationTriggerEnum;
 use App\Repository\Automation\AutomationShareRepository;
+use App\Security\ClientUrlHelper;
 use App\Service\Asset\Attribute\AssetNameResolver;
 use App\Service\Asset\Attribute\AttributesResolver;
 use App\Service\Share\ShareRenditionUrlGenerator;
@@ -104,7 +105,7 @@ final class ShareExportActionTest extends AbstractDataboxTestCase
             self::getService(AttributesResolver::class),
             self::getService(AttributeTypeRegistry::class),
             self::getService(AssetNameResolver::class),
-            self::CLIENT_URL,
+            new ClientUrlHelper(self::CLIENT_URL),
             new TemporaryFiles(sys_get_temp_dir()),
         );
         $action->setSecurity(self::getService(Security::class));

@@ -1454,9 +1454,118 @@ export type AuditLog = Entity & {
     workspaceId?: string | null;
     /** Shared by an action and its asynchronous effects */
     correlationId?: string | null;
+    /** Limited to what the user may see, unless they are an admin */
     data: Record<string, unknown> | unknown[];
-    /** `uri`, `_route`, `source` (api, admin, console, worker, automation, integration), `command` */
-    meta: Record<string, unknown> | unknown[];
+    /** Admins only: `uri`, `_route`, `source` (api, admin, console, worker, automation, integration), `command` */
+    meta?: Record<string, unknown> | unknown[];
+};
+
+/** An absent field is null: the API leaves the null values out */
+export type AssetAuditShare = {
+    id: string;
+    name?: string;
+    owner?: User;
+    createdAt?: string;
+    startsAt?: string;
+    expiresAt?: string;
+    hasPassword: boolean;
+    assetCount: number;
+    renditionDefinitions: string[];
+    renditionsRestricted: boolean;
+    status: 'active' | 'disabled' | 'not_started' | 'expired';
+    /** false: the asset stays in the share without being served (trash, quarantine) */
+    delivered: boolean;
+    /** Only for the users allowed to read the share */
+    url?: string;
+};
+
+export type AssetAuditBasket = {
+    id: string;
+    name: string;
+    owner?: User;
+    archived: boolean;
+    addedAt?: string;
+};
+
+export type AssetAuditPublication = {
+    id: string;
+    title?: string;
+    url?: string;
+    /** The user who synchronized the basket */
+    user?: User;
+    createdAt?: string;
+    /** Absent when the user may not read the basket */
+    basket?: AssetAuditBasket;
+    state: 'published' | 'refused' | 'not_published' | 'unknown';
+    /** Why Expose refused the asset */
+    reason?: string;
+};
+
+export type AssetAccessSource = {
+    type: 'asset' | 'collection' | 'story' | 'workspace';
+    id?: string;
+    name?: string;
+    /** The user may not read the object: it is not named */
+    hidden: boolean;
+};
+
+export type AssetPermission =
+    | 'view'
+    | 'edit_attributes'
+    | 'edit'
+    | 'share'
+    | 'delete'
+    | 'owner'
+    | 'edit_permissions';
+
+export type AssetAccessGrant = {
+    principal: 'user' | 'group' | 'all_users' | 'all_groups';
+    user?: User;
+    group?: Group;
+    reason: 'owner' | 'ace';
+    source: AssetAccessSource;
+    permissions: AssetPermission[];
+};
+
+export type AssetAccess = {
+    /** The widest privacy among the asset and what opens it */
+    privacy: Privacy;
+    privacySource: AssetAccessSource;
+    conditions: {
+        workspacePublic: boolean;
+        termsRequired: boolean;
+        attributeFilterRules: boolean;
+        deleted: boolean;
+        status?: AssetStatus;
+    };
+    grants: AssetAccessGrant[];
+};
+
+export type AssetAudit = {
+    shares: AssetAuditShare[];
+    baskets: AssetAuditBasket[];
+    hiddenBasketCount: number;
+    publications: AssetAuditPublication[];
+    access: AssetAccess;
+    /** 0: the entries of the audit log are kept forever */
+    retentionDays: number;
+};
+
+export type AssetUserAccess = {
+    user?: User;
+    /** false: the user cannot sign in, nothing is decided */
+    available: boolean;
+    admin: boolean;
+    permissions?: Record<Exclude<AssetPermission, 'owner'>, boolean>;
+    /** Why the asset cannot be viewed */
+    denials: (
+        | 'workspace'
+        | 'terms'
+        | 'attribute_filter'
+        | 'deleted'
+        | 'quarantine'
+        | 'no_grant'
+    )[];
 };
 
 export type IntegrationData = Entity & {

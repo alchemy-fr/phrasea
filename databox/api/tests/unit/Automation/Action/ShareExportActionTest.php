@@ -8,6 +8,7 @@ use ApiPlatform\Validator\Exception\ValidationException;
 use App\Automation\Action\ShareExportAction;
 use App\Automation\Export\RemoteFilesystemFactory;
 use App\Repository\Automation\AutomationShareRepository;
+use App\Security\ClientUrlHelper;
 use App\Service\Asset\Attribute\AssetNameResolver;
 use App\Service\Asset\Attribute\AttributesResolver;
 use App\Service\Share\ShareRenditionUrlGenerator;
@@ -40,7 +41,7 @@ final class ShareExportActionTest extends TestCase
             $this->createStub(AttributesResolver::class),
             AttributeTypeRegistryTestFactory::create(),
             new \ReflectionClass(AssetNameResolver::class)->newInstanceWithoutConstructor(),
-            'https://databox.test',
+            new ClientUrlHelper('https://databox.test'),
             new TemporaryFiles(sys_get_temp_dir()),
         );
 

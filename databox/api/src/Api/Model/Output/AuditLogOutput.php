@@ -41,6 +41,9 @@ final class AuditLogOutput extends AbstractUuidOutput
     #[Groups([AuditLog::GROUP_READ])]
     public ?string $clientId = null;
 
+    /**
+     * Only for the admins.
+     */
     #[Groups([AuditLog::GROUP_READ])]
     public ?string $ip = null;
 
@@ -69,6 +72,8 @@ final class AuditLogOutput extends AbstractUuidOutput
     public ?string $correlationId = null;
 
     /**
+     * Limited to what the user may see, unless they are an admin (see AuditLogRedactor).
+     *
      * @var array<string, mixed>
      */
     #[Groups([AuditLog::GROUP_READ])]
@@ -76,6 +81,7 @@ final class AuditLogOutput extends AbstractUuidOutput
 
     /**
      * The origin of the action: "uri", "_route", "source" (api, admin, console, worker, automation, integration), "command".
+     * Only for the admins.
      *
      * @var array<string, mixed>
      */

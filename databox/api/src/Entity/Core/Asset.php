@@ -20,6 +20,7 @@ use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
 use ApiPlatform\Metadata\QueryParameter;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use ApiPlatform\OpenApi\Model\Parameter as OpenApiParameter;
 use App\Api\Filter\Group\GroupValue;
 use App\Api\Model\Input\AddAssetsToCollectionInput;
@@ -40,6 +41,8 @@ use App\Api\Model\Input\ResolveEntitiesInput;
 use App\Api\Model\Input\StoryCoverInput;
 use App\Api\Model\Output\AssetDuplicateOutput;
 use App\Api\Model\Output\AssetOutput;
+use App\Api\Model\Output\Audit\AssetAuditOutput;
+use App\Api\Model\Output\Audit\AssetUserAccessOutput;
 use App\Api\Model\Output\ESDocumentStateOutput;
 use App\Api\Model\Output\MultipleAssetOutput;
 use App\Api\Model\Output\PrepareDeleteAssetsOutput;
@@ -73,11 +76,13 @@ use App\Api\Processor\SetAssetPositionProcessor;
 use App\Api\Processor\SetStoryCoverProcessor;
 use App\Api\Processor\TriggerAssetWorkflowProcessor;
 use App\Api\Processor\UnfollowProcessor;
+use App\Api\Provider\AssetAuditProvider;
 use App\Api\Provider\AssetCollectionProvider;
 use App\Api\Provider\AssetDuplicatesProvider;
 use App\Api\Provider\AssetFacetValuesProvider;
 use App\Api\Provider\AssetGeoClusterProvider;
 use App\Api\Provider\AssetMetricsProvider;
+use App\Api\Provider\AssetUserAccessProvider;
 use App\Api\Provider\ItemElasticsearchDocumentProvider;
 use App\Api\Provider\PopularTermsCollectionProvider;
 use App\Api\Provider\SearchSuggestionCollectionProvider;
@@ -380,6 +385,39 @@ use Symfony\Component\Validator\Constraints as Assert;
             output: AssetDuplicateOutput::class,
             name: 'duplicates',
             provider: AssetDuplicatesProvider::class,
+        ),
+        new Get(
+            uriTemplate: '/assets/{id}/audit',
+            openapi: new OpenApiOperation(
+                summary: 'Where the asset is distributed and who may see it',
+                description: 'Its share links, baskets, Expose publications and accesses, for the users managing its permissions.',
+            ),
+            normalizationContext: [
+                'groups' => ['_'],
+            ],
+            output: AssetAuditOutput::class,
+            name: 'asset_audit',
+            provider: AssetAuditProvider::class,
+        ),
+        new Get(
+            uriTemplate: '/assets/{id}/audit-access',
+            openapi: new OpenApiOperation(
+                summary: 'What a given user may do on the asset',
+                description: 'For the users managing the permissions of the asset.',
+            ),
+            normalizationContext: [
+                'groups' => ['_'],
+            ],
+            output: AssetUserAccessOutput::class,
+            name: 'asset_audit_access',
+            provider: AssetUserAccessProvider::class,
+            parameters: [
+                'userId' => new QueryParameter(
+                    schema: ['type' => 'string', 'format' => 'uuid'],
+                    description: 'The user to test (mandatory)',
+                    castToArray: false,
+                ),
+            ],
         ),
         new Post(
             uriTemplate: '/assets/{id}/attributes',
