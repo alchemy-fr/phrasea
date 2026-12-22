@@ -173,16 +173,10 @@ Add the local domains to `/etc/hosts`:
 sudo bin/dev/append-etc-hosts.sh
 ```
 
-Set up the databases and the initial configuration:
+Set up the databases and the initial configuration, then start the stack:
 
 ```bash
 bin/setup.sh
-```
-
-Start the stack:
-
-```bash
-dc up -d
 ```
 
 Then open:
