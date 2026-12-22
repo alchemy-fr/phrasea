@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Consumer\Handler\Attribute;
 
+use Alchemy\ESBundle\Indexer\IndexPersister;
+use Alchemy\ESBundle\Indexer\Operation;
+use Alchemy\ESBundle\Indexer\SearchIndexer;
+use Alchemy\ESBundle\Message\ESIndex;
 use App\Attribute\Type\EntityAttributeType;
 use App\Attribute\Type\TextAttributeType;
 use App\Consumer\Handler\Attribute\AttributeDefinitionReindexAssets;
@@ -12,6 +16,7 @@ use App\Consumer\Handler\Attribute\AttributeMigrateFromEntityListHandler;
 use App\Consumer\Handler\Attribute\AttributeMigrateToEntityList;
 use App\Consumer\Handler\Attribute\AttributeMigrateToEntityListHandler;
 use App\Entity\Core\AttributeDefinition;
+use App\Entity\Core\AttributeEntity;
 use App\Entity\Core\EntityList;
 use App\Entity\Core\Workspace;
 use App\Repository\Core\AttributeDefinitionRepository;
@@ -21,15 +26,19 @@ use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
  * The migrations of the values to and from an entity list reindex the assets
- * once the values are converted, when the message asks for it.
+ * once the values are converted, when the message asks for it. The entities
+ * created by the migration to a list are always indexed.
  */
 final class AttributeMigrateEntityListHandlerTest extends TestCase
 {
+    private const string CREATED_ENTITY_ID = '5f0c1c1e-0d4b-4c55-9d0c-0a9f3f1f7f11';
+
     /**
      * @var list<string>
      */
@@ -64,13 +73,17 @@ final class AttributeMigrateEntityListHandlerTest extends TestCase
             return $result;
         });
 
-        $handler = new AttributeMigrateToEntityListHandler($em, $this->createRepository($definition), $this->createBus());
+        $bus = $this->createBus();
+        $searchIndexer = new SearchIndexer($bus, $em, new NullLogger(), new IndexPersister([]), [], false);
+        $handler = new AttributeMigrateToEntityListHandler($em, $this->createRepository($definition), $searchIndexer, $bus);
         $handler(new AttributeMigrateToEntityList($definition->getId(), $reindexAssets));
 
+        $this->assertSame(['sql', 'sql', 'commit', 'dispatch', ...($reindexAssets ? ['dispatch'] : [])], $this->events);
+
+        $index = array_shift($this->dispatched);
+        $this->assertInstanceOf(ESIndex::class, $index);
+        $this->assertSame([AttributeEntity::class => [Operation::Insert->value => [self::CREATED_ENTITY_ID]]], $index->getObjects());
         $this->assertDispatched($definition, $reindexAssets);
-        if ($reindexAssets) {
-            $this->assertSame(['sql', 'sql', 'commit', 'dispatch'], $this->events);
-        }
     }
 
     #[DataProvider('getReindexCases')]
@@ -131,6 +144,11 @@ final class AttributeMigrateEntityListHandlerTest extends TestCase
             $this->events[] = 'sql';
 
             return $this->createStub(Result::class);
+        });
+        $connection->method('fetchFirstColumn')->willReturnCallback(function (): array {
+            $this->events[] = 'sql';
+
+            return [self::CREATED_ENTITY_ID];
         });
 
         $em = $this->createMock(EntityManagerInterface::class);

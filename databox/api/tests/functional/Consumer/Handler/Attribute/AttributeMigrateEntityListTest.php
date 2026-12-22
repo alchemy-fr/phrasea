@@ -16,6 +16,8 @@ use App\Entity\Core\AttributeEntity;
 use App\Entity\Core\EntityList;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\Api\Attribute\AttributeApiTestTrait;
+use Elastica\Index;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Ramsey\Uuid\Uuid;
 
 /**
@@ -63,6 +65,100 @@ final class AttributeMigrateEntityListTest extends AbstractDataboxTestCase
         $this->migrateToEntityList($definition);
 
         $this->assertSame($approved->getId(), $this->getValue($attribute));
+    }
+
+    public function testTheEntitiesCreatedAreIndexed(): void
+    {
+        $list = $this->createEntityList(['name' => 'Products']);
+        $definition = $this->createAttributeDefinition(['name' => 'Product', 'type' => EntityAttributeType::NAME, 'list' => $list]);
+        $this->createValue($definition, 'Dress');
+        $this->createValue($definition, 'Boot');
+
+        $this->migrateToEntityList($definition);
+
+        $entities = $this->getListEntities($list);
+        $this->assertSame(['Boot', 'Dress'], array_keys($entities));
+        /** @var Index $index */
+        $index = self::getContainer()->get('fos_elastica.index.attribute_entity');
+        foreach ($entities as $value => $entity) {
+            $document = $index->getDocument($entity->getId())->getData();
+            $this->assertSame($value, $document['value']);
+            $this->assertSame($list->getId(), $document['listId']);
+        }
+    }
+
+    /**
+     * @return array<string, array{bool, int}>
+     */
+    public static function getStatusCases(): array
+    {
+        return [
+            'approved automatically' => [true, AttributeEntity::STATUS_APPROVED],
+            'to be approved' => [false, AttributeEntity::STATUS_PENDING],
+        ];
+    }
+
+    #[DataProvider('getStatusCases')]
+    public function testTheStatusOfTheEntitiesCreatedFollowsTheList(bool $approveNewValues, int $expectedStatus): void
+    {
+        $list = $this->createEntityList(['name' => 'Products', 'approveNewValues' => $approveNewValues]);
+        $definition = $this->createAttributeDefinition(['name' => 'Product', 'type' => EntityAttributeType::NAME, 'list' => $list]);
+        $this->createValue($definition, 'Dress');
+
+        $this->migrateToEntityList($definition);
+
+        $this->assertSame($expectedStatus, $this->getListEntities($list)['Dress']->getStatus());
+    }
+
+    public function testAPlaceholderIsNeverChosen(): void
+    {
+        $list = $this->createEntityList(['name' => 'Places']);
+        $placeholder = $this->createEntity($list, 'Paris', ['placeholder' => true]);
+        $definition = $this->createAttributeDefinition(['name' => 'Place', 'type' => EntityAttributeType::NAME, 'list' => $list]);
+        $attribute = $this->createValue($definition, 'Paris');
+
+        $this->migrateToEntityList($definition);
+
+        $em = self::getEntityManager();
+        $em->clear();
+        $created = $em->getRepository(AttributeEntity::class)->findBy(['list' => $list->getId(), 'placeholder' => false]);
+        $this->assertCount(1, $created);
+        $this->assertNotSame($placeholder->getId(), $created[0]->getId());
+        $this->assertSame($created[0]->getId(), $this->getValue($attribute));
+    }
+
+    public function testARejectedEntityIsReused(): void
+    {
+        $list = $this->createEntityList(['name' => 'Products']);
+        $rejected = $this->createEntity($list, 'Dress', ['status' => AttributeEntity::STATUS_REJECTED]);
+        $definition = $this->createAttributeDefinition(['name' => 'Product', 'type' => EntityAttributeType::NAME, 'list' => $list]);
+        $attribute = $this->createValue($definition, 'Dress');
+
+        $this->migrateToEntityList($definition);
+
+        $this->assertSame(['Dress'], array_keys($this->getListEntities($list)));
+        $this->assertSame($rejected->getId(), $this->getValue($attribute));
+    }
+
+    public function testOtherDefinitionsAndListsAreLeftAsTheyAre(): void
+    {
+        $list = $this->createEntityList(['name' => 'Products']);
+        $otherList = $this->createEntityList(['name' => 'Clothes']);
+        $otherEntity = $this->createEntity($otherList, 'Dress');
+        $definition = $this->createAttributeDefinition(['name' => 'Product', 'type' => EntityAttributeType::NAME, 'list' => $list]);
+        $otherDefinition = $this->createAttributeDefinition(['name' => 'Label', 'type' => TextAttributeType::NAME]);
+        $attribute = $this->createValue($definition, 'Dress');
+        $otherAttribute = $this->createValue($otherDefinition, 'Dress');
+
+        $this->migrateToEntityList($definition);
+
+        $entities = $this->getListEntities($list);
+        $this->assertSame(['Dress'], array_keys($entities));
+        $this->assertSame($entities['Dress']->getId(), $this->getValue($attribute));
+        $this->assertSame('Dress', $this->getValue($otherAttribute));
+        $otherEntities = $this->getListEntities($otherList);
+        $this->assertSame(['Dress'], array_keys($otherEntities));
+        $this->assertSame($otherEntity->getId(), $otherEntities['Dress']->getId());
     }
 
     public function testEntitiesBecomeTextsAndTextsAreKept(): void
@@ -125,6 +221,7 @@ final class AttributeMigrateEntityListTest extends AbstractDataboxTestCase
         $em->clear();
         $entities = [];
         foreach ($em->getRepository(AttributeEntity::class)->findBy(['list' => $list->getId()], ['value' => 'ASC']) as $entity) {
+            $this->assertArrayNotHasKey($entity->getValue(), $entities, 'The list holds no homonym');
             $entities[$entity->getValue()] = $entity;
         }
 
