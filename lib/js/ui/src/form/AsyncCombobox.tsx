@@ -5,6 +5,7 @@ import {useTranslation} from 'react-i18next';
 import {useInfiniteQuery, useQuery} from '@tanstack/react-query';
 import {CheckIcon, ChevronsUpDownIcon, PlusIcon, XIcon} from 'lucide-react';
 import {Button} from '../ui/button';
+import {useFieldAria} from '../ui/field-row';
 import {Popover, PopoverContent, PopoverTrigger} from '../ui/overlays';
 import {
     Command,
@@ -36,9 +37,9 @@ export type ComboPage<T = unknown> = {
 };
 
 type BaseProps<T> = {
-    queryKey: unknown[];
+    'queryKey': unknown[];
     /** Loads options matching the typed query */
-    loadOptions?: (
+    'loadOptions'?: (
         query: string,
         signal: AbortSignal
     ) => Promise<ComboOption<T>[]>;
@@ -47,33 +48,35 @@ type BaseProps<T> = {
      * over `loadOptions`): the next ones load when scrolling to the end.
      * `cursor` is the `next` of the previous page.
      */
-    loadPage?: (
+    'loadPage'?: (
         query: string,
         signal: AbortSignal,
         cursor?: string
     ) => Promise<ComboPage<T>>;
     /** Resolves labels of selected values not present in the current options */
-    resolveValue?: (value: string) => Promise<ComboOption<T> | undefined>;
+    'resolveValue'?: (value: string) => Promise<ComboOption<T> | undefined>;
     /**
      * Resolves the labels of all those values at once (takes precedence over
      * `resolveValue`); the unknown ones may be left out.
      */
-    resolveValues?: (values: string[]) => Promise<ComboOption<T>[]>;
+    'resolveValues'?: (values: string[]) => Promise<ComboOption<T>[]>;
     /** Listed before the loaded options, whatever the search */
-    fixedOptions?: ComboOption<T>[];
-    placeholder?: string;
+    'fixedOptions'?: ComboOption<T>[];
+    'placeholder'?: string;
     /** Placeholder of the search field */
-    searchPlaceholder?: string;
+    'searchPlaceholder'?: string;
     /** Shown instead of "No match" when nothing is listed and nothing is typed */
-    emptyLabel?: string;
-    disabled?: boolean;
-    className?: string;
-    id?: string;
+    'emptyLabel'?: string;
+    'disabled'?: boolean;
+    'className'?: string;
+    'id'?: string;
+    'aria-label'?: string;
+    'aria-labelledby'?: string;
     /** Resolves to nothing when the creation was cancelled */
-    onCreate?: (query: string) => Promise<ComboOption<T> | undefined>;
-    createLabel?: (query: string) => string;
+    'onCreate'?: (query: string) => Promise<ComboOption<T> | undefined>;
+    'createLabel'?: (query: string) => string;
     /** Offers the creation entry even with an empty search: `onCreate` then receives `''` */
-    createWithoutQuery?: boolean;
+    'createWithoutQuery'?: boolean;
 };
 
 type SingleProps<T> = BaseProps<T> & {
@@ -95,6 +98,12 @@ export function AsyncCombobox<T = unknown>(
     props: SingleProps<T> | MultiProps<T>
 ) {
     const {t} = useTranslation();
+    const aria = useFieldAria({
+        'id': props.id,
+        'placeholder': props.placeholder,
+        'aria-label': props['aria-label'],
+        'aria-labelledby': props['aria-labelledby'],
+    });
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
     const query = useDebouncedValue(search, 250);
@@ -256,6 +265,8 @@ export function AsyncCombobox<T = unknown>(
                     type="button"
                     variant="outline"
                     role="combobox"
+                    aria-expanded={open}
+                    {...aria}
                     disabled={props.disabled}
                     className={cn(
                         'h-auto min-h-9 w-full justify-between font-normal',
@@ -277,6 +288,11 @@ export function AsyncCombobox<T = unknown>(
                                     {known[v]?.render ?? labelOf(v)}
                                     <span
                                         role="button"
+                                        aria-label={t(
+                                            'common.remove_named',
+                                            'Remove {{name}}',
+                                            {name: labelOf(v)}
+                                        )}
                                         className="rounded-full hover:bg-foreground/10"
                                         onClick={e => {
                                             e.stopPropagation();

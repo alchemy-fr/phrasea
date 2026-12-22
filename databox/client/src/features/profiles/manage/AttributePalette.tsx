@@ -336,6 +336,10 @@ export function AttributePalette({
                 <Input
                     value={query}
                     onChange={e => onQueryChange(e.target.value)}
+                    aria-label={t(
+                        'profile.palette.search_label',
+                        'Search attributes'
+                    )}
                     placeholder={t(
                         'profile.palette.search',
                         'Search attributes…'

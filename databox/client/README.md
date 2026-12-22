@@ -97,6 +97,10 @@ Saving goes through `PUT /client-theme` on the API, which stores the
 `databox.theme` configurator entry (validated with the same rules as the
 schema of the entry) and schedules the push of `config.json` to the bucket.
 The "apply by default" option makes it the theme of users who never picked one.
+The editor warns about the text colors under a contrast of 4.5:1 with their
+background (WCAG AA), without preventing the save: the colors are applied as
+chosen. The built-in palettes must stay above it, and above 3:1 for the borders
+of checkboxes, radios and switches (`contrast.test.ts` of `@alchemy/theme`).
 
 An uploaded font is kept in that entry as a data URI, like the logo of the
 global configuration (at most four faces, woff2/woff/ttf/otf, 300 000

@@ -166,6 +166,10 @@ export function WebhookForm({value, onChange, errors}: ActionFormProps) {
                     <div key={row.key} className="flex items-center gap-2">
                         <Input
                             value={row.name}
+                            aria-label={t(
+                                'automation.action.webhook.header_name',
+                                'Name'
+                            )}
                             placeholder={t(
                                 'automation.action.webhook.header_name',
                                 'Name'
@@ -182,6 +186,10 @@ export function WebhookForm({value, onChange, errors}: ActionFormProps) {
                         />
                         <Input
                             value={row.value}
+                            aria-label={t(
+                                'automation.action.webhook.header_value',
+                                'Value'
+                            )}
                             placeholder={t(
                                 'automation.action.webhook.header_value',
                                 'Value'
@@ -203,6 +211,7 @@ export function WebhookForm({value, onChange, errors}: ActionFormProps) {
                                 updateRows(rows.filter(r => r.key !== row.key))
                             }
                             title={t('common.remove', 'Remove')}
+                            aria-label={t('common.remove', 'Remove')}
                         >
                             <Trash2Icon />
                         </Button>

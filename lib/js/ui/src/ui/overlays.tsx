@@ -7,10 +7,13 @@ import {
     Dialog as SheetPrimitive,
 } from 'radix-ui';
 import {XIcon} from 'lucide-react';
+import {useTranslation} from 'react-i18next';
 import {cn} from '../utils/cn';
+import {FocusOrigin, useFocusReturn} from '../utils/focusReturn';
 import {mergeRefs} from '../utils/refs';
 import {scrollThroughLock} from '../utils/scrollThroughLock';
 import {keepModalOpenOn} from './dialog';
+import {FieldRowBoundary} from './field-row';
 
 // ---------------------------------------------------------------------------
 // Popover
@@ -29,6 +32,7 @@ export function PopoverContent({
     align = 'center',
     sideOffset = 4,
     ref,
+    children,
     ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
     const contentRef = React.useMemo(
@@ -43,11 +47,13 @@ export function PopoverContent({
                 align={align}
                 sideOffset={sideOffset}
                 className={cn(
-                    'z-50 max-h-(--radix-popover-content-available-height) w-72 overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fill-mode-forwards data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
+                    'z-50 max-h-(--radix-popover-content-available-height) w-72 max-w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fill-mode-forwards data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
                     className
                 )}
                 {...props}
-            />
+            >
+                <FieldRowBoundary>{children}</FieldRowBoundary>
+            </PopoverPrimitive.Content>
         </PopoverPrimitive.Portal>
     );
 }
@@ -106,10 +112,14 @@ export function SheetContent({
     children,
     side = 'right',
     onInteractOutside,
+    onCloseAutoFocus,
     ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
     side?: 'top' | 'right' | 'bottom' | 'left';
 }) {
+    const {t} = useTranslation();
+    const focusReturn = useFocusReturn(onCloseAutoFocus);
+
     return (
         <SheetPrimitive.Portal>
             <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fill-mode-forwards data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
@@ -127,12 +137,16 @@ export function SheetContent({
                     className
                 )}
                 onInteractOutside={keepModalOpenOn(onInteractOutside)}
+                onCloseAutoFocus={focusReturn.onCloseAutoFocus}
                 {...props}
             >
-                {children}
+                <FocusOrigin onOpen={focusReturn.onOpen} />
+                <FieldRowBoundary>{children}</FieldRowBoundary>
                 <SheetPrimitive.Close className="absolute top-3 right-3 rounded-md p-1 opacity-70 transition-[opacity,background-color] hover:bg-accent hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus:outline-none">
                     <XIcon className="size-4" />
-                    <span className="sr-only">Close</span>
+                    <span className="sr-only">
+                        {t('common.close', 'Close')}
+                    </span>
                 </SheetPrimitive.Close>
             </SheetPrimitive.Content>
         </SheetPrimitive.Portal>

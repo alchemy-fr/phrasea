@@ -3,6 +3,7 @@
 import {MatomoTracker as BaseMatomoTracker} from '@alchemy/core/analytics/MatomoTracker';
 import {useConfig} from '@/lib/config/ConfigProvider';
 import {useAuth} from '@/lib/auth/AuthProvider';
+import {APP_NAME} from '@/lib/seo/app';
 
 /**
  * Path sent to Matomo for a page, or undefined when the page is not tracked:
@@ -30,6 +31,8 @@ export function MatomoTracker() {
             userId={user?.id}
             authResolved={status !== 'loading'}
             trackedPath={getTrackedPath}
+            // The title of the tab holds the names of the assets
+            title={APP_NAME}
         />
     );
 }

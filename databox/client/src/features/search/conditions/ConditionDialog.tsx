@@ -212,6 +212,8 @@ export function ConditionDialog({
                 <Textarea
                     autoFocus
                     data-testid="condition-aql"
+                    aria-label={t('search.condition.aql', 'AQL query')}
+                    aria-invalid={!!error}
                     spellCheck={false}
                     value={text}
                     onChange={e => {

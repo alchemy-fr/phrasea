@@ -274,6 +274,7 @@ function ListItem({asset, onOpen, onDownload}: ItemProps) {
                 variant="outline"
                 size="sm"
                 data-testid="share-asset-download"
+                aria-label={t('share.download.title', 'Download')}
                 onClick={() => onDownload(asset)}
             >
                 <DownloadIcon />

@@ -320,7 +320,11 @@ export function DefinitionManager<D extends DefinitionItem>({
                 )}
             >
                 <div className="flex items-center gap-2">
-                    <FilterInput value={query} onValueChange={setQuery} />
+                    <FilterInput
+                        value={query}
+                        onValueChange={setQuery}
+                        aria-label={t('definition.filter', 'Filter the list')}
+                    />
                     <Button
                         size="sm"
                         data-testid="definition-create"
@@ -631,7 +635,7 @@ function RowView({
                     type="button"
                     className="cursor-grab px-1 text-muted-foreground"
                     {...drag.handle}
-                    aria-label="Drag"
+                    aria-label={t('common.drag', 'Drag to reorder')}
                 >
                     <GripVerticalIcon className="size-4" />
                 </button>
@@ -678,9 +682,9 @@ function RowView({
                 <Button
                     variant="ghost"
                     size="icon-xs"
-                    className="text-destructive opacity-0 group-hover/def:opacity-100"
+                    className="text-destructive opacity-0 group-hover/def:opacity-100 focus-visible:opacity-100"
                     onClick={onDelete}
-                    aria-label="Delete"
+                    aria-label={t('common.delete', 'Delete')}
                 >
                     <Trash2Icon />
                 </Button>
@@ -692,7 +696,7 @@ function RowView({
                             variant="ghost"
                             size="icon-xs"
                             className={cn(
-                                'opacity-0 group-hover/def:opacity-100 data-[state=open]:opacity-100',
+                                'opacity-0 group-hover/def:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
                                 duplicating && 'opacity-100'
                             )}
                             aria-label={t('common.more', 'More')}

@@ -1,6 +1,6 @@
 'use client';
 
-import {ReactNode, useMemo, useRef, useState} from 'react';
+import {ReactNode, useId, useMemo, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {
     CheckIcon,
@@ -51,6 +51,7 @@ import {useAttributeDefinitionList} from '@/features/attributes/useAttributeDefi
 import {useInfiniteScroll} from '@alchemy/ui/hooks/useInfiniteScroll';
 import {Spinner} from '@alchemy/ui/ui/loader';
 import {Button} from '@alchemy/ui/ui/button';
+import {FieldRowProvider} from '@alchemy/ui/ui/field-row';
 import {Input} from '@alchemy/ui/ui/input';
 import {SimpleSelect} from '@alchemy/ui/ui/select';
 import {Popover, PopoverContent, PopoverTrigger} from '@alchemy/ui/ui/overlays';
@@ -185,6 +186,10 @@ export function ExpressionBuilder({
                     <SimpleSelect
                         size="sm"
                         className="w-auto shrink-0"
+                        aria-label={t(
+                            'search.condition.logical_operator',
+                            'Conditions to match'
+                        )}
                         value={group.operator}
                         onValueChange={op =>
                             onChange({...group, operator: op as AQLLogical})
@@ -358,6 +363,7 @@ export function ConditionRow({
             <SimpleSelect
                 size="sm"
                 className="w-44"
+                aria-label={t('search.condition.operator', 'Operator')}
                 value={condition.operator}
                 onValueChange={op => setOperator(op as AQLOperator)}
                 options={operators.map(op => ({
@@ -379,6 +385,10 @@ export function ConditionRow({
                                     <Button
                                         variant="ghost"
                                         size="icon-xs"
+                                        aria-label={t(
+                                            'search.condition.remove_value',
+                                            'Remove the value'
+                                        )}
                                         onClick={() =>
                                             onChange({
                                                 ...condition,
@@ -396,6 +406,10 @@ export function ConditionRow({
                         <Button
                             variant="outline"
                             size="icon-sm"
+                            aria-label={t(
+                                'search.condition.add_value',
+                                'Add a value'
+                            )}
                             onClick={() =>
                                 onChange({
                                     ...condition,
@@ -596,21 +610,33 @@ function FieldPicker({
     );
 }
 
-/**
- * Typed value input. A leading `=` switches to a raw AQL expression
- * (functions, arithmetic, fields); quotes force a string.
- */
-function ValueInput({
-    value,
-    definition,
-    label,
-    onChange,
-}: {
+type ValueInputProps = {
     value: AQLValueExpr;
     definition: AttributeDefinitionOrBuiltIn | undefined;
     label?: string;
     onChange: (value: AQLValueExpr) => void;
-}) {
+};
+
+/** The field of a value, whatever its type, named by its label if it has one */
+function ValueInput(props: ValueInputProps) {
+    const {t} = useTranslation();
+    const nameId = useId();
+
+    return (
+        <FieldRowProvider labelId={nameId}>
+            <span id={nameId} hidden>
+                {props.label ?? t('search.condition.value', 'Value')}
+            </span>
+            <ValueField {...props} />
+        </FieldRowProvider>
+    );
+}
+
+/**
+ * Typed value input. A leading `=` switches to a raw AQL expression
+ * (functions, arithmetic, fields); quotes force a string.
+ */
+function ValueField({value, definition, label, onChange}: ValueInputProps) {
     const {t} = useTranslation();
     const type = definition?.type;
     const raw = type ? rawTypeMap[type] : undefined;

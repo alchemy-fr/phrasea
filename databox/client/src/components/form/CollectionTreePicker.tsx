@@ -297,6 +297,7 @@ function WorkspaceNode({
     revealIds: string[];
     revealId?: string;
 }) {
+    const {t} = useTranslation();
     const {pagers, collections, loadChildren, loadMore} = useCollectionStore();
     const [expanded, setExpanded] = useState(defaultExpanded);
     const pager = pagers[pagerKey(workspace.id)];
@@ -322,6 +323,10 @@ function WorkspaceNode({
                 <button
                     type="button"
                     className="flex size-7 items-center justify-center text-muted-foreground"
+                    aria-label={t('common.toggle_node', 'Content of {{name}}', {
+                        name: workspace.displayName ?? workspace.name,
+                    })}
+                    aria-expanded={expanded}
                     onClick={() => setExpanded(e => !e)}
                 >
                     <ChevronRightIcon
@@ -444,6 +449,7 @@ function CollectionTreeNode({
     revealIds: string[];
     revealId?: string;
 }) {
+    const {t} = useTranslation();
     const {pagers, collections, loadChildren, loadMore} = useCollectionStore();
     const [expanded, setExpanded] = useState(false);
     const rowRef = useRef<HTMLDivElement>(null);
@@ -499,6 +505,10 @@ function CollectionTreeNode({
                         'flex size-7 items-center justify-center text-muted-foreground',
                         !expandable && 'invisible'
                     )}
+                    aria-label={t('common.toggle_node', 'Content of {{name}}', {
+                        name: node.displayName ?? node.name,
+                    })}
+                    aria-expanded={expandable ? expanded : undefined}
                     onClick={() => setExpanded(e => !e)}
                 >
                     <ChevronRightIcon
@@ -653,11 +663,16 @@ function InlineCreate({
                     }
                 }}
                 placeholder={t('collections.new_collection', 'New collection')}
+                aria-label={t(
+                    'collections.new_collection_name',
+                    'Name of the new collection'
+                )}
                 className="h-7 text-xs"
             />
             <Button
                 variant="ghost"
                 size="icon-xs"
+                aria-label={t('common.cancel', 'Cancel')}
                 onClick={() => setEditing(false)}
             >
                 <XIcon />

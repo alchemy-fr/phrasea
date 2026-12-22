@@ -7,7 +7,9 @@ import {
     useRef,
     useState,
 } from 'react';
+import {useTranslation} from 'react-i18next';
 import {XIcon} from 'lucide-react';
+import {useFieldAria} from '@alchemy/ui/ui/field-row';
 import {cn} from '@alchemy/ui/utils/cn';
 
 type Props = {
@@ -18,6 +20,8 @@ type Props = {
     'disabled'?: boolean;
     'className'?: string;
     'aria-invalid'?: boolean;
+    'aria-label'?: string;
+    'aria-labelledby'?: string;
     /** Splits a paste; the comma key adds a chip only when it matches ',' */
     'splitOn'?: RegExp;
     /** Text already typed when the field mounts */
@@ -43,11 +47,20 @@ export function TagsInput({
     disabled,
     className,
     'aria-invalid': invalid,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
     splitOn = defaultSeparators,
     initialText,
     autoFocus,
     onSubmit,
 }: Props) {
+    const {t} = useTranslation();
+    const aria = useFieldAria({
+        id,
+        placeholder,
+        'aria-label': ariaLabel,
+        'aria-labelledby': ariaLabelledby,
+    });
     const [text, setText] = useState(initialText ?? '');
     const inputRef = useRef<HTMLInputElement>(null);
     const commaSeparates = splitOn.test(',');
@@ -128,7 +141,13 @@ export function TagsInput({
                     {item}
                     <button
                         type="button"
-                        aria-label={`Remove ${item}`}
+                        aria-label={t(
+                            'common.remove_named',
+                            'Remove {{name}}',
+                            {
+                                name: item,
+                            }
+                        )}
                         disabled={disabled}
                         className="rounded-full hover:bg-foreground/10"
                         onClick={() =>
@@ -142,6 +161,7 @@ export function TagsInput({
             <input
                 ref={inputRef}
                 id={id}
+                {...aria}
                 value={text}
                 disabled={disabled}
                 placeholder={value.length === 0 ? placeholder : undefined}

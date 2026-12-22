@@ -73,6 +73,11 @@ export function AssetAttachments({asset}: {asset: Asset}) {
                             type="button"
                             className="size-10 shrink-0 overflow-hidden rounded bg-media-bg"
                             onClick={() => openAsset(att.attachment)}
+                            aria-label={t(
+                                'common.open_named',
+                                'Open {{name}}',
+                                {name: att.name ?? att.attachment.name}
+                            )}
                         >
                             <AssetThumb asset={att.attachment} size={40} />
                         </button>
@@ -80,6 +85,7 @@ export function AssetAttachments({asset}: {asset: Asset}) {
                             <Input
                                 autoFocus
                                 value={renaming.name}
+                                aria-label={t('common.name', 'Name')}
                                 className="h-7"
                                 onChange={e =>
                                     setRenaming({
@@ -89,7 +95,11 @@ export function AssetAttachments({asset}: {asset: Asset}) {
                                 }
                                 onKeyDown={e => {
                                     if (e.key === 'Enter') void rename();
-                                    if (e.key === 'Escape') setRenaming(null);
+                                    if (e.key === 'Escape') {
+                                        // Not for the viewer around
+                                        e.preventDefault();
+                                        setRenaming(null);
+                                    }
                                 }}
                                 onBlur={rename}
                             />
@@ -100,7 +110,15 @@ export function AssetAttachments({asset}: {asset: Asset}) {
                         )}
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon-xs">
+                                <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={t(
+                                        'common.actions_for',
+                                        'Actions for {{name}}',
+                                        {name: att.name ?? att.attachment.name}
+                                    )}
+                                >
                                     <MoreVerticalIcon />
                                 </Button>
                             </DropdownMenuTrigger>
@@ -252,6 +270,7 @@ function AddAttachmentDialog({
         >
             <Input
                 placeholder={t('common.name', 'Name')}
+                aria-label={t('common.name', 'Name')}
                 value={name}
                 onChange={e => setName(e.target.value)}
             />

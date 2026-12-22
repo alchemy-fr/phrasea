@@ -498,6 +498,8 @@ function PdfDocumentViewer({
                                     commitPageInput();
                                     e.currentTarget.blur();
                                 } else if (e.key === 'Escape') {
+                                    // Not for the viewer around
+                                    e.preventDefault();
                                     setPageInput(undefined);
                                     e.currentTarget.blur();
                                 }

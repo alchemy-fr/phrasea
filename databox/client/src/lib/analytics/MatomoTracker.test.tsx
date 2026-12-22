@@ -107,11 +107,11 @@ describe('MatomoTracker', () => {
         );
 
         navigation.search = 'q=cat';
-        document.title = 'Search';
+        document.title = 'Confidential asset – Databox';
         rerender();
         expect(matomo.trackPageView).toHaveBeenLastCalledWith(
             `${origin}/assets?q=cat`,
-            'Search',
+            'Databox',
             `${origin}/assets`
         );
 
@@ -120,7 +120,7 @@ describe('MatomoTracker', () => {
         rerender();
         expect(matomo.trackPageView).toHaveBeenLastCalledWith(
             `${origin}/collections`,
-            'Search',
+            'Databox',
             `${origin}/assets?q=cat`
         );
 

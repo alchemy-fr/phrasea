@@ -301,7 +301,7 @@ export function AssetThumb({
                     </span>
                 ) : null}
                 {asset.deleted ? (
-                    <span className="flex items-center gap-0.5 rounded bg-destructive/90 px-1 py-0.5 text-[10px] font-semibold text-white">
+                    <span className="flex items-center gap-0.5 rounded bg-destructive px-1 py-0.5 text-[10px] font-semibold text-destructive-foreground">
                         <Trash2Icon className="size-3" />{' '}
                         {t('asset.deleted', 'Deleted')}
                     </span>

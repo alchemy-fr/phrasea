@@ -92,8 +92,9 @@ export function treeWorkspace(workspaceId) {
 
 export function expandTreeWorkspace(workspaceId) {
     treeWorkspace(workspaceId).then($ws => {
-        if ($ws.find('[aria-label=Expand]').length) {
-            cy.wrap($ws).find('[aria-label=Expand]').click();
+        const collapsed = '[aria-label^="Content of"][aria-expanded=false]';
+        if ($ws.find(collapsed).length) {
+            cy.wrap($ws).find(collapsed).click();
         }
     });
 }

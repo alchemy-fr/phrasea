@@ -985,7 +985,12 @@ function ShareLink({share, single}: {share: Share; single: Asset | undefined}) {
             </code>
             <CopyButton value={url} />
             <Button variant="ghost" size="icon-xs" asChild>
-                <a href={url} target="_blank" rel="noopener noreferrer">
+                <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t('common.open_new_tab', 'Open in a new tab')}
+                >
                     <ExternalLinkIcon />
                 </a>
             </Button>

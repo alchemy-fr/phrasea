@@ -73,7 +73,11 @@ export function BasketsPanel() {
             {/* pt-1: the input focus ring would be clipped by the
                 overflowing panel it sits at the very top of. */}
             <div className="flex items-center gap-1 px-2 pt-1 pb-2">
-                <FilterInput value={filter} onValueChange={setFilter} />
+                <FilterInput
+                    value={filter}
+                    onValueChange={setFilter}
+                    aria-label={t('basket.filter', 'Filter the baskets')}
+                />
                 <Button
                     variant="outline"
                     size="icon-sm"
@@ -261,7 +265,12 @@ function BasketRow({basket}: {basket: Basket}) {
                             <Button
                                 variant="ghost"
                                 size="icon-xs"
-                                className="opacity-0 group-hover/basket:opacity-100 data-[state=open]:opacity-100"
+                                className="opacity-0 group-hover/basket:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                                aria-label={t(
+                                    'common.actions_for',
+                                    'Actions for {{name}}',
+                                    {name: basket.name}
+                                )}
                             >
                                 <MoreVerticalIcon />
                             </Button>

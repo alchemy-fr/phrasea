@@ -40,7 +40,12 @@ export function ParentAcl({
 
     return (
         <div className="border-t pt-4">
-            <Button variant="ghost" size="sm" onClick={() => setOpen(o => !o)}>
+            <Button
+                variant="ghost"
+                size="sm"
+                aria-expanded={open}
+                onClick={() => setOpen(o => !o)}
+            >
                 <ChevronDownIcon
                     className={
                         open

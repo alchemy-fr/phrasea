@@ -189,6 +189,10 @@ export function FaceCard<F extends FaceCardFace>({
                                 )
                             }
                             data-testid="face-confirm"
+                            aria-label={t(
+                                'faces.confirm',
+                                'Confirm the person'
+                            )}
                         >
                             <CheckIcon />
                         </Button>
@@ -202,6 +206,7 @@ export function FaceCard<F extends FaceCardFace>({
                             loading={saving}
                             onClick={() => void run(() => onRemove(face))}
                             data-testid="face-remove"
+                            aria-label={t('faces.forget', 'Forget this face')}
                         >
                             <Trash2Icon />
                         </Button>

@@ -24,6 +24,7 @@ import {
     UnsavedChangesScope,
     useUnsavedChangesStore,
 } from '@alchemy/ui/navigation/unsavedChanges';
+import {useScreenTitle} from '@/lib/navigation/documentTitle';
 import {
     joinRoutePath,
     pushPath,
@@ -96,13 +97,22 @@ export function TabbedRouteDialogShell<P extends object>({
     // Every tab URL is `<routeKey>/<tab>`: the dialog's identity
     const [routeKey] = useState(() => buildTabHref('').replace(/\/$/, ''));
     const enabledTabs = tabs.filter(t => t.enabled !== false);
-    const [urlTab, ...urlPath] = splitRoutePath(pathname, routeKey) ?? [];
+    const segments = splitRoutePath(pathname, routeKey);
+    const [urlTab, ...urlPath] = segments ?? [];
     const active =
         enabledTabs.find(t => t.id === urlTab)?.id ?? enabledTabs[0]?.id;
     const resolvedSize =
         typeof size === 'function'
             ? size(active ?? '', active === urlTab ? urlPath : [])
             : size;
+    // Off its own URLs the dialog is mounted but not shown (see `RouteDialog`)
+    useScreenTitle(
+        segments
+            ? [enabledTabs.find(t => t.id === active)?.title, subtitle || title]
+                  .filter(part => typeof part === 'string')
+                  .join(' – ')
+            : undefined
+    );
 
     return (
         <RouteDialog

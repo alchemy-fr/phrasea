@@ -157,7 +157,10 @@ function BooleanFilterOptions({
                 <span className="w-28 shrink-0">
                     {t('profile.filters.preview', 'Preview')}
                 </span>
-                <RadioGroup className="flex items-center gap-3 text-sm text-foreground">
+                <RadioGroup
+                    className="flex items-center gap-3 text-sm text-foreground"
+                    aria-label={t('profile.filters.preview', 'Preview')}
+                >
                     {booleanChoices(item, t).map(c => (
                         <span
                             key={String(c.value)}

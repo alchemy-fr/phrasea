@@ -186,7 +186,11 @@ export function FacetsPanel() {
             {/* pt-1: the input focus ring would be clipped by the
                 overflowing panel it sits at the very top of. */}
             <div className="flex items-center gap-1 px-2 pt-1 pb-2">
-                <FilterInput value={filter} onValueChange={setFilter} />
+                <FilterInput
+                    value={filter}
+                    onValueChange={setFilter}
+                    aria-label={t('facets.filter', 'Filter the facets')}
+                />
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button
@@ -245,6 +249,7 @@ export function FacetsPanel() {
                                 'flex min-w-0 flex-1 items-center gap-1.5 px-3 py-2 text-left text-sm font-medium hover:bg-accent/60',
                                 hidden && 'text-destructive'
                             )}
+                            aria-expanded={isOpen(name)}
                             onClick={() => toggleOpen(name)}
                         >
                             <ChevronDownIcon
@@ -305,6 +310,11 @@ export function FacetsPanel() {
                                     className={cn(
                                         pinned && 'text-primary opacity-100'
                                     )}
+                                    aria-label={
+                                        pinned
+                                            ? t('facets.unpin', 'Unpin')
+                                            : t('facets.pin', 'Pin to top')
+                                    }
                                 >
                                     <PinIcon />
                                 </Button>
@@ -321,6 +331,11 @@ export function FacetsPanel() {
                                     size="icon-xs"
                                     onClick={() =>
                                         hidden ? unhide(name) : hide(name)
+                                    }
+                                    aria-label={
+                                        hidden
+                                            ? t('facets.show', 'Show facet')
+                                            : t('facets.hide', 'Hide facet')
                                     }
                                 >
                                     {hidden ? <EyeIcon /> : <EyeOffIcon />}

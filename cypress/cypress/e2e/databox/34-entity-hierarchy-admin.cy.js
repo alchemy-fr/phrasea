@@ -111,7 +111,7 @@ describe('Entity hierarchy administration', () => {
         cy.getBySel('entity-tree', {timeout: 30000}).should('contain', 'Europe');
     };
     const treeNode = text => cy.getBySel('entity-tree').contains('[data-testid=entity-tree-node]', text);
-    const expand = text => treeNode(text).find('[aria-label=Toggle]').click();
+    const expand = text => treeNode(text).find('[aria-label^="Content of"]').click();
     /** The actions of a node show on hover */
     const nodeAction = (text, title) => treeNode(text).find(`button[title="${title}"]`).click({force: true});
     /** Asserts the text of the nodes under a parent, in their order (retried) */

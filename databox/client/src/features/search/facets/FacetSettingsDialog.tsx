@@ -201,6 +201,11 @@ export function FacetSettingsDialog({
                                 <Button
                                     variant="ghost"
                                     size="icon-xs"
+                                    aria-label={t(
+                                        'facets.show_named',
+                                        'Show {{name}}',
+                                        {name: r.label}
+                                    )}
                                     onClick={() =>
                                         setRows(prev =>
                                             prev.map(x =>
@@ -241,6 +246,7 @@ function FacetRowView({
     drag: SortableRow;
     onToggle: () => void;
 }) {
+    const {t} = useTranslation();
     return (
         <li
             ref={drag.nodeRef}
@@ -254,12 +260,19 @@ function FacetRowView({
                 type="button"
                 className="cursor-grab text-muted-foreground"
                 {...drag.handle}
-                aria-label="Drag"
+                aria-label={t('common.drag', 'Drag to reorder')}
             >
                 <GripVerticalIcon className="size-4" />
             </button>
             <span className="flex-1 truncate">{row.label}</span>
-            <Button variant="ghost" size="icon-xs" onClick={onToggle}>
+            <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={onToggle}
+                aria-label={t('facets.hide_named', 'Hide {{name}}', {
+                    name: row.label,
+                })}
+            >
                 <EyeOffIcon />
             </Button>
         </li>

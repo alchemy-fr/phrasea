@@ -26,6 +26,7 @@ import {getAttributeEntities, moveAttributeEntity} from '@/lib/api/metadata';
 import {Button} from '@alchemy/ui/ui/button';
 import {InlineLoader} from '@alchemy/ui/ui/loader';
 import {EntityChip} from '@/components/chips';
+import {entityLabel} from '@/features/attributes/types/registry';
 import {useModals} from '@alchemy/ui/modals/ModalProvider';
 import {cn} from '@alchemy/ui/utils/cn';
 import {isChildrenGridQueryKey} from '../useEntityGridQuery';
@@ -166,7 +167,6 @@ function TopLevel({options}: {options: TreeOptions}) {
                         'group flex cursor-default items-center gap-1 rounded px-1 py-0.5 text-sm font-medium whitespace-nowrap hover:bg-accent/50',
                         onSelect && selectedId === null && 'bg-accent'
                     )}
-                    aria-selected={onSelect ? selectedId === null : undefined}
                     onClick={
                         onSelect
                             ? e => {
@@ -183,12 +183,21 @@ function TopLevel({options}: {options: TreeOptions}) {
                     data-testid="entity-tree-root"
                 >
                     <ListTreeIcon className="size-4 text-muted-foreground" />
-                    {list.name}
+                    <SelectButton
+                        selected={selectedId === null}
+                        onSelect={onSelect && (() => onSelect(null))}
+                    >
+                        {list.name}
+                    </SelectButton>
                     <span className="ml-auto flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                         <Button
                             variant="ghost"
                             size="icon-xs"
                             title={t(
+                                'entity_hierarchy.add_top',
+                                'Add at the top level'
+                            )}
+                            aria-label={t(
                                 'entity_hierarchy.add_top',
                                 'Add at the top level'
                             )}
@@ -299,7 +308,6 @@ function TreeNode({
                 isDragging && 'opacity-40',
                 zone && dropZoneClass[zone]
             )}
-            aria-selected={onSelect ? selected : undefined}
             onClick={
                 onSelect
                     ? e => {
@@ -319,7 +327,12 @@ function TreeNode({
                 className="flex size-5 items-center justify-center text-muted-foreground disabled:opacity-0"
                 disabled={!hasChildren}
                 onClick={() => setOpen(o => !o)}
-                aria-label={t('common.toggle', 'Toggle')}
+                aria-label={t('common.toggle_node', 'Content of {{name}}', {
+                    name: entity.placeholder
+                        ? t('entity_hierarchy.placeholder', 'empty level')
+                        : entityLabel(entity),
+                })}
+                aria-expanded={hasChildren ? open : undefined}
             >
                 {open ? (
                     <ChevronDownIcon className="size-4" />
@@ -327,13 +340,19 @@ function TreeNode({
                     <ChevronRightIcon className="size-4" />
                 )}
             </button>
-            <NodeLabel entity={entity} />
+            <SelectButton
+                selected={selected}
+                onSelect={onSelect && (() => onSelect(entity))}
+            >
+                <NodeLabel entity={entity} />
+            </SelectButton>
             <span className="ml-auto flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                 {renderActions?.(entity)}
                 <Button
                     variant="ghost"
                     size="icon-xs"
                     title={t('entity_hierarchy.add_child', 'Add a child')}
+                    aria-label={t('entity_hierarchy.add_child', 'Add a child')}
                     onClick={() => {
                         // Shows the new child once created
                         setOpen(true);
@@ -348,6 +367,7 @@ function TreeNode({
                     size="icon-xs"
                     disabled={index === 0}
                     title={t('entity_hierarchy.move_up', 'Move up')}
+                    aria-label={t('entity_hierarchy.move_up', 'Move up')}
                     onClick={() => move(index - 1)}
                 >
                     <ArrowUpIcon />
@@ -357,6 +377,7 @@ function TreeNode({
                     size="icon-xs"
                     disabled={index >= siblingCount - 1}
                     title={t('entity_hierarchy.move_down', 'Move down')}
+                    aria-label={t('entity_hierarchy.move_down', 'Move down')}
                     onClick={() => move(index + 1)}
                 >
                     <ArrowDownIcon />
@@ -365,6 +386,7 @@ function TreeNode({
                     variant="ghost"
                     size="icon-xs"
                     title={t('entity_hierarchy.move', 'Move…')}
+                    aria-label={t('entity_hierarchy.move', 'Move…')}
                     onClick={() =>
                         openModal(MoveEntityDialog, {
                             list,
@@ -394,6 +416,33 @@ function TreeNode({
                 </div>
             ) : null}
         </div>
+    );
+}
+
+/**
+ * The label of a node, as a button when the nodes are selectable. The row
+ * around it selects on click as well: a wider target for the pointer.
+ */
+function SelectButton({
+    selected,
+    onSelect,
+    children,
+}: {
+    selected: boolean;
+    onSelect: (() => void) | undefined;
+    children: ReactNode;
+}) {
+    return onSelect ? (
+        <button
+            type="button"
+            className="flex cursor-default items-center gap-1 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+            aria-current={selected ? 'true' : undefined}
+            onClick={onSelect}
+        >
+            {children}
+        </button>
+    ) : (
+        children
     );
 }
 

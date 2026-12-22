@@ -125,12 +125,14 @@ export function UserSelect({
     disabled,
     id,
     multiple,
+    'aria-label': ariaLabel,
 }: {
-    value: string | string[] | undefined;
-    onChange: (value: any, users?: User[]) => void;
-    disabled?: boolean;
-    id?: string;
-    multiple?: boolean;
+    'value': string | string[] | undefined;
+    'onChange': (value: any, users?: User[]) => void;
+    'disabled'?: boolean;
+    'id'?: string;
+    'multiple'?: boolean;
+    'aria-label'?: string;
 }) {
     const {t} = useTranslation();
     const load = useCallback(
@@ -153,6 +155,7 @@ export function UserSelect({
         return (
             <AsyncCombobox<User>
                 id={id}
+                aria-label={ariaLabel}
                 multiple
                 disabled={disabled}
                 queryKey={['users']}
@@ -170,6 +173,7 @@ export function UserSelect({
     return (
         <AsyncCombobox<User>
             id={id}
+            aria-label={ariaLabel}
             disabled={disabled}
             queryKey={['users']}
             loadPage={load}
@@ -309,16 +313,17 @@ export function entityOption(e: AttributeEntity): ComboOption<AttributeEntity> {
 }
 
 type AttributeEntitySelectProps = {
-    listId: string | undefined;
+    'listId': string | undefined;
     /**
      * Only the entities this attribute definition accepts: those at its
      * hierarchy depth (and branch) when it is bound to one
      */
-    definitionId?: string;
-    allowNewValues?: boolean;
-    disabled?: boolean;
-    id?: string;
-    placeholder?: string;
+    'definitionId'?: string;
+    'allowNewValues'?: boolean;
+    'disabled'?: boolean;
+    'id'?: string;
+    'placeholder'?: string;
+    'aria-label'?: string;
 } & (
     | {
           multiple: true;
@@ -357,11 +362,12 @@ export function AttributeEntitySelect(props: AttributeEntitySelectProps) {
     );
     const common = {
         id,
-        disabled: disabled || !listId,
-        queryKey: ['attribute-entities', listId, definitionId],
-        loadPage: load,
-        resolveValue: resolve,
-        onCreate:
+        'aria-label': props['aria-label'],
+        'disabled': disabled || !listId,
+        'queryKey': ['attribute-entities', listId, definitionId],
+        'loadPage': load,
+        'resolveValue': resolve,
+        'onCreate':
             allowNewValues && listId
                 ? async (query: string) =>
                       entityOption(

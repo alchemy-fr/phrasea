@@ -429,6 +429,7 @@ export function AutomationFormDialog({
                             size="icon-xs"
                             onClick={() => changeWorkspace(undefined)}
                             title={t('common.clear', 'Clear')}
+                            aria-label={t('common.clear', 'Clear')}
                         >
                             <XIcon />
                         </Button>
@@ -566,6 +567,7 @@ export function AutomationFormDialog({
                                     disabled={i === 0}
                                     onClick={() => moveAction(i, -1)}
                                     title={t('common.move_up', 'Move up')}
+                                    aria-label={t('common.move_up', 'Move up')}
                                 >
                                     <ArrowUpIcon />
                                 </Button>
@@ -575,6 +577,10 @@ export function AutomationFormDialog({
                                     disabled={i === actions.length - 1}
                                     onClick={() => moveAction(i, 1)}
                                     title={t('common.move_down', 'Move down')}
+                                    aria-label={t(
+                                        'common.move_down',
+                                        'Move down'
+                                    )}
                                 >
                                     <ArrowDownIcon />
                                 </Button>
@@ -583,6 +589,7 @@ export function AutomationFormDialog({
                                     size="icon-xs"
                                     onClick={() => removeAction(action.key)}
                                     title={t('common.remove', 'Remove')}
+                                    aria-label={t('common.remove', 'Remove')}
                                 >
                                     <Trash2Icon />
                                 </Button>

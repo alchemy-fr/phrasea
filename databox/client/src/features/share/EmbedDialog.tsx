@@ -58,6 +58,7 @@ export function EmbedDialog({
         >
             <Textarea
                 value={code}
+                aria-label={t('share.embed', 'Embed code')}
                 onChange={e => setCode(e.target.value)}
                 className="min-h-32 font-mono text-xs"
                 spellCheck={false}

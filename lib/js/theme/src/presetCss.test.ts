@@ -14,7 +14,7 @@ describe('presetCssVars', () => {
     it('reads the palettes and the style of a preset', () => {
         const light = presetCssVars(themesCss, 'ocean', 'light');
         const dark = presetCssVars(themesCss, 'ocean', 'dark');
-        expect(light?.['--primary']).toBe('oklch(0.55 0.14 220)');
+        expect(light?.['--primary']).toBe('oklch(0.525 0.14 220)');
         expect(light?.['--radius']).toBe('0.75rem');
         expect(light?.['--font-sans']).toBe(
             "var(--font-inter), system-ui, -apple-system, 'Segoe UI', sans-serif"

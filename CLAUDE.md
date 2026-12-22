@@ -170,6 +170,7 @@ The canonical project lists (used by the whole-repo scripts) live in `bin/vars.s
 ## Conventions
 
 - Frontend (every client): Next.js (App Router) + React 19 + TypeScript, Tailwind CSS v4 + Radix primitives, TanStack Query, Zustand; see the `README.md` of `databox/client`, `uploader/client`, `expose/client` and `dashboard/client`.
+- **Accessible names (every client):** an icon button has an `aria-label` (a `title` or a tooltip is not enough); a field is in a `FormRow`, which names it, or has its own `aria-label`; a chevron keeps the name of its node and tells its state with `aria-expanded`; a databox screen names the browser tab with `usePageTrail()` or `useScreenTitle()`; a command shown on hover is also visible on focus.
 - **Docs are compiled as MDX**: outside code, `<word>` is read as a JSX tag and `{…}` as an expression; put them in backticks in `doc/**/*.md`, in the comments of the `.env` variables and in the OpenAPI descriptions (`pnpm doc:check`, `OpenApiDescriptionsTest`).
 - A **pre-commit hook** (Husky + lint-staged) runs formatting/CS on staged files; keep code lint-clean.
 - New PHP shared bundles use the modern structure (`src/` + `config/` + an `AbstractBundle` class) rather than the legacy layout.

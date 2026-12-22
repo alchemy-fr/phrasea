@@ -5,6 +5,7 @@ import {Select as SelectPrimitive} from 'radix-ui';
 import {useTranslation} from 'react-i18next';
 import {CheckIcon, ChevronDownIcon, ChevronUpIcon} from 'lucide-react';
 import {cn} from '../utils/cn';
+import {useFieldAria} from './field-row';
 import {Popover, PopoverContent, PopoverTrigger} from './overlays';
 import {
     Command,
@@ -27,6 +28,8 @@ export function SelectTrigger({
 }: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
     size?: 'sm' | 'default';
 }) {
+    const aria = useFieldAria(props);
+
     return (
         <SelectPrimitive.Trigger
             data-size={size}
@@ -35,6 +38,7 @@ export function SelectTrigger({
                 className
             )}
             {...props}
+            {...aria}
         >
             {children}
             <SelectPrimitive.Icon asChild>
@@ -156,16 +160,26 @@ export function SimpleSelect<T extends string>({
     disabled,
     size = 'default',
     id,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
 }: {
-    value: T | undefined;
-    onValueChange: (value: T) => void;
-    options: SimpleSelectOption<T>[];
-    placeholder?: string;
-    className?: string;
-    disabled?: boolean;
-    size?: 'sm' | 'default';
-    id?: string;
+    'value': T | undefined;
+    'onValueChange': (value: T) => void;
+    'options': SimpleSelectOption<T>[];
+    'placeholder'?: string;
+    'className'?: string;
+    'disabled'?: boolean;
+    'size'?: 'sm' | 'default';
+    'id'?: string;
+    'aria-label'?: string;
+    'aria-labelledby'?: string;
 }) {
+    const aria = useFieldAria({
+        id,
+        placeholder,
+        'aria-label': ariaLabel,
+        'aria-labelledby': ariaLabelledby,
+    });
     const {t} = useTranslation();
     const [open, setOpen] = React.useState(false);
     const [search, setSearch] = React.useState('');
@@ -191,6 +205,7 @@ export function SimpleSelect<T extends string>({
                     id={id}
                     type="button"
                     role="combobox"
+                    {...aria}
                     aria-expanded={open}
                     aria-controls={listId}
                     data-size={size}

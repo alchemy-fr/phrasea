@@ -3,7 +3,10 @@
 import * as React from 'react';
 import {Dialog as DialogPrimitive} from 'radix-ui';
 import {XIcon} from 'lucide-react';
+import {useTranslation} from 'react-i18next';
 import {cn} from '../utils/cn';
+import {FocusOrigin, useFocusReturn} from '../utils/focusReturn';
+import {FieldRowBoundary} from './field-row';
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -73,6 +76,7 @@ export function DialogContent({
     animateIn = true,
     overlayClassName,
     onInteractOutside,
+    onCloseAutoFocus,
     ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
     hideClose?: boolean;
@@ -81,6 +85,9 @@ export function DialogContent({
     /** false: shows up at once, e.g. in place of another screen */
     animateIn?: boolean;
 }) {
+    const {t} = useTranslation();
+    const focusReturn = useFocusReturn(onCloseAutoFocus);
+
     return (
         <DialogPortal>
             <DialogOverlay animateIn={animateIn} className={overlayClassName} />
@@ -95,13 +102,17 @@ export function DialogContent({
                     className
                 )}
                 onInteractOutside={keepModalOpenOn(onInteractOutside)}
+                onCloseAutoFocus={focusReturn.onCloseAutoFocus}
                 {...props}
             >
-                {children}
+                <FocusOrigin onOpen={focusReturn.onOpen} />
+                <FieldRowBoundary>{children}</FieldRowBoundary>
                 {!hideClose ? (
                     <DialogPrimitive.Close className="absolute top-3 right-3 rounded-md p-1 opacity-70 transition-[opacity,background-color] hover:bg-accent hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus:outline-none disabled:pointer-events-none">
                         <XIcon className="size-4" />
-                        <span className="sr-only">Close</span>
+                        <span className="sr-only">
+                            {t('common.close', 'Close')}
+                        </span>
                     </DialogPrimitive.Close>
                 ) : null}
             </DialogPrimitive.Content>

@@ -119,6 +119,10 @@ export function IntegrationCatalog({
                         'integration.catalog.search',
                         'Search an integration…'
                     )}
+                    aria-label={t(
+                        'integration.catalog.search_label',
+                        'Search an integration'
+                    )}
                     className="pl-8"
                     autoFocus
                 />

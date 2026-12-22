@@ -146,6 +146,7 @@ export function DeleteAssetsDialog({
             ) : null}
             {collections.length > 0 && !hardDelete ? (
                 <RadioGroup
+                    aria-label={t('asset.delete.mode', 'What to delete')}
                     value={mode}
                     onValueChange={v => setMode(v as 'trash' | 'collections')}
                     className="space-y-2"

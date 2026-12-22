@@ -28,7 +28,7 @@ export const themePresets: ThemePreset[] = [
     {
         id: 'ocean',
         label: ['theme.preset.ocean', 'Ocean'],
-        swatch: ['#f6fbfd', '#0082a9'],
+        swatch: ['#f6fbfd', '#007aa1'],
     },
     {
         id: 'forest',
@@ -38,7 +38,7 @@ export const themePresets: ThemePreset[] = [
     {
         id: 'sunset',
         label: ['theme.preset.sunset', 'Sunset'],
-        swatch: ['#fef9f5', '#d55c13'],
+        swatch: ['#fef9f5', '#c24b00'],
     },
     {
         id: 'lavender',
@@ -63,12 +63,12 @@ export const themePresets: ThemePreset[] = [
     {
         id: 'ember',
         label: ['theme.preset.ember', 'Ember'],
-        swatch: ['#fef9f7', '#d25200'],
+        swatch: ['#fef9f7', '#c64600'],
     },
     {
         id: 'mint',
         label: ['theme.preset.mint', 'Mint'],
-        swatch: ['#f7fbf9', '#008760'],
+        swatch: ['#f7fbf9', '#00825b'],
     },
     {
         id: 'plum',

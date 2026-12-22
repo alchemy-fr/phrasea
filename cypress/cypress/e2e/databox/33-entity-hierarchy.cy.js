@@ -104,7 +104,7 @@ describe('Entity hierarchies', () => {
             cy.contains('France').should('not.exist');
         });
 
-        treeNode('Europe').find('[aria-label=Toggle]').click();
+        treeNode('Europe').find('[aria-label^="Content of"]').click();
         treeNode('France').should('be.visible').click();
         cy.getBySel('entity-table-parent').should('contain', 'Children of "Europe / France"');
         cy.getBySel('entity-grid').contains('[data-testid=cell-value]', 'Paris').should('be.visible');

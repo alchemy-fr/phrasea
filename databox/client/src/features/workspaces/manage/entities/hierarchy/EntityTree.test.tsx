@@ -1,7 +1,9 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import type {PropsWithChildren, ReactElement} from 'react';
 import {fireEvent, render, screen} from '@testing-library/react';
+import {I18nextProvider} from 'react-i18next';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+import {createI18n} from '@/i18n';
 import type {AttributeEntity, EntityList} from '@/types/api';
 import {AttributeEntityStatus} from '@/types/api';
 import {ModalProvider} from '@alchemy/ui/modals/ModalProvider';
@@ -53,15 +55,17 @@ function renderTree(
     });
     render(
         <Provider client={client}>
-            <ModalProvider>
-                <EntityTree
-                    list={list}
-                    selectedId={selectedId}
-                    onSelect={onSelect}
-                    reveal={reveal}
-                    onAdd={onAdd}
-                />
-            </ModalProvider>
+            <I18nextProvider i18n={createI18n('en')}>
+                <ModalProvider>
+                    <EntityTree
+                        list={list}
+                        selectedId={selectedId}
+                        onSelect={onSelect}
+                        reveal={reveal}
+                        onAdd={onAdd}
+                    />
+                </ModalProvider>
+            </I18nextProvider>
         </Provider>
     );
 
@@ -83,13 +87,16 @@ describe('EntityTree', () => {
         const root = screen.getByTestId('entity-tree-root');
 
         expect(root.textContent).toBe('Things');
-        expect(root.getAttribute('aria-selected')).toBe('false');
-        expect(nodes.map(n => n.getAttribute('aria-selected'))).toEqual([
-            'false',
-            'true',
-        ]);
+        // The label of a node is a button, the current one told
+        const label = (text: string) =>
+            screen.getByRole('button', {name: text});
+        expect(nodes).toHaveLength(2);
+        expect(label('Things').getAttribute('aria-current')).toBeNull();
+        expect(label('animal').getAttribute('aria-current')).toBeNull();
+        expect(label('object').getAttribute('aria-current')).toBe('true');
 
-        fireEvent.click(screen.getByText('animal'));
+        fireEvent.click(label('animal'));
+        expect(onSelect).toHaveBeenCalledTimes(1);
         expect(onSelect).toHaveBeenLastCalledWith(
             expect.objectContaining({id: 'animal'})
         );
@@ -118,7 +125,9 @@ describe('EntityTree', () => {
         fireEvent.click(node.querySelector('button')!);
         expect(onSelect).not.toHaveBeenCalled();
         expect(
-            screen.getByTestId('entity-tree-root').getAttribute('aria-selected')
+            screen
+                .getByRole('button', {name: 'Things'})
+                .getAttribute('aria-current')
         ).toBe('true');
     });
 
@@ -141,5 +150,11 @@ describe('EntityTree', () => {
         expect(api.getAttributeEntities).toHaveBeenCalledWith(
             expect.objectContaining({parent: 'animal'})
         );
+
+        const toggle = screen.getByRole('button', {name: 'Content of animal'});
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        fireEvent.click(toggle);
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(toggle.getAttribute('aria-label')).toBe('Content of animal');
     });
 });

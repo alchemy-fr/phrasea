@@ -124,6 +124,7 @@ export function MergeEntitiesDialog({
             </p>
             <SimpleSelect
                 value={kept}
+                aria-label={t('entity.merge.kept', 'Value to keep')}
                 onValueChange={setKept}
                 options={entities.map(e => ({
                     value: e.id,
@@ -226,6 +227,7 @@ export function ImportEntitiesDialog({
         >
             <Input
                 type="file"
+                aria-label={t('entity.import.file', 'File to import')}
                 accept=".csv,text/csv"
                 onChange={async e => {
                     const f = e.target.files?.[0];
@@ -236,6 +238,7 @@ export function ImportEntitiesDialog({
             />
             <Textarea
                 value={data}
+                aria-label={t('entity.import.data', 'Data to import')}
                 onChange={e => setData(e.target.value)}
                 className="min-h-40 font-mono text-xs"
                 placeholder={'value,locale,translation\n…'}
@@ -358,6 +361,7 @@ export function ImportTabulatedHierarchyDialog({
             </FormRow>
             <Input
                 type="file"
+                aria-label={t('entity.import.file', 'File to import')}
                 accept=".txt,text/plain"
                 onChange={async e => {
                     const f = e.target.files?.[0];
@@ -370,6 +374,7 @@ export function ImportTabulatedHierarchyDialog({
             />
             <Textarea
                 value={preview ?? data}
+                aria-label={t('entity.import.data', 'Data to import')}
                 readOnly={preview !== undefined}
                 onChange={e => {
                     setData(e.target.value);

@@ -126,6 +126,7 @@ export function DateHistogramFacet({name, facet}: FacetWidgetProps) {
                     onValueChange={v =>
                         setRange([v[0], v[1]] as [number, number])
                     }
+                    aria-label={facet.meta.displayName}
                     onValueCommit={v => apply([v[0], v[1]] as [number, number])}
                 />
             </div>

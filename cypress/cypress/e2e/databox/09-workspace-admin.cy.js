@@ -20,7 +20,7 @@ function pointerMove(x, y) {
 
 /** dnd-kit listens to pointer events: grab the row's handle, move over the target, release */
 function dragRow(source, target) {
-    source.find('[aria-label=Drag]').then($handle => {
+    source.find('[aria-label="Drag to reorder"]').then($handle => {
         const from = center($handle);
         cy.wrap($handle).trigger('pointerdown', {...pointer, clientX: from.x, clientY: from.y, eventConstructor: 'PointerEvent'});
         pointerMove(from.x + 10, from.y + 10);

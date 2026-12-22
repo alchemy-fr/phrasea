@@ -28,6 +28,11 @@ export function DuplicatesList({duplicates}: {duplicates: DuplicateAsset[]}) {
                             type="button"
                             className="size-10 shrink-0 overflow-hidden rounded bg-media-bg"
                             onClick={() => openAsset(d.asset)}
+                            aria-label={t(
+                                'common.open_named',
+                                'Open {{name}}',
+                                {name: d.asset.name ?? d.asset.id}
+                            )}
                         >
                             <AssetThumb
                                 asset={d.asset}

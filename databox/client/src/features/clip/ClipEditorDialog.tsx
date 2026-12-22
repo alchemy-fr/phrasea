@@ -589,6 +589,10 @@ export function ClipEditorDialog({
                         </LabeledControl>
                         {cropEnabled ? (
                             <SimpleSelect
+                                aria-label={t(
+                                    'clip.ratio.label',
+                                    'Aspect ratio'
+                                )}
                                 className="w-40"
                                 value={ratio}
                                 onValueChange={changeRatio}

@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useId, useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useDropzone} from 'react-dropzone';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
@@ -131,6 +131,7 @@ export function UploadDialog({
     }, [allowed]);
     const [privacy, setPrivacy] = useState<Privacy | undefined>(undefined);
     const [quiet, setQuiet] = useState(false);
+    const urlsErrorId = useId();
     const [isStory, setIsStory] = useState(false);
     const [storyTitle, setStoryTitle] = useState('');
     const [coverFile, setCoverFile] = useState<File>();
@@ -559,9 +560,22 @@ export function UploadDialog({
                                         'border-destructive'
                                 )}
                                 spellCheck={false}
+                                aria-label={t(
+                                    'upload.urls_label',
+                                    'URLs of the files, one per line'
+                                )}
+                                aria-invalid={invalidUrls.length > 0}
+                                aria-describedby={
+                                    invalidUrls.length > 0
+                                        ? urlsErrorId
+                                        : undefined
+                                }
                             />
                             {invalidUrls.length > 0 ? (
-                                <p className="text-xs text-destructive">
+                                <p
+                                    id={urlsErrorId}
+                                    className="text-xs text-destructive"
+                                >
                                     {t(
                                         'upload.invalid_urls',
                                         '{{count}} invalid URLs',
@@ -905,7 +919,9 @@ function FileRow({
                 variant="ghost"
                 size="icon-xs"
                 onClick={onRemove}
-                aria-label="Remove"
+                aria-label={t('common.remove_named', 'Remove {{name}}', {
+                    name: file.name,
+                })}
             >
                 <XIcon />
             </Button>

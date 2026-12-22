@@ -67,7 +67,7 @@ export function SortByButton() {
                     className="gap-1"
                 >
                     <ArrowUpDownIcon />
-                    <span className="hidden lg:inline">
+                    <span className="max-lg:sr-only">
                         {t('search.sort.button', 'Sort')}
                     </span>
                     <span className="hidden max-w-48 items-center gap-1 truncate text-xs text-muted-foreground xl:flex">
@@ -87,7 +87,7 @@ export function SortByButton() {
                     </span>
                 </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-[26rem] p-3">
+            <PopoverContent align="end" className="w-104 p-3">
                 {open ? <SortEditor onClose={() => setOpen(false)} /> : null}
             </PopoverContent>
         </Popover>
@@ -216,6 +216,10 @@ function SortEditor({onClose}: {onClose: () => void}) {
                 <FilterInput
                     value={filter}
                     onValueChange={setFilter}
+                    aria-label={t(
+                        'search.sort.filter',
+                        'Filter the sort criteria'
+                    )}
                     className="w-40"
                 />
             </div>
@@ -328,6 +332,8 @@ function SortRowView({
     onChange,
     drag,
 }: SortRowProps & {drag: SortableRow}) {
+    const {t} = useTranslation();
+
     return (
         <div
             ref={drag.nodeRef}
@@ -342,11 +348,12 @@ function SortRowView({
                 type="button"
                 className="cursor-grab text-muted-foreground"
                 {...drag.handle}
-                aria-label="Drag"
+                aria-label={t('common.drag', 'Drag to reorder')}
             >
                 <GripVerticalIcon className="size-4" />
             </button>
             <Switch
+                aria-label={label}
                 checked={row.enabled}
                 onCheckedChange={v => onChange({...row, enabled: v})}
             />
@@ -356,7 +363,11 @@ function SortRowView({
                 size="icon-xs"
                 disabled={!row.enabled}
                 onClick={() => onChange({...row, w: row.w === 1 ? 0 : 1})}
-                aria-label={row.w === 1 ? 'Descending' : 'Ascending'}
+                aria-label={
+                    row.w === 1
+                        ? t('search.sort.descending', 'Descending')
+                        : t('search.sort.ascending', 'Ascending')
+                }
             >
                 {row.w === 1 ? <ArrowDownIcon /> : <ArrowUpIcon />}
             </Button>

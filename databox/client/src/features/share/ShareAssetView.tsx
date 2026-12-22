@@ -21,6 +21,7 @@ import {
     getContentTracking,
     useContentImpression,
 } from '@/lib/analytics/useContentTracking';
+import {useIsScreenEscape} from '@/lib/navigation/screenEscape';
 import {ShareAttachments} from './ShareAttachments';
 import {getKnownFile, getSourceFile} from '@/features/assets/assetFiles';
 import {
@@ -79,6 +80,7 @@ export function ShareAssetView({
     // The rendition picked is the one of the asset displayed
     useEffect(() => setViewId(undefined), [asset.id]);
 
+    const isScreenEscape = useIsScreenEscape();
     useEffect(() => {
         if (!navigation) {
             return;
@@ -99,14 +101,14 @@ export function ShareAssetView({
                 navigation.onPrev?.();
             } else if (e.key === 'ArrowRight') {
                 navigation.onNext?.();
-            } else if (e.key === 'Escape') {
+            } else if (isScreenEscape(e)) {
                 navigation.onClose();
             }
         };
         window.addEventListener('keydown', onKey);
 
         return () => window.removeEventListener('keydown', onKey);
-    }, [navigation]);
+    }, [navigation, isScreenEscape]);
 
     return (
         <div

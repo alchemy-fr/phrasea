@@ -11,6 +11,7 @@ import {
 } from 'radix-ui';
 import {cva, type VariantProps} from 'class-variance-authority';
 import {ChevronDownIcon} from 'lucide-react';
+import {useTranslation} from 'react-i18next';
 import {cn} from '../utils/cn';
 
 // ---------------------------------------------------------------------------
@@ -66,6 +67,7 @@ export function Chip({
     onRemove?: () => void;
     icon?: React.ReactNode;
 }) {
+    const {t} = useTranslation();
     const style = color
         ? {
               backgroundColor: color,
@@ -92,12 +94,12 @@ export function Chip({
             {onRemove ? (
                 <button
                     type="button"
-                    className="-mr-1 rounded-full p-0.5 opacity-70 hover:opacity-100"
+                    className="-mr-1 rounded-full p-0.5 opacity-70 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
                     onClick={e => {
                         e.stopPropagation();
                         onRemove();
                     }}
-                    aria-label="Remove"
+                    aria-label={t('common.remove', 'Remove')}
                 >
                     <svg
                         viewBox="0 0 12 12"
@@ -204,7 +206,7 @@ export function UnderlineTabsTrigger({
     return (
         <TabsPrimitive.Trigger
             className={cn(
-                '-mb-px inline-flex h-10 shrink-0 items-center gap-1.5 border-b-2 border-transparent px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-foreground [&_svg]:size-4',
+                '-mb-px inline-flex h-10 shrink-0 items-center gap-1.5 border-b-2 border-transparent px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-foreground [&_svg]:size-4',
                 className
             )}
             {...props}

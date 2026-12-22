@@ -38,7 +38,7 @@ export function SelectionActions({
 
     return (
         <div
-            className="flex items-center gap-1"
+            className="flex items-center gap-1 max-sm:max-w-full max-sm:flex-wrap"
             data-testid="selection-actions"
         >
             <Tooltip
@@ -66,7 +66,7 @@ export function SelectionActions({
                                 ? selection.clear()
                                 : selection.selectAll(pages)
                         }
-                        aria-label={t('list.select_all', 'Select all')}
+                        aria-label={t('list.select_all_assets', 'Select all')}
                     />
                 </span>
             </Tooltip>
@@ -87,6 +87,7 @@ export function SelectionActions({
                                       ? 'text-destructive hover:text-destructive'
                                       : undefined
                               }
+                              aria-label={String(action.label)}
                               onClick={() => action.run()}
                               disabled={action.disabled}
                           >

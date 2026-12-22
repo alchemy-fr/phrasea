@@ -93,6 +93,7 @@ export function TopBar({
     const router = useGuardedRouter();
     const pathname = usePathname();
     const toggleLeftPanel = useLayoutStore(s => s.toggleLeftPanel);
+    const leftPanelOpen = useLayoutStore(s => s.leftPanelOpen);
     const pageTrail = useLayoutStore(s => s.pageTrail);
     // The way back from a screen stacked over the search: that search, as the
     // user left it
@@ -105,7 +106,7 @@ export function TopBar({
         <header
             data-testid="topbar"
             className={cn(
-                'flex shrink-0 items-center gap-2 border-b bg-background px-2',
+                'flex shrink-0 items-center gap-2 border-b bg-background px-2 max-sm:gap-1',
                 topBarHeight
             )}
         >
@@ -117,6 +118,11 @@ export function TopBar({
                         variant="ghost"
                         size="icon-sm"
                         data-testid="toggle-left-panel"
+                        aria-label={t(
+                            'layout.toggle_panel',
+                            'Toggle side panel'
+                        )}
+                        aria-expanded={leftPanelOpen}
                         onClick={() => toggleLeftPanel()}
                     >
                         <PanelLeftIcon />
@@ -146,7 +152,7 @@ export function TopBar({
                 <nav
                     data-testid="page-trail"
                     aria-label={t('nav.breadcrumb', 'Breadcrumb')}
-                    className="ml-1 flex min-w-0 flex-1 items-center gap-1 text-sm"
+                    className="ml-1 flex min-w-0 flex-1 items-center gap-1 text-sm max-sm:ml-0 max-sm:overflow-hidden"
                 >
                     <Link
                         href={searchUrl}
@@ -154,7 +160,10 @@ export function TopBar({
                         data-testid="trail-root"
                         className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-4"
                     >
-                        <LayoutGridIcon /> {t('nav.assets', 'Assets')}
+                        <LayoutGridIcon />{' '}
+                        <span className="max-sm:sr-only">
+                            {t('nav.assets', 'Assets')}
+                        </span>
                     </Link>
                     {pageTrail.map((entry, i) => {
                         const last = i === pageTrail.length - 1;

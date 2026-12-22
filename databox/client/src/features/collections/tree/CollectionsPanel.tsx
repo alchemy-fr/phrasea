@@ -116,6 +116,10 @@ export function CollectionsPanel() {
                 <Input
                     value={text}
                     onChange={e => setText(e.target.value)}
+                    aria-label={t(
+                        'collections.search_label',
+                        'Search collections'
+                    )}
                     placeholder={t('collections.search', 'Search collections…')}
                     className="h-8"
                 />
@@ -257,6 +261,10 @@ export function CollectionsPanel() {
                                         'List quarantined assets in the search'
                                     )}
                                     onClick={selectQuarantine}
+                                    aria-label={t(
+                                        'quarantine.list_help',
+                                        'List quarantined assets in the search'
+                                    )}
                                 >
                                     <ListIcon />
                                 </Button>
@@ -270,6 +278,7 @@ export function CollectionsPanel() {
 }
 
 function CollectionSearchResult({collection: c}: {collection: Collection}) {
+    const {t} = useTranslation();
     const search = useOptionalSearch();
 
     const menu = (
@@ -336,7 +345,12 @@ function CollectionSearchResult({collection: c}: {collection: Collection}) {
                                 <Button
                                     variant="ghost"
                                     size="icon-xs"
-                                    className="opacity-0 group-hover/res:opacity-100 data-[state=open]:opacity-100"
+                                    className="opacity-0 group-hover/res:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                                    aria-label={t(
+                                        'common.actions_for',
+                                        'Actions for {{name}}',
+                                        {name: c.displayName ?? c.name}
+                                    )}
                                 >
                                     <MoreVerticalIcon />
                                 </Button>
@@ -506,7 +520,12 @@ function WorkspaceItem({workspace}: {workspace: Workspace}) {
                             onDoubleClick={() =>
                                 loadChildren(workspace.id, undefined, true)
                             }
-                            aria-label={expanded ? 'Collapse' : 'Expand'}
+                            aria-label={t(
+                                'common.toggle_node',
+                                'Content of {{name}}',
+                                {name: workspace.displayName ?? workspace.name}
+                            )}
+                            aria-expanded={expanded}
                         >
                             <ChevronRightIcon
                                 className={cn(
@@ -532,7 +551,16 @@ function WorkspaceItem({workspace}: {workspace: Workspace}) {
                                 <Button
                                     variant="ghost"
                                     size="icon-xs"
-                                    className="opacity-0 group-hover/ws:opacity-100 data-[state=open]:opacity-100"
+                                    className="opacity-0 group-hover/ws:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                                    aria-label={t(
+                                        'common.actions_for',
+                                        'Actions for {{name}}',
+                                        {
+                                            name:
+                                                workspace.displayName ??
+                                                workspace.name,
+                                        }
+                                    )}
                                 >
                                     <MoreVerticalIcon />
                                 </Button>
@@ -670,7 +698,16 @@ function CollectionItem({
                                     true
                                 )
                             }
-                            aria-label={expanded ? 'Collapse' : 'Expand'}
+                            aria-label={t(
+                                'common.toggle_node',
+                                'Content of {{name}}',
+                                {
+                                    name:
+                                        collection.displayName ??
+                                        collection.name,
+                                }
+                            )}
+                            aria-expanded={hasChildren ? expanded : undefined}
                         >
                             <ChevronRightIcon
                                 className={cn(
@@ -716,7 +753,16 @@ function CollectionItem({
                                 <Button
                                     variant="ghost"
                                     size="icon-xs"
-                                    className="opacity-0 group-hover/col:opacity-100 data-[state=open]:opacity-100"
+                                    className="opacity-0 group-hover/col:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                                    aria-label={t(
+                                        'common.actions_for',
+                                        'Actions for {{name}}',
+                                        {
+                                            name:
+                                                collection.displayName ??
+                                                collection.name,
+                                        }
+                                    )}
                                 >
                                     <MoreVerticalIcon />
                                 </Button>

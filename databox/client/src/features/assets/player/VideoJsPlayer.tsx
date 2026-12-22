@@ -713,6 +713,7 @@ function VideoControls({
                                     'data-active:text-primary [&[hidden]]:hidden'
                                 )}
                                 title={t('player.subtitles', 'Subtitles')}
+                                aria-label={t('player.subtitles', 'Subtitles')}
                             >
                                 <CaptionsIcon />
                             </Menu.Trigger>

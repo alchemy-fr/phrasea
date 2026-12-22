@@ -1,6 +1,7 @@
 'use client';
 
 import {ReactNode} from 'react';
+import {useTranslation} from 'react-i18next';
 import {CheckIcon, MoreVerticalIcon} from 'lucide-react';
 import type {Asset} from '@/types/api';
 import {Button} from '@alchemy/ui/ui/button';
@@ -28,13 +29,14 @@ export function AssetItemControls({
     asset: Asset;
     actions?: ReactNode;
 }) {
+    const {t} = useTranslation();
     const {targets, onOpenChange} = useSelectionMenuTargets(asset);
 
     return (
         <>
             <SelectionCheckbox asset={asset} />
             <div
-                className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1 opacity-0 transition-opacity group-hover/item:opacity-100 has-[[data-state=open]]:opacity-100"
+                className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1 opacity-0 transition-opacity group-hover/item:opacity-100 has-[:focus-visible]:opacity-100 has-[[data-state=open]]:opacity-100"
                 onClick={e => e.stopPropagation()}
                 onDoubleClick={e => e.stopPropagation()}
             >
@@ -45,7 +47,11 @@ export function AssetItemControls({
                             variant="secondary"
                             size="icon-xs"
                             className="bg-background/90 shadow-sm"
-                            aria-label="Actions"
+                            aria-label={t(
+                                'common.actions_for',
+                                'Actions for {{name}}',
+                                {name: asset.name ?? asset.id}
+                            )}
                         >
                             <MoreVerticalIcon />
                         </Button>
@@ -65,6 +71,7 @@ export function AssetItemControls({
  * costs more than everything else when hundreds of items toggle at once).
  */
 function SelectionCheckbox({asset}: {asset: Asset}) {
+    const {t} = useTranslation();
     const selection = useSelectionActions();
     const selected = useIsAssetSelected(assetKey(asset));
 
@@ -74,7 +81,7 @@ function SelectionCheckbox({asset}: {asset: Asset}) {
                 'absolute top-1.5 left-1.5 z-10 rounded bg-background/90 p-1 shadow-sm transition-opacity',
                 selected
                     ? 'opacity-100'
-                    : 'opacity-0 group-hover/item:opacity-100'
+                    : 'opacity-0 group-hover/item:opacity-100 has-[:focus-visible]:opacity-100'
             )}
             onClick={e => e.stopPropagation()}
             onDoubleClick={e => e.stopPropagation()}
@@ -83,10 +90,12 @@ function SelectionCheckbox({asset}: {asset: Asset}) {
                 type="button"
                 role="checkbox"
                 aria-checked={selected}
-                aria-label="Select"
+                aria-label={t('list.select_asset', 'Select {{name}}', {
+                    name: asset.name ?? asset.id,
+                })}
                 data-state={selected ? 'checked' : 'unchecked'}
                 onClick={() => selection.toggle(asset)}
-                className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input shadow-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
+                className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-control-border shadow-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
             >
                 {selected ? <CheckIcon className="size-3.5" /> : null}
             </button>

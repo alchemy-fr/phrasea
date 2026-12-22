@@ -28,6 +28,8 @@
     "common.no": "Non",
     "common.no_match": "Aucun résultat",
     "common.open": "Ouvrir",
+    "common.remove": "Retirer",
+    "common.remove_named": "Retirer {{name}}",
     "common.save": "Enregistrer",
     "common.search": "Rechercher…",
     "common.select": "Sélectionner…",

@@ -547,6 +547,10 @@ function MessageActions({
                             variant="ghost"
                             size="icon-xs"
                             className={messageActionClass}
+                            aria-label={t(
+                                'discussion.message_actions',
+                                'Actions for the message'
+                            )}
                         >
                             <MoreHorizontalIcon />
                         </Button>

@@ -100,6 +100,37 @@ describe('CollectionTreePicker', () => {
         );
     });
 
+    it('names its chevrons after their node and tells their state', () => {
+        useCollectionStore.setState({
+            collections: {c1: node('c1')},
+            pagers: {
+                [pagerKey('w1')]: pager(['c1']),
+                [pagerKey('w1', 'c1')]: pager([]),
+            },
+        });
+        renderPicker({value: undefined, allowCreate: false});
+        const workspaceToggle = screen.getByRole('button', {
+            name: 'Content of WS w2',
+        });
+        expect(workspaceToggle.getAttribute('aria-expanded')).toBe('false');
+        fireEvent.click(workspaceToggle);
+        expect(workspaceToggle.getAttribute('aria-expanded')).toBe('true');
+        expect(workspaceToggle.getAttribute('aria-label')).toBe(
+            'Content of WS w2'
+        );
+
+        const first = screen.getByRole('button', {name: 'Content of WS w1'});
+        if (first.getAttribute('aria-expanded') === 'false') {
+            fireEvent.click(first);
+        }
+        // Nothing to open: no state
+        expect(
+            screen
+                .getByTestId('tree-picker-toggle')
+                .getAttribute('aria-expanded')
+        ).toBeNull();
+    });
+
     it('loads the ascendants of a selected collection missing from the store', async () => {
         const loadAscendants = vi.fn(async () => {
             useCollectionStore.setState({

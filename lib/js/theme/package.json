@@ -10,6 +10,7 @@
     ],
     "exports": {
         "./compile": "./src/compile.ts",
+        "./contrast": "./src/contrast.ts",
         "./customTheme": "./src/customTheme.ts",
         "./fonts": "./src/fonts.ts",
         "./googleFonts": "./src/googleFonts.ts",

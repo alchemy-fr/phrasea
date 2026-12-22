@@ -223,7 +223,7 @@ describe('Drag & drop', () => {
     it('moves a collection into another one, never into its own subtree', () => {
         openNavigation();
         expandTreeWorkspace(ctx.workspace.id);
-        treeCollection(ctx.sport.id).find('[aria-label=Expand]').click();
+        treeCollection(ctx.sport.id).find('[aria-label^="Content of"]').click();
         treeCollection(ctx.football.id).should('be.visible');
 
         // Sport onto Football: Football is its child
@@ -255,7 +255,7 @@ describe('Drag & drop', () => {
             () => apiRequest({path: `/collections/${ctx.football.id}`}).then(c => c.parentId === ctx.entertainment.id),
             {timeout: 30000, interval: 500, message: 'Football under Entertainment'}
         );
-        treeCollection(ctx.entertainment.id).find('[aria-label=Expand]').click();
+        treeCollection(ctx.entertainment.id).find('[aria-label^="Content of"]').click();
         treeCollection(ctx.football.id).should('be.visible');
 
         // Back to the root: drop on the workspace
