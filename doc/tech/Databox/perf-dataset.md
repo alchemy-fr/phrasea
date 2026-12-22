@@ -44,10 +44,11 @@ One workspace, with everything the application can attach to it:
   file metadata;
 - **attribute values** from every origin (human, machine with its vendor and confidence,
   initial, stored fallback), locked or invalid ones, suggestions waiting for review,
-  annotations, face embeddings;
+  annotations, face embeddings, and the change history of some of them;
 - **entity lists**: plain, with colors and translations, with emojis on some entities only,
   a 4-level hierarchy with placeholders and synonyms, an open list with pending and rejected
-  entities and images, a big list (up to 50 000 entities), an empty one, a personal one;
+  entities and images, a big list (up to 50 000 entities), an empty one, a personal one, and
+  the audits of some lists by two users;
 - **renditions**: the definitions of a new workspace plus a locked and a disabled one, and
   1 to 4 renditions per asset, each with its file;
 - **permissions**: 8 groups and 40 users, in several groups, one, or none. Access control

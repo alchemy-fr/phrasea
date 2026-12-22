@@ -11,6 +11,13 @@ use Alchemy\Workflow\State\Inputs;
 use Alchemy\Workflow\State\JobState;
 use Alchemy\Workflow\State\Outputs;
 use Alchemy\Workflow\State\WorkflowState;
+use App\Attribute\Version\AttributeTextPatcher;
+use App\Entity\Core\Attribute;
+use App\Model\AuditActorTypeEnum;
+use App\OperationTask\Task\AuditEntityListTask;
+use App\Service\Asset\Attribute\AttributeEntity\Audit\DuplicateTermDetector;
+use App\Service\Asset\Attribute\AttributeEntity\Audit\TermScorer;
+use App\Service\Asset\WorkspaceAssetIngester;
 
 /**
  * Writes the last file of a dump: the tables hanging off assets whose size does not follow
@@ -36,6 +43,13 @@ final class FooterWriter
 
     /** @var array<string, string> slug => definition id */
     private array $definitionIds = [];
+
+    /**
+     * Start of the last ingestion task of the workspace that ran.
+     *
+     * @var array{id: string, startedAt: int}|null
+     */
+    private ?array $ingestTask = null;
 
     public function __construct(private readonly Skeleton $skeleton)
     {
@@ -67,10 +81,12 @@ final class FooterWriter
         $this->writeAutomationRuns();
         $this->writeBaskets();
         $this->writeDiscussions();
+        $this->writeTasks();
         $this->writeWorkflows();
         $this->writeLogs();
-        $this->writeTasks();
         $this->writeNotifications();
+        $this->writeAttributeVersions();
+        $this->writeEntityListAudits();
 
         $this->writer->statement('ANALYZE');
 
@@ -538,6 +554,13 @@ final class FooterWriter
             $assetId = $skeleton->assetId($index);
             $workflowId = $this->ids->next('workflow_state');
             $started = $skeleton->timeOf($index) + 2;
+            // Some assets were ingested again by a task run on the whole workspace
+            $again = 0 === $n % 8;
+            $taskId = null;
+            if ($again && null !== $this->ingestTask && $started < $this->ingestTask['startedAt']) {
+                $taskId = $this->ingestTask['id'];
+                $started = $this->ingestTask['startedAt'] + 5 + $n;
+            }
             // Most ingests went through; some failed on a job, were cancelled, or are still running
             $outcome = match ($n % 10) {
                 3 => WorkflowState::STATUS_FAILURE,
@@ -547,6 +570,10 @@ final class FooterWriter
             };
             $ended = WorkflowState::STATUS_STARTED === $outcome ? null : $started + mt_rand(4, 600);
             $initiatorId = 0 === $n % 3 ? null : $this->user($n);
+            $context = null !== $initiatorId ? ['userId' => $initiatorId] : [];
+            if (null !== $taskId) {
+                $context[WorkspaceAssetIngester::CONTEXT_OPERATION_TASK_ID] = $taskId;
+            }
 
             /** @var WorkflowState $state */
             $state = $workflowClass->newInstanceWithoutConstructor();
@@ -557,7 +584,7 @@ final class FooterWriter
                 'workflowName' => $workflowName,
                 'id' => $workflowId,
                 'status' => $outcome,
-                'context' => new Context(null !== $initiatorId ? ['userId' => $initiatorId] : []),
+                'context' => new Context($context),
             ]);
             $this->writer->row('workflow_state', [
                 'id' => $workflowId,
@@ -568,10 +595,15 @@ final class FooterWriter
                 'name' => $workflowName,
                 'asset_id' => $assetId,
                 'initiator_id' => $initiatorId,
-                'number' => 0 === $n % 8 ? 2 : 1,
+                'number' => $again ? 2 : 1,
+                'type' => 'asset-ingest',
+                'workspace_id' => $this->workspaceId,
+                'operation_task_id' => $taskId,
             ]);
 
             $failingJob = WorkflowState::STATUS_FAILURE === $outcome ? 2 + $n % 3 : null;
+            // One failure out of two is transient: the job can be retried
+            $transient = 0 === intdiv($n, 10) % 2;
             foreach ($jobs as $j => $jobId) {
                 $status = match (true) {
                     null !== $failingJob && $j === $failingJob => JobState::STATUS_FAILURE,
@@ -585,6 +617,7 @@ final class FooterWriter
                 $jobStarted = in_array($status, [JobState::STATUS_TRIGGERED, JobState::STATUS_SKIPPED], true) ? null : $triggered + 1;
                 $jobEnded = null === $jobStarted || JobState::STATUS_RUNNING === $status ? null : $jobStarted + mt_rand(1, 90);
                 $jobStateId = $this->ids->next('job_state');
+                $retryable = JobState::STATUS_FAILURE === $status ? $transient : null;
 
                 /** @var JobState $jobState */
                 $jobState = $jobClass->newInstanceWithoutConstructor();
@@ -597,10 +630,15 @@ final class FooterWriter
                     'triggeredAt' => $this->microTime($triggered),
                     'startedAt' => null !== $jobStarted ? $this->microTime($jobStarted) : null,
                     'endedAt' => null !== $jobEnded ? $this->microTime($jobEnded) : null,
-                    'errors' => JobState::STATUS_FAILURE === $status ? ['Rendition build failed: the source file cannot be decoded'] : [],
+                    'errors' => match ($retryable) {
+                        true => ['The storage did not answer in time'],
+                        false => ['Rendition build failed: the source file cannot be decoded'],
+                        null => [],
+                    },
                     'skipReason' => JobState::STATUS_SKIPPED === $status ? 'A needed job failed' : null,
                     'id' => $jobStateId,
                     'number' => 0,
+                    'retryable' => $retryable,
                 ]);
                 $this->writer->row('job_state', [
                     'id' => $jobStateId,
@@ -612,6 +650,7 @@ final class FooterWriter
                     'ended_at' => null !== $jobEnded ? Rows::ts($jobEnded) : null,
                     'status' => $status,
                     'number' => 0,
+                    'retryable' => $retryable,
                 ]);
             }
         }
@@ -761,6 +800,9 @@ final class FooterWriter
             $task = $tasks[$n % count($tasks)];
             $status = $n % 5;
             $createdAt = $this->recent(120);
+            if ('ingest_workspace_assets' === $task && $status > 0) {
+                $this->ingestTask = ['id' => $taskId, 'startedAt' => $createdAt + 3];
+            }
             $total = mt_rand(100, 500000);
             $progress = match ($status) {
                 0 => 0,
@@ -930,6 +972,193 @@ final class FooterWriter
                 'created_at' => Rows::ts($this->recent(60)),
                 'webhook_id' => Ids::nth($config->seed, 'webhook', $webhook),
             ]);
+        }
+        $this->writer->flush();
+    }
+
+    /**
+     * History of the attributes of some assets. The current values are drawn by the parts, which are
+     * not read back: each history ends on a value removed, so that it applies to any current state.
+     */
+    private function writeAttributeVersions(): void
+    {
+        $vocabulary = Vocabulary::get();
+        $patcher = new AttributeTextPatcher();
+
+        foreach ($this->spread(3000, 73) as $n => $index) {
+            switch ($n % 3) {
+                case 0:
+                    // A batch edit removing a keyword from many assets
+                    $this->writeAttributeHistory($n, $index, 'keywords', null, [
+                        ['removed' => ['to-sort-'.intdiv($n, 150)]],
+                    ], $this->ids->id(Ids::OTHER, intdiv($n, 150), 0xC1));
+                    break;
+                case 1:
+                    $region = ucfirst($vocabulary->words('fr', 3));
+                    $this->writeAttributeHistory($n, $index, 'region', 'fr', [
+                        ['added' => [$region]],
+                        ['removed' => [$region]],
+                    ]);
+                    break;
+                default:
+                    // A long text corrected, then cleared
+                    $start = $vocabulary->sentences('en', 70);
+                    $end = $vocabulary->sentences('en', 70);
+                    $old = $start.' '.$vocabulary->sentences('en', 8).' '.$end;
+                    $new = $start.' '.$vocabulary->sentences('en', 8).' '.$end;
+                    $patch = $patcher->makeExact($new, $old);
+                    $this->writeAttributeHistory($n, $index, 'legalnote', null, [
+                        ['added' => [$old]],
+                        null !== $patch
+                            ? ['removed' => [null], 'patch' => $patch, 'base_hash' => AttributeTextPatcher::hash($new), 'result_hash' => AttributeTextPatcher::hash($old)]
+                            : ['removed' => [$old], 'added' => [$new]],
+                        ['removed' => [$new]],
+                    ]);
+            }
+            if (0 === ($n + 1) % 1000) {
+                $this->writer->flush();
+            }
+        }
+        $this->writer->flush();
+    }
+
+    /**
+     * @param list<array{removed?: list<string|null>, added?: list<string>, patch?: string, base_hash?: string, result_hash?: string}> $versions from the oldest to the most recent
+     */
+    private function writeAttributeHistory(int $n, int $index, string $slug, ?string $locale, array $versions, ?string $operationId = null): void
+    {
+        $users = $this->skeleton->config->users;
+        $time = $this->skeleton->timeOf($index);
+        foreach ($versions as $v => $version) {
+            $time = min($this->now, $time + mt_rand(60, 30 * 86400));
+            $user = $users[($n + $v) % count($users)];
+            $actor = match (($n + $v) % 12) {
+                5 => AuditActorTypeEnum::OAuthClient,
+                9 => AuditActorTypeEnum::System,
+                default => AuditActorTypeEnum::User,
+            };
+            $this->writer->row('attribute_version', [
+                'id' => $this->ids->next('attribute_version'),
+                'workspace_id' => $this->workspaceId,
+                'locale' => $locale,
+                'removed' => array_map(static fn (?string $value): array => [
+                    'value' => $value,
+                    'position' => 0,
+                    'origin' => Attribute::ORIGIN_HUMAN,
+                    'originVendor' => null,
+                    'originVendorContext' => null,
+                    'originUserId' => $user['id'],
+                    'confidence' => 1.0,
+                    'locked' => false,
+                    'annotations' => null,
+                ], $version['removed'] ?? []),
+                'added' => $version['added'] ?? [],
+                'patch' => $version['patch'] ?? null,
+                'base_hash' => $version['base_hash'] ?? null,
+                'result_hash' => $version['result_hash'] ?? null,
+                // The rank keeps the order of the versions whose date is capped to the end of the dataset
+                'sequence' => $time * 1_000_000 + $v * 100_000 + mt_rand(0, 99_999),
+                'created_at' => Rows::ts($time),
+                'operation_id' => $operationId,
+                'actor_type' => $actor->value,
+                'user_id' => AuditActorTypeEnum::User === $actor ? $user['id'] : null,
+                'user_name' => AuditActorTypeEnum::User === $actor ? $user['username'] : null,
+                'client_id' => AuditActorTypeEnum::OAuthClient === $actor ? 'databox-indexer' : null,
+                'asset_id' => $this->skeleton->assetId($index),
+                'definition_id' => $this->definitionIds[$slug],
+            ]);
+        }
+    }
+
+    /**
+     * Audits of the lists used by an attribute, in the format of AuditEntityListTask. Their measures are
+     * drawn: the real ones are counted in the search index.
+     */
+    private function writeEntityListAudits(): void
+    {
+        $skeleton = $this->skeleton;
+        $detector = new DuplicateTermDetector();
+
+        foreach (['categories', 'tags', 'subjects', 'people'] as $key) {
+            $list = $skeleton->entityLists[$key];
+            $terms = [];
+            foreach ($list['entities'] as $entity) {
+                // No attribute takes the first level of the subjects
+                if (0 !== $entity['status'] || $entity['placeholder'] || ('subjects' === $key && 0 === $entity['depth'])) {
+                    continue;
+                }
+                $path = [];
+                for ($parent = $entity['parent']; null !== $parent; $parent = $list['entities'][$parent]['parent']) {
+                    if (!$list['entities'][$parent]['placeholder']) {
+                        array_unshift($path, $list['entities'][$parent]['value']);
+                    }
+                }
+                $terms[] = ['parentId' => null !== $entity['parent'] ? $list['entities'][$entity['parent']]['id'] : null, 'path' => $path] + $entity;
+            }
+            $duplicates = $detector->detect($terms);
+            $duplicateIds = array_fill_keys(array_merge(...array_column($duplicates, 'ids')), true);
+            $definitionCount = count(array_filter($skeleton->definitions, static fn (array $definition): bool => $key === $definition['list']));
+
+            foreach ([$skeleton->ownerId, $this->user(1)] as $ownerId) {
+                $summary = array_fill_keys(TermScorer::ALERTS, 0);
+                $entries = [];
+                foreach ($terms as $t => $term) {
+                    $values = 0 === $t % 17 ? 0 : mt_rand(1, 400);
+                    $examples = mt_rand(intdiv($values, 2), $values);
+                    $accepted = mt_rand(0, min(30, $examples));
+                    $declined = mt_rand(0, 12);
+                    $similarity = $examples >= TermScorer::MIN_EXAMPLES ? mt_rand(4500, 9900) / 10000 : null;
+                    $score = TermScorer::score($values, $examples, $accepted, $declined, $similarity, isset($duplicateIds[$term['id']]));
+                    foreach ($score['alerts'] as $alert) {
+                        ++$summary[$alert];
+                    }
+                    $entries[] = [
+                        'id' => $term['id'],
+                        'value' => $term['value'],
+                        'path' => $term['path'],
+                        'depth' => $term['depth'],
+                        'values' => $values,
+                        'examples' => $examples,
+                        'accepted' => $accepted,
+                        'declined' => $declined,
+                        'similarity' => $similarity,
+                        'diversity' => $score['diversity'],
+                        'acceptance' => $score['acceptance'],
+                        'score' => $score['score'],
+                        'alerts' => $score['alerts'],
+                    ];
+                }
+
+                $this->writer->row('entity_list_audit', [
+                    'id' => $this->ids->next('entity_list_audit'),
+                    'generated_at' => Rows::ts($this->recent(60)),
+                    'report' => [
+                        'version' => AuditEntityListTask::REPORT_VERSION,
+                        'definitionCount' => $definitionCount,
+                        'termCount' => count($entries),
+                        'diversityMeasured' => true,
+                        'thresholds' => [
+                            'examplesTarget' => TermScorer::EXAMPLES_TARGET,
+                            'minExamples' => TermScorer::MIN_EXAMPLES,
+                            'sampleSize' => TermScorer::SAMPLE_SIZE,
+                            'similarityNoDiversity' => TermScorer::SIMILARITY_NO_DIVERSITY,
+                            'similarityFullDiversity' => TermScorer::SIMILARITY_FULL_DIVERSITY,
+                            'similarityHeterogeneous' => TermScorer::SIMILARITY_HETEROGENEOUS,
+                            'minDecisions' => TermScorer::MIN_DECISIONS,
+                            'acceptanceLow' => TermScorer::ACCEPTANCE_LOW,
+                            'weightExamples' => TermScorer::WEIGHT_EXAMPLES,
+                            'weightDiversity' => TermScorer::WEIGHT_DIVERSITY,
+                            'weightAcceptance' => TermScorer::WEIGHT_ACCEPTANCE,
+                            'oneLetterMinLength' => DuplicateTermDetector::ONE_LETTER_MIN_LENGTH,
+                        ],
+                        'summary' => $summary,
+                        'terms' => $entries,
+                        'duplicates' => $duplicates,
+                    ],
+                    'owner_id' => $ownerId,
+                    'list_id' => $list['id'],
+                ]);
+            }
         }
         $this->writer->flush();
     }

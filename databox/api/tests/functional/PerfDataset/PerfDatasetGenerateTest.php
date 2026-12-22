@@ -8,9 +8,12 @@ use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\Workflow\State\JobState as JobStateModel;
 use Alchemy\Workflow\State\WorkflowState as WorkflowStateModel;
 use Alchemy\WorkflowBundle\Entity\JobState;
+use App\Attribute\Version\AttributeHistoryReplayer;
 use App\Elasticsearch\AssetSearch;
 use App\Elasticsearch\NoWorkspaceAllowedException;
+use App\Entity\Admin\OperationTask;
 use App\Entity\Core\AttributeDefinition;
+use App\Entity\Core\AttributeVersion;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Entity\Integration\WorkspaceIntegration;
@@ -98,6 +101,7 @@ final class PerfDatasetGenerateTest extends AbstractDataboxTestCase
 
         $this->assertEveryEntityIsHydrated();
         $this->assertWorkflowStatesAreReadable();
+        $this->assertAttributeHistoriesCanBeReplayed();
         $this->assertSkeletonMatchesADefaultWorkspace($config);
         $this->assertNothingIsLeftToTheScheduler($connection);
         $this->assertAssetsAreSearchable($config);
@@ -359,6 +363,7 @@ final class PerfDatasetGenerateTest extends AbstractDataboxTestCase
     {
         $em = self::getEntityManager();
         $statuses = [];
+        $taskIds = [];
         foreach ($em->getRepository(WorkflowState::class)->findAll() as $entity) {
             $state = unserialize($entity->getState());
             $this->assertInstanceOf(WorkflowStateModel::class, $state);
@@ -366,14 +371,56 @@ final class PerfDatasetGenerateTest extends AbstractDataboxTestCase
             $this->assertSame($entity->getStatus(), $state->getStatus());
             $this->assertSame('asset_ingest', $state->getEvent()->getName());
             $statuses[$state->getStatus()] = true;
+
+            // The columns the application derives from the state
+            $derived = new WorkflowState($entity->getId());
+            $derived->setState($state, $em);
+            $this->assertSame($derived->getType(), $entity->getType());
+            $this->assertSame($derived->getWorkspaceId(), $entity->getWorkspaceId());
+            $this->assertSame($derived->getOperationTaskId(), $entity->getOperationTaskId());
+            if (null !== $entity->getOperationTaskId()) {
+                $taskIds[$entity->getOperationTaskId()] = true;
+            }
         }
         $this->assertCount(4, $statuses);
+        $this->assertCount(1, $taskIds);
+        $this->assertSame('ingest_workspace_assets', $em->find(OperationTask::class, array_key_first($taskIds))?->getTask());
 
         $jobs = $em->getRepository(JobState::class)->findBy([], null, 50);
         foreach ($jobs as $entity) {
             $state = unserialize($entity->getState());
             $this->assertInstanceOf(JobStateModel::class, $state);
             $this->assertSame($entity->getStatus(), $state->getStatus());
+        }
+        $em->clear();
+    }
+
+    private function assertAttributeHistoriesCanBeReplayed(): void
+    {
+        $em = self::getEntityManager();
+        $histories = [];
+        $patches = 0;
+        foreach ($em->getRepository(AttributeVersion::class)->findAll() as $version) {
+            $histories[$version->getAsset()->getId().'|'.$version->getDefinition()->getId()][] = [
+                'id' => $version->getId(),
+                'sequence' => $version->getSequence(),
+                'removed' => $version->getRemoved(),
+                'added' => $version->getAdded(),
+                'patch' => $version->getPatch(),
+                'baseHash' => $version->getBaseHash(),
+                'resultHash' => $version->getResultHash(),
+            ];
+            $patches += null !== $version->getPatch() ? 1 : 0;
+        }
+        $this->assertGreaterThan(0, $patches);
+
+        // Every history ends on a removed value: it applies to an attribute without value
+        $replayer = self::getService(AttributeHistoryReplayer::class);
+        foreach ($histories as $versions) {
+            $result = $replayer->rewind([], $versions);
+            $this->assertFalse($result->broken);
+            $this->assertTrue($result->clean);
+            $this->assertCount(1 === count($versions) ? 1 : 0, $result->state);
         }
         $em->clear();
     }
