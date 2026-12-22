@@ -51,9 +51,15 @@ class JobStateAdminTest extends AbstractDataboxAdminTestCase
         [$workflowId, $jobId] = $this->startIngest();
         $this->persistJobState($workflowId, $jobId, JobState::STATUS_FAILURE, true);
 
-        $link = $this->loadPage(self::INDEX)->filter('a[data-action-name="retryRetryableJobs"]');
-        $this->assertCount(1, $link, 'the global action is on the list page');
-        $this->client->request('GET', $link->attr('href'));
+        $button = $this->loadPage(self::INDEX)->filter('form button[data-action-name="retryRetryableJobs"]');
+        $this->assertCount(1, $button, 'the global action is on the list page');
+        $form = $button->closest('form');
+        $this->assertSame('POST', strtoupper((string) $form->attr('method')));
+
+        $this->client->request('GET', $form->attr('action'));
+        $this->assertCount(0, $this->getSentMessages(RetryRetryableJobs::class), 'a GET request retries nothing');
+
+        $this->client->request('POST', $form->attr('action'));
 
         $this->assertResponseRedirects();
         $messages = $this->getSentMessages(RetryRetryableJobs::class);
