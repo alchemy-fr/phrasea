@@ -12,14 +12,17 @@ use Doctrine\ORM\Events;
 
 class EntityHttpCacheListenerTest extends AbstractExposeTestCase
 {
-    public function testPublicationUpdatePurgesParentAndDescendants(): void
+    public function testPublicationUpdatePurgesParentSiblingsAndDescendants(): void
     {
         $root = $this->createPublication(['slug' => 'root']);
         $child = $this->createPublication(['parent' => $root]);
         $grandChild = $this->createPublication(['parent' => $child]);
         $grandChildAssetId = $this->createAsset($grandChild);
-        $sibling = $this->createPublication(['parent' => $root]);
+        $sibling = $this->createPublication(['parent' => $root, 'slug' => 'sibling']);
+        $siblingAssetId = $this->createAsset($sibling);
+        self::getEntityManager()->refresh($root);
         self::getEntityManager()->refresh($grandChild);
+        self::getEntityManager()->refresh($sibling);
 
         $purger = $this->createPurgerSpy();
         $listener = new EntityHttpCacheListener($purger);
@@ -32,17 +35,23 @@ class EntityHttpCacheListenerTest extends AbstractExposeTestCase
             Publication::GET_PUBLICATION_ROUTE_NAME.':'.$child->getId(),
             Publication::GET_PUBLICATION_ROUTE_NAME.':'.$grandChild->getId(),
             Asset::GET_ASSET_ROUTE_NAME.':'.$grandChildAssetId,
+            Publication::GET_PUBLICATION_ROUTE_NAME.':'.$sibling->getId(),
+            Publication::GET_PUBLICATION_ROUTE_NAME.':sibling',
         ], $purger->purged);
-        $this->assertNotContains(Publication::GET_PUBLICATION_ROUTE_NAME.':'.$sibling->getId(), $purger->purged);
+        $this->assertNotContains(Asset::GET_ASSET_ROUTE_NAME.':'.$siblingAssetId, $purger->purged);
     }
 
-    public function testMovingPublicationPurgesOldAndNewParents(): void
+    public function testMovingPublicationPurgesOldAndNewParentsAndSiblings(): void
     {
         $oldParent = $this->createPublication(['slug' => 'old-parent']);
         $newParent = $this->createPublication();
         $child = $this->createPublication(['parent' => $oldParent]);
+        $oldSibling = $this->createPublication(['parent' => $oldParent]);
+        $newSibling = $this->createPublication(['parent' => $newParent]);
 
         $em = self::getEntityManager();
+        $em->refresh($oldParent);
+        $em->refresh($newParent);
         $purger = $this->createPurgerSpy();
         $listener = new EntityHttpCacheListener($purger);
         $em->getEventManager()->addEventListener(Events::postUpdate, $listener);
@@ -55,7 +64,9 @@ class EntityHttpCacheListenerTest extends AbstractExposeTestCase
 
         $this->assertContains(Publication::GET_PUBLICATION_ROUTE_NAME.':'.$oldParent->getId(), $purger->purged);
         $this->assertContains(Publication::GET_PUBLICATION_ROUTE_NAME.':old-parent', $purger->purged);
+        $this->assertContains(Publication::GET_PUBLICATION_ROUTE_NAME.':'.$oldSibling->getId(), $purger->purged);
         $this->assertContains(Publication::GET_PUBLICATION_ROUTE_NAME.':'.$newParent->getId(), $purger->purged);
+        $this->assertContains(Publication::GET_PUBLICATION_ROUTE_NAME.':'.$newSibling->getId(), $purger->purged);
         $this->assertContains(Publication::GET_PUBLICATION_ROUTE_NAME.':'.$child->getId(), $purger->purged);
     }
 

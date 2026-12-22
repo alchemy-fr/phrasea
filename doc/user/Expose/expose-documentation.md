@@ -97,9 +97,9 @@ Other files are shown by the icon of their type.
 ### Sub-publications
 
 When a publication has sub-publications (or is one), the navigation drawer, opened from the
-menu button of the top bar, shows its parent, the publication itself and its sub-publications.
-A breadcrumb above the title leads back to the parent publications. Only the sub-publications
-you are allowed to see are listed.
+menu button of the top bar, shows its parent, the other sub-publications of that parent, the
+publication itself and its sub-publications. A breadcrumb above the title leads back to the parent
+publications. Only the sub-publications you are allowed to see are listed.
 
 ### Protected publications
 

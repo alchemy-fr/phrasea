@@ -9,8 +9,26 @@ import {routes} from '@/lib/routes';
 import {cn} from '@alchemy/ui/utils/cn';
 
 /**
- * Where the publication is in its tree: its parent, itself and its children
- * (those the user may read). Every node leads to its publication.
+ * The children of the parent, in their order, the publication itself taking
+ * the place of its own entry (an IRI). Without access to the parent's details,
+ * its children are unknown: the publication is alone.
+ */
+export function getSiblings(publication: Publication): PublicationRef[] {
+    const siblings = (publication.parent?.children ?? []).map(child =>
+        typeof child === 'string' || child.id === publication.id
+            ? publication
+            : child
+    );
+
+    return siblings.includes(publication)
+        ? siblings
+        : [...siblings, publication];
+}
+
+/**
+ * Where the publication is in its tree: its parent, itself among its siblings,
+ * and its children (those the user may read). Every node leads to its
+ * publication.
  */
 export function PublicationTree({
     publication,
@@ -41,7 +59,7 @@ export function PublicationTree({
     );
 
     const currentNode = (
-        <li>
+        <li key={publication.id}>
             {node(publication, true)}
             {children.length > 0 ? (
                 <ul className="ml-4 border-l pl-2">
@@ -62,7 +80,15 @@ export function PublicationTree({
                 {publication.parent ? (
                     <li>
                         {node(publication.parent)}
-                        <ul className="ml-4 border-l pl-2">{currentNode}</ul>
+                        <ul className="ml-4 border-l pl-2">
+                            {getSiblings(publication).map(sibling =>
+                                sibling === publication ? (
+                                    currentNode
+                                ) : (
+                                    <li key={sibling.id}>{node(sibling)}</li>
+                                )
+                            )}
+                        </ul>
                     </li>
                 ) : (
                     currentNode

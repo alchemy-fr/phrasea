@@ -149,6 +149,34 @@ class NestedPublicationTest extends AbstractExposeTestCase
         $this->assertEmpty($json['children']);
     }
 
+    public function testParentOfNestedPublicationListsItsSiblings(): void
+    {
+        $ids = [];
+        $this->createTree(['A' => ['A.3' => [], 'A.1' => [], 'A.2' => ['A.2.1' => []]]], [], $ids);
+        $this->createPublication([
+            'title' => 'A.0',
+            'parent_id' => $ids['A'],
+            'enabled' => false,
+        ]);
+        $this->clearEmBeforeApiCall();
+
+        foreach (['application/json', 'application/ld+json'] as $accept) {
+            $response = $this->request(null, 'GET', '/publications/'.$ids['A.2'], [], [], ['HTTP_ACCEPT' => $accept]);
+            $this->assertEquals(200, $response->getStatusCode());
+            $json = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+
+            $this->assertEquals($ids['A'], $json['parent']['id']);
+            $siblings = $json['parent']['children'];
+            $this->assertCount(3, $siblings);
+            $this->assertEquals($ids['A.1'], $siblings[0]['id']);
+            $this->assertEquals('A.1', $siblings[0]['title']);
+            // The requested publication is a circular reference
+            $this->assertSame('/publications/'.$ids['A.2'], $siblings[1]);
+            $this->assertEquals($ids['A.3'], $siblings[2]['id']);
+            $this->assertEquals('A.3', $siblings[2]['title']);
+        }
+    }
+
     public function testDeleteWillRemoveChildren(): void
     {
         $tree = [
