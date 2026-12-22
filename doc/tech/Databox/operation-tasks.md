@@ -12,9 +12,10 @@ and its output, and runs in the background on the `task` transport.
 ## Concepts
 
 - A **task** is a row of `operation_task` (`App\Entity\Admin\OperationTask`): its type
-  (`task`), its `payload`, its owner (`ownerId`, the admin who started it), its status, its
-  dates (`createdAt`, `startedAt`, `endedAt`), its progress (`progress` out of `itemTotal`,
-  `estimated`, `remaining`) and its `output` (text appended as it runs).
+  (`task`), its `payload`, its owner (`ownerId`, the user who started it: an admin, but for some
+  internal tasks), its status, its dates (`createdAt`, `startedAt`, `endedAt`), its progress
+  (`progress` out of `itemTotal`, `estimated`, `remaining`) and its `output` (text appended as it
+  runs).
 - A **task type** is a service implementing `App\OperationTask\OperationTaskInterface`
   (`getName()`, `validate(array $payload)`, `handle(array $payload, RunContext $context)`),
   registered under its name with `#[AsTaggedItem(index: self::NAME)]` and found by
@@ -32,13 +33,19 @@ and its output, and runs in the background on the `task` transport.
 | `store_fallback_attributes` | **Store fallback as attribute** | `definitionId` (required)                                            | For every asset of the workspace of the attribute definition (if it is enabled and has a fallback), stores the value its fallback resolves to as a real attribute value (origin `fallback_persisted`), for each locale of the fallback, where no value exists yet.                                                                                                                                                                                                                                      |
 | `recompute_initial_values`  | **Recompute initial values**    | `definitionId` (required)                                            | For every asset of the workspace of the definition, deletes the values of that attribute and computes them again from its initial values and metadata reading (one transaction per asset).                                                                                                                                                                                                                                                                                                              |
 | `switch_attribute_locales`  | **Switch attribute locales**    | `definitionId`, `fromLocale`, `toLocale` (required); `_` = no locale | Moves the values of the attribute from one locale to another in one SQL update (`_` matches, or sets, the values without locale), and writes the number of rows changed to the output.                                                                                                                                                                                                                                                                                                                  |
+| `copy_attribute_values`     | **Copy attribute values**       | `sourceDefinitionId`, `targetDefinitionId` (required)                | Copies the values and the suggestions of an attribute to another one of the same workspace, type, entity list and `multiple` / `translatable` options (the task fails otherwise), by batches of assets reindexed as they are copied. An asset having a value or a suggestion on the target already is skipped, so the task can be run again. The output gives the number of values copied, and of assets filled and skipped (`App\Service\Asset\Attribute\AttributeValuesCopier`).                      |
 
 A missing required key answers **400** (`workspaceId is required`,
-`definitionId is required`…), as an invalid `concurrency` does (`concurrency must be between 1
-and 100`); an unknown task name is refused (`Task "{name}" not found`).
+`definitionId is required`…), as do an invalid `concurrency` (`concurrency must be between 1 and
+100`) and a copy from a definition to itself; an unknown task name is refused (`Task "{name}" not
+found`).
 
-The last two attribute tasks share `App\Service\Asset\Attribute\AttributeDefinitionOperationRunner`,
-which walks the assets one by one and updates the progress after each.
+`copy_attribute_values` is not in the catalog of the client: it is started by the duplication of an
+attribute with its values (see [Duplicating a definition](./Attributes.mdx#duplicating-a-definition)),
+on behalf of the user who duplicates it, or through the API.
+
+`store_fallback_attributes` and `recompute_initial_values` share
+`App\Service\Asset\Attribute\AttributeDefinitionOperationRunner`, which walks the assets one by one and updates the progress after each.
 
 :::warning
 `switch_attribute_locales` is a bulk update of the attribute rows: Doctrine listeners do not
@@ -144,7 +151,7 @@ the list. The runs are those of `GET /workflows?operationTask={id}` (see
 | Route                     | View                                                                                                                                                                                                                                                                                                     |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/admin/tasks`            | The history: label, owner, creation date, duration, **remaining** time, status badge (**Pending**, **In progress**, **Completed**, **Failed**, **Cancelled**), a progress ring while in progress; **Refresh**, **New task**, **Load more**; **No task yet** when empty.                                  |
-| `/admin/tasks/new`        | The catalog of the six types with their description.                                                                                                                                                                                                                                                     |
+| `/admin/tasks/new`        | The catalog of the types an admin starts (all but `copy_attribute_values`) with their description.                                                                                                                                                                                                       |
 | `/admin/tasks/new/[task]` | The form of a type: **Workspace**, then **Attribute** (picked in that workspace), **From locale** / **To locale** (**No locale** or the enabled locales of the workspace), **Assets processed at the same time** (ingestion, 10 when empty); **Run** starts it (**Task started**) and opens its details. |
 | `/admin/tasks/[id]`       | The details: **Owner**, **Created at**, **Started at**, **Ended at**, **Duration**, **Items**, **Progression**, **Payload** (copiable), **Output**, and, for a workspace ingestion, **Workflows**: the counts of its runs by status, each opening the **Workflows** list on the runs of the task with that status (**See all the workflows** without status); **Cancel the task** while it is pending or in progress, **Delete the task** once it is over. Kept up to date by realtime until the task is over (see [Progress](#progress)). |
 
@@ -167,7 +174,8 @@ task dispatches keep their own transport (`IngestNextWorkspaceAsset` on `bulk`, 
 
 Admins only (`ROLE_ADMIN`), for the API, the client screen and the administration. A task acts
 with no user rights involved, on every asset of the workspace; the ingest workflows it starts
-are initiated on behalf of its owner.
+are initiated on behalf of its owner. The duplication of an attribute with its values, which starts
+a `copy_attribute_values` task, only requires the `EDIT` right on the attribute definition.
 
 ## See also
 

@@ -424,6 +424,8 @@ export interface AttributeDefinition
     target: AssetType;
     position?: number;
     translations?: Record<string, Translations>;
+    /** Operation task copying the values, on a definition just duplicated */
+    valuesCopyTaskId?: string | null;
 }
 
 export type AttributeDefinitionOrBuiltIn =

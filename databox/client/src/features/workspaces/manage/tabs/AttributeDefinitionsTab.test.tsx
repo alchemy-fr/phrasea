@@ -9,11 +9,23 @@ import type {AttributeDefinition, Workspace} from '@/types/api';
 import {AssetType, AttributeType} from '@/types/api';
 import {AttributeDefinitionsTab} from './AttributeDefinitionsTab';
 
-vi.mock('next/navigation', () => ({
-    usePathname: () => '/workspaces/ws/manage/attributes',
+const {router, auth, toast} = vi.hoisted(() => ({
+    router: {push: vi.fn()},
+    auth: {roles: [] as string[]},
+    toast: {success: vi.fn(), error: vi.fn(), info: vi.fn()},
 }));
 
-vi.mock('sonner', () => ({toast: {success: vi.fn(), error: vi.fn()}}));
+vi.mock('next/navigation', () => ({
+    usePathname: () => '/workspaces/ws/manage/attributes',
+    useRouter: () => router,
+}));
+
+vi.mock('sonner', () => ({toast}));
+
+vi.mock('@/lib/auth/AuthProvider', async importOriginal => ({
+    ...(await importOriginal<typeof import('@/lib/auth/AuthProvider')>()),
+    useAuth: () => ({hasRole: (role: string) => auth.roles.includes(role)}),
+}));
 
 // Ace is not for jsdom: a plain textarea stands in for the template editors
 vi.mock('@/components/form/code/CodeEditor', () => ({
@@ -33,6 +45,7 @@ const api = vi.hoisted(() => ({
     getAttributePolicies: vi.fn(),
     getMetadataTags: vi.fn(),
     putAttributeDefinition: vi.fn(),
+    duplicateAttributeDefinition: vi.fn(),
 }));
 
 vi.mock('@/lib/api/metadata', async importOriginal => ({
@@ -72,7 +85,10 @@ beforeAll(() => {
     } as unknown as typeof IntersectionObserver;
 });
 
-function renderTab(d: AttributeDefinition) {
+function renderTab(
+    d: AttributeDefinition,
+    navigate: (segments: string[]) => void = () => undefined
+) {
     api.getAttributeDefinitionsPage.mockResolvedValue({
         total: 1,
         items: [d],
@@ -87,9 +103,7 @@ function renderTab(d: AttributeDefinition) {
         >
             <I18nextProvider i18n={createI18n('en')}>
                 <ModalProvider>
-                    <RoutePathProvider
-                        value={{segments: ['a1'], navigate: () => undefined}}
-                    >
+                    <RoutePathProvider value={{segments: ['a1'], navigate}}>
                         <AttributeDefinitionsTab
                             workspace={
                                 {
@@ -355,5 +369,108 @@ describe('AttributeDefinitionsTab type change', () => {
         expect(api.putAttributeDefinition.mock.calls[0][1]).not.toHaveProperty(
             'reindexAssets'
         );
+    });
+});
+
+describe('AttributeDefinitionsTab duplication', () => {
+    const copy = {
+        ...definition(AttributeType.Text),
+        id: 'a2',
+        name: 'Description (copy)',
+    } as AttributeDefinition;
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        auth.roles = [];
+        api.getAttributeFieldTypes.mockResolvedValue([]);
+        api.getAttributePolicies.mockResolvedValue({total: 0, items: []});
+        api.getMetadataTags.mockResolvedValue([]);
+        api.duplicateAttributeDefinition.mockImplementation(
+            async (_id: string, {copyValues}: {copyValues: boolean}) => ({
+                ...copy,
+                ...(copyValues ? {valuesCopyTaskId: 't1'} : {}),
+            })
+        );
+    });
+
+    const openDialog = async (navigate?: (segments: string[]) => void) => {
+        renderTab(definition(AttributeType.Text), navigate);
+        // Keyboard: jsdom has no pointer events
+        fireEvent.keyDown(await screen.findByTestId('definition-menu'), {
+            key: 'Enter',
+        });
+        fireEvent.click(await screen.findByTestId('definition-duplicate'));
+
+        return await screen.findByRole('dialog');
+    };
+
+    const copyValuesBox = () =>
+        screen.getByRole('checkbox', {name: /Copy the asset values/});
+
+    const confirmDuplicate = () =>
+        fireEvent.click(screen.getByRole('button', {name: 'Duplicate'}));
+
+    it('does not copy the values by default', async () => {
+        const navigate = vi.fn();
+        const dialog = await openDialog(navigate);
+
+        expect(dialog.textContent).toContain('Duplicate "Description"?');
+        expect(copyValuesBox().getAttribute('aria-checked')).toBe('false');
+        expect(api.duplicateAttributeDefinition).not.toHaveBeenCalled();
+
+        confirmDuplicate();
+
+        await waitFor(() => expect(navigate).toHaveBeenCalledWith(['a2']));
+        expect(api.duplicateAttributeDefinition.mock.calls).toEqual([
+            ['a1', {copyValues: false}],
+        ]);
+        expect(toast.success).toHaveBeenCalledWith('Copy created');
+        expect(toast.info).not.toHaveBeenCalled();
+    });
+
+    it('copies the values on demand, without link to the task', async () => {
+        await openDialog();
+        fireEvent.click(copyValuesBox());
+        confirmDuplicate();
+
+        await waitFor(() =>
+            expect(toast.success).toHaveBeenCalledWith('Copy created')
+        );
+        expect(api.duplicateAttributeDefinition.mock.calls).toEqual([
+            ['a1', {copyValues: true}],
+        ]);
+        expect(toast.info).toHaveBeenCalledTimes(1);
+        expect(toast.info).toHaveBeenCalledWith(
+            'Copying the asset values in the background',
+            undefined
+        );
+    });
+
+    it.each(['admin', 'databox-admin'])(
+        'links the task for the role %s',
+        async role => {
+            auth.roles = [role];
+            await openDialog();
+            fireEvent.click(copyValuesBox());
+            confirmDuplicate();
+
+            await waitFor(() => expect(toast.info).toHaveBeenCalledTimes(1));
+            const {action} = toast.info.mock.calls[0][1];
+            expect(action.label).toBe('View the task');
+            action.onClick();
+            expect(router.push).toHaveBeenCalledWith('/admin/tasks/t1');
+        }
+    );
+
+    it('duplicates nothing when cancelled', async () => {
+        const navigate = vi.fn();
+        await openDialog(navigate);
+        fireEvent.click(copyValuesBox());
+        fireEvent.click(screen.getByRole('button', {name: 'Cancel'}));
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+        expect(api.duplicateAttributeDefinition).not.toHaveBeenCalled();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(toast.success).not.toHaveBeenCalled();
     });
 });

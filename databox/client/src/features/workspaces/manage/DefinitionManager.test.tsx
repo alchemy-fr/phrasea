@@ -204,6 +204,23 @@ describe('DefinitionManager', () => {
         expect(toast.success).toHaveBeenCalledWith('Copy created');
     });
 
+    it('does nothing when the duplication is given up', async () => {
+        const onDuplicate = vi.fn(async () => null);
+        const onChanged = vi.fn();
+        const navigate = vi.fn();
+
+        renderManager({segments: [], navigate, onDuplicate, onChanged});
+
+        fireEvent.click(await openRowMenu(0));
+
+        await waitFor(() => expect(onDuplicate).toHaveBeenCalledWith(items[0]));
+        await act(async () => undefined);
+        expect(onChanged).not.toHaveBeenCalled();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(toast.success).not.toHaveBeenCalled();
+        expect(toast.error).not.toHaveBeenCalled();
+    });
+
     it('reports a failed duplication', async () => {
         const onDuplicate = vi.fn(async () => {
             throw new Error('Forbidden');

@@ -11,11 +11,14 @@ use App\Attribute\Type\NumberAttributeType;
 use App\Attribute\Type\TextAttributeType;
 use App\Consumer\Handler\Attribute\AttributeDefinitionReindexAssets;
 use App\Consumer\Handler\Attribute\AttributeMigrateToEntityList;
+use App\Consumer\Handler\RunOperationTask;
+use App\Entity\Admin\OperationTask;
 use App\Entity\Core\Attribute;
 use App\Entity\Core\AttributeDefinition;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Model\AssetTypeEnum;
+use App\OperationTask\Task\CopyAttributeValuesTask;
 use App\Repository\Core\AttributeDefinitionRepository;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\InterceptedTransports;
@@ -996,13 +999,15 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
     }
 
     /**
+     * @param array<string, mixed>|null $body null: no body at all
+     *
      * @return array<string, mixed>
      */
-    private function duplicate(AttributeDefinition|string $definition, ?string $userId): array
+    private function duplicate(AttributeDefinition|string $definition, ?string $userId, ?array $body = []): array
     {
         $id = $definition instanceof AttributeDefinition ? $definition->getId() : $definition;
 
-        return $this->api('POST', '/attribute-definitions/'.$id.'/duplicate', $userId, [])->toArray(false);
+        return $this->api('POST', '/attribute-definitions/'.$id.'/duplicate', $userId, $body)->toArray(false);
     }
 
     public function testDuplicate(): void
@@ -1155,5 +1160,121 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
         $this->grantOnWorkspace(self::OTHER, $this->workspace, PermissionInterface::EDIT);
         $this->duplicate($definition, self::OTHER);
         $this->assertResponseStatusCodeSame(201);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>|null}>
+     */
+    public static function getBodiesWithoutValuesCopy(): iterable
+    {
+        yield 'no body' => [null];
+        yield 'empty body' => [[]];
+        yield 'declined copy' => [['copyValues' => false]];
+    }
+
+    /**
+     * @param array<string, mixed>|null $body
+     */
+    #[DataProvider('getBodiesWithoutValuesCopy')]
+    public function testDuplicateDoesNotCopyTheValuesByDefault(?array $body): void
+    {
+        $this->setUpScene();
+        $definition = $this->createAttributeDefinition(['name' => 'Title']);
+        $queue = InterceptedTransports::intercept(self::getContainer(), 'task');
+
+        $data = $this->duplicate($definition, self::USER, $body);
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertNull($data['valuesCopyTaskId'] ?? null);
+        $this->assertSame([], $queue->getSent());
+        $this->assertSame(0, $this->countTasks());
+    }
+
+    public function testDuplicateWithTheValuesQueuesTheirCopy(): void
+    {
+        $this->setUpScene();
+        $definition = $this->createAttributeDefinition(['name' => 'Title']);
+        $queue = InterceptedTransports::intercept(self::getContainer(), 'task');
+
+        $data = $this->duplicate($definition, self::USER, ['copyValues' => true]);
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertSame('Title (copy)', $data['name']);
+
+        $em = self::getEntityManager();
+        $em->clear();
+        $task = $em->find(OperationTask::class, $data['valuesCopyTaskId']);
+        $this->assertInstanceOf(OperationTask::class, $task);
+        $this->assertSame(CopyAttributeValuesTask::NAME, $task->getTask());
+        $this->assertSame(OperationTask::STATUS_PENDING, $task->getStatus());
+        $this->assertSame(self::USER, $task->getOwnerId());
+        $this->assertSame([
+            'sourceDefinitionId' => $definition->getId(),
+            'targetDefinitionId' => $data['id'],
+        ], $task->getPayload());
+        $this->assertSame(
+            [$task->getId()],
+            array_map(static fn (RunOperationTask $m): string => $m->id, self::sentMessages($queue, RunOperationTask::class)),
+        );
+
+        // Only the response of the duplication tells it
+        $this->assertArrayNotHasKey('valuesCopyTaskId', $this->api('GET', '/attribute-definitions/'.$data['id'], self::USER)->toArray());
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function getInvalidCopyValues(): iterable
+    {
+        yield 'string' => ['true'];
+        yield 'integer' => [1];
+        yield 'array' => [[true]];
+        yield 'null' => [null];
+    }
+
+    #[DataProvider('getInvalidCopyValues')]
+    public function testDuplicateRefusesAnInvalidCopyValues(mixed $copyValues): void
+    {
+        $this->setUpScene();
+        $definition = $this->createAttributeDefinition(['name' => 'Title']);
+
+        $this->duplicate($definition, self::USER, ['copyValues' => $copyValues]);
+        $this->assertResponseStatusCodeSame(400);
+        $this->assertSame(['Title'], $this->listNames(self::USER));
+        $this->assertSame(0, $this->countTasks());
+    }
+
+    public function testDuplicateRefusesAMalformedBody(): void
+    {
+        $this->setUpScene();
+        $definition = $this->createAttributeDefinition(['name' => 'Title']);
+
+        $this->api('POST', '/attribute-definitions/'.$definition->getId().'/duplicate', self::USER, null, [
+            'headers' => ['Content-Type' => 'application/json'],
+            'body' => '{"copyValues": tru',
+        ]);
+        $this->assertResponseStatusCodeSame(400);
+        $this->assertSame(['Title'], $this->listNames(self::USER));
+    }
+
+    public function testDuplicateWithTheValuesRequiresTheWorkspaceEditPermission(): void
+    {
+        $this->setUpScene();
+        $definition = $this->createAttributeDefinition(['name' => 'Title']);
+
+        $this->duplicate($definition, null, ['copyValues' => true]);
+        $this->assertResponseStatusCodeSame(401);
+
+        $this->duplicate($definition, self::OTHER, ['copyValues' => true]);
+        $this->assertResponseStatusCodeSame(403);
+
+        $this->duplicate('9b2a7f5e-0000-4000-8000-000000000000', self::USER, ['copyValues' => true]);
+        $this->assertResponseStatusCodeSame(404);
+
+        $this->assertSame(['Title'], $this->listNames(self::USER));
+        $this->assertSame(0, $this->countTasks());
+    }
+
+    private function countTasks(): int
+    {
+        return self::getEntityManager()->getRepository(OperationTask::class)->count([]);
     }
 }

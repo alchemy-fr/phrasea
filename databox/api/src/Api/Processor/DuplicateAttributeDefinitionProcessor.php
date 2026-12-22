@@ -9,15 +9,20 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use ApiPlatform\Validator\ValidatorInterface;
 use App\Entity\Core\AttributeDefinition;
+use App\OperationTask\OperationTaskManager;
+use App\OperationTask\Task\CopyAttributeValuesTask;
 use App\Security\Voter\AbstractVoter;
 use App\Service\Duplicate\CopyNameGenerator;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\String\Slugger\AsciiSlugger;
 
 use function Symfony\Component\String\u;
 
 /**
- * Creates a copy of an attribute definition in its workspace, without its key nor the attribute values.
+ * Creates a copy of an attribute definition in its workspace, without its key. The values of the
+ * assets are copied on demand ("copyValues": true in the optional body), by an operation task.
  *
  * @implements ProcessorInterface<AttributeDefinition, AttributeDefinition>
  */
@@ -32,6 +37,7 @@ final class DuplicateAttributeDefinitionProcessor implements ProcessorInterface
         private readonly EntityManagerInterface $em,
         private readonly ValidatorInterface $validator,
         private readonly CopyNameGenerator $copyNameGenerator,
+        private readonly OperationTaskManager $taskManager,
     ) {
     }
 
@@ -40,6 +46,8 @@ final class DuplicateAttributeDefinitionProcessor implements ProcessorInterface
      */
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): AttributeDefinition
     {
+        $copyValues = $this->isValuesCopyRequested($context['request'] ?? null);
+
         $copy = new AttributeDefinition();
         $copy->setWorkspace($data->getWorkspace());
         $copy->setName($this->copyNameGenerator->generate(
@@ -87,7 +95,28 @@ final class DuplicateAttributeDefinitionProcessor implements ProcessorInterface
         $this->em->persist($copy);
         $this->em->flush();
 
+        if ($copyValues) {
+            $copy->valuesCopyTaskId = $this->taskManager->createTask($this->getStrictUserOrOAuthClient(), CopyAttributeValuesTask::NAME, [
+                'sourceDefinitionId' => $data->getId(),
+                'targetDefinitionId' => $copy->getId(),
+            ])->getId();
+        }
+
         return $copy;
+    }
+
+    /**
+     * Read from the request rather than from an input DTO, which API Platform refuses without a body.
+     */
+    private function isValuesCopyRequested(?Request $request): bool
+    {
+        $payload = $request?->getPayload()->all() ?? [];
+        $copyValues = array_key_exists('copyValues', $payload) ? $payload['copyValues'] : false;
+        if (!is_bool($copyValues)) {
+            throw new BadRequestHttpException('copyValues must be a boolean');
+        }
+
+        return $copyValues;
     }
 
     /**
