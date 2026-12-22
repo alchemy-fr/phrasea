@@ -48,7 +48,7 @@ env:
   DOCKER_TAG: ${{ github.sha }}
   IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}
   VERIFY_SSL: "false"
-  COMPOSE_PROFILES: databox,expose,uploader,databox-scheduler,expose-scheduler,uploader-scheduler,db,rabbitmq,redis,minio,report,mailpit,elasticsearch,dashboard,sockudo
+  COMPOSE_PROFILES: databox,expose,uploader,db,rabbitmq,redis,minio,report,mailpit,elasticsearch,dashboard,sockudo
   FIXTURES_GENERATE_IMAGES: "true"
   # The CI stack runs with APP_ENV=prod and the public default secrets of .env
   PHRASEA_ALLOW_DEFAULT_SECRETS: "1"

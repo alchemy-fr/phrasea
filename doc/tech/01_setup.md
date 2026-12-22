@@ -81,7 +81,7 @@ variables to change. For a demonstration only, `PHRASEA_ALLOW_DEFAULT_SECRETS=1`
 
 * Run the following script to install the stack: it provisions the services
   (databases, RabbitMQ vhosts, buckets, Keycloak), creates the schemas, then
-  starts everything:
+  starts every service of your `COMPOSE_PROFILES`:
 
 ```bash
 bin/setup.sh
@@ -130,7 +130,8 @@ LETS_ENCRYPT_CA_SERVER=https://acme-v02.api.letsencrypt.org/directory
 
 The periodic tasks of databox, expose and uploader are planned by Symfony
 Scheduler and consumed by dedicated containers, `databox-scheduler`,
-`expose-scheduler` and `uploader-scheduler`.
+`expose-scheduler` and `uploader-scheduler`, each in the profile of the same name:
+a custom `COMPOSE_PROFILES` must list it along with the profile of the application.
 They run the worker image with `WORKER_PRIORITIES` restricted to the
 `scheduler_main` transport (a single process running the tasks of the `main`
 schedule one after the other), while the `*-worker` services only consume the

@@ -13,7 +13,10 @@ set -e
 load-env
 check_default_secrets
 
-export COMPOSE_PROFILES="dashboard,databox,databox-scheduler,db,elasticsearch,expose,expose-scheduler,minio,rabbitmq,redis,uploader,uploader-scheduler"
+# Everything is provisioned, whatever the COMPOSE_PROFILES of the stack, which
+# only decides what is started at the end.
+STACK_COMPOSE_PROFILES="${COMPOSE_PROFILES}"
+export COMPOSE_PROFILES="dashboard,databox,db,elasticsearch,expose,minio,rabbitmq,redis,uploader"
 if [ -n "${REPORT_API_URL}" ]; then
     COMPOSE_PROFILES="${COMPOSE_PROFILES},report"
 fi
@@ -34,6 +37,7 @@ if ! run_stack_migrations pre || ! run_migrate; then
     exit 1
 fi
 
+export COMPOSE_PROFILES="${STACK_COMPOSE_PROFILES}"
 docker compose up -d $(compose_up_services)
 
 if ! run_stack_migrations post; then
