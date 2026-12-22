@@ -145,6 +145,10 @@ export function PhotoEditorDialog({
                             <Input
                                 className="ml-auto w-64"
                                 value={name}
+                                aria-label={t(
+                                    'tui_photo_editor.file_name',
+                                    'File name'
+                                )}
                                 onChange={e => setName(e.target.value)}
                                 placeholder={t(
                                     'tui_photo_editor.file_name',

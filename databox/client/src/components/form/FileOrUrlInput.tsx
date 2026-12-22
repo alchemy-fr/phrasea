@@ -74,6 +74,11 @@ export function FileOrUrlInput({
                         <Button
                             variant="ghost"
                             size="icon-xs"
+                            aria-label={t(
+                                'common.remove_named',
+                                'Remove {{name}}',
+                                {name: value.file.name}
+                            )}
                             onClick={() => onChange({})}
                         >
                             <XIcon />
@@ -100,6 +105,7 @@ export function FileOrUrlInput({
                 <>
                     <Input
                         type="url"
+                        aria-label={t('form.file.url', 'URL of the file')}
                         placeholder="https://…"
                         value={value.url ?? ''}
                         onChange={e =>

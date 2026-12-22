@@ -398,6 +398,9 @@ function BooleanFilter({filter, ast, onApply}: WidgetProps) {
         return (
             <RadioGroup
                 className="flex gap-4 px-3 py-2.5"
+                aria-label={
+                    filter.definition.displayName ?? filter.definition.name
+                }
                 value={value === undefined ? '' : String(value)}
                 onValueChange={v => onApply(queryOf(v === 'true'), true)}
             >

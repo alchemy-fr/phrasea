@@ -1,5 +1,6 @@
 import {useEffect, useId} from 'react';
 import {create} from 'zustand';
+import {useScreenTitle} from '@/lib/navigation/documentTitle';
 
 export type LeftPanelTab = 'facets' | 'tree' | 'baskets';
 
@@ -76,13 +77,15 @@ export const useLayoutStore = create<LayoutState>(set => ({
 }));
 
 /**
- * Publishes the screen the user is on to the top bar, for as long as it is
- * mounted. A screen opened over another one (the asset viewer over a basket)
- * stacks on top of it and restores it when closed.
+ * Publishes the screen the user is on to the top bar and to the title of the
+ * browser tab, for as long as it is mounted. A screen opened over another one
+ * (the asset viewer over a basket) stacks on top of it and restores it when
+ * closed.
  */
 export function usePageTrail(label: string | undefined, href?: string): void {
     const id = useId();
     const setTrailEntry = useLayoutStore(s => s.setTrailEntry);
+    useScreenTitle(label);
 
     useEffect(() => {
         setTrailEntry({id, label, href});

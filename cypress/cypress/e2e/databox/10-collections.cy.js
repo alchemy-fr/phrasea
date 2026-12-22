@@ -33,7 +33,7 @@ describe('Collections', () => {
         expandTreeWorkspace(ctx.workspace.id);
         treeCollection(ctx.sport.id).scrollIntoView().should('be.visible');
         treeCollection(ctx.entertainment.id).should('exist');
-        treeCollection(ctx.sport.id).find('[aria-label=Expand]').click();
+        treeCollection(ctx.sport.id).find('[aria-label^="Content of"]').click();
         treeCollection(ctx.football.id).scrollIntoView().should('be.visible');
 
         treeCollection(ctx.football.id).contains('Football').click();
@@ -62,7 +62,7 @@ describe('Collections', () => {
             cy.contains('button', 'Create').click();
         });
         expectToastText('Collection created');
-        treeCollection(ctx.entertainment.id).find('[aria-label=Expand]').click();
+        treeCollection(ctx.entertainment.id).find('[aria-label^="Content of"]').click();
         cy.getBySel('collection-item').contains('Archives').should('be.visible');
     });
 

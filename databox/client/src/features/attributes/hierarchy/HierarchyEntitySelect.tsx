@@ -24,6 +24,7 @@ import {iri} from '@/lib/utils/iri';
 import {entityOption} from '@/components/form/selects';
 import {entityLabel} from '@/features/attributes/types/registry';
 import {Button} from '@alchemy/ui/ui/button';
+import {useFieldAria} from '@alchemy/ui/ui/field-row';
 import {Popover, PopoverContent, PopoverTrigger} from '@alchemy/ui/ui/overlays';
 import {
     Command,
@@ -39,22 +40,23 @@ import {useInfiniteScroll} from '@alchemy/ui/hooks/useInfiniteScroll';
 import {cn} from '@alchemy/ui/utils/cn';
 
 type Props = {
-    listId: string | undefined;
+    'listId': string | undefined;
     /** The search only lists the entities this attribute definition accepts */
-    definitionId?: string;
+    'definitionId'?: string;
     /** Depths of the selectable entities, bounds included (null: open bound) */
-    depthMin?: number | null;
-    depthMax?: number | null;
+    'depthMin'?: number | null;
+    'depthMax'?: number | null;
     /**
      * A typed value can be added to the list, under the level being browsed
      * (the list accepts new values from attribute fields)
      */
-    allowNewValues?: boolean;
-    value: string | undefined;
-    onChange: (value: string | undefined, entity?: AttributeEntity) => void;
-    disabled?: boolean;
-    id?: string;
-    placeholder?: string;
+    'allowNewValues'?: boolean;
+    'value': string | undefined;
+    'onChange': (value: string | undefined, entity?: AttributeEntity) => void;
+    'disabled'?: boolean;
+    'id'?: string;
+    'placeholder'?: string;
+    'aria-label'?: string;
 };
 
 /** An entity opened while browsing: its children are listed */
@@ -78,8 +80,10 @@ export function HierarchyEntitySelect({
     disabled,
     id,
     placeholder,
+    'aria-label': ariaLabel,
 }: Props) {
     const {t} = useTranslation();
+    const aria = useFieldAria({id, placeholder, 'aria-label': ariaLabel});
     const queryClient = useQueryClient();
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
@@ -241,6 +245,7 @@ export function HierarchyEntitySelect({
             <PopoverTrigger asChild>
                 <Button
                     id={id}
+                    {...aria}
                     type="button"
                     variant="outline"
                     role="combobox"

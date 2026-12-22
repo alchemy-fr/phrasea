@@ -53,7 +53,7 @@ export function AppLogo({
     href,
     onClick,
     className,
-    nameClassName = 'hidden sm:inline',
+    nameClassName = 'max-sm:sr-only',
     ...props
 }: {
     'name': string;

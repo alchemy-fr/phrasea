@@ -84,6 +84,7 @@ export function PrivacyField({
         <div className="mb-4 space-y-2">
             <Label>{label ?? t('common.privacy', 'Privacy')}</Label>
             <SimpleSelect
+                aria-label={label ?? t('common.privacy', 'Privacy')}
                 value={value === undefined && allowUnset ? 'unset' : level}
                 disabled={disabled}
                 onValueChange={v => {

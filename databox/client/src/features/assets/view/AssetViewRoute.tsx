@@ -64,6 +64,8 @@ import {useFormatContext} from '@/features/attributes/AttributeValue';
 import {useAttributeFormats} from '@/features/attributes/formatStore';
 import {useFaceAnnotationControl} from '@/features/faces/FaceAnnotationControl';
 import {splitRoutePath} from '@/lib/navigation/routePath';
+import {useIsScreenEscape} from '@/lib/navigation/screenEscape';
+import {useFocusReturnOnUnmount} from '@alchemy/ui/utils/focusReturn';
 import {
     AssetViewerNavigation,
     AssetViewerNavigationContext,
@@ -89,6 +91,16 @@ function panelTargetFromHash(): AssetPanelTarget {
     return resolveAssetPanelTarget(
         window.location.hash.match(/^#panel=([\w-]+)$/)?.[1]
     );
+}
+
+/** Whether the URL asks for the side panel, on whatever tab */
+function isPanelInHash(): boolean {
+    return /^#(panel=|discussion-)/.test(window.location.hash);
+}
+
+/** Below the `sm` breakpoint, the side panel covers the media */
+function isNarrowScreen(): boolean {
+    return window.matchMedia('(width < 40rem)').matches;
 }
 
 function panelHash(target: AssetPanelTarget): string {
@@ -143,6 +155,7 @@ export function AssetViewRoute({
     // trigger the intercepting route and stack a second viewer.
     const [assetId, setAssetId] = useState(initialAssetId);
     const active = useActiveViewer();
+    useFocusReturnOnUnmount();
     const [renditionId, setRenditionId] = useState(initialRenditionId);
     // The story being browsed, kept while switching between its items and
     // mirrored in the URL of its items as `?story=` so that a reload keeps it
@@ -152,6 +165,10 @@ export function AssetViewRoute({
     const [panelTab, setPanelTab] =
         useState<AssetPanelTab>(defaultAssetPanelTab);
     const [editing, setEditing] = useState(false);
+    // Unknown until the hydration, when the width of the screen is read: the
+    // panel is then shown next to the media only, by the stylesheet
+    const [panelState, setPanelOpen] = useState<boolean>();
+    const panelOpen = panelState ?? true;
     useEffect(() => {
         setAssetId(initialAssetId);
         setRenditionId(initialRenditionId);
@@ -161,6 +178,11 @@ export function AssetViewRoute({
         if (hashTarget !== editPanelTarget) {
             setPanelTab(hashTarget);
         }
+        const narrow = isNarrowScreen();
+        const asked = isPanelInHash();
+        setPanelOpen(open =>
+            narrow ? asked || (open ?? false) : (open ?? true)
+        );
     }, [initialAssetId, initialRenditionId, initialStoryId]);
     const {t, i18n} = useTranslation();
     const queryClient = useQueryClient();
@@ -168,7 +190,6 @@ export function AssetViewRoute({
     const close = useCloseRoute(assetViewBase);
     const update = useAssetStore(s => s.update);
     const navContext = useNavigationContextStore(s => s.context);
-    const [panelOpen, setPanelOpen] = useState(true);
     // The whole media, in place of its region of interest
     const [whole, setWhole] = useState(false);
     useEffect(() => setWhole(false), [assetId]);
@@ -491,6 +512,7 @@ export function AssetViewRoute({
         return () => window.removeEventListener('hashchange', onHashChange);
     }, []);
 
+    const isScreenEscape = useIsScreenEscape();
     useEffect(() => {
         if (!active) {
             return;
@@ -510,7 +532,7 @@ export function AssetViewRoute({
             } else if (e.key === 'ArrowRight') {
                 step('next');
             } else if (
-                e.key === 'Escape' &&
+                isScreenEscape(e) &&
                 !document.querySelector(
                     ':is([role=dialog], [role=menu])[data-state=open]'
                 )
@@ -573,7 +595,9 @@ export function AssetViewRoute({
                                 'z-50 flex flex-col bg-background text-foreground'
                             )}
                         >
-                            <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
+                            {/* On a narrow screen: the title and Close, then
+                                the rendition and the actions below them */}
+                            <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-3 max-sm:py-2 sm:flex-nowrap">
                                 <h1
                                     data-testid="asset-view-title"
                                     className="min-w-0 flex-1 truncate text-base font-semibold"
@@ -581,42 +605,29 @@ export function AssetViewRoute({
                                 >
                                     {asset?.name ?? ''}
                                 </h1>
-                                {renditions.length > 0 ? (
-                                    <SimpleSelect
-                                        size="sm"
-                                        className="w-auto max-w-48 min-w-48 shrink-0 sm:max-w-72"
-                                        value={rendition?.id}
-                                        onValueChange={selectRendition}
-                                        options={renditions
-                                            .filter(r => r.file)
-                                            .map(r => ({
-                                                value: r.id,
-                                                label: r.displayName ?? r.name,
-                                            }))}
-                                    />
-                                ) : null}
-                                {hasDisplayedClip ? (
-                                    <Tooltip
-                                        content={
-                                            whole
-                                                ? t(
-                                                      'asset.roi.show_roi',
-                                                      'Show the region of interest'
-                                                  )
-                                                : t(
-                                                      'asset.roi.show_whole',
-                                                      'Show the whole asset'
-                                                  )
-                                        }
-                                    >
-                                        <Button
-                                            variant={
-                                                whole ? 'secondary' : 'ghost'
-                                            }
-                                            size="icon-sm"
-                                            data-testid="asset-roi-toggle"
-                                            aria-pressed={whole}
-                                            aria-label={
+                                <div className="flex flex-wrap items-center gap-2 max-sm:order-2 max-sm:w-full sm:contents">
+                                    {renditions.length > 0 ? (
+                                        <SimpleSelect
+                                            size="sm"
+                                            className="w-auto shrink-0 max-sm:min-w-28 max-sm:flex-1 sm:max-w-72 sm:min-w-48"
+                                            aria-label={t(
+                                                'asset.view.rendition',
+                                                'Displayed rendition'
+                                            )}
+                                            value={rendition?.id}
+                                            onValueChange={selectRendition}
+                                            options={renditions
+                                                .filter(r => r.file)
+                                                .map(r => ({
+                                                    value: r.id,
+                                                    label:
+                                                        r.displayName ?? r.name,
+                                                }))}
+                                        />
+                                    ) : null}
+                                    {hasDisplayedClip ? (
+                                        <Tooltip
+                                            content={
                                                 whole
                                                     ? t(
                                                           'asset.roi.show_roi',
@@ -627,31 +638,55 @@ export function AssetViewRoute({
                                                           'Show the whole asset'
                                                       )
                                             }
-                                            onClick={() => setWhole(w => !w)}
                                         >
-                                            {whole ? (
-                                                <ScanIcon />
-                                            ) : (
-                                                <MaximizeIcon />
-                                            )}
-                                        </Button>
-                                    </Tooltip>
-                                ) : null}
-                                {asset ? (
-                                    <AssetViewActions
-                                        asset={asset}
-                                        rendition={rendition}
-                                        onTogglePanel={() =>
-                                            setPanelOpen(p => !p)
-                                        }
-                                        onEdit={toggleEditing}
-                                        editing={editing}
-                                        panelOpen={panelOpen}
-                                    />
-                                ) : null}
+                                            <Button
+                                                variant={
+                                                    whole
+                                                        ? 'secondary'
+                                                        : 'ghost'
+                                                }
+                                                size="icon-sm"
+                                                data-testid="asset-roi-toggle"
+                                                aria-pressed={whole}
+                                                aria-label={
+                                                    whole
+                                                        ? t(
+                                                              'asset.roi.show_roi',
+                                                              'Show the region of interest'
+                                                          )
+                                                        : t(
+                                                              'asset.roi.show_whole',
+                                                              'Show the whole asset'
+                                                          )
+                                                }
+                                                onClick={() =>
+                                                    setWhole(w => !w)
+                                                }
+                                            >
+                                                {whole ? (
+                                                    <ScanIcon />
+                                                ) : (
+                                                    <MaximizeIcon />
+                                                )}
+                                            </Button>
+                                        </Tooltip>
+                                    ) : null}
+                                    {asset ? (
+                                        <AssetViewActions
+                                            asset={asset}
+                                            rendition={rendition}
+                                            onTogglePanel={() =>
+                                                setPanelOpen(!panelOpen)
+                                            }
+                                            onEdit={toggleEditing}
+                                            editing={editing}
+                                            panelOpen={panelOpen}
+                                        />
+                                    ) : null}
+                                </div>
                                 <Separator
                                     orientation="vertical"
-                                    className="mx-0.5 h-5"
+                                    className="mx-0.5 h-5 max-sm:hidden"
                                 />
                                 <Tooltip content={t('common.close', 'Close')}>
                                     <Button
@@ -665,8 +700,14 @@ export function AssetViewRoute({
                                 </Tooltip>
                             </header>
 
-                            <div className="flex min-h-0 flex-1">
-                                <div className="relative flex min-w-0 flex-1 flex-col">
+                            <div className="relative flex min-h-0 flex-1">
+                                <div
+                                    className={cn(
+                                        'relative flex min-w-0 flex-1 flex-col',
+                                        // Covered by the panel
+                                        panelState && 'max-sm:invisible'
+                                    )}
+                                >
                                     {hasPrev || hasNext ? (
                                         <>
                                             <Button
@@ -864,7 +905,7 @@ export function AssetViewRoute({
                                         onPointerDown={panel.onPointerDown}
                                         onKeyDown={panel.onKeyDown}
                                         className={cn(
-                                            'w-1 shrink-0 cursor-col-resize bg-border transition-colors hover:bg-primary/60 focus-visible:bg-primary focus-visible:outline-none',
+                                            'w-1 shrink-0 cursor-col-resize bg-border max-sm:hidden transition-colors hover:bg-primary/60 focus-visible:bg-primary focus-visible:outline-none',
                                             panel.resizing && 'bg-primary'
                                         )}
                                     />
@@ -873,8 +914,10 @@ export function AssetViewRoute({
                                     data-testid="asset-panel"
                                     style={{width: panel.width}}
                                     className={cn(
-                                        'shrink-0 overflow-hidden border-l bg-background',
-                                        !panelOpen && 'hidden'
+                                        'shrink-0 overflow-hidden border-l bg-background max-sm:absolute max-sm:inset-0 max-sm:z-40 max-sm:w-full! max-sm:border-l-0',
+                                        !panelOpen && 'hidden',
+                                        panelState === undefined &&
+                                            'max-sm:hidden'
                                     )}
                                 >
                                     {asset ? (

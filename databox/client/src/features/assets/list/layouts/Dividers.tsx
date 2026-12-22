@@ -126,7 +126,7 @@ function GroupLabel({group}: {group: GroupValue}) {
                     <Button
                         variant="ghost"
                         size="icon-xs"
-                        className="opacity-0 group-hover/div:opacity-100"
+                        className="opacity-0 group-hover/div:opacity-100 focus-visible:opacity-100"
                         onClick={() => {
                             const idx = formats.findIndex(
                                 f => f.name === current
@@ -136,6 +136,10 @@ function GroupLabel({group}: {group: GroupValue}) {
                                 formats[(idx + 1) % formats.length].name
                             );
                         }}
+                        aria-label={t(
+                            'attribute.change_format',
+                            'Change format'
+                        )}
                     >
                         <EyeIcon />
                     </Button>

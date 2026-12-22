@@ -53,6 +53,7 @@ export function PanelSection({
                 <button
                     type="button"
                     className="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase hover:bg-accent [&>svg]:size-4"
+                    aria-expanded={open}
                     onClick={() => setOpen(o => !o)}
                 >
                     {icon}

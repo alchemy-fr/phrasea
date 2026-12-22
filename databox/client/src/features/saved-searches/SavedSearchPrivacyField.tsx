@@ -48,6 +48,7 @@ export function SavedSearchPrivacyField({
         <div className="mb-4">
             <Label className="mb-2">{t('common.privacy', 'Privacy')}</Label>
             <RadioGroup
+                aria-label={t('common.privacy', 'Privacy')}
                 value={String(value)}
                 onValueChange={v => onChange(Number(v) as SavedSearchPrivacy)}
                 className="space-y-2"

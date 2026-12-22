@@ -28,12 +28,14 @@ export function AppShell({children}: PropsWithChildren) {
             <div className="flex h-[100dvh] w-full flex-col overflow-hidden">
                 <TopBar />
                 <ImpersonationBanner />
-                <div className="flex min-h-0 flex-1">
+                <div className="relative flex min-h-0 flex-1">
                     <aside
                         data-testid="left-panel-aside"
                         style={leftPanelOpen ? {width: panel.width} : undefined}
                         className={cn(
                             'flex shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground',
+                            // No room next to it: over the results
+                            'max-sm:absolute max-sm:inset-y-0 max-sm:left-0 max-sm:z-40 max-sm:max-w-full max-sm:shadow-lg',
                             // Follows the pointer as it is resized, and
                             // takes the remembered width without animating
                             panel.loaded &&
@@ -47,6 +49,7 @@ export function AppShell({children}: PropsWithChildren) {
                     {leftPanelOpen ? (
                         <ResizeHandle
                             panel={panel}
+                            className="max-sm:hidden"
                             data-testid="left-panel-resize"
                         />
                     ) : null}

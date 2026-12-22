@@ -4,6 +4,7 @@ import {RouteHistoryProvider} from '@/components/modals/RouteDialog';
 import {SearchProvider} from '@/features/search/SearchProvider';
 import {ResultProvider} from '@/features/search/ResultProvider';
 import {BasketViewLayer} from '@/features/baskets/view/BasketViewLayer';
+import {DocumentTitle} from '@/lib/navigation/documentTitle';
 
 /**
  * The search state (URL) and results are shared by the search screen and the
@@ -16,6 +17,7 @@ export default function AppLayout({
 }: Readonly<{children: ReactNode; modal: ReactNode}>) {
     return (
         <Suspense>
+            <DocumentTitle />
             <SearchProvider>
                 <ResultProvider>
                     <RouteHistoryProvider>

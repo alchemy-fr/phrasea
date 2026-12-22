@@ -137,7 +137,12 @@ function PinnedStoryRow({story: initial}: {story: Asset}) {
                             <Button
                                 variant="ghost"
                                 size="icon-xs"
-                                className="opacity-0 group-hover/story:opacity-100 data-[state=open]:opacity-100"
+                                className="opacity-0 group-hover/story:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                                aria-label={t(
+                                    'common.actions_for',
+                                    'Actions for {{name}}',
+                                    {name: name}
+                                )}
                             >
                                 <MoreVerticalIcon />
                             </Button>
@@ -177,7 +182,7 @@ function UnavailableStoryRow({id}: {id: string}) {
             <Button
                 variant="ghost"
                 size="icon-xs"
-                className="opacity-0 group-hover/story:opacity-100"
+                className="opacity-0 group-hover/story:opacity-100 focus-visible:opacity-100"
                 aria-label={t('story.unpin', 'Unpin story')}
                 onClick={() => unpin(id)}
             >

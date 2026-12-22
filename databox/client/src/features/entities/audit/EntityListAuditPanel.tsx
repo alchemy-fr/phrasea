@@ -348,6 +348,7 @@ function AuditReport({
                     data-testid="entity-audit-search"
                 />
                 <SimpleSelect
+                    aria-label={t('entity_list.audit.alert_filter', 'Alerts')}
                     size="sm"
                     value={alert ?? ALL_ALERTS}
                     onValueChange={v =>

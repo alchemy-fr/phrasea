@@ -1,5 +1,8 @@
+'use client';
+
 import * as React from 'react';
 import {cn} from '../utils/cn';
+import {FieldRowProvider, useFieldAria, useFieldRow} from './field-row';
 
 // The browser clips the picker icon of a native date/time field when the field
 // is narrower than its content.
@@ -16,6 +19,8 @@ export function Input({
     type,
     ...props
 }: React.ComponentProps<'input'>) {
+    const aria = useFieldAria(props);
+
     return (
         <input
             type={type}
@@ -26,6 +31,7 @@ export function Input({
                 className
             )}
             {...props}
+            {...aria}
         />
     );
 }
@@ -34,6 +40,8 @@ export function Textarea({
     className,
     ...props
 }: React.ComponentProps<'textarea'>) {
+    const aria = useFieldAria(props);
+
     return (
         <textarea
             data-slot="textarea"
@@ -42,6 +50,7 @@ export function Textarea({
                 className
             )}
             {...props}
+            {...aria}
         />
     );
 }
@@ -59,22 +68,46 @@ export function Label({className, ...props}: React.ComponentProps<'label'>) {
     );
 }
 
-export function FieldError({children}: {children?: React.ReactNode}) {
+export function FieldError({
+    id,
+    children,
+}: {
+    id?: string;
+    children?: React.ReactNode;
+}) {
     if (!children) {
         return null;
     }
 
-    return <p className="mt-1 text-xs text-destructive">{children}</p>;
+    return (
+        <p id={id} className="mt-1 text-xs text-destructive">
+            {children}
+        </p>
+    );
 }
 
-export function FieldHelp({children}: {children?: React.ReactNode}) {
+export function FieldHelp({
+    id,
+    children,
+}: {
+    id?: string;
+    children?: React.ReactNode;
+}) {
     if (!children) {
         return null;
     }
 
-    return <p className="mt-1 text-xs text-muted-foreground">{children}</p>;
+    return (
+        <p id={id} className="mt-1 text-xs text-muted-foreground">
+            {children}
+        </p>
+    );
 }
 
+/**
+ * A label and its field. Without `htmlFor`, the label names the fields inside
+ * which have no name of their own; the error and the help describe them.
+ */
 export function FormRow({
     label,
     htmlFor,
@@ -94,6 +127,16 @@ export function FormRow({
     'inline'?: boolean;
     'data-testid'?: string;
 }) {
+    const id = React.useId();
+    const parent = useFieldRow();
+    const labelId = `${id}-label`;
+    const errorId = `${id}-error`;
+    const helpId = `${id}-help`;
+    const ownLabelId = htmlFor ? undefined : labelId;
+    const describedBy = [error ? errorId : null, help ? helpId : null]
+        .filter(Boolean)
+        .join(' ');
+
     return (
         <div
             data-testid={testId}
@@ -104,13 +147,22 @@ export function FormRow({
             )}
         >
             {label ? (
-                <Label htmlFor={htmlFor} className={cn(!inline && 'mb-1.5')}>
+                <Label
+                    id={labelId}
+                    htmlFor={htmlFor}
+                    className={cn(!inline && 'mb-1.5')}
+                >
                     {label}
                 </Label>
             ) : null}
-            {children}
-            <FieldError>{error}</FieldError>
-            <FieldHelp>{help}</FieldHelp>
+            <FieldRowProvider
+                labelId={label ? ownLabelId : parent?.labelId}
+                describedBy={describedBy || parent?.describedBy}
+            >
+                {children}
+            </FieldRowProvider>
+            <FieldError id={errorId}>{error}</FieldError>
+            <FieldHelp id={helpId}>{help}</FieldHelp>
         </div>
     );
 }

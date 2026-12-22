@@ -812,6 +812,7 @@ function AttributeBatchEditor() {
                         size="icon-sm"
                         disabled={history.past.length === 0}
                         onClick={undo}
+                        aria-label={t('common.undo', 'Undo')}
                     >
                         <UndoIcon />
                     </Button>
@@ -822,6 +823,7 @@ function AttributeBatchEditor() {
                         size="icon-sm"
                         disabled={history.future.length === 0}
                         onClick={redo}
+                        aria-label={t('common.redo', 'Redo')}
                     >
                         <RedoIcon />
                     </Button>
@@ -919,6 +921,7 @@ function AttributeBatchEditor() {
                                     aria-pressed={selected}
                                     onClick={e => onThumbClick(e, a.id)}
                                     title={a.name}
+                                    aria-label={a.name}
                                 >
                                     <AssetThumb
                                         asset={a}
@@ -1416,6 +1419,10 @@ function MultiValueEditor({
                                     variant="ghost"
                                     size="icon-xs"
                                     onClick={() => onAdd(d.value)}
+                                    aria-label={t(
+                                        'batch_edit.add_to_all',
+                                        'Add to all selected assets'
+                                    )}
                                 >
                                     <PlusIcon />
                                 </Button>
@@ -1432,6 +1439,10 @@ function MultiValueEditor({
                                 size="icon-xs"
                                 className="text-destructive"
                                 onClick={() => onRemove(d.value)}
+                                aria-label={t(
+                                    'batch_edit.remove_from_all',
+                                    'Remove from all selected assets'
+                                )}
                             >
                                 <MinusIcon />
                             </Button>
@@ -1524,7 +1535,11 @@ function ValuesSuggestions({
 
     return (
         <div className="space-y-2">
-            <FilterInput value={filter} onValueChange={setFilter} />
+            <FilterInput
+                value={filter}
+                onValueChange={setFilter}
+                aria-label={t('batch_edit.filter_values', 'Filter the values')}
+            />
             {distinct.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
                     {t('batch_edit.no_values', 'No value yet')}
@@ -1559,7 +1574,7 @@ function ValuesSuggestions({
                                 ) : null}
                             </div>
                             <PartPercentage part={d.count} total={total} />
-                            <div className="mt-1 flex gap-1 opacity-0 group-hover/sugg:opacity-100">
+                            <div className="mt-1 flex gap-1 opacity-0 group-hover/sugg:opacity-100 has-[:focus-visible]:opacity-100">
                                 <Button
                                     variant="ghost"
                                     size="sm"

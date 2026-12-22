@@ -113,6 +113,7 @@ export function MergeDuplicatesDialog({
         >
             {duplicates.length > 1 ? (
                 <SimpleSelect
+                    aria-label={t('quarantine.merge_target', 'Existing asset')}
                     value={targetId}
                     onValueChange={setTargetId}
                     options={duplicates.map(d => ({
@@ -170,6 +171,11 @@ export function MergeDuplicatesDialog({
                                         <td key={side} className="py-2 pr-2">
                                             <label className="flex cursor-pointer items-start gap-2">
                                                 <RadioGroup
+                                                    aria-label={
+                                                        r.definition
+                                                            .displayName ??
+                                                        r.definition.name
+                                                    }
                                                     value={
                                                         choices[r.id] ??
                                                         'existing'
@@ -206,6 +212,7 @@ export function MergeDuplicatesDialog({
                 </table>
             ) : null}
             <RadioGroup
+                aria-label={t('quarantine.incoming_file', 'Incoming file')}
                 value={addVersion ? 'version' : 'delete'}
                 onValueChange={v => setAddVersion(v === 'version')}
                 className="space-y-2"

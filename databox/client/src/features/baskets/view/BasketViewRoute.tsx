@@ -176,6 +176,7 @@ export function BasketViewRoute({basketId}: {basketId: string}) {
                                             )
                                         )
                                     }
+                                    aria-label={t('asset.actions.info', 'Info')}
                                 >
                                     <InfoIcon />
                                 </Button>
@@ -193,6 +194,7 @@ export function BasketViewRoute({basketId}: {basketId: string}) {
                                                 )
                                             )
                                         }
+                                        aria-label={t('common.edit', 'Edit')}
                                     >
                                         <PencilIcon />
                                     </Button>
@@ -215,6 +217,10 @@ export function BasketViewRoute({basketId}: {basketId: string}) {
                                             )
                                         )
                                     }
+                                    aria-label={t(
+                                        'basket.integrations',
+                                        'Integrations'
+                                    )}
                                 >
                                     <PlugIcon />
                                 </Button>
@@ -328,6 +334,10 @@ export function BasketViewRoute({basketId}: {basketId: string}) {
                                                                               asset
                                                                           )
                                                                       }
+                                                                      aria-label={t(
+                                                                          'basket.clip.action',
+                                                                          'Cut / crop'
+                                                                      )}
                                                                   >
                                                                       <ScissorsIcon />
                                                                   </Button>
@@ -348,6 +358,10 @@ export function BasketViewRoute({basketId}: {basketId: string}) {
                                                                           asset,
                                                                       ])
                                                                   }
+                                                                  aria-label={t(
+                                                                      'basket.remove_item',
+                                                                      'Remove from basket'
+                                                                  )}
                                                               >
                                                                   <Trash2Icon />
                                                               </Button>
@@ -378,7 +392,7 @@ function BasketToolbar({
     const selection = useOptionalSelection();
 
     return (
-        <div className="flex min-h-10 items-center gap-2 border-b px-3 py-1">
+        <div className="flex min-h-10 items-center gap-2 border-b px-3 py-1 max-sm:flex-wrap">
             <SelectionActions pages={pages} context={{basket: false}} />
             {onRemove && selection && selection.selection.length > 0 ? (
                 <Button
@@ -395,10 +409,11 @@ function BasketToolbar({
                     {t('basket.remove_item', 'Remove from basket')}
                 </Button>
             ) : null}
-            <div className="flex-1" />
             {/* Same preferences as the results screen: a basket shows the
                 same assets, with the same thumbnails */}
-            <DisplayOptionsMenu />
+            <div className="ml-auto flex">
+                <DisplayOptionsMenu />
+            </div>
         </div>
     );
 }

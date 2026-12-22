@@ -37,7 +37,7 @@ export function InfoRow({
                 {copy ? (
                     <CopyButton
                         value={copy}
-                        className="opacity-0 group-hover/row:opacity-100"
+                        className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
                     />
                 ) : null}
             </dd>
@@ -132,6 +132,10 @@ export function AssetInfoList({asset}: {asset: Asset}) {
                         {sourceFile.url ? (
                             <a
                                 href={sourceFile.url}
+                                aria-label={t(
+                                    'common.open_new_tab',
+                                    'Open in a new tab'
+                                )}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="ml-1 inline-flex text-muted-foreground hover:text-foreground"

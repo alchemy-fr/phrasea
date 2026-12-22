@@ -113,6 +113,7 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
     const {t} = useTranslation();
     const gridId = useId();
+    const titleId = (columnId: string) => `${gridId}-title-${columnId}`;
     const table = useReactTable({
         data,
         columns,
@@ -491,7 +492,10 @@ export function DataTable<T>({
                                                     )}
                                                     className="flex min-w-0 items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
                                                 >
-                                                    <span className="truncate">
+                                                    <span
+                                                        id={titleId(column.id)}
+                                                        className="truncate"
+                                                    >
                                                         {flexRender(
                                                             column.columnDef
                                                                 .header,
@@ -501,7 +505,10 @@ export function DataTable<T>({
                                                     <SortIcon sorted={sorted} />
                                                 </button>
                                             ) : (
-                                                <span className="flex min-w-0 items-center gap-1 truncate">
+                                                <span
+                                                    id={titleId(column.id)}
+                                                    className="flex min-w-0 items-center gap-1 truncate"
+                                                >
                                                     {flexRender(
                                                         column.columnDef.header,
                                                         header.getContext()
@@ -639,6 +646,8 @@ export function DataTable<T>({
                                                       ),
                                                       initialValue:
                                                           editing?.initialValue,
+                                                      labelId:
+                                                          titleId(columnId),
                                                       onCommit: value =>
                                                           commit(pos, value),
                                                       onCancel: cancel,

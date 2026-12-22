@@ -72,21 +72,22 @@ export function BasketSwitcher({
         }
     };
 
+    const mainAction =
+        selection.length > 0
+            ? t('basket.add_selection', 'Add selection to basket')
+            : current
+              ? t('basket.open', 'Open basket')
+              : t('basket.create', 'Create basket');
+
     return (
         <div className="inline-flex items-center">
-            <Tooltip
-                content={
-                    selection.length > 0
-                        ? t('basket.add_selection', 'Add selection to basket')
-                        : current
-                          ? t('basket.open', 'Open basket')
-                          : t('basket.create', 'Create basket')
-                }
-            >
+            <Tooltip content={mainAction}>
                 <Button
                     variant="outline"
                     size="sm"
                     className="rounded-r-none"
+                    // The name of the basket, as shown, then what the button does
+                    aria-label={`${current?.name ?? t('basket.basket', 'Basket')} – ${mainAction}`}
                     onClick={onMainClick}
                 >
                     <ShoppingBasketIcon />
@@ -190,7 +191,11 @@ function BasketRow({basket, current}: {basket: Basket; current: boolean}) {
                         hideChevron
                         className="shrink-0 px-1.5"
                         data-testid="basket-switch-more"
-                        aria-label={t('common.more', 'More')}
+                        aria-label={t(
+                            'common.actions_for',
+                            'Actions for {{name}}',
+                            {name: basket.name}
+                        )}
                     >
                         <MoreHorizontalIcon />
                     </DropdownMenuSubTrigger>

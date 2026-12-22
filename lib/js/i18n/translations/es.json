@@ -28,6 +28,8 @@
     "common.no": "No",
     "common.no_match": "Sin resultados",
     "common.open": "Abrir",
+    "common.remove": "Quitar",
+    "common.remove_named": "Quitar {{name}}",
     "common.save": "Guardar",
     "common.search": "Buscar…",
     "common.select": "Seleccionar…",

@@ -17,45 +17,46 @@ export function AssetToolbar() {
     const {openModal} = useModals();
 
     return (
-        <div className="flex min-h-10 items-center gap-2 border-t px-3 py-1">
+        <div className="flex min-h-10 items-center gap-2 border-t px-3 py-1 max-sm:flex-wrap">
             <SelectionActions pages={results.pages} />
-            <div className="flex-1" />
-            <button
-                type="button"
-                data-testid="results-count"
-                className={cn(
-                    'text-xs text-muted-foreground tabular-nums',
-                    results.debug && 'cursor-help hover:underline'
-                )}
-                onClick={() =>
-                    results.debug &&
-                    openModal(DebugEsDialog, {debug: results.debug})
-                }
-                disabled={!results.debug}
-            >
-                {results.total !== undefined
-                    ? selection.selection.length > 0
-                        ? t(
-                              'list.selected_of_total',
-                              '{{selected}} / {{total}} selected',
-                              {
-                                  count: selection.selection.length,
-                                  selected: formatNumber(
-                                      selection.selection.length,
-                                      i18n.language
-                                  ),
-                                  total: formatNumber(
-                                      results.total,
-                                      i18n.language
-                                  ),
-                              }
-                          )
-                        : t('list.total_results', '{{count}} results', {
-                              count: results.total,
-                          })
-                    : ''}
-            </button>
-            <DisplayOptionsMenu allowMap />
+            <div className="ml-auto flex items-center gap-2">
+                <button
+                    type="button"
+                    data-testid="results-count"
+                    className={cn(
+                        'text-xs text-muted-foreground tabular-nums',
+                        results.debug && 'cursor-help hover:underline'
+                    )}
+                    onClick={() =>
+                        results.debug &&
+                        openModal(DebugEsDialog, {debug: results.debug})
+                    }
+                    disabled={!results.debug}
+                >
+                    {results.total !== undefined
+                        ? selection.selection.length > 0
+                            ? t(
+                                  'list.selected_of_total',
+                                  '{{selected}} / {{total}} selected',
+                                  {
+                                      count: selection.selection.length,
+                                      selected: formatNumber(
+                                          selection.selection.length,
+                                          i18n.language
+                                      ),
+                                      total: formatNumber(
+                                          results.total,
+                                          i18n.language
+                                      ),
+                                  }
+                              )
+                            : t('list.total_results', '{{count}} results', {
+                                  count: results.total,
+                              })
+                        : ''}
+                </button>
+                <DisplayOptionsMenu allowMap />
+            </div>
         </div>
     );
 }

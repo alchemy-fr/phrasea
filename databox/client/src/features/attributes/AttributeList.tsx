@@ -344,7 +344,7 @@ function AttributeRow({
                     {definition.displayName ?? definition.name}
                 </span>
                 {controls ? (
-                    <span className="ml-auto flex items-center opacity-0 transition-opacity group-hover/attr:opacity-100">
+                    <span className="ml-auto flex items-center opacity-0 transition-opacity group-hover/attr:opacity-100 has-[:focus-visible]:opacity-100">
                         {formats.length > 1 ? (
                             <Tooltip
                                 content={t(
@@ -362,6 +362,16 @@ function AttributeRow({
                                     variant="ghost"
                                     size="icon-xs"
                                     onClick={rotateFormat}
+                                    aria-label={t(
+                                        'attribute.change_format',
+                                        'Change format ({{format}})',
+                                        {
+                                            format:
+                                                formats.find(
+                                                    f => f.name === current
+                                                )?.label ?? '',
+                                        }
+                                    )}
                                 >
                                     <EyeIcon />
                                 </Button>
@@ -384,6 +394,17 @@ function AttributeRow({
                                     size="icon-xs"
                                     onClick={onTogglePin}
                                     className={cn(pinned && 'text-primary')}
+                                    aria-label={
+                                        pinned
+                                            ? t(
+                                                  'attribute.unpin',
+                                                  'Unpin from profile'
+                                              )
+                                            : t(
+                                                  'attribute.pin',
+                                                  'Pin to profile'
+                                              )
+                                    }
                                 >
                                     {pinned ? <PinOffIcon /> : <PinIcon />}
                                 </Button>

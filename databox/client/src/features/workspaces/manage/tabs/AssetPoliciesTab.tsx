@@ -371,6 +371,7 @@ function PolicyActions({
                             size="sm"
                             className="w-44"
                             value={a.action}
+                            aria-label={t('asset_policy.action', 'Action')}
                             onValueChange={action => update(i, {action})}
                             options={[
                                 ...actionOptions,
@@ -470,6 +471,7 @@ function PolicyConditions({
                         size="sm"
                         className="w-44"
                         value={c.field}
+                        aria-label={t('asset_policy.condition_field', 'Field')}
                         onValueChange={field =>
                             update(i, {field, operator: '=', value: ''})
                         }
@@ -491,6 +493,10 @@ function PolicyConditions({
                         size="sm"
                         className="w-44"
                         value={c.operator}
+                        aria-label={t(
+                            'asset_policy.condition_operator',
+                            'Operator'
+                        )}
                         onValueChange={operator => update(i, {...c, operator})}
                         options={[
                             {
@@ -536,6 +542,10 @@ function PolicyConditions({
                             <Input
                                 className="h-8"
                                 value={String(c.value ?? '')}
+                                aria-label={t(
+                                    'asset_policy.condition_value',
+                                    'Value'
+                                )}
                                 onChange={e =>
                                     update(i, {...c, value: e.target.value})
                                 }

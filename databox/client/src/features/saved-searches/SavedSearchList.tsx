@@ -101,7 +101,14 @@ export function SavedSearchList() {
             defaultOpen
         >
             <div className="px-2 pb-2">
-                <FilterInput value={filter} onValueChange={setFilter} />
+                <FilterInput
+                    value={filter}
+                    onValueChange={setFilter}
+                    aria-label={t(
+                        'saved_search.filter',
+                        'Filter the saved searches'
+                    )}
+                />
             </div>
             {items.length === 0 && !list.isLoading ? (
                 <p className="px-3 pb-3 text-xs text-muted-foreground">
@@ -254,7 +261,12 @@ function SavedSearchRow({savedSearch: s}: {savedSearch: SavedSearch}) {
                                 <Button
                                     variant="ghost"
                                     size="icon-xs"
-                                    className="opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100"
+                                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                                    aria-label={t(
+                                        'common.actions_for',
+                                        'Actions for {{name}}',
+                                        {name: s.name}
+                                    )}
                                 >
                                     <MoreVerticalIcon />
                                 </Button>

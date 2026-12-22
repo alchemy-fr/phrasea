@@ -42,6 +42,8 @@ export type CellEditorRenderProps<TData> = {
     value: string;
     /** The character typed to start the edition, replacing the value */
     initialValue?: string;
+    /** Element naming the field: the title of the column */
+    labelId: string;
     onCommit: (value: string) => void;
     onCancel: () => void;
 };

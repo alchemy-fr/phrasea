@@ -16,6 +16,7 @@ import {DialogTitle} from '@alchemy/ui/ui/dialog';
 import {LoadPlaceholder} from '@/components/modals/LoadPlaceholder';
 import {useChannelEvent} from '@/lib/realtime/RealtimeProvider';
 import {workflowChannel} from '@/lib/realtime/channels';
+import {useScreenTitle} from '@/lib/navigation/documentTitle';
 import {pushPath, splitRoutePath} from '@/lib/navigation/routePath';
 import {routes} from '@/lib/routes';
 import {useResizablePanel} from '@/hooks/useResizablePanel';
@@ -27,6 +28,7 @@ import {WorkflowRunsPanel} from './WorkflowRunsPanel';
 import {assetWorkflowsQueryKey} from './useAssetWorkflowRuns';
 import {findJob} from './workflowGraph';
 import {assetViewUrl, workflowCloseUrl} from './workflowCloseUrl';
+import {workflowTitle} from './workflowLabel';
 import {EventCategory, track, WorkflowEvent} from '@/lib/analytics/events';
 
 /** Every URL of the screen: `/workflows/:id[/jobs/:jobId]` */
@@ -120,6 +122,14 @@ function WorkflowScreen({
 
     const workflow = query.data;
     const workflowAssetId = workflow?.asset?.id;
+    // Only rendered while the dialog is shown
+    useScreenTitle(
+        workflow
+            ? [workflowTitle(workflow, t), workflow.asset?.name]
+                  .filter(Boolean)
+                  .join(' – ')
+            : t('workflow.title', 'Workflow')
+    );
     useEffect(() => {
         if (workflow) {
             onAsset(workflowAssetId);

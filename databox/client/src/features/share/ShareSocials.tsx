@@ -86,6 +86,7 @@ export function ShareSocials({url, title}: {url: string; title: string}) {
                 <a
                     href={`mailto:?subject=${t}&body=${u}`}
                     className="flex size-8 items-center justify-center rounded-full bg-muted text-foreground hover:opacity-80"
+                    aria-label="Email"
                 >
                     <MailIcon className="size-4" />
                 </a>

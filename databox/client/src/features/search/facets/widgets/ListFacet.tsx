@@ -134,7 +134,11 @@ function BucketTreeNode({
                     disabled={!hasChildren}
                     onClick={() => setOpened(!open)}
                     aria-expanded={hasChildren ? open : undefined}
-                    aria-label={t('common.toggle', 'Toggle')}
+                    aria-label={t('common.toggle_node', 'Content of {{name}}', {
+                        name: nested
+                            ? collectionName(node.bucket)
+                            : resolveBucket(node.bucket).label,
+                    })}
                 >
                     {open ? (
                         <ChevronDownIcon className="size-4" />

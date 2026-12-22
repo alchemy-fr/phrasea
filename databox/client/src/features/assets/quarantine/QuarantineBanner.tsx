@@ -67,6 +67,7 @@ export function QuarantineBanner({
                     size="icon-xs"
                     className="text-inherit"
                     aria-label={t('quarantine.details', 'Analysis details')}
+                    aria-expanded={expanded}
                     onClick={() => setExpanded(e => !e)}
                 >
                     <ChevronDownIcon

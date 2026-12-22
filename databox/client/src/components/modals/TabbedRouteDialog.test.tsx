@@ -7,6 +7,7 @@ import {
     useUnsavedChangesStore,
 } from '@alchemy/ui/navigation/unsavedChanges';
 import {useRoutePath} from '@/lib/navigation/routePath';
+import {useDocumentTitleStore} from '@/lib/navigation/documentTitle';
 
 const nav = vi.hoisted(() => ({
     pathname: '/workspaces/1/manage/info',
@@ -107,6 +108,21 @@ beforeEach(() => {
 });
 
 describe('TabbedRouteDialogShell', () => {
+    it('names the screen after its tab, while it is shown', () => {
+        const title = () =>
+            useDocumentTitleStore.getState().screens.map(s => s.label);
+        const {rerender} = render(<Shell />);
+        expect(title()).toEqual(['Info – Manage workspace']);
+
+        nav.pathname = '/workspaces/1/manage/entities';
+        rerender(<Shell />);
+        expect(title()).toEqual(['Entities – Manage workspace']);
+
+        nav.pathname = '/assets';
+        rerender(<Shell />);
+        expect(title()).toEqual([]);
+    });
+
     it('does not re-render the tabs already visited when switching', () => {
         const {rerender} = render(<Shell />);
         const go = (tab: string) => {

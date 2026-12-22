@@ -672,6 +672,7 @@ export function EntityGrid({
                     placeholder={t('common.search', 'Search…')}
                     className="w-56"
                     data-testid="entity-search"
+                    aria-label={t('entity.search', 'Search a value')}
                 />
                 <div className="flex items-center gap-1" role="group">
                     {chips.map(c => (

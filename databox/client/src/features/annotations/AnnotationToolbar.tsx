@@ -375,6 +375,7 @@ export function AnnotationToolbar({
                                 min={1}
                                 step={1}
                                 className="h-7 w-16 px-1 text-xs"
+                                aria-label={t('annotation.size', 'Size')}
                                 value={Math.round(options.size)}
                                 onKeyDown={e => e.stopPropagation()}
                                 onChange={e => {

@@ -60,17 +60,21 @@ export function AttributeWidget(props: AttributeWidgetProps) {
         onKeyDown,
         className,
     } = props;
+    // The name of the attribute, whatever is around the field: one of several
+    // values, a language, the panel of the batch editor
+    const label = definition.displayName ?? definition.name;
     const common = {
         id,
+        'aria-label': label,
         disabled,
         readOnly,
         autoFocus,
-        dir: rtl ? ('rtl' as const) : undefined,
+        'dir': rtl ? ('rtl' as const) : undefined,
         onKeyDown,
-        placeholder: indeterminate
+        'placeholder': indeterminate
             ? t('attribute.multiple_values', '[multiple values]')
             : undefined,
-        className: cn(
+        'className': cn(
             indeterminate && 'italic placeholder:text-warning-foreground',
             className
         ),
@@ -141,6 +145,8 @@ export function AttributeWidget(props: AttributeWidgetProps) {
         case AttributeType.Boolean:
             return (
                 <SimpleSelect
+                    id={id}
+                    aria-label={label}
                     value={
                         value === true
                             ? 'true'
@@ -182,6 +188,7 @@ export function AttributeWidget(props: AttributeWidgetProps) {
             return (
                 <ColorInput
                     id={id}
+                    aria-label={label}
                     value={str(value)}
                     onChange={v => onChange(v || undefined)}
                     disabled={disabled}
@@ -224,6 +231,7 @@ export function AttributeWidget(props: AttributeWidgetProps) {
                 return (
                     <HierarchyEntitySelect
                         id={id}
+                        aria-label={label}
                         listId={listId}
                         definitionId={definition.id}
                         depthMin={definition.entityHierarchyDepthMin}
@@ -239,6 +247,7 @@ export function AttributeWidget(props: AttributeWidgetProps) {
             return (
                 <AttributeEntitySelect
                     id={id}
+                    aria-label={label}
                     listId={listId}
                     definitionId={definition.id}
                     allowNewValues={allowNew}
@@ -252,6 +261,7 @@ export function AttributeWidget(props: AttributeWidgetProps) {
             return (
                 <UserSelect
                     id={id}
+                    aria-label={label}
                     disabled={disabled || readOnly}
                     value={
                         value
@@ -280,6 +290,8 @@ export function AttributeWidget(props: AttributeWidgetProps) {
         case AttributeType.AssetStatus:
             return (
                 <SimpleSelect
+                    id={id}
+                    aria-label={label}
                     value={
                         value === undefined || value === null
                             ? undefined

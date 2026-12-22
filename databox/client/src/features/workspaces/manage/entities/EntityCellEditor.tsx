@@ -30,6 +30,7 @@ function TextEditor<T>({
     kind,
     value,
     initialValue,
+    labelId,
     onCommit,
     onCancel,
 }: CellEditorRenderProps<T>) {
@@ -53,6 +54,7 @@ function TextEditor<T>({
     return (
         <Input
             ref={ref}
+            aria-labelledby={labelId}
             value={text}
             onChange={e => setText(e.target.value)}
             onBlur={() => onCommit(text)}
@@ -80,11 +82,13 @@ function TextEditor<T>({
 function SelectEditor<T>({
     value,
     options,
+    labelId,
     onCommit,
     onCancel,
 }: CellEditorRenderProps<T>) {
     return (
         <select
+            aria-labelledby={labelId}
             autoFocus
             defaultValue={value}
             onChange={e => onCommit(e.target.value)}
@@ -109,7 +113,12 @@ function SelectEditor<T>({
     );
 }
 
-function ColorEditor<T>({value, onCommit, onCancel}: CellEditorRenderProps<T>) {
+function ColorEditor<T>({
+    value,
+    labelId,
+    onCommit,
+    onCancel,
+}: CellEditorRenderProps<T>) {
     const {t} = useTranslation();
     // Empty until picked: leaving the editor must not set the default black
     const [color, setColor] = useState(value);
@@ -137,6 +146,7 @@ function ColorEditor<T>({value, onCommit, onCancel}: CellEditorRenderProps<T>) {
         >
             <input
                 type="color"
+                aria-labelledby={labelId}
                 autoFocus
                 value={color || '#000000'}
                 onChange={e => setColor(e.target.value)}
@@ -162,6 +172,7 @@ function ColorEditor<T>({value, onCommit, onCancel}: CellEditorRenderProps<T>) {
 function TagsEditor<T>({
     value,
     initialValue,
+    labelId,
     onCommit,
     onCancel,
 }: CellEditorRenderProps<T>) {
@@ -204,6 +215,7 @@ function TagsEditor<T>({
             }}
         >
             <TagsInput
+                aria-labelledby={labelId}
                 value={list}
                 onChange={change}
                 splitOn={/\r?\n/}

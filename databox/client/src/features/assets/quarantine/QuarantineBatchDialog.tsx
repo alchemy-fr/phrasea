@@ -360,6 +360,7 @@ export function QuarantineBatchDialog({
 
             {action === 'merge' ? (
                 <RadioGroup
+                    aria-label={t('quarantine.incoming_file', 'Incoming file')}
                     value={addAsVersion ? 'version' : 'discard'}
                     onValueChange={v => setAddAsVersion(v === 'version')}
                     className="space-y-2"
@@ -407,6 +408,11 @@ export function QuarantineBatchDialog({
                                     {assetLabel(r.asset, r.asset.id)}
                                 </span>
                                 <SimpleSelect
+                                    aria-label={t(
+                                        'quarantine.batch.target_for',
+                                        'Target of {{name}}',
+                                        {name: assetLabel(r.asset, r.asset.id)}
+                                    )}
                                     className="w-64"
                                     value={chosen[r.asset.id]}
                                     placeholder={t(

@@ -33,6 +33,7 @@ export function FilterInput({
     return (
         <div className={cn('relative w-full min-w-0', className)}>
             <Input
+                aria-label={placeholder ?? t('common.filter', 'Filter…')}
                 {...props}
                 ref={inputRef}
                 value={value}

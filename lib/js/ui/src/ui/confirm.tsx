@@ -1,6 +1,6 @@
 'use client';
 
-import {ReactNode, useCallback, useState} from 'react';
+import {ReactNode, useCallback, useId, useState} from 'react';
 import {Trans, useTranslation} from 'react-i18next';
 import {Input} from './input';
 import {FormDialog} from '../modals/FormDialog';
@@ -95,9 +95,11 @@ export function TypeToConfirm({
     value: string;
     onChange: (value: string) => void;
 }) {
+    const promptId = useId();
+
     return (
         <div>
-            <p className="mb-2 text-sm text-muted-foreground">
+            <p id={promptId} className="mb-2 text-sm text-muted-foreground">
                 <Trans
                     i18nKey="confirm.type_to_confirm"
                     defaults="Type <code>{{text}}</code> to confirm:"
@@ -111,6 +113,7 @@ export function TypeToConfirm({
             </p>
             <Input
                 autoFocus
+                aria-labelledby={promptId}
                 autoComplete="off"
                 value={value}
                 onChange={e => onChange(e.target.value)}

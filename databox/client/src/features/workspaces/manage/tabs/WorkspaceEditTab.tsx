@@ -629,7 +629,7 @@ function LocaleRowView({
                 type="button"
                 className="cursor-grab text-muted-foreground"
                 {...drag.handle}
-                aria-label="Drag"
+                aria-label={t('common.drag', 'Drag to reorder')}
             >
                 <GripVerticalIcon className="size-4" />
             </button>

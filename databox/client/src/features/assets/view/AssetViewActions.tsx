@@ -8,6 +8,7 @@ import {EntityName} from '@/types/api';
 import {Button} from '@alchemy/ui/ui/button';
 import {Tooltip} from '@alchemy/ui/ui/overlays';
 import {
+    type ActionContext,
     trackAssetAction,
     useAssetActions,
 } from '@/features/assets/actions/useAssetActions';
@@ -20,6 +21,21 @@ import {
 } from '@alchemy/ui/ui/menu';
 import {MoreHorizontalIcon} from 'lucide-react';
 import {AssetMenuItems} from '@/features/assets/list/AssetContextMenu';
+import {cn} from '@alchemy/ui/utils/cn';
+
+/**
+ * The menu lists the actions of the toolbar too, but the ones left out here:
+ * on a narrow screen, it is the way to those the toolbar has no room for.
+ */
+const moreContext: ActionContext = {
+    open: false,
+    info: false,
+    edit: false,
+    audit: true,
+};
+
+/** Kept in the toolbar on a narrow screen */
+const mainActions = ['download', 'edit'];
 
 export function AssetViewActions({
     asset,
@@ -71,7 +87,7 @@ export function AssetViewActions({
     void rendition;
 
     return (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 max-sm:ml-auto">
             {isAuthenticated ? (
                 <FollowButton
                     entity={EntityName.Asset}
@@ -110,9 +126,10 @@ export function AssetViewActions({
                             onClick={() => a.run()}
                             disabled={a.disabled}
                             aria-pressed={a.id === 'edit' ? editing : undefined}
-                            className={
-                                a.destructive ? 'text-destructive' : undefined
-                            }
+                            className={cn(
+                                a.destructive && 'text-destructive',
+                                !mainActions.includes(a.id) && 'max-sm:hidden'
+                            )}
                             aria-label={String(a.label)}
                         >
                             {a.icon}
@@ -134,12 +151,7 @@ export function AssetViewActions({
                     <AssetMenuItems
                         assets={[asset]}
                         variant="dropdown"
-                        context={{
-                            open: false,
-                            info: false,
-                            edit: false,
-                            audit: true,
-                        }}
+                        context={moreContext}
                         surface="viewer"
                     />
                 </DropdownMenuContent>

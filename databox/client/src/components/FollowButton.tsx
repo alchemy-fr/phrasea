@@ -83,6 +83,11 @@ export function FollowButton({
                 size={size}
                 className="rounded-r-none"
                 onClick={toggleAll}
+                aria-label={
+                    any
+                        ? t('follow.unfollow', 'Unfollow')
+                        : t('follow.follow', 'Follow')
+                }
             >
                 {any ? <BellOffIcon /> : <BellIcon />}
                 <span className="hidden md:inline">

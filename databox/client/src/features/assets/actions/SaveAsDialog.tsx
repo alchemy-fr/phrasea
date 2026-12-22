@@ -165,6 +165,7 @@ export function SaveAsDialog({
             onSubmit={submit}
         >
             <RadioGroup
+                aria-label={t('asset.save_as.mode', 'Save as')}
                 value={mode}
                 onValueChange={v => setMode(v as Mode)}
                 className="space-y-2"

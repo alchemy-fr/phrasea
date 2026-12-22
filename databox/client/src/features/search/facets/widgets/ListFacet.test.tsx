@@ -76,7 +76,9 @@ describe('ListFacet', () => {
 
         expect(labels()).toEqual(['Archives', 'Hidden / Orphan', 'Press']);
 
-        fireEvent.click(screen.getAllByRole('button', {name: 'Toggle'})[0]);
+        fireEvent.click(
+            screen.getAllByRole('button', {name: /^Content of/})[0]
+        );
         expect(labels()).toEqual([
             'Archives',
             '2019',
@@ -90,7 +92,9 @@ describe('ListFacet', () => {
     it('selects a collection by its ID, with its descendants', () => {
         condition.selected = ['archives'];
         render(ui([...archives, ...others]));
-        fireEvent.click(screen.getAllByRole('button', {name: 'Toggle'})[0]);
+        fireEvent.click(
+            screen.getAllByRole('button', {name: /^Content of/})[0]
+        );
 
         expect(rows().map(r => r.dataset.selected)).toEqual([
             'true',
@@ -108,7 +112,9 @@ describe('ListFacet', () => {
         const {rerender} = render(ui(archives));
         expect(labels()).toEqual(['Archives', '2019', '2020']);
 
-        fireEvent.click(screen.getAllByRole('button', {name: 'Toggle'})[0]);
+        fireEvent.click(
+            screen.getAllByRole('button', {name: /^Content of/})[0]
+        );
         expect(labels()).toEqual(['Archives']);
 
         rerender(ui([archives[0], archives[1]]));
@@ -122,7 +128,8 @@ describe('ListFacet', () => {
         expect(labels()).toContain('2020');
 
         condition.selected = [];
-        const toggle = () => screen.getAllByRole('button', {name: 'Toggle'})[0];
+        const toggle = () =>
+            screen.getAllByRole('button', {name: /^Content of/})[0];
         fireEvent.click(toggle());
         condition.selected = ['y2019'];
         rerender(ui([...archives, ...others]));

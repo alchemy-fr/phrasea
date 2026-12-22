@@ -221,6 +221,7 @@ export function ThemeFontFields({
                             className="w-28"
                             size="sm"
                             value={font.weight ?? 'normal'}
+                            aria-label={t('theme.editor.font_weight', 'Weight')}
                             onValueChange={weight =>
                                 updateFont(index, {weight})
                             }
@@ -233,6 +234,7 @@ export function ThemeFontFields({
                             className="w-28"
                             size="sm"
                             value={font.style ?? 'normal'}
+                            aria-label={t('theme.editor.font_style', 'Style')}
                             onValueChange={style =>
                                 updateFont(index, {
                                     style: style as ClientThemeFont['style'],

@@ -10,6 +10,7 @@ import {
 } from 'radix-ui';
 import {CheckIcon, MinusIcon} from 'lucide-react';
 import {cn} from '../utils/cn';
+import {FieldRowBoundary, useFieldAria} from './field-row';
 
 export function Checkbox({
     className,
@@ -19,7 +20,7 @@ export function Checkbox({
         <CheckboxPrimitive.Root
             data-slot="checkbox"
             className={cn(
-                'peer flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input shadow-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground',
+                'peer flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-control-border shadow-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground',
                 className
             )}
             {...props}
@@ -43,7 +44,7 @@ export function Switch({
         <SwitchPrimitive.Root
             data-slot="switch"
             className={cn(
-                'peer inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input',
+                'peer inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-control-border',
                 className
             )}
             {...props}
@@ -59,8 +60,15 @@ export function Slider({
     value,
     min = 0,
     max = 100,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledby,
     ...props
 }: React.ComponentProps<typeof SliderPrimitive.Root>) {
+    // The thumbs are the sliders of the accessibility tree, not the root
+    const {'aria-labelledby': labelledby} = useFieldAria({
+        'aria-label': ariaLabel,
+        'aria-labelledby': ariaLabelledby,
+    });
     const values = React.useMemo(
         () =>
             Array.isArray(value)
@@ -90,6 +98,8 @@ export function Slider({
             {Array.from({length: values.length}, (_, i) => (
                 <SliderPrimitive.Thumb
                     key={i}
+                    aria-label={ariaLabel}
+                    aria-labelledby={labelledby}
                     className="block size-4 shrink-0 rounded-full border border-primary bg-background shadow-sm transition-colors hover:ring-4 hover:ring-ring/30 focus-visible:ring-4 focus-visible:ring-ring/30 focus-visible:outline-hidden"
                 />
             ))}
@@ -97,7 +107,11 @@ export function Slider({
     );
 }
 
-export const RadioGroup = RadioPrimitive.Root;
+export function RadioGroup(
+    props: React.ComponentProps<typeof RadioPrimitive.Root>
+) {
+    return <RadioPrimitive.Root {...props} {...useFieldAria(props)} />;
+}
 
 export function RadioGroupItem({
     className,
@@ -106,7 +120,7 @@ export function RadioGroupItem({
     return (
         <RadioPrimitive.Item
             className={cn(
-                'aspect-square size-4 shrink-0 rounded-full border border-input shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary',
+                'aspect-square size-4 shrink-0 rounded-full border border-control-border shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary',
                 className
             )}
             {...props}
@@ -158,7 +172,9 @@ export function LabeledControl({
                 className
             )}
         >
-            <span className={cn(description && 'mt-0.5')}>{children}</span>
+            <span className={cn(description && 'mt-0.5')}>
+                <FieldRowBoundary>{children}</FieldRowBoundary>
+            </span>
             <span className="flex flex-col">
                 <span>{label}</span>
                 {description ? (

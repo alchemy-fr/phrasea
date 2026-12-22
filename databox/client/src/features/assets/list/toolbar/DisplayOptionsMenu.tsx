@@ -83,7 +83,10 @@ export function DisplayOptionsMenu({
                             patch({layout: v as DisplayPreferences['layout']})
                         }
                     >
-                        <TabsList className="h-auto w-full">
+                        <TabsList
+                            className="h-auto w-full"
+                            aria-label={t('display.layout', 'Layout')}
+                        >
                             <TabsTrigger
                                 value="grid"
                                 className={layoutTabClass}
@@ -124,6 +127,10 @@ export function DisplayOptionsMenu({
                             </span>
                         </Label>
                         <Slider
+                            aria-label={t(
+                                'display.thumb_size',
+                                'Thumbnail size'
+                            )}
                             min={60}
                             max={400}
                             step={10}
@@ -226,6 +233,10 @@ export function DisplayOptionsMenu({
                                     </span>
                                 </Label>
                                 <Slider
+                                    aria-label={t(
+                                        'display.preview_size',
+                                        'Preview size'
+                                    )}
                                     min={20}
                                     max={80}
                                     step={5}
@@ -254,6 +265,10 @@ export function DisplayOptionsMenu({
                                         </span>
                                     </Label>
                                     <Slider
+                                        aria-label={t(
+                                            'display.preview_ratio',
+                                            'File / attributes ratio'
+                                        )}
                                         min={20}
                                         max={80}
                                         step={5}

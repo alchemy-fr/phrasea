@@ -621,6 +621,7 @@ function GridItemOptions({
                     {t('profile.grid.variant', 'Display as')}
                 </div>
                 <SimpleSelect
+                    aria-label={t('profile.grid.variant', 'Display as')}
                     value={
                         item.variant ??
                         (typeDef?.rich
@@ -656,6 +657,7 @@ function GridItemOptions({
                         {t('profile.format', 'Format')}
                     </div>
                     <SimpleSelect
+                        aria-label={t('profile.format', 'Format')}
                         value={item.format || '__default'}
                         onValueChange={v =>
                             onChange({format: v === '__default' ? '' : v})
@@ -678,6 +680,7 @@ function GridItemOptions({
                     {t('profile.grid.size', 'Size')}
                 </div>
                 <SimpleSelect
+                    aria-label={t('profile.grid.size', 'Size')}
                     value={item.size || ProfileItemSize.Medium}
                     onValueChange={v => onChange({size: v as ProfileItemSize})}
                     options={[

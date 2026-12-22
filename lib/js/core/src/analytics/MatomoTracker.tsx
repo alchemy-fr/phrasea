@@ -48,10 +48,10 @@ export function getTrackedPath(
  * to be asked (`matomo.cookieConsent`).
  *
  * Next navigates without reloading the page: the URL, the referrer and the
- * title are given to Matomo before every page view. Page views wait for the
- * session to be resolved (`authResolved`), to come with the user id. The user
- * id is only sent when the cookies are accepted, or when the visitor is not
- * asked about them.
+ * title (`title`, or the one of the document) are given to Matomo before every
+ * page view. Page views wait for the session to be resolved (`authResolved`),
+ * to come with the user id. The user id is only sent when the cookies are
+ * accepted, or when the visitor is not asked about them.
  *
  * The secrets of the path (`redactUrl`) are masked after `trackedPath`.
  */
@@ -61,6 +61,7 @@ export function MatomoTracker({
     authResolved,
     trackedPath = getTrackedPath,
     redactUrl = defaultRedactUrl,
+    title,
 }: {
     matomo: MatomoConfig | undefined;
     userId: string | undefined;
@@ -69,6 +70,8 @@ export function MatomoTracker({
     trackedPath?: (pathname: string, query: string) => string | undefined;
     /** Masks the secrets of the URLs, `redactUrl` by default */
     redactUrl?: UrlRedactor;
+    /** What is sent as the title of every page, the document title by default */
+    title?: string;
 }) {
     const pathname = usePathname();
     const query = useSearchParams().toString();
@@ -110,11 +113,11 @@ export function MatomoTracker({
 
         // Next updates the document title after the navigation has rendered
         const timeout = setTimeout(() => {
-            trackPageView(url, document.title, referrer);
+            trackPageView(url, title ?? document.title, referrer);
         }, 0);
 
         return () => clearTimeout(timeout);
-    }, [ready, authResolved, pathname, query, trackedPath, redactUrl]);
+    }, [ready, authResolved, pathname, query, trackedPath, redactUrl, title]);
 
     return ready ? <CookieConsentBanner /> : null;
 }

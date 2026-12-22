@@ -169,6 +169,7 @@ export function ColorInput({
                     onChange={e => onChange(e.target.value)}
                     placeholder="#rrggbb"
                     className="w-32 font-mono"
+                    aria-label={ariaLabel}
                     disabled={disabled}
                     readOnly={readOnly}
                     aria-invalid={!!value && !isValidHex(value)}
@@ -252,6 +253,7 @@ function ColorPickerPanel({
                         key={c}
                         type="button"
                         title={c}
+                        aria-label={c}
                         onClick={() => applyHex(c)}
                         className={cn(
                             'aspect-square rounded border outline-none focus-visible:ring-2 focus-visible:ring-ring/60',

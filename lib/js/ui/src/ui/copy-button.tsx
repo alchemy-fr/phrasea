@@ -18,19 +18,17 @@ export function CopyButton({
 }: Omit<ButtonProps, 'value' | 'onClick'> & {value: string; label?: string}) {
     const {t} = useTranslation();
     const [copied, setCopied] = useState(false);
+    const name = copied
+        ? t('common.copied', 'Copied!')
+        : (label ?? t('common.copy', 'Copy'));
 
     return (
-        <Tooltip
-            content={
-                copied
-                    ? t('common.copied', 'Copied!')
-                    : (label ?? t('common.copy', 'Copy'))
-            }
-        >
+        <Tooltip content={name}>
             <Button
                 type="button"
                 variant={variant}
                 size={size}
+                aria-label={name}
                 className={cn('text-muted-foreground', className)}
                 onClick={async e => {
                     e.stopPropagation();
@@ -63,7 +61,7 @@ export function CopiableText({
             <span className="truncate font-mono text-xs">{value}</span>
             <CopyButton
                 value={value}
-                className="opacity-0 group-hover/copy:opacity-100"
+                className="opacity-0 group-hover/copy:opacity-100 focus-visible:opacity-100"
             />
         </span>
     );

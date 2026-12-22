@@ -50,6 +50,7 @@ function FormatSelect({
                 {t('entity_hierarchy.format', 'Format')}
             </Label>
             <RadioGroup
+                aria-label={t('entity_hierarchy.format', 'Format')}
                 value={value}
                 onValueChange={v => onChange(v as HierarchyFormat)}
                 className="space-y-2"

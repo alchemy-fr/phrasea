@@ -268,18 +268,18 @@ describe('DefinitionManager', () => {
     it('reorders a complete list only, without search', () => {
         const onSort = vi.fn(async () => undefined);
         const {unmount} = renderManager({onSort});
-        expect(screen.getAllByLabelText('Drag')).toHaveLength(2);
+        expect(screen.getAllByLabelText('Drag to reorder')).toHaveLength(2);
         unmount();
 
         const onLoadAll = vi.fn(async () => undefined);
         const partial = renderManager({onSort, complete: false, onLoadAll});
-        expect(screen.queryAllByLabelText('Drag')).toHaveLength(0);
+        expect(screen.queryAllByLabelText('Drag to reorder')).toHaveLength(0);
         fireEvent.click(screen.getByText('Load all to reorder'));
         expect(onLoadAll).toHaveBeenCalled();
         partial.unmount();
 
         renderManager({onSort, query: 'a', onQueryChange: () => undefined});
-        expect(screen.queryAllByLabelText('Drag')).toHaveLength(0);
+        expect(screen.queryAllByLabelText('Drag to reorder')).toHaveLength(0);
     });
 
     it('loads the item of the URL when it is not in the pages', async () => {

@@ -1,7 +1,8 @@
 'use client';
 
-import {useEffect, useState} from 'react';
+import {useEffect, useId, useState} from 'react';
 import {useTranslation} from 'react-i18next';
+import type {TFunction} from 'i18next';
 import {useTheme} from 'next-themes';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {
@@ -12,6 +13,7 @@ import {
     SaveIcon,
     SunIcon,
     Trash2Icon,
+    TriangleAlertIcon,
 } from 'lucide-react';
 import {toast} from 'sonner';
 import {RequireAuth} from '@/lib/auth/RequireAuth';
@@ -43,6 +45,11 @@ import {
     THEME_LIMITS,
     ThemeColorToken,
 } from '@alchemy/theme/customTheme';
+import {
+    MIN_TEXT_CONTRAST,
+    type WeakPair,
+    weakPairs,
+} from '@alchemy/theme/contrast';
 import {ThemeFontFields} from './ThemeFontFields';
 import {CUSTOM_THEME_ID, ThemeMode} from '@alchemy/theme/presets';
 import {ThemeSwatch} from '@alchemy/theme/ThemeMenu';
@@ -52,6 +59,7 @@ import {useUnsavedChangesPrompt} from '@alchemy/ui/navigation/unsavedChanges';
 import {usePageTrail} from '@/components/layout/layoutStore';
 import {usePreferencesStore} from '@/features/preferences/store';
 import {routes} from '@/lib/routes';
+import {formatNumber} from '@/lib/utils/format';
 import {ScrollablePage} from '@/components/layout/ScrollablePage';
 
 type Palette = Record<ThemeColorToken, string>;
@@ -717,12 +725,29 @@ function PaletteEditor({
     onChange: (token: ThemeColorToken, value: string) => void;
     onReset: () => void;
 }) {
-    const {t} = useTranslation();
+    const {t, i18n} = useTranslation();
     const prefix = mode === 'dark' ? 'dark' : 'colors';
+    const weak = weakPairs(palette);
+    const tokenLabel = (token: ThemeColorToken) =>
+        t(`theme.token.${token}`, tokenLabels[token]);
 
     return (
         <div className="space-y-4" data-testid={`theme-palette-${mode}`}>
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+                {weak.length > 0 ? (
+                    <p
+                        role="status"
+                        className="mr-auto flex items-center gap-1.5 text-xs"
+                        data-testid="theme-weak-pairs"
+                    >
+                        <TriangleAlertIcon className="size-4 shrink-0 text-warning" />
+                        {t(
+                            'theme.editor.weak_pairs',
+                            '{{count}} color pairs are hard to read',
+                            {count: weak.length}
+                        )}
+                    </p>
+                ) : null}
                 <Button variant="ghost" size="sm" onClick={onReset}>
                     <RotateCcwIcon />{' '}
                     {t('theme.editor.reset_palette', 'Reset to defaults')}
@@ -738,10 +763,17 @@ function PaletteEditor({
                             <ColorField
                                 key={token}
                                 token={token}
-                                label={t(
-                                    `theme.token.${token}`,
-                                    tokenLabels[token]
-                                )}
+                                label={tokenLabel(token)}
+                                warnings={weak
+                                    .filter(p => p.foreground === token)
+                                    .map(p =>
+                                        contrastWarning(
+                                            t,
+                                            i18n.language,
+                                            p,
+                                            tokenLabel(p.background)
+                                        )
+                                    )}
                                 value={palette[token]}
                                 defaultValue={baseThemeColors[mode][token]}
                                 error={errors[`${prefix}.${token}`]}
@@ -755,12 +787,31 @@ function PaletteEditor({
     );
 }
 
+/** Rounded down: 4.496 is under the threshold, "4.5" would tell otherwise */
+function contrastWarning(
+    t: TFunction,
+    language: string,
+    {ratio}: WeakPair,
+    background: string
+): string {
+    return t(
+        'theme.editor.weak_contrast',
+        'Contrast {{ratio}}:1 on "{{color}}", below {{min}}:1',
+        {
+            ratio: formatNumber(Math.floor(ratio * 100) / 100, language),
+            color: background,
+            min: formatNumber(MIN_TEXT_CONTRAST, language),
+        }
+    );
+}
+
 function ColorField({
     token,
     label,
     value,
     defaultValue,
     error,
+    warnings,
     onChange,
 }: {
     token: ThemeColorToken;
@@ -768,8 +819,12 @@ function ColorField({
     value: string;
     defaultValue: string;
     error?: string;
+    /** What makes the color hard to read: told, never blocking */
+    warnings: string[];
     onChange: (value: string) => void;
 }) {
+    const {t} = useTranslation();
+    const messagesId = useId();
     const [text, setText] = useState(value);
     useEffect(() => setText(value), [value]);
     const invalid = !isHexColor(text);
@@ -797,15 +852,21 @@ function ColorField({
                     {customized ? (
                         <span
                             className="size-1.5 shrink-0 rounded-full bg-primary"
-                            title="customized"
+                            title={t('theme.editor.customized', 'Customized')}
                         />
                     ) : null}
                 </div>
                 <input
                     value={text}
                     spellCheck={false}
+                    aria-label={t('theme.editor.hex', '{{color}}, hex code', {
+                        color: label,
+                    })}
                     aria-invalid={invalid || !!error}
-                    className="w-full bg-transparent font-mono text-xs text-muted-foreground outline-none"
+                    aria-describedby={
+                        error || warnings.length > 0 ? messagesId : undefined
+                    }
+                    className="w-full rounded-sm bg-transparent font-mono text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
                     onChange={e => {
                         const v = e.target.value;
                         setText(v);
@@ -815,8 +876,17 @@ function ColorField({
                     }}
                     onBlur={() => setText(value)}
                 />
-                {error ? (
-                    <p className="text-xs text-destructive">{error}</p>
+                {error || warnings.length > 0 ? (
+                    <div id={messagesId} className="space-y-0.5 text-xs">
+                        {error ? (
+                            <p className="text-destructive">{error}</p>
+                        ) : null}
+                        {warnings.map(warning => (
+                            <p key={warning} data-testid="theme-weak-contrast">
+                                {warning}
+                            </p>
+                        ))}
+                    </div>
                 ) : null}
             </div>
         </div>
@@ -859,7 +929,11 @@ function SampleCard({name}: {name: string}) {
                 <Badge variant="success">Tag</Badge>
                 <Badge variant="muted">Tag</Badge>
             </div>
-            <Input placeholder={t('search.submit', 'Search')} readOnly />
+            <Input
+                placeholder={t('search.submit', 'Search')}
+                aria-label={t('theme.editor.sample', 'Sample')}
+                readOnly
+            />
             <div className="rounded-md bg-sidebar p-2 text-xs text-sidebar-foreground">
                 <div className="rounded-sm bg-accent px-2 py-1 text-accent-foreground">
                     Collection

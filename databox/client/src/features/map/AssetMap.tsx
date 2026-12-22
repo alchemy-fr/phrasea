@@ -968,6 +968,7 @@ function MapView({
                 <div className="absolute top-3 left-3 z-10 flex max-w-[calc(100%-5rem)] flex-wrap items-center gap-1 rounded-lg border bg-background/95 p-1 shadow-md backdrop-blur">
                     {fields.length > 1 ? (
                         <SimpleSelect
+                            aria-label={t('map.field', 'Location attribute')}
                             size="sm"
                             className="w-44"
                             value={field.searchSlug}

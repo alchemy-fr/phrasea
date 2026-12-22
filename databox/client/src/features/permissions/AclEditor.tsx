@@ -331,6 +331,7 @@ export function AclEditor({
                                         >
                                             <PermissionCheckbox
                                                 saving={rowSaving === 'all'}
+                                                aria-label={t('acl.all', 'All')}
                                                 checked={
                                                     allChecked
                                                         ? true
@@ -376,6 +377,7 @@ export function AclEditor({
                                                             rowSaving ===
                                                             columnKey
                                                         }
+                                                        aria-label={d.label}
                                                         checked={checked}
                                                         disabled={disabled}
                                                         onCheckedChange={v => {

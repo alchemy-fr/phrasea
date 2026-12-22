@@ -321,6 +321,10 @@ function ExposeIntegration({
                                 <Button variant="ghost" size="icon-xs" asChild>
                                     <a
                                         href={v.url}
+                                        aria-label={t(
+                                            'common.open_new_tab',
+                                            'Open in a new tab'
+                                        )}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                     >

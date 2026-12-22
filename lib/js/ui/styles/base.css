@@ -31,6 +31,13 @@
     --color-success-foreground: var(--success-foreground);
     --color-border: var(--border);
     --color-input: var(--input);
+    /* Outline of the checkboxes, radios and switches, which nothing else tells
+       from the background: 3:1 at least with the built-in palettes */
+    --color-control-border: color-mix(
+        in oklab,
+        var(--foreground) 55%,
+        var(--background)
+    );
     --color-ring: var(--ring);
     --color-sidebar: var(--sidebar);
     --color-sidebar-foreground: var(--sidebar-foreground);

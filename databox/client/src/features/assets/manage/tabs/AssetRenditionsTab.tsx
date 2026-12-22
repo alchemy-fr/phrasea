@@ -341,6 +341,7 @@ function RenditionCard({
                                         },
                                     })
                                 }
+                                aria-label={t('common.delete', 'Delete')}
                             >
                                 <Trash2Icon />
                             </Button>
