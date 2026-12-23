@@ -17,6 +17,9 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 final readonly class UriJwtManager
 {
+    // HS256 needs a 256-bit key.
+    private const int MIN_KEY_LENGTH = 32;
+
     public function __construct(
         #[Autowire(env: 'APP_SECRET')]
         private string $signingKey,
@@ -104,6 +107,10 @@ final readonly class UriJwtManager
 
     private function getConfig(): Configuration
     {
+        if (strlen($this->signingKey) < self::MIN_KEY_LENGTH) {
+            throw new \LogicException(sprintf('APP_SECRET is %d characters long: signing the URLs with HMAC SHA-256 requires at least %d (256 bits). Generate one with "openssl rand -hex 32".', strlen($this->signingKey), self::MIN_KEY_LENGTH));
+        }
+
         return Configuration::forSymmetricSigner(
             new Sha256(),
             InMemory::plainText($this->signingKey)

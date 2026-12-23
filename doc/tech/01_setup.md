@@ -55,8 +55,9 @@ ADMIN_BASIC_AUTH_USER='admin:$apr1$…'
 
 `bin/ops/validate-env.sh` checks `.env.local` against `.env`: variables unknown to `.env`
 (obsolete or misspelled) and `@change-me` variables left unset, empty, as a `__CHANGE_ME_`
-placeholder or at their default are errors; overrides equal to the `.env` default and variables
-defined twice are warnings.
+placeholder or at their default, and values shorter than the `@min-length` that `.env` gives
+their variable, are errors; overrides equal to the `.env` default and variables defined twice are
+warnings.
 
 ```bash
 bin/ops/validate-env.sh                 # report only
@@ -76,6 +77,15 @@ Outside a development stack (`APP_ENV=dev`, or `docker-compose.dev.yml` in `COMP
 with `__CHANGE_ME_` or `ADMIN_BASIC_AUTH_USER` still has the value of `.env`, and list the
 variables to change. For a demonstration only, `PHRASEA_ALLOW_DEFAULT_SECRETS=1` skips that check
 (the CI sets it).
+
+In every environment, development included, both scripts also refuse a secret shorter than the
+`@min-length` of its variable in `.env`, which `PHRASEA_ALLOW_DEFAULT_SECRETS=1` does not skip.
+
+`DATABOX_APP_SECRET`, `EXPOSE_APP_SECRET` and `UPLOADER_APP_SECRET` sign the temporary URLs of
+the APIs with HMAC SHA-256, which requires a key of 256 bits: at least 32 characters
+(`openssl rand -hex 32`). With a shorter one, the API answers a 500 error wherever it signs or
+verifies a URL (creating a publication, downloads). Changing the secret invalidates the URLs
+already signed, which otherwise live for `URI_JWT_TTL` (24 hours by default).
 
 ### Install dependencies and configure projects
 

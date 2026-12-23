@@ -9,6 +9,7 @@ set -e
 
 load-env
 check_default_secrets
+check_secret_lengths
 
 # The `pre` stack migrations, then one-shot containers of the new images, while
 # the old version may still run (unless a stack migration stopped it).

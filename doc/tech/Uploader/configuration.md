@@ -29,7 +29,7 @@ The API, the worker (`uploader-worker`) and the scheduler (`uploader-scheduler`)
 | `S3_REQUEST_SIGNATURE_TTL` | `UPLOADER_REQUEST_SIGNATURE_TTL` | `600` | Lifetime of the signed file URLs (`url` of `GET /assets/{id}`), in seconds |
 | `UPLOAD_MAX_FILE_SIZE` | `UPLOAD_MAX_FILE_SIZE` | `4G` | Largest request body accepted by nginx and PHP: a file sent in the request (`POST /assets` with `file`), not the multipart uploads |
 | `ADMIN_CLIENT_ID`, `ADMIN_CLIENT_SECRET` | `UPLOADER_ADMIN_CLIENT_ID`, `UPLOADER_ADMIN_CLIENT_SECRET` | `uploader-admin` | Keycloak client of the admin and of the API |
-| `APP_SECRET` | `UPLOADER_APP_SECRET` | | Signs the temporary URLs of the API (32 characters at least) |
+| `APP_SECRET` | `UPLOADER_APP_SECRET` | | Signs the temporary URLs of the API: at least 32 characters (256 bits, HMAC SHA-256) |
 | `RABBITMQ_VHOST` | `UPLOADER_RABBITMQ_VHOST` | `uploader` | RabbitMQ virtual host of the queues |
 | `DB_NAME`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | `UPLOADER_DB_NAME`, `UPLOADER_POSTGRES_USER`, `UPLOADER_POSTGRES_PASSWORD` | `uploader`, the global user | Database |
 | `NOTIFICATIONS_ENABLED` | `NOTIFICATIONS_ENABLED` | `1` | Sends the notifications of the senders (see [Notifications](#notifications)) |

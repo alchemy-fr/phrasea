@@ -12,6 +12,7 @@ set -e
 
 load-env
 check_default_secrets
+check_secret_lengths
 
 # Everything is provisioned, whatever the COMPOSE_PROFILES of the stack, which
 # only decides what is started at the end.
