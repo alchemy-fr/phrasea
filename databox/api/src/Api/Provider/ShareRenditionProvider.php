@@ -123,10 +123,7 @@ final class ShareRenditionProvider implements ProviderInterface
             $response = new RedirectResponse($url);
         }
 
-        // Only the page of a protected share is shared: nothing is tracked for it
-        if (!$item->getHasPassword()) {
-            $this->trackContentImpression($asset);
-        }
+        $this->trackContentImpression($asset);
 
         return $response;
     }
