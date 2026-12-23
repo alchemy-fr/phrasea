@@ -6,7 +6,7 @@ script that runs the same way locally (in Docker) and in GitHub Actions.
 | Tier | When (GitHub Actions) | Content | Stack | Budget |
 |---|---|---|---|---|
 | **quick** | every push on every branch (`quick.yaml`); pull requests from forks | static checks and unit tests | none | < 8 min |
-| **standard** | pull requests and pushes on `main`, `master` and `release/**`, `workflow_dispatch` (`ci.yaml`) | image builds, PHP functional suites (full PHP suites on `workflow_dispatch`) and, at the same time, the Cypress smoke of the changed apps, GHCR/ECR push | full | ≈ 30 min (tests ≈ 20–25 min) |
+| **standard** | pull requests and pushes on `main`, `next` and `release/**`, `workflow_dispatch` (`ci.yaml`) | image builds, PHP functional suites (full PHP suites on `workflow_dispatch`) and, at the same time, the Cypress smoke of the changed apps, GHCR/ECR push | full | ≈ 30 min (tests ≈ 20–25 min) |
 | **release** | tags, nightly on `main` (weekdays 03:00 UTC, skipped when `main` has not moved since the last successful release run), `workflow_dispatch` (`release.yaml`) | standard + Doctrine migrations replay (+ indexer end-to-end, disabled for now); Docker Hub publication on tags only | full + `indexer` profile | ≈ 30 min |
 
 ## What each tier runs
@@ -274,7 +274,7 @@ commit sha, and checks out the branch for `doc/` (so the branch name cannot
 contain a `/`). It runs:
 
 - on every push on `main`;
-- on a push on `master` or `release/**` whose commits contain `[documentation]`;
+- on a push on `next` or `release/**` whose commits contain `[documentation]`;
 - on a pull request from this repository when one of its commits contains
   `[documentation]` (on each update of the pull request);
 - on demand: `workflow_dispatch` of `ci.yaml` with the `documentation` input,
