@@ -26,7 +26,7 @@ use Symfony\Component\Serializer\Attribute\Groups;
             parameters: [
                 'query' => new QueryParameter(
                     schema: ['type' => 'string'],
-                    description: 'Namespace or tag name (from 2 characters, in any namespace), or "<namespace>:<tag prefix>" to list the tags of a namespace',
+                    description: 'Namespace or tag name (from 2 characters, in any namespace), or `<namespace>:<tag prefix>` to list the tags of a namespace',
                     castToArray: false,
                 ),
             ],

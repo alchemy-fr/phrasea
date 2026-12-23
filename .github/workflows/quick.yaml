@@ -129,7 +129,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [lint, typecheck, test]
+        task: [lint, typecheck, test, 'doc:check']
     steps:
       - name: Checkout code
         uses: actions/checkout@v6

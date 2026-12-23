@@ -55,6 +55,9 @@ when@test:
   (or an `[authType, token]` pair).
 - `Alchemy\TestBundle\Helper\ApiTestTrait`: `UUID_REGEX`, `assertMatchesUuid()` and `findOneBy()`, on top of
   `TestServicesTrait` (`getService()`, `getEntityManager()`…). Use it with the `ApiTestCase` of API Platform.
+- `Alchemy\TestBundle\OpenApiDescriptionsTestCase`: extend it with an empty class in an API to check that no
+  description or summary of its OpenAPI document has a `<word>` outside code (`Helper\OpenApiMarkupFinder`):
+  the documentation builder compiles them as MDX.
 
 ## Compact PHPUnit output
 

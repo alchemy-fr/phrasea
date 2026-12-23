@@ -71,7 +71,7 @@ class SavedSearchAutomationOutput extends AbstractUuidOutput
     public int $maxAssetsPerRun = SavedSearchAutomation::DEFAULT_MAX_ASSETS_PER_RUN;
 
     /**
-     * Ordered list of {type, config}: the secrets are never output (null + "<field>Set").
+     * Ordered list of {type, config}: the secrets are never output (null + `<field>Set`).
      *
      * @var list<array{type: string, config: array<string, mixed>}>
      */

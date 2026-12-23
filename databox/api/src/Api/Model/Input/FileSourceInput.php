@@ -28,8 +28,8 @@ class FileSourceInput
     public bool $importFile = false;
 
     /**
-     * Checked against the imported bytes ("importFile"): "sha256:<hex>", "sha1:<hex>",
-     * "md5:<hex>" or a bare SHA-256 hex digest. A file that does not match is refused.
+     * Checked against the imported bytes ("importFile"): `sha256:<hex>`, `sha1:<hex>`,
+     * `md5:<hex>` or a bare SHA-256 hex digest. A file that does not match is refused.
      */
     public ?string $checksum = null;
 
