@@ -3,6 +3,7 @@
 import {useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {DownloadIcon} from 'lucide-react';
+import {toast} from 'sonner';
 import type {Asset} from '@/types/api';
 import type {ModalProps} from '@alchemy/ui/modals/ModalProvider';
 import {FormDialog} from '@alchemy/ui/modals/FormDialog';
@@ -17,6 +18,7 @@ import {
     type ShareRendition,
 } from './shareRenditions';
 import {EventCategory, ShareEvent, track} from '@/lib/analytics/events';
+import {getShareDownloadFileUrl} from '@/lib/api/misc';
 
 export type ShareDownloadItem = {
     asset: Asset;
@@ -106,17 +108,41 @@ export function ShareDownloadDialog({
             );
         const list = [...files.values()];
         setProgress({done: 0, total: list.length});
+        let failed = 0;
         // One at a time: browsers hold back bursts of downloads
         for (const [i, {asset, rendition}] of list.entries()) {
-            await saveUrlAs(
-                rendition.url,
-                getDownloadFileName(asset.name, rendition),
-                rendition.size
-            );
+            const filename = getDownloadFileName(asset.name, rendition);
+            try {
+                if (rendition.downloadUrl) {
+                    // The URL of the file itself: fetched without redirection
+                    await saveUrlAs(
+                        await getShareDownloadFileUrl(rendition.downloadUrl),
+                        filename,
+                        rendition.size,
+                        {attachment: true}
+                    );
+                } else {
+                    await saveUrlAs(rendition.url, filename, rendition.size);
+                }
+            } catch {
+                failed++;
+            }
             setProgress({done: i + 1, total: list.length});
         }
-        track(EventCategory.Share, ShareEvent.Download, {value: list.length});
-        resolve?.(list.length);
+        if (failed > 0) {
+            toast.error(
+                t('share.download.failed', {
+                    count: failed,
+                    defaultValue_one: '{{count}} file could not be downloaded',
+                    defaultValue_other:
+                        '{{count}} files could not be downloaded',
+                })
+            );
+        }
+        track(EventCategory.Share, ShareEvent.Download, {
+            value: list.length - failed,
+        });
+        resolve?.(list.length - failed);
     };
 
     return (

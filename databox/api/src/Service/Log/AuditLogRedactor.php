@@ -189,7 +189,7 @@ final class AuditLogRedactor
             AuditLogActionEnum::AssetRemovedFromCollection => $visibility->isCollectionReadable($data['collectionId'] ?? null)
                 ? self::pick($data, ['collectionId', 'collectionTitle'])
                 : [],
-            AuditLogActionEnum::AssetDownloaded => self::pick($data, ['renditions']),
+            AuditLogActionEnum::AssetDownloaded => self::pick($data, ['renditions', 'renditionNames', 'fileVersion', 'shareId']),
             AuditLogActionEnum::PermissionGranted,
             AuditLogActionEnum::PermissionChanged,
             AuditLogActionEnum::PermissionRevoked => $data,

@@ -38,6 +38,12 @@ final class AuditContext implements ResetInterface
     final public const string SYSTEM_ROUTE_ATTRIBUTE = '_audit_system';
 
     /**
+     * Query parameters whose value opens what the request reads (download token, token and
+     * access token of a share link): masked in the URI kept in the audit log.
+     */
+    private const array SECRET_QUERY_PARAMETERS = ['jwt', 'token', 'access'];
+
+    /**
      * @var array{actorType: int, userId: ?string, userName: ?string, impersonatorId: ?string, clientId: ?string}|null
      */
     private ?array $actor = null;
@@ -141,6 +147,28 @@ final class AuditContext implements ResetInterface
             'userName' => $userName,
             'impersonatorId' => null,
             'clientId' => null,
+        ], $source, $fn);
+    }
+
+    /**
+     * Runs code as an actor resolved elsewhere (see resolve()), keeping the correlation ID:
+     * unlike runAsUser(), the impersonation is kept.
+     *
+     * @template T
+     *
+     * @param array{actorType: int, userId: ?string, userName: ?string, impersonatorId: ?string, clientId: ?string} $actor
+     * @param callable(): T                                                                                         $fn
+     *
+     * @return T
+     */
+    public function runAsActor(array $actor, string $source, callable $fn): mixed
+    {
+        return $this->runWith([
+            'actorType' => $actor['actorType'],
+            'userId' => $actor['userId'],
+            'userName' => $actor['userName'],
+            'impersonatorId' => $actor['impersonatorId'],
+            'clientId' => $actor['clientId'],
         ], $source, $fn);
     }
 
@@ -256,13 +284,21 @@ final class AuditContext implements ResetInterface
     }
 
     /**
+     * The URI is kept without the secrets it may carry (see SECRET_QUERY_PARAMETERS).
+     *
      * @return array{ip: ?string, uri: ?string, route: ?string}
      */
     private static function resolveRequestOrigin(Request $request): array
     {
+        $uri = substr($request->getUri(), strlen($request->getSchemeAndHttpHost().$request->getBaseUrl()));
+
         return [
             'ip' => $request->getClientIp(),
-            'uri' => substr($request->getUri(), strlen($request->getSchemeAndHttpHost().$request->getBaseUrl())),
+            'uri' => preg_replace(
+                sprintf('/([?&](?:%s)=)[^&#]*/', implode('|', self::SECRET_QUERY_PARAMETERS)),
+                '$1'.AuditIgnore::MASK,
+                $uri,
+            ) ?? $uri,
             'route' => $request->attributes->get('_route'),
         ];
     }

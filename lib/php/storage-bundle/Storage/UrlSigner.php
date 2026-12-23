@@ -32,10 +32,13 @@ final readonly class UrlSigner
      *     inline?: bool,
      *     download?: bool,
      *     ttl?: int,
+     *     contentDisposition?: string,
      * } $options "type" is the MIME type known by the application (never trust
      *           the one stored on the object); "inline" asks for an inline display,
      *           granted only to the types allowed by InlineContentTypePolicy;
-     *           "download" forces an attachment
+     *           "download" forces an attachment; "contentDisposition" is the
+     *           Content-Disposition header of the file served as an attachment
+     *           (its name is the one of the path by default)
      */
     public function getSignedUrl(string $path, array $options = []): string
     {
@@ -47,6 +50,7 @@ final readonly class UrlSigner
             $options['type'] ?? null,
             basename($path),
             ($options['inline'] ?? false) && !($options['download'] ?? false),
+            $options['contentDisposition'] ?? null,
         );
 
         $cmdOptions = [

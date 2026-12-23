@@ -213,6 +213,7 @@
         "@id": "/renditions/<uuid>",
         "@type": "rendition",
         "createdAt": "<date>",
+        "downloadUrl": "http://localhost/renditions/<uuid>/download?jwt=<masked>",
         "file": {
             "@id": "/files/<file>",
             "@type": "file",

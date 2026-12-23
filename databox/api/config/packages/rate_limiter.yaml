@@ -6,3 +6,10 @@ framework:
             limit: 10
             interval: '15 minutes'
             cache_pool: rate_limiter.cache
+        # Downloads of a share link logged in the audit log, by client IP and share:
+        # past the limit, the files are served without a new entry
+        share_download_log:
+            policy: sliding_window
+            limit: 300
+            interval: '1 hour'
+            cache_pool: rate_limiter.cache

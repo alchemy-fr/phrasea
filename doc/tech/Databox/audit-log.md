@@ -5,7 +5,8 @@ title: 'Audit log'
 # Audit log
 
 The audit log records who did what in Databox: every write (content, configuration,
-permissions, attributes) and every download through an export. Admins read it in the
+permissions, attributes) and every download: through an export, or through a download link of
+the API (a rendition, a version of the source file, a file of a share). Admins read it in the
 Databox client (**Audit log** in the settings menu of the top bar) or in the admin
 (**Logs > Audit Log**).
 
@@ -27,7 +28,7 @@ It is stored in the `audit_log` table, one row per action.
 | `asset_quarantine_analysis_rerun`                         | the content check or the analysis of a quarantined asset is run again                         | `workflowId`, `jobIds` (the jobs rerun), or `ingestDispatched` (a new ingest)        |
 | `asset_detected_type_accepted`                            | the source file of a quarantined asset gets the type detected from its content               | `from`, `to` (MIME types), `fileName` (before its extension changes)                 |
 | `asset_copied`                                            | an asset is copied (the copy is logged as created)                                            | `destinationWorkspaceId`, `destinationCollectionId`, `options`                       |
-| `asset_downloaded`                                        | an asset is exported (`POST /asset-exports`)                                                  | `exportId`, `renditions`, `basketIds`                                                |
+| `asset_downloaded`                                        | an asset is exported (`POST /asset-exports`), or one of its files is downloaded through a [download link](#download-links) | export: `exportId`, `renditions`, `basketIds`; link: `renditions` (one definition id), or `renditionNames` (a rendition without definition), or `fileVersion` (`id`, `name`), plus `shareId` from a share |
 | `rendition_deleted`                                       | a rendition of an asset is deleted                                                            | `renditionId`, `definitionId`, `definitionName`                                      |
 | `collection_moved`                                        | the parent of a collection changes                                                            | `oldParentId`, `newParentId`                                                         |
 | `basket_assets_added` / `basket_assets_removed`           | assets are put in / taken out of a basket (one entry per basket and per request)              | `assetIds`                                                                           |
@@ -49,8 +50,38 @@ integrations and secrets. Their object type is the key of the `alchemy_track` en
 (`config/packages/alchemy_track.yaml`), exposed by the API as the snake case short class
 name (`asset`, `saved_search`...).
 
-Not logged: reads (only the exports are), the downloads from a public share page, the
-progress of imports and tasks, the workflow states, the ACEs deleted with their object.
+Not logged: reads (only the exports and the [download links](#download-links) are, not a file
+displayed or opened by its display URL), the progress of imports and tasks, the workflow states,
+the ACEs deleted with their object.
+
+### Download links
+
+A file is displayed by its `url` (signed URL of the storage, or of the CDN), which the API cannot
+see being followed. To download it, the API gives a link of its own, `downloadUrl`, which logs
+`asset_downloaded` and redirects to the file, served as an attachment named
+`{asset name without extension} - {rendition or version name}.{extension}`:
+
+| Link                                                    | Given by                                                                        |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `GET /renditions/{id}/download?jwt=…`                   | `downloadUrl` of a rendition (`GET /renditions`, `GET /assets/{id}` and its attachments; not the lists of assets) |
+| `GET /asset-file-versions/{id}/download?jwt=…`          | `downloadUrl` of a version of the source file (`GET /asset-file-versions`)      |
+| `GET /s/{id}/a/{asset}/r/{rendition}/download?token=…` (`?jwt=…` for a share protected by a password) | `alternateUrls[].downloadUrl` of a [share](./shares.md#download) |
+
+- `downloadUrl` is absent when the file is not served (not stored, not public, content rejected),
+  as its `url`.
+- The `jwt` of a rendition or of a version (`App\Security\FileDownloadTokenManager`) is signed
+  for this file only and lasts as long as a signed URL of the storage (`S3_REQUEST_SIGNATURE_TTL`).
+  It carries who was given the link (user and impersonator, or OAuth client): the link is followed
+  by a browser without `Authorization` header, and the download is logged with that actor. Without
+  a valid `jwt`, the link answers 403. Whoever is handed the link downloads the file in the name
+  of the user it was given to, as with a signed URL of the storage.
+- A link answers `302` to the file, or `{"url": "…"}` when the request asks for JSON first
+  (`Accept: application/json`): a script fetches the file itself, a redirection to another
+  origin being refused to it. The answer is never cached (`Cache-Control: no-store`).
+- A `HEAD` request is not logged. One entry is logged per followed link, even if the transfer is
+  then interrupted.
+- The download of a share is logged with the visitor as actor: `anonymous` with their IP, or
+  the user when the request carries their access token.
 
 ### How
 
@@ -91,7 +122,8 @@ The `correlationId` is generated once per HTTP request or console command and ca
 the messages it dispatches: it groups an action and its asynchronous effects (in the
 client, a click on the `#…` of an entry filters on it). `meta` holds the `uri` and
 `_route` of the original request and the `source` of the entry: `api`, `admin`,
-`console` (with the `command`), `worker`, `automation` or `integration`.
+`console` (with the `command`), `worker`, `automation` or `integration`. The secrets of the
+`uri` are masked: the value of its `jwt`, `token` and `access` parameters is logged as `***`.
 
 ## Attribute values
 
@@ -125,7 +157,8 @@ quarantine. The dialog has four tabs:
   cannot see it.
 - **History**: the entries of the asset and of the shares holding it that the user may read, with
   a CSV export. The changes of the baskets are not included: they are logged on the basket.
-- **Downloads**: the `asset_downloaded` entries of the asset.
+- **Downloads**: the `asset_downloaded` entries of the asset, with the file downloaded (renditions,
+  or version of the source file) and the share link it was downloaded through, if any.
 
 What the user may not reach stays hidden: the link of a share they cannot read, the name of a
 basket (only counted), collection or story they cannot read. The people with an access are always
@@ -137,7 +170,12 @@ named.
   made by an automation, and those left online after a synchronization is stopped, are not listed.
   At most 50 refused assets are recorded per synchronization: beyond, the state of an asset not
   recorded is unknown.
-- The downloads from a public share link are not logged.
+- A file displayed or opened by its display URL (the players, "open in a new tab", a copied
+  `url`, the permalink of a share without `/download`) is not logged: only the download links are.
+- The files read by the desktop application are not logged, nor are the attached files downloaded
+  from the page of a share.
+- Past 300 downloads per hour for the same share and IP address (rate limiter
+  `share_download_log`), the downloads of a share are served without being logged.
 - The entries older than the [retention](#retention) are deleted.
 - The members of the groups are not listed, nor are the admins, who access every asset.
 
@@ -152,7 +190,7 @@ out, and `data` is limited to:
 | `attribute_suggestion_accepted` / `_declined`                 | the suggestions of the attributes the user may see, without their value                                                    |
 | `asset_moved`                                                 | the collections which still exist and which the user may read                                                              |
 | `asset_added_to_collection` / `asset_removed_from_collection` | the collection, on the same condition                                                                                       |
-| `asset_downloaded`                                            | `renditions`                                                                                                               |
+| `asset_downloaded`                                            | `renditions`, `renditionNames`, `fileVersion`, `shareId`                                                                   |
 | `permission_*`                                                | everything                                                                                                                 |
 | `object_updated`                                              | the changed fields; their values only for `privacy`, `status`, `name`, `enabled`, `startsAt` and `expiresAt`, `{redacted: true}` for the others |
 | any other                                                     | nothing                                                                                                                    |

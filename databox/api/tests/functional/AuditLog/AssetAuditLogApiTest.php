@@ -200,6 +200,21 @@ class AssetAuditLogApiTest extends AbstractDataboxTestCase
                 ['renditions' => ['web']],
             ],
             [
+                AuditLogActionEnum::AssetDownloaded,
+                ['renditionNames' => ['my-crop'], 'unknown' => 'value'],
+                ['renditionNames' => ['my-crop']],
+            ],
+            [
+                AuditLogActionEnum::AssetDownloaded,
+                ['fileVersion' => ['id' => 'version', 'name' => 'First draft']],
+                ['fileVersion' => ['id' => 'version', 'name' => 'First draft']],
+            ],
+            [
+                AuditLogActionEnum::AssetDownloaded,
+                ['renditions' => ['web'], 'shareId' => 'share'],
+                ['renditions' => ['web'], 'shareId' => 'share'],
+            ],
+            [
                 AuditLogActionEnum::PermissionGranted,
                 ['userType' => 'user', 'userId' => self::OWNER, 'mask' => 1],
                 ['userType' => 'user', 'userId' => self::OWNER, 'mask' => 1],

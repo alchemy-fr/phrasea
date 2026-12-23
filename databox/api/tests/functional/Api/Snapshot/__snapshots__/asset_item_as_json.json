@@ -150,6 +150,7 @@
     "resolvedTrackingId": "<asset>",
     "source": {
         "createdAt": "<date>",
+        "downloadUrl": "http://localhost/renditions/<uuid>/download?jwt=<masked>",
         "file": {
             "accepted": true,
             "alternateUrls": [],

@@ -493,6 +493,23 @@ export function getPublicShare(
     });
 }
 
+/**
+ * Asks a download link of a share (`downloadUrl` of its renditions) for the
+ * URL of the file, served as an attachment; the API logs the download. The
+ * link answers a redirection to a browser following it, which a `fetch`
+ * cannot follow up to the storage: two origins away, it is refused there.
+ */
+export async function getShareDownloadFileUrl(
+    downloadUrl: string
+): Promise<string> {
+    const {url} = await api.get<{url: string}>(downloadUrl, {
+        anonymous: true,
+        headers: {Accept: 'application/json'},
+    });
+
+    return url;
+}
+
 export type ShareAccess = {
     /** To pass to `getPublicShare` */
     access: string;

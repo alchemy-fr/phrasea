@@ -344,6 +344,63 @@ final class SharePasswordTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(302);
     }
 
+    public function testAProtectedShareGivesTemporaryDownloadLinks(): void
+    {
+        $client = static::createClient();
+        $this->setUpWorkspace();
+        $share = $this->createProtectedShare();
+        $access = $this->unlock($client, $share);
+        $browser = ['headers' => ['Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8']];
+
+        $data = $client->request('GET', self::publicUri($share, $access))->toArray();
+        $this->assertResponseIsSuccessful();
+        $path = sprintf('/s/%s/a/%s/r/%s/download', $share->getId(), $this->asset->getId(), $this->definition->getId());
+        $url = $data['alternateUrls'][0]['downloadUrl'];
+        $this->assertStringContainsString($path.'?jwt=', $url);
+        // No durable secret in the link
+        $this->assertStringNotContainsString($share->getToken(), $url);
+        $this->assertStringNotContainsString($access, $url);
+        $this->purgeLogs();
+
+        // The token of the link stands for the password
+        $response = $client->request('GET', $url, $browser);
+        $this->assertResponseStatusCodeSame(302);
+        $location = $response->getHeaders(false)['location'][0];
+        $this->assertStringContainsString(self::PREVIEW_PATH, $location);
+        $this->assertStringContainsString('response-content-disposition=attachment', $location);
+
+        $log = $this->findLog(AuditLogActionEnum::AssetDownloaded, $this->asset->getId());
+        $this->assertSame(AuditActorTypeEnum::Anonymous, $log->getActorType());
+        $this->assertSame(['renditions' => [$this->definition->getId()], 'shareId' => $share->getId()], $log->getData());
+        $this->assertSame($path.'?jwt=***', $log->getMeta()['uri']);
+
+        // Neither the token of the share, the access token nor the owner open a download
+        $jwt = substr($url, strpos($url, 'jwt=') + 4);
+        $attachedDefinition = self::getEntityManager()->getRepository(RenditionDefinition::class)->findOneBy(['name' => 'attachment-preview']);
+        foreach ([
+            [$path, []],
+            [$path.'?token='.$share->getToken(), []],
+            [$path.'?token='.$share->getToken().'&access='.rawurlencode($access), []],
+            [$path.'?token='.$share->getToken(), self::auth(self::USER)],
+            [$path.'?jwt=forged', []],
+            // The link of a rendition does not open another one
+            [sprintf('/s/%s/a/%s/r/%s/download?jwt=%s', $share->getId(), $this->asset->getId(), $attachedDefinition->getId(), $jwt), []],
+        ] as [$uri, $options]) {
+            $client->request('GET', $uri, array_merge_recursive($browser, $options));
+            $this->assertResponseStatusCodeSame(404, $uri);
+        }
+        $this->assertCount(1, $this->findLogs(AuditLogActionEnum::AssetDownloaded));
+
+        // The link is refused once the share is disabled
+        $client->request('PATCH', '/shares/'.$share->getId(), self::patchOptions(self::USER, [
+            'json' => ['enabled' => false],
+        ]));
+        $this->assertResponseIsSuccessful();
+        $client->request('GET', $url, $browser);
+        $this->assertResponseStatusCodeSame(404);
+        $this->assertCount(1, $this->findLogs(AuditLogActionEnum::AssetDownloaded));
+    }
+
     public function testTheOwnerDoesNotNeedThePassword(): void
     {
         $client = static::createClient();

@@ -64,17 +64,24 @@ final readonly class ShareAccessManager
     }
 
     /**
+     * Whether the link is open to its visitors: enabled, and within its dates.
+     */
+    public static function isActive(Share $share): bool
+    {
+        $now = new \DateTimeImmutable();
+
+        return $share->isEnabled()
+            && (!$share->getExpiresAt() || $share->getExpiresAt() >= $now)
+            && (!$share->getStartsAt() || $share->getStartsAt() <= $now);
+    }
+
+    /**
      * What the token of the request opens. The owner of the share and the users allowed to
      * share all its assets do not need it (see ShareVoter).
      */
     public function resolveTokenAccess(Share $share, ?Request $request = null): ShareTokenAccessEnum
     {
-        $now = new \DateTimeImmutable();
-        if (
-            !$share->isEnabled()
-            || ($share->getExpiresAt() && $share->getExpiresAt() < $now)
-            || ($share->getStartsAt() && $share->getStartsAt() > $now)
-        ) {
+        if (!self::isActive($share)) {
             return ShareTokenAccessEnum::Denied;
         }
 

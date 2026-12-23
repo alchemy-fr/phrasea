@@ -38,11 +38,13 @@ final class InlineContentTypePolicy
      * allowed inline. Otherwise the file is an attachment, typed as such only
      * when it could have been displayed.
      *
-     * @param string|null $type the MIME type known by the application, not the stored one
+     * @param string|null $type               the MIME type known by the application, not the stored one
+     * @param string|null $contentDisposition the Content-Disposition of the file served as an attachment,
+     *                                        "attachment; filename=<filename>" by default; ignored for an inline display
      *
      * @return array{contentType: string, contentDisposition: string|null}
      */
-    public static function getResponseHeaders(?string $type, string $filename, bool $inline = false): array
+    public static function getResponseHeaders(?string $type, string $filename, bool $inline = false, ?string $contentDisposition = null): array
     {
         $type = self::normalize($type);
         $displayable = self::canBeDisplayedInline($type);
@@ -56,7 +58,7 @@ final class InlineContentTypePolicy
 
         return [
             'contentType' => $displayable ? $type : self::ATTACHMENT_CONTENT_TYPE,
-            'contentDisposition' => sprintf('attachment; filename=%s', $filename),
+            'contentDisposition' => $contentDisposition ?? sprintf('attachment; filename=%s', $filename),
         ];
     }
 

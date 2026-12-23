@@ -24,5 +24,7 @@ export function useAssetAuditLogs(
             getAssetAuditLogs(assetId, filters, pageParam),
         initialPageParam: undefined as string | undefined,
         getNextPageParam: last => last.next,
+        // A log: what the user just did must show when they come back to it
+        staleTime: 0,
     });
 }

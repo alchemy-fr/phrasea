@@ -21,6 +21,7 @@ use App\Api\Model\Output\AssetRenditionOutput;
 use App\Api\Processor\DeleteAssetRenditionProcessor;
 use App\Api\Processor\InputMapperProcessor;
 use App\Api\Provider\RenditionCollectionProvider;
+use App\Api\Provider\RenditionDownloadProvider;
 use App\Repository\Core\AssetRenditionRepository;
 use App\Security\Voter\AbstractVoter;
 use App\Validator as CustomAssert;
@@ -34,6 +35,18 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
     shortName: 'rendition',
     operations: [
         new Get(security: 'is_granted("'.AbstractVoter::READ.'", object)'),
+        new Get(
+            uriTemplate: '/renditions/{id}/download',
+            openapi: new OpenApiOperation(
+                summary: 'Downloads the file of a rendition',
+                description: 'The link given as `downloadUrl` of the rendition, with its `jwt` query parameter (403 without a valid one; no access token needed). Logs the download in the audit log, then redirects (302) to the file served as an attachment, or answers `{"url": "…"}` when JSON is asked first (`Accept: application/json`).',
+            ),
+            name: RenditionDownloadProvider::OPERATION,
+            provider: RenditionDownloadProvider::class,
+            extraProperties: [
+                '_api_disable_swagger_provider' => true,
+            ],
+        ),
         new Delete(
             security: 'is_granted("'.AbstractVoter::DELETE.'", object)',
             processor: DeleteAssetRenditionProcessor::class,

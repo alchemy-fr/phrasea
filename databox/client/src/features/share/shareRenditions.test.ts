@@ -58,6 +58,40 @@ describe('getShareRenditions', () => {
         expect(list.map(r => r.label)).toEqual(['Aperçu', 'original']);
     });
 
+    it('carries the download link of a rendition, apart from its display URL', () => {
+        const a = asset('a1');
+        const list = getShareRenditions(
+            share([a], {
+                alternateUrls: [
+                    {
+                        id: 'r1',
+                        name: 'preview',
+                        url: 'https://api/s/1/a/a1/r/d1',
+                        downloadUrl: 'https://api/s/1/a/a1/r/d1/download?t=1',
+                        assetId: 'a1',
+                    },
+                    {
+                        id: 'r2',
+                        name: 'original',
+                        url: 'https://api/s/1/a/a1/r/d2',
+                        downloadUrl: null,
+                        assetId: 'a1',
+                    },
+                ],
+            }),
+            a,
+            labels
+        );
+
+        expect(list.map(r => [r.url, r.downloadUrl])).toEqual([
+            [
+                'https://api/s/1/a/a1/r/d1',
+                'https://api/s/1/a/a1/r/d1/download?t=1',
+            ],
+            ['https://api/s/1/a/a1/r/d2', undefined],
+        ]);
+    });
+
     it('gives the URLs without asset to the only asset of the share', () => {
         const a = asset('a1');
         const list = getShareRenditions(

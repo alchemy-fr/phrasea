@@ -49,6 +49,25 @@ class InlineContentTypePolicyTest extends TestCase
         ], InlineContentTypePolicy::getResponseHeaders($type, 'foo.bin', $inline));
     }
 
+    public function testContentDispositionOfAnAttachment(): void
+    {
+        $disposition = "attachment; filename=photo.jpg; filename*=utf-8''%C3%A9t%C3%A9.jpg";
+
+        $this->assertSame([
+            'contentType' => 'image/jpeg',
+            'contentDisposition' => $disposition,
+        ], InlineContentTypePolicy::getResponseHeaders('image/jpeg', 'foo.bin', false, $disposition));
+        $this->assertSame([
+            'contentType' => 'application/octet-stream',
+            'contentDisposition' => $disposition,
+        ], InlineContentTypePolicy::getResponseHeaders('text/html', 'foo.bin', true, $disposition));
+        // Never for a file displayed inline
+        $this->assertSame([
+            'contentType' => 'image/jpeg',
+            'contentDisposition' => null,
+        ], InlineContentTypePolicy::getResponseHeaders('image/jpeg', 'foo.bin', true, $disposition));
+    }
+
     public static function getResponseHeaders(): array
     {
         $attachment = 'attachment; filename=foo.bin';

@@ -99,6 +99,35 @@ class FileUrlResolverTest extends TestCase
         ];
     }
 
+    public function testADownloadUrlServesTheFileAsANamedAttachment(): void
+    {
+        $cache = new ArrayAdapter();
+        $resolver = $this->createResolver($cache, 1800);
+        $this->assertSame(1800, $resolver->getTtl());
+
+        $query = $this->getQuery($resolver->resolveDownloadUrl($this->createFile('a/b/foo.bin', 'image/jpeg'), 'Été - "Preview".jpg'));
+        $this->assertSame('image/jpeg', $query['response-content-type']);
+        $this->assertSame('attachment; filename=Ete-Preview.jpg; filename*=utf-8\'\'%C3%89t%C3%A9%20-%20%22Preview%22.jpg', $query['response-content-disposition']);
+        $this->assertSame('1800', $query['X-Amz-Expires']);
+
+        // A type never displayed is not told either
+        $query = $this->getQuery($resolver->resolveDownloadUrl($this->createFile('a/b/foo.bin', 'text/html'), 'page.html'));
+        $this->assertSame('application/octet-stream', $query['response-content-type']);
+        $this->assertSame('attachment; filename=page.html', $query['response-content-disposition']);
+
+        $this->assertSame([], $cache->getValues(), 'A named URL is never shared');
+    }
+
+    public function testADownloadUrlOfAnExternalFileFollowsTheRuleOfItsUrl(): void
+    {
+        $file = $this->createFile('https://example.com/foo.jpg', 'image/jpeg');
+        $file->setStorage(File::STORAGE_URL);
+        $this->assertSame('https://example.com/foo.jpg', $this->createResolver()->resolveDownloadUrl($file, 'Photo.jpg'));
+
+        $file->setPath('javascript:alert(1)');
+        $this->assertNull($this->createResolver()->resolveDownloadUrl($file, 'Photo.jpg'));
+    }
+
     public function testExternalUrlIsUntouched(): void
     {
         $file = $this->createFile('https://example.com/foo.svg', 'image/svg+xml');

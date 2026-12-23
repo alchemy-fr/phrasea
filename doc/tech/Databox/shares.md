@@ -92,6 +92,10 @@ A share protected by a password (`App\Service\Share\ShareAccessManager`):
   and its `alternateUrls[].url` and `attachments[].url` are temporary signed URLs of the
   storage. Only its page is shared: no Matomo content impression is tracked for it, and the
   [share export](./automation-share-export.md) exports no rendition URL.
+- Its [download links](#download) are temporary too: they carry a `jwt` signed for the share,
+  the asset and the rendition, handed out with the share once the password is given, in place
+  of the `token`. The link is refused (404) once the share is disabled, out of its dates,
+  without password any more, or no longer delivers the rendition.
 
 ## API
 
@@ -103,11 +107,30 @@ A share protected by a password (`App\Service\Share\ShareAccessManager`):
 | `DELETE /shares/{id}`                             | `DELETE`          | Revokes the link. |
 | `GET /shares/{id}/public?token=…[&access=…]`      | valid token       | The share as visitors see it: delivered assets, renditions, attachments, terms, logo. 403 `share_password_required` for a protected share without valid `access`. |
 | `POST /s/{id}/unlock?token=…`                     | valid token       | `{"password"}` → `{"access", "expiresAt"}` of a protected share; 403 `invalid_password`, 429 `too_many_attempts`, 404 otherwise. |
-| `GET /s/{id}/a/{asset}/r/{rendition}?token=…`     | valid token       | Redirects to a shared rendition (`{rendition}` is a definition id); 404 otherwise, and for a protected share. |
+| `GET /s/{id}/a/{asset}/r/{rendition}?token=…`     | valid token       | Redirects to a shared rendition (`{rendition}` is a definition id), to display it; 404 otherwise, and for a protected share. |
+| `GET /s/{id}/a/{asset}/r/{rendition}/download?token=…` | valid token, or `jwt` for a protected share | [Downloads](#download) a shared rendition, logged in the audit log; 404 otherwise. |
 | `GET /s/{id}/a/{attachment}?token=…`              | valid token       | Redirects to an attachment; 404 otherwise, and for a protected share. |
 
-When `MATOMO_URL` is set, rendition views are tracked as Matomo content impressions; a
-tracking failure never fails the response.
+When `MATOMO_URL` is set, rendition views and downloads are tracked as Matomo content
+impressions; a tracking failure never fails the response.
+
+### Download
+
+Each rendition of `alternateUrls` has a `url`, which displays it, and a `downloadUrl`
+(`…/download`, same rules as the `url`), which downloads it:
+
+- it redirects to the file served as an attachment named
+  `{asset name without extension} - {rendition name}.{extension}`, or answers `{"url": "…"}`
+  to a request asking for JSON first (`Accept: application/json`), never cached;
+- it logs `asset_downloaded` on the asset in the [audit log](./audit-log.md#download-links),
+  with the rendition and the share (`shareId`): the actor is the visitor, `anonymous` with
+  their IP address, or the user whose access token the request carries. A `HEAD` request is
+  not logged;
+- past 300 downloads per hour for the same share and IP address (rate limiter
+  `share_download_log`, sliding window, Redis pool `rate_limiter.cache`), the files are still
+  served, without being logged: a visitor cannot fill the audit log.
+
+The attachments of a share (`attachments[].url`) have no download link: they are not logged.
 
 A link is revoked by deleting it; `enabled`, `startsAt` and `expiresAt` suspend it.
 
@@ -131,7 +154,9 @@ opens the share dialog (`features/share/ShareDialog.tsx`):
   page, embedded as an `iframe` that asks the password.
 
 The public page (`app/s/[id]/[token]`) shows a single asset directly, or a gallery with a
-viewer (`?asset=<id>`), "Download all…" with a choice of renditions, the "Attached files",
+viewer (`?asset=<id>`), "Download all…" with a choice of renditions (the files are saved one
+after the other through their `downloadUrl`, without opening a window; a file that fails does
+not stop the others, and their number is told at the end), the "Attached files",
 and, first, a blocking "Terms & Conditions" dialog when the workspace has terms. It is not
 indexed by search engines and has its own Open Graph preview. An invalid link shows "This
 link is not valid or has expired".
