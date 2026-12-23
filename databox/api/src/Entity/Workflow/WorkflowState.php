@@ -148,7 +148,7 @@ class WorkflowState extends BaseWorkflowState
     private ?int $number = null;
 
     /**
-     * The workflow name before its first ":" (e.g. "asset-ingest" for "asset-ingest:<workspace id>").
+     * The workflow name before its first ":" (e.g. "asset-ingest" for `asset-ingest:<workspace id>`).
      */
     #[ORM\Column(type: Types::STRING, length: self::TYPE_LENGTH, nullable: true)]
     private ?string $type = null;
