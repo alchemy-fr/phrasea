@@ -115,6 +115,48 @@ class AttributeDefinitionToolsTest extends AbstractToolTestCase
         ]);
     }
 
+    public function testCreateDefinitionWithLimits(): void
+    {
+        $this->kernel->willRespond(['id' => 'a1'], 201);
+
+        $this->tools->createDefinition(
+            workspaceId: 'w1',
+            name: 'Keywords',
+            policyId: 'p1',
+            type: 'keyword',
+            multiple: true,
+            minLength: 2,
+            maxLength: 50,
+            minEntries: 1,
+            maxEntries: 10,
+        );
+
+        $this->assertLastRequest('POST', '/attribute-definitions', body: [
+            'workspace' => '/workspaces/w1',
+            'name' => 'Keywords',
+            'policy' => '/attribute-policies/p1',
+            'type' => 'keyword',
+            'multiple' => true,
+            'minLength' => 2,
+            'maxLength' => 50,
+            'minEntries' => 1,
+            'maxEntries' => 10,
+        ]);
+    }
+
+    public function testUpdateDefinitionLimits(): void
+    {
+        $this->kernel->willRespond(['id' => 'a1']);
+
+        $this->tools->updateDefinition('a1', minValue: 0, maxValue: 99.5);
+
+        // A zero bound is sent, JSON dropping its fraction
+        $this->assertLastRequest('PATCH', '/attribute-definitions/a1', body: [
+            'minValue' => 0,
+            'maxValue' => 99.5,
+        ]);
+    }
+
     public function testSortAndDeleteDefinitions(): void
     {
         $this->kernel->willRespond(null, 204);

@@ -217,6 +217,39 @@ final class AssetImportPipelineTest extends AbstractDataboxTestCase
         $this->assertStringStartsWith('Invalid JSON', $messages[6]);
     }
 
+    public function testAnEntryOutOfTheLimitsOfAnAttributeFailsAlone(): void
+    {
+        [$workspace] = $this->createWorkspaceWithDefaults('ws-import', self::OWNER);
+        $policy = $this->createAttributePolicy(['workspace' => $workspace, 'name' => 'Import']);
+        $keywords = $this->createAttributeDefinition(['workspace' => $workspace, 'policy' => $policy, 'name' => 'Keywords', 'slug' => 'keywords', 'multiple' => true, 'no_flush' => true]);
+        $keywords->setMinEntries(1);
+        $keywords->setMaxEntries(2);
+        $keywords->setMaxLength(5);
+        self::getEntityManager()->flush();
+
+        $importId = $this->postImport($workspace, self::ndjson([
+            ['key' => 'too-many', 'name' => 'a', 'attributes' => ['keywords' => ['sea', 'sky', 'sun']]],
+            ['key' => 'none', 'name' => 'b'],
+            ['key' => 'too-long', 'name' => 'c', 'attributes' => ['keywords' => ['mountain']]],
+            ['key' => 'ok', 'name' => 'd', 'attributes' => ['keywords' => ['sea', 'sky']]],
+            ['key' => 'ok-2', 'name' => 'e', 'attributes' => ['keywords' => 'sea']],
+        ]))->toArray()['id'];
+        $this->consumeImportMessages();
+
+        $messages = [];
+        foreach (self::getEntityManager()->getRepository(AssetImportError::class)->findBy(['import' => $importId], ['line' => 'ASC']) as $error) {
+            $messages[$error->getLine()] = $error->getMessage();
+        }
+        $import = $this->findImport($importId);
+        $this->assertSame(AssetImportStatusEnum::Completed, $import->getStatus());
+        $this->assertSame([2, 3], [$import->getCreated(), $import->getFailed()], json_encode($messages));
+        $this->assertSame([1, 2, 3], array_keys($messages));
+        $this->assertStringContainsString('Attribute "Keywords" accepts 2 values at most', $messages[1]);
+        $this->assertStringContainsString('Attribute "Keywords" is required: it needs at least 1 value', $messages[2]);
+        $this->assertStringContainsString('This value is too long: 8 characters, 5 at most', $messages[3]);
+        $this->assertCount(2, self::getEntityManager()->getRepository(Attribute::class)->findBy(['asset' => $this->findAssetByKey($workspace, 'ok')->getId(), 'definition' => $keywords->getId()]));
+    }
+
     public function testAnInvalidJsonFileFailsTheImport(): void
     {
         [$workspace] = $this->createWorkspaceWithDefaults('ws-import', self::OWNER);

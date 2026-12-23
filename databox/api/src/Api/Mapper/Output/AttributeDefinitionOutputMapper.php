@@ -75,6 +75,7 @@ class AttributeDefinitionOutputMapper implements OutputMapperInterface
         $output->namePriority = $data->getNamePriority();
         $output->useAsName = $data->isUseAsName();
         $output->valuesCopyTaskId = $data->valuesCopyTaskId;
+        $output->valuesRevalidationTaskId = $data->valuesRevalidationTaskId;
 
         if ($this->hasGroup(AttributeDefinition::GROUP_LIST, $context)) {
             $output->labels = $data->getLabels();
@@ -82,6 +83,10 @@ class AttributeDefinitionOutputMapper implements OutputMapperInterface
             $output->required = $data->isRequired();
             $output->minLength = $data->getMinLength();
             $output->maxLength = $data->getMaxLength();
+            $output->minValue = $data->getMinValue();
+            $output->maxValue = $data->getMaxValue();
+            $output->minEntries = $data->getMinEntries();
+            $output->maxEntries = $data->getMaxEntries();
             $output->editableInGui = $data->isEditableInGui();
             $output->aiPrompt = $data->getAiPrompt();
             $output->writeMetadataRenditions = array_map(

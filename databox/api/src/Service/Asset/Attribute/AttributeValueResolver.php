@@ -4,6 +4,7 @@ namespace App\Service\Asset\Attribute;
 
 use App\Attribute\AttributeInterface;
 use App\Attribute\AttributeTypeRegistry;
+use App\Attribute\AttributeValueChecker;
 use App\Attribute\Type\AttributeTypeInterface;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
@@ -25,6 +26,7 @@ final class AttributeValueResolver implements ResetInterface
         private readonly TemplateResolver $templateResolver,
         private readonly AttributeTypeRegistry $attributeTypeRegistry,
         private readonly AttributeDefinitionRepository $attributeDefinitionRepository,
+        private readonly AttributeValueChecker $valueChecker,
     ) {
     }
 
@@ -166,9 +168,9 @@ final class AttributeValueResolver implements ResetInterface
         if (null === $normalizedValue) {
             return null;
         }
-        $isInvalid = !empty($type->validate($normalizedValue));
+        $hasTypeErrors = null !== $this->valueChecker->getTypeErrors($definition, $normalizedValue);
         $value = $type->convertToDbValue($normalizedValue);
-        if ($isInvalid && !$definition->isAllowInvalid()) {
+        if ($hasTypeErrors && !$definition->isAllowInvalid()) {
             throw new EntityDisableNotifyableException($definition, sprintf('Invalid value "%s" for "%s" (locale=%s) attribute %s value', $value, $definition->getName(), $locale, Attribute::ORIGIN_LABELS[$origin] ?? $origin), sprintf('Invalid value "%s"', $value));
         }
 
@@ -181,7 +183,8 @@ final class AttributeValueResolver implements ResetInterface
         $attribute->setAsset($asset);
         $attribute->setOrigin($origin);
         $attribute->setValue($value);
-        $attribute->setInvalid($isInvalid);
+        // A value out of the limits of the definition is kept, flagged as invalid: the definition stays enabled
+        $attribute->setInvalid($hasTypeErrors || null !== $this->valueChecker->getLimitErrors($definition, $normalizedValue));
         $attribute->setPosition($position);
 
         $attributesIndex->addAttribute($attribute);

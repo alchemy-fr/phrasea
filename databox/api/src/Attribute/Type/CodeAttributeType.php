@@ -16,4 +16,10 @@ class CodeAttributeType extends TextareaAttributeType
     {
         return false;
     }
+
+    #[\Override]
+    public function supportsLengthLimits(): bool
+    {
+        return false;
+    }
 }

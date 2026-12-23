@@ -19,6 +19,7 @@ import {
     getAttributePolicies,
     postAttributeDefinition,
     putAttributeDefinition,
+    revalidateAttributeValues,
     sortAttributeDefinitions,
 } from '@/lib/api/metadata';
 import {Button} from '@alchemy/ui/ui/button';
@@ -46,6 +47,13 @@ import {
     type HierarchyBindingValue,
     isHierarchyRangeInvalid,
 } from '@/features/attributes/hierarchy/HierarchyBindingFields';
+import {
+    type AttributeLimits,
+    effectiveLimits,
+    limitFields,
+    supportsLengthLimits,
+    supportsValueLimits,
+} from '@/features/attributes/limits';
 
 /**
  * The hierarchy binding sent with an entity definition.
@@ -74,13 +82,39 @@ export const aiPromptAttributeTypes: string[] = [
     AttributeType.Entity,
 ];
 
+/**
+ * Tells that an operation task was started on the values of a definition,
+ * with a link to it for those who can read the operation tasks: the admins.
+ */
+function useValuesTaskToast(): (message: string, taskId: string) => void {
+    const {t} = useTranslation();
+    const router = useRouter();
+    const {hasRole} = useAuth();
+    const isAdmin = hasRole(AppRole.DataboxAdmin) || hasRole(AppRole.Admin);
+
+    return (message, taskId) =>
+        toast.info(
+            message,
+            isAdmin
+                ? {
+                      action: {
+                          label: t(
+                              'attribute_def.duplicate_values_task',
+                              'View the task'
+                          ),
+                          onClick: () =>
+                              router.push(routes.operationTaskDetails(taskId)),
+                      },
+                  }
+                : undefined
+        );
+}
+
 export function AttributeDefinitionsTab({workspace}: WorkspaceTabProps) {
     const {t} = useTranslation();
     const queryClient = useQueryClient();
-    const router = useRouter();
     const confirm = useConfirm();
-    const {hasRole} = useAuth();
-    const isAdmin = hasRole(AppRole.DataboxAdmin) || hasRole(AppRole.Admin);
+    const notifyValuesTask = useValuesTaskToast();
     const definitions = useInfiniteList<AttributeDefinition>({
         queryKey: ['attribute-definitions', 'manage', workspace.id],
         fetchPage: ({query, url, signal}) =>
@@ -136,28 +170,13 @@ export function AttributeDefinitionsTab({workspace}: WorkspaceTabProps) {
         const copy = await duplicateAttributeDefinition(d.id, {
             copyValues: copyValues.current,
         });
-        const taskId = copy.valuesCopyTaskId;
-        if (taskId) {
-            toast.info(
+        if (copy.valuesCopyTaskId) {
+            notifyValuesTask(
                 t(
                     'attribute_def.duplicate_values_started',
                     'Copying the asset values in the background'
                 ),
-                // The operation tasks are only readable by the admins
-                isAdmin
-                    ? {
-                          action: {
-                              label: t(
-                                  'attribute_def.duplicate_values_task',
-                                  'View the task'
-                              ),
-                              onClick: () =>
-                                  router.push(
-                                      routes.operationTaskDetails(taskId)
-                                  ),
-                          },
-                      }
-                    : undefined
+                copy.valuesCopyTaskId
             );
         }
 
@@ -249,6 +268,7 @@ function DefinitionForm({
 }) {
     const {t} = useTranslation();
     const confirm = useConfirm();
+    const notifyValuesTask = useValuesTaskToast();
     const [form, setForm] = useState({
         name: d?.name ?? '',
         translations: d?.translations?.name ?? {},
@@ -277,6 +297,7 @@ function DefinitionForm({
         translatable: d?.translatable ?? false,
         multiple: d?.multiple ?? false,
         allowInvalid: d?.allowInvalid ?? false,
+        limits: limitInputs(d),
         facetEnabled: d?.facetEnabled ?? false,
         fallback: localized(d?.fallback),
         initialValues: localized(d?.initialValues),
@@ -303,6 +324,39 @@ function DefinitionForm({
     const typeLocked = !!d && typeOptions.length <= 1;
     const typeLabel = (type: string) =>
         fieldTypes.find(f => f.value === type)?.label ?? type;
+    const setLimit = (k: keyof AttributeLimits, v: string) =>
+        setForm(f => ({...f, limits: {...f.limits, [k]: v}}));
+    const limitErrors = {
+        length: supportsLengthLimits(form.type)
+            ? limitRangeError(
+                  form.limits.minLength,
+                  form.limits.maxLength,
+                  true
+              )
+            : undefined,
+        value: supportsValueLimits(form.type)
+            ? limitRangeError(form.limits.minValue, form.limits.maxValue, false)
+            : undefined,
+        entries: form.multiple
+            ? limitRangeError(
+                  form.limits.minEntries,
+                  form.limits.maxEntries,
+                  true
+              )
+            : undefined,
+    };
+    const limitErrorText = (error: LimitRangeError | undefined) =>
+        error === 'order'
+            ? t(
+                  'attribute_def.limits.order',
+                  'The minimum must not exceed the maximum'
+              )
+            : error === 'invalid'
+              ? t(
+                    'attribute_def.limits.invalid',
+                    'Whole numbers only, 0 or more, and a maximum of 1 or more'
+                )
+              : undefined;
 
     /**
      * Asks to confirm a type change, which converts the existing values.
@@ -350,6 +404,59 @@ function DefinitionForm({
         return confirmed ? reindex.current : null;
     };
 
+    /**
+     * Asks whether to check the existing values against the changed limits.
+     * Resolves to the answer, null when the save is cancelled.
+     */
+    const confirmLimitsChange = async (): Promise<boolean | null> => {
+        const revalidate = {current: false};
+        const confirmed = await confirm({
+            title: t(
+                'attribute_def.limits.change_title',
+                'Save the new limits?'
+            ),
+            description: t(
+                'attribute_def.limits.change_description',
+                'The limits apply to the values written from now on: the existing values are left as they are.'
+            ),
+            confirmLabel: t('common.save', 'Save'),
+            children: (
+                <RevalidateValuesField
+                    onChange={v => {
+                        revalidate.current = v;
+                    }}
+                />
+            ),
+        });
+
+        return confirmed ? revalidate.current : null;
+    };
+
+    // The definition is saved by then: a failure here is told as its own
+    const startRevalidation = async (id: string) => {
+        try {
+            const {valuesRevalidationTaskId} =
+                await revalidateAttributeValues(id);
+            if (valuesRevalidationTaskId) {
+                notifyValuesTask(
+                    t(
+                        'attribute_def.limits.revalidate_started',
+                        'Checking the existing values in the background'
+                    ),
+                    valuesRevalidationTaskId
+                );
+            }
+        } catch (e: any) {
+            toast.error(
+                t(
+                    'attribute_def.limits.revalidate_failed',
+                    'The attribute is saved, but the check of the existing values could not be started'
+                ),
+                {description: e?.message}
+            );
+        }
+    };
+
     const save = async () => {
         let reindexAssets: boolean | undefined;
         if (d && form.type !== d.type) {
@@ -358,6 +465,27 @@ function DefinitionForm({
                 return;
             }
             reindexAssets = answer;
+        }
+
+        // The limits the saved definition applies, the others being cleared
+        const limits = effectiveLimits({
+            type: form.type as AttributeType,
+            multiple: form.multiple,
+            ...parseLimits(form.limits),
+        });
+        let revalidate = false;
+        if (
+            d &&
+            // Its values are migrated in the background, then read in the new type
+            d.type !== AttributeType.Entity &&
+            form.type !== AttributeType.Entity &&
+            limitFields.some(k => limits[k] !== effectiveLimits(d)[k])
+        ) {
+            const answer = await confirmLimitsChange();
+            if (answer === null) {
+                return;
+            }
+            revalidate = answer;
         }
 
         setSaving(true);
@@ -386,6 +514,7 @@ function DefinitionForm({
                 translatable: form.translatable,
                 multiple: form.multiple,
                 allowInvalid: form.allowInvalid,
+                ...sentLimits(form.type, form.multiple, limits),
                 facetEnabled: form.facetEnabled,
                 fallback: form.fallback,
                 initialValues: form.initialValues,
@@ -419,6 +548,9 @@ function DefinitionForm({
             toast.success(t('attribute_def.saved', 'Attribute saved'));
             markSaved();
             onSaved(saved);
+            if (revalidate) {
+                await startRevalidation(saved.id);
+            }
         } catch (e: any) {
             toast.error(e?.message);
         } finally {
@@ -662,6 +794,67 @@ function DefinitionForm({
                     }
                 )}
             </div>
+            {supportsLengthLimits(form.type) ? (
+                <LimitRangeFields
+                    minLabel={t(
+                        'attribute_def.limits.min_length',
+                        'Minimum length'
+                    )}
+                    maxLabel={t(
+                        'attribute_def.limits.max_length',
+                        'Maximum length'
+                    )}
+                    help={t(
+                        'attribute_def.limits.length_help',
+                        'Number of characters of a value'
+                    )}
+                    min={form.limits.minLength}
+                    max={form.limits.maxLength}
+                    onMinChange={v => setLimit('minLength', v)}
+                    onMaxChange={v => setLimit('maxLength', v)}
+                    error={limitErrorText(limitErrors.length)}
+                    integer
+                />
+            ) : null}
+            {supportsValueLimits(form.type) ? (
+                <LimitRangeFields
+                    minLabel={t(
+                        'attribute_def.limits.min_value',
+                        'Minimum value'
+                    )}
+                    maxLabel={t(
+                        'attribute_def.limits.max_value',
+                        'Maximum value'
+                    )}
+                    min={form.limits.minValue}
+                    max={form.limits.maxValue}
+                    onMinChange={v => setLimit('minValue', v)}
+                    onMaxChange={v => setLimit('maxValue', v)}
+                    error={limitErrorText(limitErrors.value)}
+                />
+            ) : null}
+            {form.multiple ? (
+                <LimitRangeFields
+                    minLabel={t(
+                        'attribute_def.limits.min_entries',
+                        'Minimum number of values'
+                    )}
+                    maxLabel={t(
+                        'attribute_def.limits.max_entries',
+                        'Maximum number of values'
+                    )}
+                    help={t(
+                        'attribute_def.limits.min_entries_help',
+                        'With a minimum, the attribute becomes mandatory when an asset is created.'
+                    )}
+                    min={form.limits.minEntries}
+                    max={form.limits.maxEntries}
+                    onMinChange={v => setLimit('minEntries', v)}
+                    onMaxChange={v => setLimit('maxEntries', v)}
+                    error={limitErrorText(limitErrors.entries)}
+                    integer
+                />
+            ) : null}
             {form.useAsName ? (
                 <FormRow
                     label={t('attribute_def.name_priority', 'Name priority')}
@@ -798,7 +991,8 @@ function DefinitionForm({
                     disabled={
                         !form.name.trim() ||
                         (form.type === AttributeType.Entity &&
-                            isHierarchyRangeInvalid(form.hierarchy))
+                            isHierarchyRangeInvalid(form.hierarchy)) ||
+                        Object.values(limitErrors).some(Boolean)
                     }
                 >
                     <SaveIcon /> {t('common.save', 'Save')}
@@ -863,6 +1057,152 @@ function ReindexAssetsField({onChange}: {onChange: (v: boolean) => void}) {
                 }}
             />
         </LabeledControl>
+    );
+}
+
+function RevalidateValuesField({onChange}: {onChange: (v: boolean) => void}) {
+    const {t} = useTranslation();
+    const [checked, setChecked] = useState(false);
+
+    return (
+        <LabeledControl
+            label={t(
+                'attribute_def.limits.revalidate',
+                'Check the existing values in the background'
+            )}
+            description={t(
+                'attribute_def.limits.revalidate_help',
+                'The values out of the limits are flagged as invalid and leave the search; those back within them are restored. None is changed or removed.'
+            )}
+        >
+            <Checkbox
+                checked={checked}
+                onCheckedChange={v => {
+                    setChecked(v === true);
+                    onChange(v === true);
+                }}
+            />
+        </LabeledControl>
+    );
+}
+
+type LimitInputs = Record<keyof AttributeLimits, string>;
+
+/** The limits of a definition as typed: empty without bound */
+function limitInputs(d?: AttributeDefinition): LimitInputs {
+    return Object.fromEntries(
+        limitFields.map(k => [k, d?.[k]?.toString() ?? ''])
+    ) as LimitInputs;
+}
+
+function parseLimits(inputs: LimitInputs): Required<AttributeLimits> {
+    return Object.fromEntries(
+        limitFields.map(k => [
+            k,
+            inputs[k].trim() !== '' ? Number(inputs[k]) : null,
+        ])
+    ) as Required<AttributeLimits>;
+}
+
+/**
+ * The limits sent with a definition: the ones its type and "Multiple values"
+ * give a meaning to, an emptied bound as null. The API clears the others.
+ */
+function sentLimits(
+    type: string,
+    multiple: boolean,
+    limits: Required<AttributeLimits>
+): AttributeLimits {
+    return {
+        ...(supportsLengthLimits(type)
+            ? {minLength: limits.minLength, maxLength: limits.maxLength}
+            : {}),
+        ...(supportsValueLimits(type)
+            ? {minValue: limits.minValue, maxValue: limits.maxValue}
+            : {}),
+        ...(multiple
+            ? {minEntries: limits.minEntries, maxEntries: limits.maxEntries}
+            : {}),
+    };
+}
+
+type LimitRangeError = 'order' | 'invalid';
+
+/**
+ * What the API would refuse in a pair of bounds: lengths and numbers of
+ * values are whole numbers, 0 or more, with a maximum of 1 or more.
+ */
+function limitRangeError(
+    min: string,
+    max: string,
+    integer: boolean
+): LimitRangeError | undefined {
+    const bounds = [min, max]
+        .map(v => v.trim())
+        .map(v => (v !== '' ? Number(v) : null));
+    if (
+        bounds.some(
+            v =>
+                v !== null &&
+                (!Number.isFinite(v) ||
+                    (integer && (!Number.isInteger(v) || v < 0)))
+        ) ||
+        (integer && bounds[1] !== null && bounds[1] < 1)
+    ) {
+        return 'invalid';
+    }
+
+    return bounds[0] !== null && bounds[1] !== null && bounds[0] > bounds[1]
+        ? 'order'
+        : undefined;
+}
+
+function LimitRangeFields({
+    minLabel,
+    maxLabel,
+    help,
+    min,
+    max,
+    onMinChange,
+    onMaxChange,
+    error,
+    integer = false,
+}: {
+    minLabel: string;
+    maxLabel: string;
+    help?: string;
+    min: string;
+    max: string;
+    onMinChange: (v: string) => void;
+    onMaxChange: (v: string) => void;
+    error?: string;
+    integer?: boolean;
+}) {
+    const numberProps = integer
+        ? {min: 0, step: 1, inputMode: 'numeric' as const}
+        : {step: 'any', inputMode: 'decimal' as const};
+
+    return (
+        <div className="grid gap-3 sm:grid-cols-2">
+            <FormRow label={minLabel} help={help} error={error}>
+                <Input
+                    type="number"
+                    {...numberProps}
+                    value={min}
+                    onChange={e => onMinChange(e.target.value)}
+                    aria-invalid={!!error || undefined}
+                />
+            </FormRow>
+            <FormRow label={maxLabel}>
+                <Input
+                    type="number"
+                    {...numberProps}
+                    value={max}
+                    onChange={e => onMaxChange(e.target.value)}
+                    aria-invalid={!!error || undefined}
+                />
+            </FormRow>
+        </div>
     );
 }
 

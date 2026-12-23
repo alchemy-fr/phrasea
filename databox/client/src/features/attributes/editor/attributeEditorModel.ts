@@ -1,5 +1,7 @@
+import type {TFunction} from 'i18next';
 import type {
     AssetAnnotation,
+    AssetTypeFilter,
     Attribute,
     AttributeBatchAction,
     AttributeDefinition,
@@ -8,6 +10,12 @@ import {AttributeBatchActionEnum} from '@/types/api';
 import {NO_LOCALE} from '@/lib/utils/locale';
 import {deepEquals} from '@alchemy/ui/utils/misc';
 import {getAttributeType} from '@/features/attributes/types/registry';
+import {
+    enforcesLimits,
+    getEntriesErrors,
+    getValueLimitError,
+    isMandatoryAtCreation,
+} from '@/features/attributes/limits';
 
 export type AttrValue = {
     /** attribute id (existing) or a temporary local id */
@@ -231,4 +239,116 @@ export function indexToCreateActions(
     definitions: DefinitionIndex
 ): AttributeBatchAction[] {
     return computeBatchActions(index, definitions, {});
+}
+
+/** The limits of a definition its values break */
+export type DefinitionErrors = {
+    /** On the number of values, when no language is filled */
+    entries?: string;
+    /** locale → error on its number of values */
+    localeEntries: Record<string, string>;
+    /** id of the value → error on its length or value */
+    values: Record<string, string>;
+};
+
+/** definitionId → errors, for the definitions breaking a limit only */
+export type AttributeErrors = Record<string, DefinitionErrors>;
+
+function listOf(entry: AttrValue | AttrValue[] | undefined): AttrValue[] {
+    return Array.isArray(entry) ? entry : entry ? [entry] : [];
+}
+
+/**
+ * The values the API would read, in the order of the editor: an empty one is
+ * no value.
+ */
+function filledValues(
+    def: AttributeDefinition,
+    entry: AttrValue | AttrValue[] | undefined
+): {id: string; value: unknown}[] {
+    return listOf(entry)
+        .map(v => {
+            const value = normalizeValue(def, v.value);
+
+            return {
+                id: v.id,
+                value: typeof value === 'string' ? value.trim() : value,
+            };
+        })
+        .filter(v => !isEmpty(v.value));
+}
+
+/**
+ * The limits of the definitions the values of the editor break, as the API
+ * judges them. Editing an asset (`remote` holds its values) only checks what
+ * changed: the values written, and the number of values of the attributes
+ * touched. Creating one checks every value, and the attributes a minimum
+ * number of values makes mandatory.
+ */
+export function getAttributeErrors(
+    current: AttributeIndex,
+    definitions: DefinitionIndex,
+    t: TFunction,
+    {remote, target}: {remote?: AttributeIndex; target: AssetTypeFilter}
+): AttributeErrors {
+    const result: AttributeErrors = {};
+
+    for (const def of Object.values(definitions)) {
+        if (
+            !def.canEdit ||
+            !def.editable ||
+            !def.editableInGui ||
+            !enforcesLimits(def) ||
+            (target && def.target && (def.target & target) === 0)
+        ) {
+            continue;
+        }
+
+        const errors: DefinitionErrors = {localeEntries: {}, values: {}};
+        const counts: Record<string, number> = {};
+        let touched = !remote;
+        const locales = new Set([
+            ...Object.keys(current[def.id] ?? {}),
+            ...Object.keys(remote?.[def.id] ?? {}),
+        ]);
+        for (const locale of locales) {
+            const values = filledValues(def, current[def.id]?.[locale]);
+            const before = filledValues(def, remote?.[def.id]?.[locale]);
+            counts[locale] = values.length;
+            if (!deepEquals(values, before)) {
+                touched = true;
+            }
+            for (const v of values) {
+                const previous = before.find(b => b.id === v.id);
+                if (previous && deepEquals(previous.value, v.value)) {
+                    continue;
+                }
+                const error = getValueLimitError(def, v.value, t);
+                if (error) {
+                    errors.values[v.id] = error;
+                }
+            }
+        }
+
+        if (def.multiple && touched) {
+            const entries = getEntriesErrors(
+                def,
+                counts,
+                t,
+                !!remote || isMandatoryAtCreation(def, target)
+            );
+            errors.entries = entries.all;
+            errors.localeEntries = entries.locales;
+        }
+
+        if (
+            errors.entries ||
+            Object.keys(errors.localeEntries).length > 0 ||
+            Object.keys(errors.values).length > 0
+        ) {
+            result[def.id] = errors;
+        }
+    }
+
+    return result;
 }

@@ -215,6 +215,28 @@ function useTaskTypes(): TaskType[] {
             ],
         },
         {
+            id: 'revalidate_attribute_values',
+            label: t('tasks.revalidate_values', 'Check attribute values'),
+            description: t(
+                'tasks.revalidate_values_desc',
+                'Checks the existing values of an attribute against its limits: the values out of them are flagged as invalid, those back within them are restored.'
+            ),
+            fields: [
+                {
+                    name: 'workspaceId',
+                    label: t('asset.info.workspace', 'Workspace'),
+                    type: 'workspace',
+                    required: true,
+                },
+                {
+                    name: 'definitionId',
+                    label: t('common.attribute', 'Attribute'),
+                    type: 'attribute',
+                    required: true,
+                },
+            ],
+        },
+        {
             id: 'copy_attribute_values',
             label: t('tasks.copy_values', 'Copy attribute values'),
             description: '',

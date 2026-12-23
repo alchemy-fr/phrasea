@@ -22,11 +22,13 @@ use App\Api\Model\Output\AttributeOutput;
 use App\Api\Processor\AttributeBatchReviewProcessor;
 use App\Api\Processor\AttributeReviewProcessor;
 use App\Api\Processor\BatchAttributeUpdateProcessor;
+use App\Api\Processor\DeleteAttributeProcessor;
 use App\Api\Processor\InputMapperProcessor;
 use App\Api\Provider\AttributeCollectionProvider;
 use App\Attribute\AttributeInterface;
 use App\Entity\Traits\AssetAnnotationsTrait;
 use App\Repository\Core\AttributeRepository;
+use App\Validator\AttributeEntriesConstraint;
 use App\Validator\UniqueAttributeConstraint;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -37,7 +39,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     shortName: 'attribute',
     operations: [
         new Get(security: 'is_granted("READ", object)'),
-        new Delete(security: 'is_granted("DELETE", object)'),
+        new Delete(security: 'is_granted("DELETE", object)', processor: DeleteAttributeProcessor::class),
         new Patch(security: 'is_granted("EDIT", object)', processor: InputMapperProcessor::class),
         new GetCollection(
             parameters: [
@@ -124,6 +126,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Entity(repositoryClass: AttributeRepository::class)]
 #[ORM\Index(name: 'attribute_embedding_id_idx', columns: ['id'], options: ['where' => '(embedding IS NOT NULL)'])]
 #[UniqueAttributeConstraint]
+#[AttributeEntriesConstraint]
 class Attribute extends AbstractBaseAttribute implements ESIndexableDeleteDependencyInterface
 {
     use AssetAnnotationsTrait;

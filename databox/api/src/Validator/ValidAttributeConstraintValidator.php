@@ -5,14 +5,17 @@ declare(strict_types=1);
 namespace App\Validator;
 
 use App\Attribute\AttributeTypeRegistry;
+use App\Attribute\AttributeValueChecker;
 use App\Entity\Core\AbstractBaseAttribute;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 
 class ValidAttributeConstraintValidator extends ConstraintValidator
 {
-    public function __construct(private readonly AttributeTypeRegistry $typeRegistry)
-    {
+    public function __construct(
+        private readonly AttributeTypeRegistry $typeRegistry,
+        private readonly AttributeValueChecker $valueChecker,
+    ) {
     }
 
     /**
@@ -43,7 +46,7 @@ class ValidAttributeConstraintValidator extends ConstraintValidator
             return;
         }
 
-        foreach ($type->validate($normalized) ?? [] as $error) {
+        foreach ($this->valueChecker->getErrors($definition, $normalized) ?? [] as $error) {
             $this->context->buildViolation($error)
                 ->atPath('value')
                 ->setInvalidValue($v)

@@ -152,6 +152,16 @@ abstract class AbstractAttributeType implements AttributeTypeInterface
         return true;
     }
 
+    public function supportsLengthLimits(): bool
+    {
+        return false;
+    }
+
+    public function supportsValueLimits(): bool
+    {
+        return false;
+    }
+
     public function getElasticSearchRawField(): ?string
     {
         return null;

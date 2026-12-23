@@ -91,4 +91,14 @@ interface AttributeTypeInterface
     public function normalizeBuckets(array $buckets): array;
 
     public function isListed(): bool;
+
+    /**
+     * Whether a definition of this type can bound the length of its values (minLength, maxLength).
+     */
+    public function supportsLengthLimits(): bool;
+
+    /**
+     * Whether a definition of this type can bound its numeric values (minValue, maxValue).
+     */
+    public function supportsValueLimits(): bool;
 }

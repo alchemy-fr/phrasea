@@ -13,6 +13,7 @@ use App\Attribute\Type\JsonAttributeType;
 use App\Attribute\Type\KeywordAttributeType;
 use App\Attribute\Type\NumberAttributeType;
 use App\Attribute\Type\TextareaAttributeType;
+use App\Attribute\Type\TextAttributeType;
 use App\Entity\Core\AttributeDefinition;
 use App\Entity\Core\AttributeEntity;
 use App\Entity\Core\EntityList;
@@ -65,6 +66,49 @@ class DescriptionSchemaBuilderTest extends TestCase
         $fields = $builder->buildFieldList($targets);
         $this->assertStringContainsString('"description": Description', $fields);
         $this->assertStringContainsString('Try to guess the approximate date of the document', $fields);
+    }
+
+    public function testTheLimitsAreDescribedInWords(): void
+    {
+        $title = self::definition('title', TextAttributeType::NAME, 'Give a title');
+        $title->setMaxLength(100);
+        $summary = self::definition('summary', TextareaAttributeType::NAME, 'Summarize');
+        $summary->setMinLength(20);
+        $summary->setMaxLength(500);
+        $count = self::definition('count', NumberAttributeType::NAME, 'Count the people');
+        $count->setMinValue(0);
+        $rating = self::definition('rating', NumberAttributeType::NAME, 'Rate it');
+        $rating->setMinValue(0.5);
+        $rating->setMaxValue(5);
+        $keywords = self::definition('keywords', KeywordAttributeType::NAME, 'Give keywords', multiple: true);
+        $keywords->setMaxLength(30);
+        $keywords->setMinEntries(2);
+        $keywords->setMaxEntries(5);
+        $tags = self::definition('tags', KeywordAttributeType::NAME, 'Give tags', multiple: true);
+        $tags->setMinEntries(1);
+        // Limits the type does not support are not described
+        $date = self::definition('date', DateAttributeType::NAME, 'Shooting date');
+        $date->setMaxLength(10);
+        $date->setMinEntries(2);
+
+        $builder = $this->createBuilder();
+        $targets = $builder->getTargets([$title, $summary, $count, $rating, $keywords, $tags, $date], [], ['en'], 'en', false);
+        $schema = $builder->buildSchema($targets);
+
+        $this->assertStringContainsString('(text, written in English (en), 100 characters at most). Give a title', $schema['properties']['title']['description']);
+        $this->assertStringContainsString(', between 20 and 500 characters). Summarize', $schema['properties']['summary']['description']);
+        $this->assertStringContainsString('(a number, 0 at least). Count the people', $schema['properties']['count']['description']);
+        $this->assertStringContainsString('(a number, between 0.5 and 5). Rate it', $schema['properties']['rating']['description']);
+        $this->assertStringContainsString(', each value 30 characters at most, between 2 and 5 values). Give keywords', $schema['properties']['keywords']['description']);
+        $this->assertStringContainsString(', 1 value at least). Give tags', $schema['properties']['tags']['description']);
+        $this->assertStringContainsString('(a date formatted YYYY-MM-DD). Shooting date', $schema['properties']['date']['description']);
+        $this->assertStringContainsString('100 characters at most', $builder->buildFieldList($targets));
+
+        // Not as JSON Schema keywords, which some providers refuse
+        $encoded = json_encode($schema, JSON_THROW_ON_ERROR);
+        foreach (['maxLength', 'minLength', 'minimum', 'maximum', 'minItems', 'maxItems'] as $keyword) {
+            $this->assertStringNotContainsString($keyword, $encoded);
+        }
     }
 
     public function testATranslatableAttributeIsAskedInEachLocale(): void

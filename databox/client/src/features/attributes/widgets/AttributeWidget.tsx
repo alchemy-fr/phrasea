@@ -19,19 +19,22 @@ import {isHierarchyEntityField} from '@/features/attributes/hierarchy/hierarchyF
 import {ColorInput} from '@/components/ui/color-input';
 
 export type AttributeWidgetProps = {
-    id: string;
-    definition: AttributeDefinition;
-    value: unknown;
+    'id': string;
+    'definition': AttributeDefinition;
+    'value': unknown;
     /** `item` is the selected object for relation types (entity, user) */
-    onChange: (value: unknown, item?: unknown) => void;
-    disabled?: boolean;
-    readOnly?: boolean;
-    autoFocus?: boolean;
+    'onChange': (value: unknown, item?: unknown) => void;
+    'disabled'?: boolean;
+    'readOnly'?: boolean;
+    'autoFocus'?: boolean;
     /** bulk editor: several assets have different values */
-    indeterminate?: boolean;
-    rtl?: boolean;
-    onKeyDown?: React.KeyboardEventHandler;
-    className?: string;
+    'indeterminate'?: boolean;
+    'rtl'?: boolean;
+    'onKeyDown'?: React.KeyboardEventHandler;
+    'className'?: string;
+    /** The help and the error of the field, for the text and number inputs */
+    'aria-describedby'?: string;
+    'aria-invalid'?: boolean;
 };
 
 function str(v: unknown): string {
@@ -59,6 +62,8 @@ export function AttributeWidget(props: AttributeWidgetProps) {
         rtl,
         onKeyDown,
         className,
+        'aria-describedby': describedBy,
+        'aria-invalid': invalid,
     } = props;
     // The name of the attribute, whatever is around the field: one of several
     // values, a language, the panel of the batch editor
@@ -66,6 +71,8 @@ export function AttributeWidget(props: AttributeWidgetProps) {
     const common = {
         id,
         'aria-label': label,
+        'aria-describedby': describedBy,
+        'aria-invalid': invalid || undefined,
         disabled,
         readOnly,
         autoFocus,

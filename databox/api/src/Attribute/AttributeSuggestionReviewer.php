@@ -40,6 +40,7 @@ final readonly class AttributeSuggestionReviewer
         private DeferredIndexListener $deferredIndexListener,
         private PostFlushStack $postFlushStack,
         private AuditLogManager $auditLogManager,
+        private AttributeEntriesValidator $entriesValidator,
     ) {
     }
 
@@ -59,6 +60,10 @@ final readonly class AttributeSuggestionReviewer
         }
         if ([] === $suggestions) {
             return;
+        }
+        if (self::ACCEPT === $decision) {
+            // Before the transaction, which an exception would leave with a closed entity manager
+            $this->entriesValidator->validateAcceptedSuggestions($suggestions);
         }
 
         DeferredIndexListener::disable();

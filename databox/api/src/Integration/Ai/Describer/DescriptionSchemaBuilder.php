@@ -39,6 +39,16 @@ final readonly class DescriptionSchemaBuilder
     ];
 
     /**
+     * Described types whose definition can bound the length of the values
+     * ({@see \App\Attribute\Type\AttributeTypeInterface::supportsLengthLimits()}).
+     */
+    private const array LENGTH_LIMITED_TYPES = [
+        TextAttributeType::NAME,
+        TextareaAttributeType::NAME,
+        KeywordAttributeType::NAME,
+    ];
+
+    /**
      * Free terms asked for a list too large to be offered.
      */
     final public const int MAX_CANDIDATES = 15;
@@ -264,7 +274,54 @@ final readonly class DescriptionSchemaBuilder
             ? ''
             : sprintf(', written in %s', self::getLanguageName($target->language));
 
-        return sprintf('%s (%s%s). %s', $definition->getName(), $format, $language, trim((string) $definition->getAiPrompt()));
+        return sprintf('%s (%s%s%s). %s', $definition->getName(), $format, $language, self::describeLimits($target), trim((string) $definition->getAiPrompt()));
+    }
+
+    /**
+     * The limits of the definition, in words: not every provider accepts their JSON Schema keywords.
+     */
+    private static function describeLimits(DescriptionTarget $target): string
+    {
+        $definition = $target->definition;
+        $isMultiple = !$target->candidates && $target->isMultiple();
+        $limits = [];
+
+        $bounds = match (true) {
+            in_array($target->getType(), self::LENGTH_LIMITED_TYPES, true) => self::describeBounds($definition->getMinLength(), $definition->getMaxLength(), 'character'),
+            NumberAttributeType::NAME === $target->getType() => self::describeBounds($definition->getMinValue(), $definition->getMaxValue()),
+            default => null,
+        };
+        if (null !== $bounds) {
+            $limits[] = ($isMultiple ? 'each value ' : '').$bounds;
+        }
+        if ($isMultiple && null !== $bounds = self::describeBounds($definition->getMinEntries(), $definition->getMaxEntries(), 'value')) {
+            $limits[] = $bounds;
+        }
+
+        return [] !== $limits ? ', '.implode(', ', $limits) : '';
+    }
+
+    /**
+     * @param string|null $unit what is counted, in the singular
+     */
+    private static function describeBounds(int|float|null $min, int|float|null $max, ?string $unit = null): ?string
+    {
+        return match (true) {
+            null !== $min && null !== $max => sprintf('between %s and %s', self::formatBound($min), self::formatBound($max, $unit, true)),
+            null !== $min => sprintf('%s at least', self::formatBound($min, $unit)),
+            null !== $max => sprintf('%s at most', self::formatBound($max, $unit)),
+            default => null,
+        };
+    }
+
+    private static function formatBound(int|float $bound, ?string $unit = null, bool $plural = false): string
+    {
+        $number = (string) (floor($bound) === (float) $bound && abs($bound) < 1e15 ? (int) $bound : $bound);
+        if (null === $unit) {
+            return $number;
+        }
+
+        return sprintf('%s %s%s', $number, $unit, $plural || 1 != $bound ? 's' : '');
     }
 
     private static function getLanguageName(string $locale): string

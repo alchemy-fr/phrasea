@@ -378,6 +378,25 @@ class AttributeDefinitionRepository extends ServiceEntityRepository
     }
 
     /**
+     * The multiple definitions of the workspace. Their limits live in the "options" JSON, which no query
+     * filters the same way on every platform: the callers filter them in PHP.
+     *
+     * @return AttributeDefinition[]
+     */
+    public function getWorkspaceMultipleDefinitions(string $workspaceId): array
+    {
+        return $this
+            ->createQueryBuilder('d')
+            ->andWhere('d.workspace = :workspace')
+            ->andWhere('d.multiple = true')
+            ->setParameter('workspace', $workspaceId)
+            ->addOrderBy('d.position', 'ASC')
+            ->addOrderBy('d.name', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * The enabled definitions filled by the AI describer integration.
      *
      * @return AttributeDefinition[]

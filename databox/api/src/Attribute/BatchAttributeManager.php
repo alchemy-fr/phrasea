@@ -25,6 +25,7 @@ use App\Repository\Core\AttributeDefinitionRepository;
 use App\Security\AssetAttributeFilterChecker;
 use App\Security\Voter\AssetVoter;
 use App\Security\Voter\AttributeDefinitionVoter;
+use App\Service\Asset\Attribute\AttributeValuesRevalidator;
 use Doctrine\DBAL\Types\ConversionException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -50,13 +51,17 @@ class BatchAttributeManager
         private readonly AttributeChangeAuditor $attributeChangeAuditor,
         private readonly AttributeTypeRegistry $attributeTypeRegistry,
         private readonly AssetAttributeFilterChecker $attributeFilterChecker,
+        private readonly AttributeEntriesValidator $attributeEntriesValidator,
+        private readonly AttributeValuesRevalidator $attributeValuesRevalidator,
     ) {
     }
 
     /**
      * @param string[]|null $assetsId
+     * @param bool          $checkEntries whether a number of values out of the bounds of its definition is refused
+     *                                    (otherwise, see getEntriesErrors() to leave out the faulty assets)
      */
-    public function validate(string $workspaceId, ?array $assetsId, AssetAttributeBatchUpdateInput $input): void
+    public function validate(string $workspaceId, ?array $assetsId, AssetAttributeBatchUpdateInput $input, bool $checkEntries = true): void
     {
         $allAssetIndex = [];
         foreach (($assetsId ?? []) as $id) {
@@ -95,6 +100,56 @@ class BatchAttributeManager
         }
 
         $this->attributeValidator->validateAttributeInputs($workspaceId, array_filter($input->actions, fn (AbstractBaseAttributeInput $input): bool => in_array($input->action, [self::ACTION_ADD, self::ACTION_SET], true)), 'actions');
+
+        // Before any write: an exception inside the transaction of handleBatch() would close the entity manager
+        if ($checkEntries) {
+            $errors = $this->attributeEntriesValidator->getBatchErrors($workspaceId, self::indexById($assets), $assetsId ?? [], $input);
+            if ([] !== $errors) {
+                throw AttributeEntriesValidator::createBatchException($errors, 'actions');
+            }
+        }
+    }
+
+    /**
+     * The assets a batch update would leave with a number of values out of the bounds of a definition.
+     *
+     * @param string[] $assetsId
+     *
+     * @return array<string, list<string>> the errors by asset ID
+     */
+    public function getEntriesErrors(string $workspaceId, array $assetsId, AssetAttributeBatchUpdateInput $input): array
+    {
+        $allAssetIndex = array_fill_keys($assetsId, true);
+        foreach ($input->actions as $action) {
+            foreach ($action->assets ?? [] as $id) {
+                $allAssetIndex[$id] = true;
+            }
+        }
+
+        /** @var AssetRepository $assetRepository */
+        $assetRepository = $this->em->getRepository(Asset::class);
+
+        return $this->attributeEntriesValidator->getBatchErrors(
+            $workspaceId,
+            self::indexById($assetRepository->findByIds(array_map(strval(...), array_keys($allAssetIndex)))),
+            $assetsId,
+            $input,
+        );
+    }
+
+    /**
+     * @param iterable<Asset> $assets
+     *
+     * @return array<string, Asset>
+     */
+    private static function indexById(iterable $assets): array
+    {
+        $index = [];
+        foreach ($assets as $asset) {
+            $index[$asset->getId()] = $asset;
+        }
+
+        return $index;
     }
 
     /**
@@ -285,6 +340,7 @@ class BatchAttributeManager
                                     ->setParameter('id', $action->id);
                             }
                             $qb->getQuery()->execute();
+                            $this->revalidateReplacedValues($workspaceId, $definition, $ids);
                             break;
                         default:
                             throw new \InvalidArgumentException(sprintf('Unsupported action "%s"', $action->action));
@@ -320,6 +376,28 @@ class BatchAttributeManager
             }));
         } finally {
             DeferredIndexListener::enable();
+        }
+    }
+
+    /**
+     * A "replace" is a plain update, which no validation sees: a value it puts out of the limits of its
+     * definition is flagged as invalid, not refused.
+     *
+     * @param string[] $assetIds
+     */
+    private function revalidateReplacedValues(string $workspaceId, ?AttributeDefinition $definition, array $assetIds): void
+    {
+        $definitions = null !== $definition
+            ? [$definition]
+            : array_filter(
+                $this->attributeDefinitionRepository->getWorkspaceDefinitions($workspaceId),
+                static fn (AttributeDefinition $definition): bool => $definition->isEditable(),
+            );
+
+        foreach ($definitions as $definition) {
+            if ($definition->hasValueLimits()) {
+                $this->attributeValuesRevalidator->revalidateAssets($definition, $assetIds);
+            }
         }
     }
 

@@ -25,6 +25,53 @@ The values of the assets are not copied, unless the optional body asks for it: `
 - An asset having a value (or a suggestion) on the copy already is left as it is: what was typed meanwhile is never overwritten.
 - The copy is the initial filling of the attribute: it writes neither a version in the [history of the values](#history-of-the-values) nor an entry in the audit log for each asset.
 
+# Limits of the values
+
+An attribute definition may bound what its values accept. Every limit is optional (`null`: no bound), inclusive, and set in the **Attributes** tab of the workspace or through `/attribute-definitions`:
+
+| Limit                       | Applies to                                    | Checked on                                                                                 |
+| --------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `minLength`, `maxLength`    | the `text`, `textarea` and `keyword` types    | the number of characters of the value once trimmed (characters, not bytes)                |
+| `minValue`, `maxValue`      | the `number`, `duration` and `filesize` types | the value itself (decimals allowed)                                                        |
+| `minEntries`, `maxEntries`  | any **multiple values** attribute             | the number of values of an asset, per locale; the suggestions and declined values are none |
+
+A definition is refused (422) when a minimum exceeds its maximum, when a bound is negative (lengths, entries) or a maximum below 1, and when a limit is set on a type that does not have it or `minEntries` / `maxEntries` on a single-valued attribute. In a `PATCH`, a limit that is not sent is kept and `null` removes it; the limits that no longer apply after a change of type or of **multiple values** are removed with it.
+
+## What a user writes
+
+A value out of the limits of its attribute is refused (422, e.g. _"This value is too long: 120 characters, 100 at most"_) when an asset is created (`POST /assets`, `/assets/multiple`, the imports), in the batch updates (`POST /assets/{id}/attributes`, `/attributes/batch-update`), by `POST` and `PATCH /attributes`, in the asset data templates and in the attribute action of the [automations](automations.md). The client shows the limits under the field and the error before saving.
+
+The number of values is checked on what the assets end with, not on each action: a batch that deletes values and adds others is accepted when the result is within the bounds. Only the attributes the write touches are checked, so an asset whose other attributes are out of bounds can still be edited.
+
+- A batch leaving an asset with too few or too many values is refused as a whole (422): the message names the attribute and the number of assets concerned. In an automation, only those assets fail; the others are processed.
+- `POST /attributes` is refused beyond the maximum; `DELETE /attributes/{id}` (or an empty value) below the minimum.
+- Accepting a [suggestion](#status-of-a-value) beyond the maximum is refused.
+- An asset data template is partial: only the maximum applies to it.
+
+### Mandatory attributes
+
+A `minEntries` of 1 or more makes the attribute **mandatory**: a new asset must give it values, in at least one locale, and every locale given values must reach the minimum. An upsert by `key` of an existing asset is no creation. Once the asset exists, the attribute cannot be emptied.
+
+An asset is created without it when the user could not have filled it, or when the attribute fills itself: the definition is disabled, not editable, not editable in the GUI, targets the other kind of item (asset or story), has [initial values](#attribute-initial-values) or reads its values from the file metadata, or its policy is one the user may not edit.
+
+## Allowed invalid values
+
+With `allowInvalid`, nothing is refused: a value out of the limits is stored and flagged as `invalid`, like a value its type does not accept, and the number of values is free. An invalid value is kept on the asset but left out of the search index.
+
+## Automatic writes
+
+What no user types is never refused, and never disables the definition: a value out of the limits written by the initial values, the file metadata, a fallback stored as a value or an integration (AI describer…) is stored and flagged as `invalid`. Their number of values is not checked, nor is the one of a restored [version](attribute-versions.md).
+
+The `replace` action of the batch updates rewrites the values in SQL: the values it puts out of the limits are flagged as `invalid` afterwards (and those it brings back within them are restored), not refused.
+
+## Existing values
+
+Changing the limits of a definition changes nothing on the values already stored: they apply to what is written from then on. To apply them to the existing values, tick **Check the existing values in the background** in the dialog shown when saving a definition whose limits changed, or call `POST /attribute-definitions/{id}/revalidate-values` (`EDIT` right on the definition, no body, **202**). It starts a `revalidate_attribute_values` [operation task](operation-tasks.md), whose ID is the `valuesRevalidationTaskId` of the response; only the admins can follow it.
+
+The task checks every value of the attribute (suggestions included) against its type and its limits, in both directions: the values out of them are flagged as `invalid`, those back within them no longer are. No value is changed or removed, and only the assets with a changed value are indexed again. Its output also gives the number of filled assets whose number of values is out of bounds, with the first 20 of them; the assets without any value of a mandatory attribute are not counted.
+
+The limits are kept when the definition is duplicated and in the workspace templates, and given in words to the AI describer (_"100 characters at most"_, _"between 2 and 5 values"_).
+
 # Status of a value
 
 Each attribute value has a status (`status` of `/attributes`):

@@ -65,6 +65,37 @@ final class AssetDataTemplateApiTest extends AbstractDataboxTestCase
         $this->assertSame('Hello', $template->getAttributes()->first()->getValue());
     }
 
+    public function testTheValuesOfATemplateRespectTheLimitsOfTheirDefinition(): void
+    {
+        $keywords = $this->createDefinition('Keywords');
+        $keywords->setMultiple(true);
+        $keywords->setMaxLength(5);
+        $keywords->setMinEntries(2);
+        $keywords->setMaxEntries(3);
+        $em = self::getEntityManager();
+        $em->persist($keywords);
+        $em->flush();
+        $payload = fn (array $values): array => [
+            'name' => 'My template',
+            'workspace' => '/workspaces/'.$this->workspace->getId(),
+            'attributes' => array_map(static fn (string $value): array => ['definitionId' => $keywords->getId(), 'value' => $value], $values),
+        ];
+
+        $data = $this->apiJson('POST', '/asset-data-templates', self::USER, $payload(['a', 'b', 'c', 'd']), expectedStatus: 422);
+        $this->assertStringContainsString('Attribute "Keywords" accepts 3 values at most', $data['detail']);
+
+        $data = $this->apiJson('POST', '/asset-data-templates', self::USER, $payload(['far too long']), expectedStatus: 422);
+        $this->assertStringContainsString('This value is too long: 12 characters, 5 at most', $data['detail']);
+
+        // A template is partial: the minimum is not asked from it
+        $data = $this->apiJson('POST', '/asset-data-templates', self::USER, $payload(['a']));
+        $em->clear();
+        $this->assertCount(1, $em->find(AssetDataTemplate::class, $data['id'])->getAttributes());
+
+        $data = $this->apiJson('PATCH', '/asset-data-templates/'.$data['id'], self::USER, ['attributes' => $payload(['a', 'b', 'c', 'd'])['attributes']], expectedStatus: 422);
+        $this->assertStringContainsString('Attribute "Keywords" accepts 3 values at most', $data['detail']);
+    }
+
     public function testCreateMinimal(): void
     {
         $data = $this->apiJson('POST', '/asset-data-templates', self::USER, [

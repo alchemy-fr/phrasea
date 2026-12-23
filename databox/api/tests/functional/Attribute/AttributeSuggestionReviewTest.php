@@ -210,6 +210,43 @@ final class AttributeSuggestionReviewTest extends AbstractDataboxTestCase
         $this->assertSame([], $this->getValues($asset, $this->keywords, Attribute::STATUS_REVIEW_PENDING));
     }
 
+    public function testAcceptingASuggestionBeyondTheMaximumIsRefused(): void
+    {
+        $this->setUpScene();
+        $this->keywords->setMinEntries(2);
+        $this->keywords->setMaxEntries(2);
+        $em = self::getEntityManager();
+        $em->persist($this->keywords);
+        $em->flush();
+        $asset = $this->createSceneAsset([
+            [$this->keywords, 'sky'],
+            [$this->keywords, 'sea', Attribute::STATUS_REVIEW_PENDING],
+            [$this->keywords, 'sun', Attribute::STATUS_REVIEW_PENDING],
+            [$this->keywords, 'sky', Attribute::STATUS_REVIEW_PENDING],
+        ]);
+
+        // Every suggestion at once would make 3 values
+        $response = $this->api('POST', '/attributes/review', self::USER, ['decision' => 'accept', 'assetId' => $asset->getId()]);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertStringContainsString('Attribute "Keywords" accepts 2 values at most', $response->toArray(false)['detail']);
+        $this->assertSame(['sky'], $this->getValues($asset, $this->keywords, Attribute::STATUS_VALID));
+        $this->assertCount(3, $this->getValues($asset, $this->keywords, Attribute::STATUS_REVIEW_PENDING));
+
+        // One by one up to the maximum, the minimum being reached on the way; a value the asset has adds nothing
+        foreach (['sky', 'sea'] as $value) {
+            $this->api('POST', '/attributes/'.$this->findSuggestion($asset, $value)->getId().'/review', self::USER, ['decision' => 'accept']);
+            $this->assertResponseStatusCodeSame(200);
+        }
+
+        $this->api('POST', '/attributes/'.$this->findSuggestion($asset, 'sun')->getId().'/review', self::USER, ['decision' => 'accept']);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertEqualsCanonicalizing(['sky', 'sea'], $this->getValues($asset, $this->keywords, Attribute::STATUS_VALID));
+
+        // Declining is always possible
+        $this->api('POST', '/attributes/'.$this->findSuggestion($asset, 'sun')->getId().'/review', self::USER, ['decision' => 'decline']);
+        $this->assertResponseStatusCodeSame(200);
+    }
+
     public function testDecliningKeepsTheSuggestionAside(): void
     {
         $this->setUpScene();

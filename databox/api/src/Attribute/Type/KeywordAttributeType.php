@@ -56,4 +56,10 @@ class KeywordAttributeType extends AbstractAttributeType
     {
         return true;
     }
+
+    #[\Override]
+    public function supportsLengthLimits(): bool
+    {
+        return true;
+    }
 }

@@ -71,6 +71,13 @@ import {AssetEvent, EventCategory, track} from '@/lib/analytics/events';
 import {getAssetDataTemplates} from '@/lib/api/metadata';
 import {AssetDataTemplateCombobox} from '@/features/upload/AssetDataTemplateCombobox';
 import {applyTemplateValues, keyOf, type ValueMap} from './applyTemplate';
+import {getBatchLimitViolations} from './batchLimits';
+import {FieldError, FieldHelp} from '@alchemy/ui/ui/input';
+import {
+    enforcesLimits,
+    getLimitsHelp,
+    getValueLimitError,
+} from '@/features/attributes/limits';
 
 type EditorState = {
     values: ValueMap;
@@ -652,6 +659,44 @@ function AttributeBatchEditor() {
     };
 
     const save = async () => {
+        const violations = getBatchLimitViolations(
+            state.values,
+            remote,
+            definitions,
+            t
+        );
+        if (violations.length > 0) {
+            toast.error(
+                t(
+                    'batch_edit.limits_title',
+                    'Some attributes are out of their limits'
+                ),
+                {
+                    description: (
+                        <ul>
+                            {violations.map(v => (
+                                <li key={v.definition.id}>
+                                    {t(
+                                        'batch_edit.limits_violation',
+                                        '{{name}} ({{count}} assets): {{message}}',
+                                        {
+                                            name:
+                                                v.definition.displayName ??
+                                                v.definition.name,
+                                            count: v.assets,
+                                            message: v.message,
+                                        }
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    ),
+                }
+            );
+
+            return;
+        }
+
         const actions = computeActions();
         openModal(SavePreviewDialog as any, {
             actions,
@@ -1339,6 +1384,7 @@ function SingleValueEditor({
     useEffect(() => {
         setLocal(indeterminate ? '' : (distinct[0]?.value ?? ''));
     }, [definition.id, indeterminate, distinct]);
+    const limits = useValueLimits(definition, local, `batch-${definition.id}`);
 
     return (
         <div className="space-y-2">
@@ -1350,6 +1396,7 @@ function SingleValueEditor({
                     indeterminate && (local === '' || local === undefined)
                 }
                 disabled={!definition.canEdit}
+                {...limits.aria}
                 onChange={(v, item) => {
                     onItem(definition, item);
                     setLocal(v);
@@ -1364,6 +1411,7 @@ function SingleValueEditor({
                     }
                 }}
             />
+            {limits.messages}
             {indeterminate ? (
                 <p className="text-xs text-muted-foreground">
                     {t(
@@ -1395,6 +1443,12 @@ function MultiValueEditor({
 }) {
     const {t} = useTranslation();
     const [draft, setDraft] = useState<unknown>('');
+    const limits = useValueLimits(
+        definition,
+        draft,
+        `batch-add-${definition.id}`
+    );
+    const canAdd = draft !== '' && draft !== undefined && !limits.error;
 
     return (
         <div className="space-y-3">
@@ -1469,21 +1523,19 @@ function MultiValueEditor({
                             }
                         }}
                         onKeyDown={e => {
-                            if (
-                                e.key === 'Enter' &&
-                                draft !== '' &&
-                                draft !== undefined
-                            ) {
+                            if (e.key === 'Enter' && canAdd) {
                                 e.preventDefault();
                                 onAdd(draft);
                                 setDraft('');
                             }
                         }}
+                        {...limits.aria}
                     />
+                    {limits.messages}
                 </div>
                 <Button
                     variant="outline"
-                    disabled={draft === '' || draft === undefined}
+                    disabled={!canAdd}
                     onClick={() => {
                         onAdd(draft);
                         setDraft('');
@@ -1494,6 +1546,41 @@ function MultiValueEditor({
             </div>
         </div>
     );
+}
+
+/**
+ * The limits of the definition under a field of the batch editor: its help,
+ * and the error of the value being typed.
+ */
+function useValueLimits(
+    definition: AttributeDefinition,
+    value: unknown,
+    fieldId: string
+) {
+    const {t} = useTranslation();
+    const help = getLimitsHelp(definition, t);
+    const error = enforcesLimits(definition)
+        ? getValueLimitError(definition, value, t)
+        : undefined;
+    const helpId = `${fieldId}-help`;
+    const errorId = `${fieldId}-error`;
+
+    return {
+        error,
+        aria: {
+            'aria-describedby':
+                [error ? errorId : null, help ? helpId : null]
+                    .filter(Boolean)
+                    .join(' ') || undefined,
+            'aria-invalid': !!error,
+        },
+        messages: (
+            <>
+                <FieldError id={errorId}>{error}</FieldError>
+                <FieldHelp id={helpId}>{help}</FieldHelp>
+            </>
+        ),
+    };
 }
 
 function PartPercentage({part, total}: {part: number; total: number}) {

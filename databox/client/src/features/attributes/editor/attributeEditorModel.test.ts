@@ -4,11 +4,18 @@ import type {
     Attribute,
     AttributeDefinition,
 } from '@/types/api';
-import {AttributeBatchActionEnum, AttributeType} from '@/types/api';
 import {
+    AssetTypeFilter,
+    AttributeBatchActionEnum,
+    AttributeType,
+} from '@/types/api';
+import {createI18n} from '@/i18n';
+import {
+    type AttributeIndex,
     buildAttributeIndex,
     computeBatchActions,
     type DefinitionIndex,
+    getAttributeErrors,
 } from './attributeEditorModel';
 
 function definition(
@@ -124,5 +131,204 @@ describe('annotations in the attribute editor model', () => {
                 annotations: [rect],
             },
         ]);
+    });
+});
+
+describe('limits in the attribute editor model', () => {
+    const {t} = createI18n('en');
+    const editable = {editable: true, editableInGui: true, enabled: true};
+    const title = definition('title', {...editable, maxLength: 5});
+    const keywords = definition('keywords', {
+        ...editable,
+        type: AttributeType.Keyword,
+        multiple: true,
+        minEntries: 2,
+        maxEntries: 3,
+    });
+    const definitions: DefinitionIndex = {title, keywords};
+    const target = AssetTypeFilter.Asset;
+
+    describe('creating an asset', () => {
+        const errorsOf = (
+            current: AttributeIndex,
+            defs: DefinitionIndex = definitions
+        ) => getAttributeErrors(current, defs, t, {target});
+
+        it('asks for the attributes with a minimum number of values', () => {
+            expect(errorsOf({title: {}, keywords: {}})).toEqual({
+                keywords: {
+                    entries: 'This attribute is mandatory: 2 values at least',
+                    localeEntries: {},
+                    values: {},
+                },
+            });
+        });
+
+        it('does not count the empty values', () => {
+            expect(
+                errorsOf({
+                    keywords: {
+                        _: [
+                            {id: 'new-1', value: 'one'},
+                            {id: 'new-2', value: '  '},
+                            {id: 'new-3', value: ''},
+                        ],
+                    },
+                })
+            ).toEqual({
+                keywords: {
+                    entries: undefined,
+                    localeEntries: {_: 'Not enough values: 1, 2 at least'},
+                    values: {},
+                },
+            });
+        });
+
+        it('accepts the attributes within their limits', () => {
+            expect(
+                errorsOf({
+                    title: {_: {id: 'new-1', value: 'Hello'}},
+                    keywords: {
+                        _: [
+                            {id: 'new-2', value: 'one'},
+                            {id: 'new-3', value: 'two'},
+                        ],
+                    },
+                })
+            ).toEqual({});
+        });
+
+        it('checks every value', () => {
+            expect(
+                errorsOf({
+                    title: {_: {id: 'new-1', value: 'Hello!'}},
+                    keywords: {
+                        _: [
+                            {id: 'new-2', value: 'one'},
+                            {id: 'new-3', value: 'two'},
+                        ],
+                    },
+                })
+            ).toEqual({
+                title: {
+                    entries: undefined,
+                    localeEntries: {},
+                    values: {
+                        'new-1':
+                            'This value is too long: 6 characters, 5 at most',
+                    },
+                },
+            });
+        });
+
+        it.each<[string, Partial<AttributeDefinition>]>([
+            ['filled on its own', {initialValues: {_: '{{ file.name }}'}}],
+            ['the user cannot edit', {canEdit: false}],
+            ['allowing invalid values', {allowInvalid: true}],
+            ['of stories', {target: 2}],
+        ])('does not ask for an attribute %s', (_name, props) => {
+            expect(
+                errorsOf(
+                    {keywords: {}},
+                    {keywords: {...keywords, ...props} as AttributeDefinition}
+                )
+            ).toEqual({});
+        });
+    });
+
+    describe('editing an asset', () => {
+        const remote: AttributeIndex = {
+            title: {_: {id: 'x1', value: 'Far too long', invalid: false}},
+            keywords: {_: [{id: 'x2', value: 'one', invalid: false}]},
+        };
+        const errorsOf = (current: AttributeIndex) =>
+            getAttributeErrors(current, definitions, t, {remote, target});
+
+        it('leaves alone what the asset already holds', () => {
+            expect(errorsOf(structuredClone(remote))).toEqual({});
+        });
+
+        it('ignores a value added and left empty', () => {
+            expect(
+                errorsOf({
+                    ...remote,
+                    keywords: {
+                        _: [
+                            {id: 'x2', value: 'one', invalid: false},
+                            {id: 'new-1', value: ''},
+                        ],
+                    },
+                })
+            ).toEqual({});
+        });
+
+        it('checks the changed values', () => {
+            expect(
+                errorsOf({
+                    ...remote,
+                    title: {
+                        _: {id: 'x1', value: 'Still too long', invalid: false},
+                    },
+                })
+            ).toEqual({
+                title: {
+                    localeEntries: {},
+                    values: {
+                        x1: 'This value is too long: 14 characters, 5 at most',
+                    },
+                },
+            });
+        });
+
+        it('judges the number of values of a touched attribute', () => {
+            expect(
+                errorsOf({
+                    ...remote,
+                    keywords: {
+                        _: [{id: 'x2', value: 'un', invalid: false}],
+                    },
+                })
+            ).toEqual({
+                keywords: {
+                    entries: undefined,
+                    localeEntries: {_: 'Not enough values: 1, 2 at least'},
+                    values: {},
+                },
+            });
+            expect(errorsOf({...remote, keywords: {_: []}})).toEqual({
+                keywords: {
+                    entries: 'This attribute is mandatory: 2 values at least',
+                    localeEntries: {},
+                    values: {},
+                },
+            });
+        });
+
+        it('counts each language on its own', () => {
+            const two = [
+                {id: 'new-1', value: 'un'},
+                {id: 'new-2', value: 'deux'},
+            ];
+            expect(
+                errorsOf({
+                    ...remote,
+                    keywords: {
+                        _: [
+                            {id: 'x2', value: 'one', invalid: false},
+                            {id: 'new-0', value: 'two'},
+                        ],
+                        fr: two,
+                        de: [{id: 'new-3', value: 'eins'}],
+                        es: [],
+                    },
+                })
+            ).toEqual({
+                keywords: {
+                    entries: undefined,
+                    localeEntries: {de: 'Not enough values: 1, 2 at least'},
+                    values: {},
+                },
+            });
+        });
     });
 });

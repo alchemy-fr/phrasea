@@ -6,6 +6,7 @@ namespace App\Api\Mapper\Input;
 
 use App\Api\Model\Input\Attribute\AttributeInput;
 use App\Attribute\AttributeAssigner;
+use App\Attribute\AttributeEntriesValidator;
 use App\Entity\Core\Attribute;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
@@ -40,6 +41,7 @@ class AttributeInputMapper extends AbstractInputMapper implements InputMapperInt
         $normalizedValue = $this->attributeAssigner->normalizeValue($object->getDefinition(), $data->value);
         if (null === $normalizedValue) {
             if (!$isNew) {
+                AttributeEntriesValidator::throwViolations($this->attributeEntriesValidator->getRemovedValueErrors($object), 'value');
                 $this->em->remove($object);
             }
 

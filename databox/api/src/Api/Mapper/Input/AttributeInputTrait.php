@@ -8,6 +8,7 @@ use App\Api\Model\Input\Attribute\AbstractBaseAttributeInput;
 use App\Api\Model\Input\Attribute\AttributeInput;
 use App\Api\Model\Input\Template\TemplateAttributeInput;
 use App\Api\Processor\AttributeInputProcessorInterface;
+use App\Attribute\AttributeEntriesValidator;
 use App\Attribute\AttributeValidator;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
@@ -23,11 +24,18 @@ trait AttributeInputTrait
 {
     private AttributeValidator $attributeValidator;
     private AttributeDefinitionRepository $attributeDefinitionRepository;
+    private AttributeEntriesValidator $attributeEntriesValidator;
 
     #[Required]
     public function setAttributeValidator(AttributeValidator $attributeValidator): void
     {
         $this->attributeValidator = $attributeValidator;
+    }
+
+    #[Required]
+    public function setAttributeEntriesValidator(AttributeEntriesValidator $attributeEntriesValidator): void
+    {
+        $this->attributeEntriesValidator = $attributeEntriesValidator;
     }
 
     #[Required]
@@ -63,6 +71,7 @@ trait AttributeInputTrait
     /**
      * @param AbstractBaseAttributeInput[] $attributes
      * @param array<string, mixed>         $context
+     * @param bool                         $isStory    whether the asset being created is a story
      */
     protected function assignAttributes(
         string $workspaceId,
@@ -70,8 +79,14 @@ trait AttributeInputTrait
         Asset|AssetDataTemplate $object,
         iterable $attributes,
         array $context,
+        bool $isStory = false,
     ): void {
         $this->attributeValidator->validateAttributeInputs($workspaceId, $attributes, 'attributes');
+        if ($object instanceof Asset) {
+            $this->attributeEntriesValidator->validateNewAsset($workspaceId, $isStory, $attributes);
+        } else {
+            $this->attributeEntriesValidator->validateTemplate($workspaceId, $attributes);
+        }
 
         foreach ($attributes as $attribute) {
             if (null === $attribute->value) {

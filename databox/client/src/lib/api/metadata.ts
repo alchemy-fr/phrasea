@@ -114,6 +114,19 @@ export function duplicateAttributeDefinition(
     );
 }
 
+/**
+ * Checks the existing values against the limits of the definition, in the
+ * background: the returned definition holds `valuesRevalidationTaskId`.
+ */
+export function revalidateAttributeValues(
+    id: string
+): Promise<AttributeDefinition> {
+    return api.post<AttributeDefinition>(
+        `/${EntityName.AttributeDefinition}/${id}/revalidate-values`,
+        {}
+    );
+}
+
 export function sortAttributeDefinitions(ids: string[]): Promise<void> {
     return api.post(`/${EntityName.AttributeDefinition}/sort`, ids);
 }

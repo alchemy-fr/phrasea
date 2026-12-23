@@ -266,4 +266,136 @@ describe('AttributesEditor', () => {
             expect(document.activeElement).toBe(byId('attr-d1'));
         });
     });
+
+    describe('limits', () => {
+        const limited: DefinitionIndex = {
+            title: definition('title', 1, {minLength: 2, maxLength: 5}),
+            keywords: definition('keywords', 2, {
+                type: AttributeType.Keyword,
+                multiple: true,
+                minEntries: 2,
+                maxEntries: 3,
+            }),
+            free: definition('free', 3),
+        };
+        const values: AttributeIndex = {
+            title: {[NO_LOCALE]: {id: 'v1', value: 'Too long'}},
+            keywords: {[NO_LOCALE]: [{id: 'v2', value: 'one'}]},
+        };
+        const describedBy = (el: HTMLElement) =>
+            (el.getAttribute('aria-describedby') ?? '')
+                .split(' ')
+                .filter(Boolean)
+                .map(id => byId(id)?.textContent);
+
+        it('tells the limits under the fields, tied to them', () => {
+            render(editor({definitions: limited, attributes: values}));
+
+            expect(describedBy(byId('attr-title'))).toEqual([
+                'Characters: 2–5',
+            ]);
+            expect(describedBy(byId('attr-keywords-0'))).toEqual([
+                'Number of values: 2–3',
+            ]);
+            expect(byId('attr-free').getAttribute('aria-describedby')).toBe(
+                null
+            );
+            expect(byId('attr-title').getAttribute('aria-invalid')).toBe(null);
+            // A paste must not be cut short without a word
+            expect(byId('attr-title').getAttribute('maxlength')).toBe(null);
+        });
+
+        it('shows the errors under their field, tied to it', () => {
+            render(
+                editor({
+                    definitions: limited,
+                    attributes: values,
+                    errors: {
+                        title: {
+                            localeEntries: {},
+                            values: {v1: 'This value is too long'},
+                        },
+                        keywords: {
+                            localeEntries: {[NO_LOCALE]: 'Not enough values'},
+                            values: {},
+                        },
+                    },
+                })
+            );
+
+            const title = byId('attr-title');
+            expect(title.getAttribute('aria-invalid')).toBe('true');
+            expect(describedBy(title)).toEqual([
+                'This value is too long',
+                'Characters: 2–5',
+            ]);
+
+            const keyword = byId('attr-keywords-0');
+            expect(keyword.getAttribute('aria-invalid')).toBe('true');
+            expect(describedBy(keyword)).toEqual([
+                'Not enough values',
+                'Number of values: 2–3',
+            ]);
+            expect(byId('attr-free').getAttribute('aria-invalid')).toBe(null);
+        });
+
+        it('tells a mandatory attribute left empty from its "Add" button', () => {
+            render(
+                editor({
+                    definitions: limited,
+                    attributes: {},
+                    errors: {
+                        keywords: {
+                            entries: 'This attribute is mandatory',
+                            localeEntries: {},
+                            values: {},
+                        },
+                    },
+                })
+            );
+
+            const add = Array.from(document.querySelectorAll('button')).find(
+                b => b.textContent?.includes('Add keywords')
+            )!;
+            expect(describedBy(add)).toEqual([
+                'This attribute is mandatory',
+                'Number of values: 2–3',
+            ]);
+        });
+
+        it('flags the languages holding an error', () => {
+            render(
+                editor({
+                    definitions: {
+                        tr: definition('tr', 1, {
+                            translatable: true,
+                            maxLength: 5,
+                        }),
+                    },
+                    workspaceLocales: ['en', 'fr'],
+                    attributes: {
+                        tr: {
+                            en: {id: 'v1', value: 'Hello'},
+                            fr: {id: 'v2', value: 'Bonjour'},
+                        },
+                    },
+                    errors: {
+                        tr: {
+                            localeEntries: {},
+                            values: {v2: 'This value is too long'},
+                        },
+                    },
+                })
+            );
+
+            const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+            const flagged = tabs.filter(tab =>
+                tab.querySelector('[aria-label="Invalid values"]')
+            );
+            expect(flagged).toHaveLength(1);
+            expect(flagged[0].textContent).toContain('fr');
+            // The language shown is the first one: its value is fine
+            expect(byId('attr-tr').getAttribute('aria-invalid')).toBe(null);
+        });
+    });
 });

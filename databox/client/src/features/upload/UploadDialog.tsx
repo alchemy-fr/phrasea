@@ -144,13 +144,19 @@ export function UploadDialog({
     const workspaceId = destination?.workspaceId;
     const workspace = useWorkspace(workspaceId);
 
+    // The attributes of the assets are not sent with an empty story
+    const createsAssets = !(source === 'none' && isStory);
+    // Every definition of what is created: a mandatory attribute left out
+    // would fail each file once transferred
     const assetEditor = useAttributeEditor({
         workspaceId,
         target: AssetTypeFilter.Asset,
+        allDefinitions: createsAssets,
     });
     const storyEditor = useAttributeEditor({
         workspaceId,
         target: AssetTypeFilter.Story,
+        allDefinitions: isStory,
     });
 
     const privacyInfo = useQuery<CollectionPrivacyInfo>({
@@ -208,9 +214,14 @@ export function UploadDialog({
             : source === 'urls'
               ? urlList.length
               : 0;
+    const usedEditors = [
+        ...(createsAssets ? [assetEditor] : []),
+        ...(isStory ? [storyEditor] : []),
+    ];
     const canSubmit =
         !!destination &&
         allowed === true &&
+        usedEditors.every(e => !e.hasErrors && !e.definitionsPending) &&
         (!isStory || !!storyTitle.trim()) &&
         (source === 'none'
             ? isStory || !!assetName.trim()
@@ -770,11 +781,20 @@ export function UploadDialog({
                                     loadingMore={storyEditor.loadingMore}
                                     definitions={storyEditor.definitions}
                                     onChange={storyEditor.onChange}
+                                    errors={storyEditor.errors}
                                     target={AssetTypeFilter.Story}
                                     workspaceLocales={workspace?.enabledLocales}
                                 />
                             ) : null}
                         </div>
+                    ) : null}
+                    {usedEditors.some(e => e.hasErrors) ? (
+                        <p className="text-xs text-destructive" role="status">
+                            {t(
+                                'upload.attribute_errors',
+                                'Some attributes are missing or out of their limits.'
+                            )}
+                        </p>
                     ) : null}
                     <Accordion
                         type="single"
@@ -794,6 +814,7 @@ export function UploadDialog({
                                         loadingMore={assetEditor.loadingMore}
                                         definitions={assetEditor.definitions}
                                         onChange={assetEditor.onChange}
+                                        errors={assetEditor.errors}
                                         target={AssetTypeFilter.Asset}
                                         workspaceLocales={
                                             workspace?.enabledLocales

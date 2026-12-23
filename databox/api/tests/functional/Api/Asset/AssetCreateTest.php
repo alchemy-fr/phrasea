@@ -7,6 +7,7 @@ namespace App\Tests\Functional\Api\Asset;
 use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\StorageBundle\Entity\MultipartUpload;
+use App\Attribute\Type\NumberAttributeType;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetRelationship;
 use App\Entity\Core\Attribute;
@@ -16,6 +17,7 @@ use App\Entity\Core\CollectionAsset;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
+use App\Model\AssetTypeEnum;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\Api\MultipartUploadTestTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -892,6 +894,240 @@ final class AssetCreateTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(201);
         $relationship = self::getEntityManager()->getRepository(AssetRelationship::class)->findOneBy(['target' => $data['id']]);
         $this->assertSame($source->getId(), $relationship->getSource()->getId());
+    }
+
+    /**
+     * "Keywords" accepts 2 to 3 values: a mandatory attribute.
+     */
+    private function createBoundedKeywords(Workspace $workspace, ?\Closure $configure = null): AttributeDefinition
+    {
+        $keywords = $this->createAttributeDefinition([
+            'workspace' => $workspace,
+            'name' => 'Keywords',
+            'multiple' => true,
+            'no_flush' => true,
+        ]);
+        $keywords->setMinEntries(2);
+        $keywords->setMaxEntries(3);
+        if (null !== $configure) {
+            $configure($keywords);
+        }
+        self::getEntityManager()->flush();
+
+        return $keywords;
+    }
+
+    /**
+     * @param list<mixed>          $values
+     * @param array<string, mixed> $payload
+     */
+    private function createWithKeywords(Workspace $workspace, AttributeDefinition $keywords, array $values, array $payload = []): \Symfony\Contracts\HttpClient\ResponseInterface
+    {
+        return $this->request('POST', '/assets', self::OWNER, [
+            'workspace' => '/workspaces/'.$workspace->getId(),
+            'attributes' => array_map(static fn (mixed $value): array => ['definitionId' => $keywords->getId(), 'value' => $value], $values),
+            ...$payload,
+        ]);
+    }
+
+    public function testTheNumberOfValuesOfANewAssetIsChecked(): void
+    {
+        $workspace = $this->createOwnedWorkspace();
+        $keywords = $this->createBoundedKeywords($workspace);
+
+        $response = $this->createWithKeywords($workspace, $keywords, ['a']);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertStringContainsString('attributes: Attribute "Keywords" needs at least 2 values', $this->errorMessage($response));
+
+        $response = $this->createWithKeywords($workspace, $keywords, ['a', 'b', 'c', 'd']);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertStringContainsString('Attribute "Keywords" accepts 3 values at most', $this->errorMessage($response));
+
+        // The inputs of a definition add up, whatever their shape; an empty value is none
+        $response = $this->createWithKeywords($workspace, $keywords, [['a', 'b'], ['c', 'd']]);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertStringContainsString('Attribute "Keywords" accepts 3 values at most', $this->errorMessage($response));
+
+        $response = $this->createWithKeywords($workspace, $keywords, ['a', ' ']);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertStringContainsString('Attribute "Keywords" needs at least 2 values', $this->errorMessage($response));
+        $this->assertStoredAssetsAndCollections(0, 0);
+
+        $data = $this->createWithKeywords($workspace, $keywords, [['a', 'b'], 'c'])->toArray(false);
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertCount(3, self::getEntityManager()->getRepository(Attribute::class)->findBy(['asset' => $data['id'], 'definition' => $keywords->getId()]));
+    }
+
+    public function testAMandatoryAttributeIsRequiredFromANewAsset(): void
+    {
+        $workspace = $this->createOwnedWorkspace();
+        $keywords = $this->createBoundedKeywords($workspace);
+
+        $response = $this->request('POST', '/assets', self::OWNER, [
+            'workspace' => '/workspaces/'.$workspace->getId(),
+            'name' => 'No keyword',
+        ]);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertStringContainsString('attributes: Attribute "Keywords" is required: it needs at least 2 values', $this->errorMessage($response));
+
+        $response = $this->createWithKeywords($workspace, $keywords, []);
+        $this->assertResponseStatusCodeSame(422);
+
+        $response = $this->request('POST', '/assets/multiple', self::OWNER, [
+            'assets' => [
+                ['workspace' => '/workspaces/'.$workspace->getId(), 'attributes' => [['definitionId' => $keywords->getId(), 'value' => ['a', 'b']]]],
+                ['workspace' => '/workspaces/'.$workspace->getId(), 'name' => 'No keyword'],
+            ],
+        ]);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertStringContainsString('Attribute "Keywords" is required', $this->errorMessage($response));
+        $this->assertStoredAssetsAndCollections(0, 0);
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(AttributeDefinition, self): void}>
+     */
+    public static function getMandatoryAttributeExemptions(): iterable
+    {
+        yield 'disabled definition' => [static fn (AttributeDefinition $d) => $d->setEnabled(false)];
+        yield 'not editable' => [static fn (AttributeDefinition $d) => $d->setEditable(false)];
+        yield 'not editable in the GUI' => [static fn (AttributeDefinition $d) => $d->setEditableInGui(false)];
+        yield 'for the stories only' => [static fn (AttributeDefinition $d) => $d->setTarget(AssetTypeEnum::Story)];
+        yield 'filled from initial values' => [static fn (AttributeDefinition $d) => $d->setInitialValues(['en' => '{{ file.type }}'])];
+        yield 'read from the metadata' => [static fn (AttributeDefinition $d) => $d->setReadFromMetadata(['IPTC:Keywords'])];
+        yield 'invalid values allowed' => [static fn (AttributeDefinition $d) => $d->setAllowInvalid(true)];
+        yield 'policy the user cannot edit' => [static function (AttributeDefinition $d, self $test): void {
+            $d->setPolicy($test->createAttributePolicy(['name' => 'Locked', 'editable' => false, 'workspace' => $d->getWorkspace(), 'no_flush' => true]));
+        }];
+    }
+
+    /**
+     * @param \Closure(AttributeDefinition, self): void $configure
+     */
+    #[DataProvider('getMandatoryAttributeExemptions')]
+    public function testAMandatoryAttributeTheUserCannotFillIsNotRequired(\Closure $configure): void
+    {
+        $workspace = $this->createOwnedWorkspace();
+        $this->createBoundedKeywords($workspace, fn (AttributeDefinition $d) => $configure($d, $this));
+        // A contributor: the owner of the workspace edits every policy
+        $this->addUserOnWorkspace(self::OTHER, $workspace->getId());
+        $this->grantContributor(self::OTHER, $workspace);
+
+        $this->request('POST', '/assets', self::OTHER, [
+            'workspace' => '/workspaces/'.$workspace->getId(),
+            'name' => 'No keyword',
+        ]);
+
+        $this->assertResponseStatusCodeSame(201);
+    }
+
+    public function testAMandatoryAttributeIsRequiredFromAContributorToo(): void
+    {
+        $workspace = $this->createOwnedWorkspace();
+        $this->createBoundedKeywords($workspace);
+        $this->addUserOnWorkspace(self::OTHER, $workspace->getId());
+        $this->grantContributor(self::OTHER, $workspace);
+
+        $this->request('POST', '/assets', self::OTHER, [
+            'workspace' => '/workspaces/'.$workspace->getId(),
+            'name' => 'No keyword',
+        ]);
+
+        $this->assertResponseStatusCodeSame(422);
+    }
+
+    public function testAMandatoryAttributeOfTheAssetsIsNotRequiredFromAStory(): void
+    {
+        $workspace = $this->createOwnedWorkspace();
+        $keywords = $this->createBoundedKeywords($workspace, static fn (AttributeDefinition $d) => $d->setTarget(AssetTypeEnum::Asset));
+
+        $this->request('POST', '/assets', self::OWNER, [
+            'workspace' => '/workspaces/'.$workspace->getId(),
+            'isStory' => true,
+            'name' => 'A story',
+        ]);
+        $this->assertResponseStatusCodeSame(201);
+
+        $this->createWithKeywords($workspace, $keywords, []);
+        $this->assertResponseStatusCodeSame(422);
+    }
+
+    public function testEachFilledLocaleOfANewAssetReachesTheMinimum(): void
+    {
+        $workspace = $this->createOwnedWorkspace();
+        $keywords = $this->createBoundedKeywords($workspace, static fn (AttributeDefinition $d) => $d->setTranslatable(true));
+        $create = fn (array $attributes): \Symfony\Contracts\HttpClient\ResponseInterface => $this->request('POST', '/assets', self::OWNER, [
+            'workspace' => '/workspaces/'.$workspace->getId(),
+            'attributes' => array_map(static fn (array $a): array => ['definitionId' => $keywords->getId(), ...$a], $attributes),
+        ]);
+
+        // One locale is enough
+        $create([['value' => ['un', 'deux'], 'locale' => 'fr']]);
+        $this->assertResponseStatusCodeSame(201);
+
+        $response = $create([['value' => ['un', 'deux'], 'locale' => 'fr'], ['value' => 'one', 'locale' => 'en']]);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertStringContainsString('Attribute "Keywords" (en) needs at least 2 values', $this->errorMessage($response));
+
+        $response = $create([['value' => ['un', 'deux', 'trois', 'quatre'], 'locale' => 'fr'], ['value' => ['one', 'two'], 'locale' => 'en']]);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertStringContainsString('Attribute "Keywords" (fr) accepts 3 values at most', $this->errorMessage($response));
+    }
+
+    public function testAValueOfANewAssetOutOfTheLimitsIsRefused(): void
+    {
+        $workspace = $this->createOwnedWorkspace();
+        $title = $this->createAttributeDefinition(['workspace' => $workspace, 'name' => 'Title', 'no_flush' => true]);
+        $title->setMaxLength(10);
+        $rating = $this->createAttributeDefinition(['workspace' => $workspace, 'name' => 'Rating', 'type' => NumberAttributeType::NAME, 'no_flush' => true]);
+        $rating->setMinValue(1);
+        $rating->setMaxValue(5);
+        self::getEntityManager()->flush();
+        $create = fn (AttributeDefinition $definition, mixed $value): \Symfony\Contracts\HttpClient\ResponseInterface => $this->request('POST', '/assets', self::OWNER, [
+            'workspace' => '/workspaces/'.$workspace->getId(),
+            'attributes' => [['definitionId' => $definition->getId(), 'value' => $value]],
+        ]);
+
+        $response = $create($title, 'A title far too long');
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertStringContainsString('This value is too long: 20 characters, 10 at most', $this->errorMessage($response));
+
+        $response = $create($rating, 6);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertStringContainsString('This value is too high: 6, 5 at most', $this->errorMessage($response));
+
+        $create($title, 'Ten chars!');
+        $this->assertResponseStatusCodeSame(201);
+        $create($rating, 1);
+        $this->assertResponseStatusCodeSame(201);
+
+        $em = self::getEntityManager();
+        $title = $em->find(AttributeDefinition::class, $title->getId());
+        $title->setAllowInvalid(true);
+        $em->persist($title);
+        $em->flush();
+        $data = $create($title, 'A title far too long')->toArray(false);
+        $this->assertResponseStatusCodeSame(201);
+        $attribute = $em->getRepository(Attribute::class)->findOneBy(['asset' => $data['id'], 'definition' => $title->getId()]);
+        $this->assertTrue($attribute->isInvalid(), 'kept and flagged when invalid values are allowed');
+    }
+
+    public function testAnUpsertByKeyIsNoCreation(): void
+    {
+        $workspace = $this->createOwnedWorkspace();
+        $keywords = $this->createBoundedKeywords($workspace);
+
+        $first = $this->createWithKeywords($workspace, $keywords, ['a', 'b'], ['key' => 'my-key'])->toArray(false);
+        $this->assertResponseStatusCodeSame(201);
+
+        // Nothing is asked from the asset the key already names
+        $second = $this->request('POST', '/assets', self::OWNER, [
+            'workspace' => '/workspaces/'.$workspace->getId(),
+            'key' => 'my-key',
+            'extraMetadata' => ['v' => 2],
+        ])->toArray(false);
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertSame($first['id'], $second['id']);
     }
 
     private function assertStoredAssetsAndCollections(int $assets, int $collections): void

@@ -406,6 +406,15 @@ export interface AttributeDefinition
     translatable: boolean;
     locales?: string[];
     allowInvalid: boolean;
+    /** Length of a value, in characters, bounds included (text, textarea, keyword; null: open bound) */
+    minLength?: number | null;
+    maxLength?: number | null;
+    /** Bounds of a value, included (number, duration, filesize; null: open bound) */
+    minValue?: number | null;
+    maxValue?: number | null;
+    /** Number of values per language of a multiple attribute, bounds included (null: open bound) */
+    minEntries?: number | null;
+    maxEntries?: number | null;
     fillFromName: boolean;
     useAsName: boolean;
     namePriority?: number | null;
@@ -426,6 +435,8 @@ export interface AttributeDefinition
     translations?: Record<string, Translations>;
     /** Operation task copying the values, on a definition just duplicated */
     valuesCopyTaskId?: string | null;
+    /** Operation task checking the existing values against the limits, when asked */
+    valuesRevalidationTaskId?: string | null;
 }
 
 export type AttributeDefinitionOrBuiltIn =

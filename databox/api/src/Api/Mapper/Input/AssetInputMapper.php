@@ -137,8 +137,9 @@ class AssetInputMapper extends AbstractFileInputMapper implements InputMapperInt
                 throw new AccessDeniedException('Not allowed to create an asset here');
             }
 
-            if (!empty($data->attributes)) {
-                $this->assignAttributes($object->getWorkspaceId(), $this->attributeInputProcessor, $object, $data->attributes, $context);
+            // Even without attributes: a new asset may miss a mandatory one
+            if ($workspace instanceof Workspace) {
+                $this->assignAttributes($workspace->getId(), $this->attributeInputProcessor, $object, $data->attributes ?? [], $context, (bool) $data->isStory);
             }
 
             if ($data->relationship) {

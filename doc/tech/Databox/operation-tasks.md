@@ -34,6 +34,7 @@ and its output, and runs in the background on the `task` transport.
 | `recompute_initial_values`  | **Recompute initial values**    | `definitionId` (required)                                            | For every asset of the workspace of the definition, deletes the values of that attribute and computes them again from its initial values and metadata reading (one transaction per asset).                                                                                                                                                                                                                                                                                                              |
 | `switch_attribute_locales`  | **Switch attribute locales**    | `definitionId`, `fromLocale`, `toLocale` (required); `_` = no locale | Moves the values of the attribute from one locale to another in one SQL update (`_` matches, or sets, the values without locale), and writes the number of rows changed to the output.                                                                                                                                                                                                                                                                                                                  |
 | `copy_attribute_values`     | **Copy attribute values**       | `sourceDefinitionId`, `targetDefinitionId` (required)                | Copies the values and the suggestions of an attribute to another one of the same workspace, type, entity list and `multiple` / `translatable` options (the task fails otherwise), by batches of assets reindexed as they are copied. An asset having a value or a suggestion on the target already is skipped, so the task can be run again. The output gives the number of values copied, and of assets filled and skipped (`App\Service\Asset\Attribute\AttributeValuesCopier`).                      |
+| `revalidate_attribute_values` | **Check attribute values**    | `definitionId` (required)                                            | Checks every stored value of the attribute (suggestions included) against its type and its [limits](./Attributes.mdx#limits-of-the-values), by batches of assets: the values out of them are flagged as invalid, those back within them no longer are. Only the values whose flag changes are written, and only their assets are indexed again. The output gives the number of values checked, flagged and restored, and the number of filled assets whose number of values is out of bounds with the first 20 of them (`App\Service\Asset\Attribute\AttributeValuesRevalidator`). |
 
 A missing required key answers **400** (`workspaceId is required`,
 `definitionId is required`…), as do an invalid `concurrency` (`concurrency must be between 1 and
@@ -43,6 +44,10 @@ found`).
 `copy_attribute_values` is not in the catalog of the client: it is started by the duplication of an
 attribute with its values (see [Duplicating a definition](./Attributes.mdx#duplicating-a-definition)),
 on behalf of the user who duplicates it, or through the API.
+
+`revalidate_attribute_values` is also started by `POST /attribute-definitions/{id}/revalidate-values`,
+offered when the limits of an attribute are saved (see
+[Existing values](./Attributes.mdx#existing-values)), on behalf of the user who saves them.
 
 `store_fallback_attributes` and `recompute_initial_values` share
 `App\Service\Asset\Attribute\AttributeDefinitionOperationRunner`, which walks the assets one by one and updates the progress after each.
@@ -175,7 +180,9 @@ task dispatches keep their own transport (`IngestNextWorkspaceAsset` on `bulk`, 
 Admins only (`ROLE_ADMIN`), for the API, the client screen and the administration. A task acts
 with no user rights involved, on every asset of the workspace; the ingest workflows it starts
 are initiated on behalf of its owner. The duplication of an attribute with its values, which starts
-a `copy_attribute_values` task, only requires the `EDIT` right on the attribute definition.
+a `copy_attribute_values` task, only requires the `EDIT` right on the attribute definition, and so
+does `POST /attribute-definitions/{id}/revalidate-values`, which starts a
+`revalidate_attribute_values` task.
 
 ## See also
 

@@ -123,4 +123,10 @@ class TextAttributeType extends AbstractAttributeType
     {
         return AttributeTypeInterface::RAW_PROP;
     }
+
+    #[\Override]
+    public function supportsLengthLimits(): bool
+    {
+        return true;
+    }
 }
