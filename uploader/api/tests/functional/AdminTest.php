@@ -10,10 +10,14 @@ use Alchemy\MessengerBundle\Transport\TestTransport;
 use Alchemy\TestBundle\Helper\FixturesTrait;
 use App\Admin\Home\UploaderHomeCharts;
 use App\Consumer\Handler\AssetConsumerNotify;
+use App\Consumer\Handler\ResendPendingCommits;
+use App\Consumer\TargetDeliveryReporter;
 use App\Controller\Admin\GlobalPermissionsController;
 use App\Entity\Asset;
 use App\Entity\Commit;
 use App\Entity\Target;
+use App\Entity\TargetDeliveryError;
+use App\Repository\TargetRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpKernel\KernelInterface;
@@ -204,6 +208,167 @@ class AdminTest extends AbstractAdminTestCase
         $this->client->request('GET', $router->generate('easyadmin_commit_detail', ['entityId' => $id]));
         $this->assertResponseIsSuccessful();
         $this->assertStringContainsString('Target notified at', (string) $this->client->getResponse()->getContent());
+    }
+
+    public function testTriggerAgainDoesNotSendACommitToADisabledTarget(): void
+    {
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $target = new Target();
+        $target->setName('Disabled target');
+        $target->setTargetUrl('https://example.com/upload');
+        $target->setEnabled(false);
+        $em->persist($target);
+
+        $commit = new Commit();
+        $commit->setTarget($target);
+        $commit->setTotalSize(42);
+        $commit->setUserId(KeycloakClientTestMock::ADMIN_UID);
+        $commit->setToken('secret_token');
+        $em->persist($commit);
+        $em->flush();
+        $id = $commit->getId();
+
+        /** @var TestTransport $transport */
+        $transport = static::getContainer()->get('messenger.transport.p2');
+        $queue = $transport->intercept();
+
+        $this->client->loginUser($this->getAuthAdminUser(), 'admin');
+        $this->client->request('GET', static::getContainer()->get('router')->generate('easyadmin_commit_trigger_again', ['entityId' => $id]));
+        $this->assertResponseRedirects();
+
+        $this->assertSame([], iterator_to_array($queue->getSent()));
+        $em->clear();
+        $this->assertNull($em->find(Commit::class, $id)->getNotifyDispatchedAt());
+
+        $crawler = $this->client->followRedirect();
+        $this->assertStringContainsString('enable the target again', $crawler->filter('.alert-danger')->text());
+    }
+
+    public function testEnablingATargetDisabledByItsErrorsSendsItsPendingCommits(): void
+    {
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $target = new Target();
+        $target->setName('Refusing target');
+        $target->setTargetUrl('https://example.com/upload');
+        $target->setAuthorizationKey('wrong-key');
+        $em->persist($target);
+
+        $commit = new Commit();
+        $commit->setTarget($target);
+        $commit->setTotalSize(42);
+        $commit->setUserId(KeycloakClientTestMock::ADMIN_UID);
+        $commit->setToken('secret_token');
+        $em->persist($commit);
+        $em->persist(new TargetDeliveryError($target, $commit, 403, 'HTTP 403 Forbidden', 'Wrong <key>', false, 1));
+        $em->flush();
+        $id = $target->getId();
+
+        $repository = static::getContainer()->get(TargetRepository::class);
+        for ($i = 0; $i < TargetDeliveryReporter::MAX_CONSECUTIVE_ERRORS; ++$i) {
+            $repository->incrementDeliveryErrorCount($id);
+        }
+        $this->assertTrue($repository->disableOnDeliveryErrors($id, TargetDeliveryReporter::MAX_CONSECUTIVE_ERRORS));
+        $em->clear();
+
+        // The interception of the messages does not outlive the kernel of a request
+        $this->client->disableReboot();
+        $this->client->loginUser($this->getAuthAdminUser(), 'admin');
+        $router = static::getContainer()->get('router');
+
+        $crawler = $this->client->request('GET', $router->generate('easyadmin_target_index'));
+        $this->assertResponseIsSuccessful();
+        $row = $crawler->filter(sprintf('tr[data-id="%s"]', $id));
+        $this->assertCount(1, $row);
+        $this->assertStringContainsString('No owner', $row->text());
+
+        $crawler = $this->client->request('GET', $router->generate('easyadmin_target_detail', ['entityId' => $id]));
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('Delivery errors in a row', $crawler->text());
+        $this->assertStringContainsString('Disabled by errors at', $crawler->text());
+
+        /** @var TestTransport $transport */
+        $transport = static::getContainer()->get('messenger.transport.p2');
+        $queue = $transport->intercept();
+
+        $crawler = $this->client->request('GET', $router->generate('easyadmin_target_edit', ['entityId' => $id]));
+        $this->assertResponseIsSuccessful();
+        $this->assertCount(0, $crawler->filter('[name="Target[deliveryErrorCount]"], [name="Target[disabledByErrorsAt]"]'), 'Read-only');
+        $this->assertCount(1, $crawler->filter('select[name="Target[ownerId]"]'));
+        $this->client->submit($crawler->selectButton('Save changes')->form(), [
+            'Target[enabled]' => '1',
+        ]);
+        $this->assertResponseRedirects();
+
+        $resent = array_values(array_filter(
+            array_map(static fn ($envelope): object => $envelope->getMessage(), iterator_to_array($queue->getSent())),
+            static fn (object $message): bool => $message instanceof ResendPendingCommits,
+        ));
+        $this->assertCount(1, $resent);
+        $this->assertSame($id, $resent[0]->getTargetId());
+
+        $em->clear();
+        $target = $em->find(Target::class, $id);
+        $this->assertTrue($target->isEnabled());
+        $this->assertSame(0, $target->getDeliveryErrorCount());
+        $this->assertNull($target->getDisabledByErrorsAt());
+        $this->assertNull($target->getOwnerId());
+        $this->assertSame('wrong-key', $target->getAuthorizationKey());
+
+        // Saving the form again changes nothing the target URL would answer differently to
+        $target->setOwnerId(KeycloakClientTestMock::USER_UID);
+        $em->flush();
+        $queue->reset();
+        $crawler = $this->client->request('GET', $router->generate('easyadmin_target_edit', ['entityId' => $id]));
+        $this->assertSame(KeycloakClientTestMock::USER_UID, $crawler->filter('select[name="Target[ownerId]"] option[selected]')->attr('value'));
+        $this->client->submit($crawler->selectButton('Save changes')->form(), ['Target[name]' => 'Renamed']);
+        $this->assertResponseRedirects();
+        $this->assertSame([], iterator_to_array($queue->getSent()));
+        $em->clear();
+        $target = $em->find(Target::class, $id);
+        $this->assertSame('Renamed', $target->getName());
+        $this->assertSame(KeycloakClientTestMock::USER_UID, $target->getOwnerId());
+
+        $crawler = $this->client->request('GET', $router->generate('easyadmin_target_index'));
+        $this->assertStringNotContainsString('No owner', $crawler->filter(sprintf('tr[data-id="%s"]', $id))->text());
+    }
+
+    public function testDeliveryErrorsAreReadOnly(): void
+    {
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $target = new Target();
+        $target->setName('Refusing target');
+        $target->setTargetUrl('https://example.com/upload');
+        $em->persist($target);
+        $error = new TargetDeliveryError($target, null, 403, 'HTTP 403 Forbidden', 'Wrong <key>', false, 1);
+        $em->persist($error);
+        $em->flush();
+        $id = $error->getId();
+
+        $this->client->loginUser($this->getAuthAdminUser(), 'admin');
+        $router = static::getContainer()->get('router');
+
+        $crawler = $this->client->request('GET', $router->generate('easyadmin_target_delivery_error_index'));
+        $this->assertResponseIsSuccessful();
+        $row = $crawler->filter(sprintf('tr[data-id="%s"]', $id));
+        $this->assertCount(1, $row);
+        $this->assertStringContainsString('Refusing target', $row->text());
+        $this->assertStringContainsString('HTTP 403 Forbidden', $row->text());
+        $this->assertCount(0, $crawler->filter('.action-new, .action-edit, .action-delete'));
+
+        $crawler = $this->client->request('GET', $router->generate('easyadmin_target_delivery_error_detail', ['entityId' => $id]));
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('Wrong <key>', $crawler->text());
+        $this->assertCount(0, $crawler->filter('.action-edit, .action-delete'));
+
+        $this->client->request('GET', $router->generate('easyadmin_target_delivery_error_edit', ['entityId' => $id]));
+        $this->assertResponseStatusCodeSame(403);
+        $this->client->request('GET', $router->generate('easyadmin_target_delivery_error_new'));
+        $this->assertResponseStatusCodeSame(403);
+        $this->client->request('POST', $router->generate('easyadmin_target_delivery_error_delete', ['entityId' => $id]));
+        $this->assertResponseStatusCodeSame(403);
+
+        $em->clear();
+        $this->assertNotNull($em->find(TargetDeliveryError::class, $id));
     }
 
     public function testAssetCanBeViewedButNotEdited(): void

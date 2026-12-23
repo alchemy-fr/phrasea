@@ -123,6 +123,8 @@ class CommitCrudController extends AbstractAdminCrudController
         }
         if ($commit->isAcknowledged()) {
             $this->addFlash('danger', 'Commit has been acknowledged');
+        } elseif (true !== $commit->getTarget()?->isEnabled()) {
+            $this->addFlash('danger', 'The target of the commit is disabled: enable the target again, the commits it is waiting for are then sent to it');
         } else {
             $this->commitNotifier->notifyAgain($commit->getId());
         }

@@ -1,0 +1,6 @@
+{{ (disabled ? 'target.delivery_rejected.sms.body_disabled' : 'target.delivery_rejected.sms.body')|trans({
+    '%name%': targetName,
+    '%reason%': reason|default('target.no_answer'|trans({}, 'notifications')),
+    '%errorCount%': errorCount,
+    '%maxErrors%': maxErrors,
+}, 'notifications')|raw }}

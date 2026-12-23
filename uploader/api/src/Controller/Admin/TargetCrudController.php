@@ -7,7 +7,10 @@ use Alchemy\AdminBundle\Field\CodeField;
 use Alchemy\AdminBundle\Field\GroupChoiceField;
 use Alchemy\AdminBundle\Field\IdField;
 use Alchemy\AdminBundle\Field\JsonField;
+use Alchemy\AdminBundle\Field\UserChoiceField;
+use Alchemy\AdminBundle\Filter\UserChoiceFilter;
 use App\Consumer\Handler\AssetConsumerNotifyHandler;
+use App\Consumer\TargetDeliveryReporter;
 use App\Entity\Target;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
@@ -16,6 +19,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\BooleanFilter;
@@ -29,6 +33,12 @@ use Symfony\Component\Form\FormEvents;
 
 class TargetCrudController extends AbstractAdminCrudController
 {
+    public function __construct(
+        private readonly UserChoiceField $userChoiceField,
+        private readonly UserChoiceFilter $userChoiceFilter,
+    ) {
+    }
+
     public static function getEntityFqcn(): string
     {
         return Target::class;
@@ -40,7 +50,7 @@ class TargetCrudController extends AbstractAdminCrudController
             ->setEntityLabelInSingular('Target')
             ->setEntityLabelInPlural('Targets')
             ->setDefaultSort(['createdAt' => 'DESC'])
-            ->setSearchFields(['id', 'slug', 'name', 'description', 'targetUrl', 'defaultDestination', 'authorizationScheme', 'allowedGroups']);
+            ->setSearchFields(['id', 'slug', 'name', 'description', 'targetUrl', 'defaultDestination', 'authorizationScheme', 'allowedGroups', 'ownerId']);
     }
 
     public function createNewFormBuilder(EntityDto $entityDto, KeyValueStore $formOptions, AdminContext $context): FormBuilderInterface
@@ -76,6 +86,8 @@ class TargetCrudController extends AbstractAdminCrudController
             ->add(TextFilter::new('slug'))
             ->add(BooleanFilter::new('enabled'))
             ->add(BooleanFilter::new('hidden'))
+            ->add($this->userChoiceFilter->createFilter('ownerId', 'Owner'))
+            ->add(DateTimeFilter::new('disabledByErrorsAt', 'Disabled by errors at'))
             ->add(NullFilter::new('targetUrl', 'Mode')->setChoiceLabels('Pull', 'Push'))
             ->add(DateTimeFilter::new('createdAt'))
         ;
@@ -107,7 +119,16 @@ class TargetCrudController extends AbstractAdminCrudController
             ->hideOnIndex();
         yield GroupChoiceField::new('allowedGroups')
             ->hideOnIndex();
-        yield BooleanField::new('enabled');
+        yield $this->userChoiceField->create('ownerId', 'Owner')
+            ->setRequired(false)
+            ->setTemplatePath('admin/field/target_owner.html.twig')
+            ->setHelp('Told by email when the target URL refuses a commit, or cannot be reached. Without owner, nobody is.');
+        yield BooleanField::new('enabled')
+            ->setHelp(sprintf('A target whose URL refuses %d commits in a row is disabled. Enabling it again sends it the commits that are waiting.', TargetDeliveryReporter::MAX_CONSECUTIVE_ERRORS));
+        yield IntegerField::new('deliveryErrorCount', 'Delivery errors in a row')
+            ->hideOnForm();
+        yield DateTimeField::new('disabledByErrorsAt', 'Disabled by errors at')
+            ->hideOnForm();
         yield BooleanField::new('hidden')
             ->setHelp('Hide this target from the list of available targets');
         yield BooleanField::new('hasForm', 'Form')

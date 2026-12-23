@@ -47,6 +47,7 @@ class DashboardController extends AbstractAdminDashboardController
             MenuItem::linkTo(TargetCrudController::class, 'Targets', 'fa-solid fa-bullseye'),
             MenuItem::linkTo(UploadLinkCrudController::class, 'Upload Links', 'fa-solid fa-share-from-square'),
             MenuItem::linkTo(CommitCrudController::class, 'Commits', 'fa-solid fa-code-commit'),
+            MenuItem::linkTo(TargetDeliveryErrorCrudController::class, 'Delivery errors', 'fa-solid fa-triangle-exclamation'),
             MenuItem::linkTo(AssetCrudController::class, 'Assets', 'fa-solid fa-image'),
             MenuItem::linkTo(MultipartUploadCrudController::class, 'Multipart Uploads', 'fa-solid fa-upload'),
         ]);

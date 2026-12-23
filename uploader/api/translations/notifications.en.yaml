@@ -9,3 +9,41 @@ commit:
             body: 'Your upload of %count% file has been processed.|Your upload of %count% files has been processed.'
         sms:
             body: 'Your upload of %count% file has been processed.|Your upload of %count% files has been processed.'
+notification_digest:
+    more: '<p>…and %count% more.</p>'
+    more_items: '…and %count% more'
+target:
+    greeting: '<p>Hi %recipient%,</p>'
+    files: '%count% file|%count% files'
+    no_answer: 'no answer (network error or timeout)'
+    check: '<p>Check the URL, the authorization key and the authorization scheme of the target in the <a href="%url%">Uploader admin</a>.</p>'
+    action: 'Open the target'
+    delivery_rejected:
+        email:
+            subject: 'Target %name% refused a commit'
+            subject_disabled: 'Target %name% has been disabled'
+            body: '<p>The target <strong>%name%</strong> refused the commit of %date% (%files%): <strong>%reason%</strong>. The commit was not delivered.</p>'
+            warning: '<p>This is error %errorCount% of %maxErrors% in a row: the target will be disabled at error %maxErrors%. A commit the target accepts resets the count.</p>'
+            disabled: '<p>This is error %errorCount% of %maxErrors% in a row: the target <strong>is now disabled</strong>. Uploads to it are refused, and the commits it did not receive are waiting. Once its settings are fixed, enable the target again in the admin: the waiting commits are sent to it.</p>'
+        in_app:
+            subject: 'Commit refused by a target'
+            subject_disabled: 'Target disabled'
+            body: 'The target <strong>%name%</strong> refused a commit (%reason%): error %errorCount% of %maxErrors% before it is disabled.'
+            body_disabled: 'The target <strong>%name%</strong> refused %maxErrors% commits in a row (%reason%) and is now disabled. Enable it again in the admin to send the waiting commits.'
+        sms:
+            body: 'Uploader: the target %name% refused a commit (%reason%), error %errorCount% of %maxErrors%.'
+            body_disabled: 'Uploader: the target %name% refused %maxErrors% commits in a row (%reason%) and is now disabled.'
+    delivery_failed:
+        email:
+            subject: 'Target %name% could not be reached'
+            body: '<p>The commit of %date% (%files%) could not be sent to the target <strong>%name%</strong> after several attempts: <strong>%reason%</strong>. It is kept with the failed messages of the admin, and is sent again when the target is saved with another URL or authorization.</p>'
+        email_digest:
+            subject: '{1}1 commit could not be sent to its target|]1,Inf[%count% commits could not be sent to their target'
+            group: '<p>%count% commit could not be sent to the target <a href="%url%">%name%</a> after several attempts:</p>|<p>%count% commits could not be sent to the target <a href="%url%">%name%</a> after several attempts:</p>'
+            item: 'commit of %date% (%files%): <strong>%reason%</strong>'
+            check: '<p>Check the URL, the authorization key and the authorization scheme of these targets in the Uploader admin. The commits are kept with the failed messages of the admin.</p>'
+        in_app:
+            subject: 'Commit not delivered'
+            body: 'A commit could not be sent to the target <strong>%name%</strong> after several attempts (%reason%).'
+        sms:
+            body: 'Uploader: a commit could not be sent to the target %name% (%reason%).'

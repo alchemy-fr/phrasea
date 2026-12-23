@@ -47,6 +47,43 @@ class CommitRepository extends EntityRepository
             ->execute();
     }
 
+    /**
+     * Marks the target as notified of a commit that still had to be, as when a failed notification is played again.
+     */
+    public function markNotified(string $id): void
+    {
+        $this
+            ->createQueryBuilder('c')
+            ->update(Commit::class, 'c')
+            ->set('c.notifyDispatchedAt', ':now')
+            ->andWhere('c.id = :id')
+            ->andWhere('c.notifyDispatchedAt IS NULL')
+            ->setParameter('now', new \DateTimeImmutable(), Types::DATETIME_IMMUTABLE)
+            ->setParameter('id', $id)
+            ->getQuery()
+            ->execute();
+    }
+
+    /**
+     * The commits of a target it still has to be notified of, the oldest first.
+     *
+     * @return string[]
+     */
+    public function getPendingNotificationIds(string $targetId): array
+    {
+        return array_map(strval(...), $this
+            ->createQueryBuilder('c')
+            ->select('c.id')
+            ->andWhere('c.target = :target')
+            ->andWhere('c.acknowledged = false')
+            ->andWhere('c.notifyDispatchedAt IS NULL')
+            ->setParameter('target', $targetId)
+            ->addOrderBy('c.createdAt', 'ASC')
+            ->addOrderBy('c.id', 'ASC')
+            ->getQuery()
+            ->getSingleColumnResult());
+    }
+
     public function setNotifyDispatchedAt(string $id, ?\DateTimeImmutable $date): void
     {
         $this

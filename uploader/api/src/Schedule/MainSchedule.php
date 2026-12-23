@@ -16,7 +16,7 @@ use Symfony\Contracts\Cache\CacheInterface;
  * Every periodic task of the uploader, consumed by the single-replica
  * "uploader-scheduler" container through the "scheduler_main" transport.
  * No lock: the single replica is the guarantee, and the tasks are idempotent.
- * The hashed expressions (#midnight) spread the tasks between 00:00 and 02:59.
+ * The hashed expressions spread the tasks: #midnight between 00:00 and 02:59, #hourly over the hour.
  */
 #[AsSchedule('main')]
 final readonly class MainSchedule implements ScheduleProviderInterface
@@ -33,6 +33,9 @@ final readonly class MainSchedule implements ScheduleProviderInterface
             ->add(
                 RecurringMessage::cron('#midnight', new RunCommandMessage('app:asset:clean-expired')),
                 RecurringMessage::cron('#midnight', new RunCommandMessage('alchemy:storage:prune-multipart-uploads')),
+                RecurringMessage::cron('#midnight', new RunCommandMessage('app:target:purge-delivery-errors')),
+                // Safety net of the digests, whose delayed flush relies on the transport
+                RecurringMessage::cron('#hourly', new RunCommandMessage('alchemy:notifier:digest:flush')),
             )
             ->stateful($this->cache)
             ->processOnlyLastMissedRun(true);

@@ -194,7 +194,7 @@ Dans l’interface client Uploader : menu « Cibles ». La liste indique, pour c
 
 Chaque onglet demande sa propre permission : l’onglet Propriétés est réservé aux administrateurs, l’onglet Formulaire demande la permission d’édition des formulaires et l’onglet Données celle d’édition des données de la target. Un utilisateur qui n’a que l’une d’elles ne voit que l’onglet correspondant.
 
-Les targets désactivées et masquées se gèrent uniquement dans l’admin.
+Les targets désactivées et masquées se gèrent uniquement dans l’admin, tout comme le propriétaire d’une target (voir [Erreurs d’envoi à une target](#erreurs-denvoi-à-une-target)).
 
 ### Nouvelle cible
 
@@ -227,6 +227,18 @@ Les formulaires décrits en JSON (LiForm) avant la version 5 ont été convertis
 L’onglet « Données » de l’éditeur de cibles permet de passer, sous forme d’objet JSON, des données supplémentaires ajoutées à chaque envoi vers la target pour décrire les assets. Le vider retire les données de la target.
 
 Les données définies dans l’onglet « Données » prévalent sur les informations saisies dans le formulaire. Il est donc inutile de déclarer des valeurs d’attribut dans le formulaire si celles-ci sont déjà référencées dans les données de la target.
+
+## Erreurs d’envoi à une target
+
+En mode push, l’Uploader transmet chaque envoi à l’URL de la target. Quand la destination ne l’accepte pas, l’erreur est enregistrée et visible dans l’admin (Uploads > Delivery errors), et le **propriétaire** de la target est prévenu par email.
+
+- **Propriétaire** : l’utilisateur qui a créé la target, sauf si un administrateur en choisit un autre dans l’admin (Uploads > Targets, champ « Owner »). Une target sans propriétaire (« No owner » dans la liste) ne prévient personne : les targets créées avant cette fonctionnalité n’en ont pas, un administrateur le renseigne.  
+- **La destination refuse l’envoi** (mauvaise clé d’autorisation, mauvaise URL : réponse `401`, `403`, `404`…) : l’envoi n’est pas retenté, et le propriétaire reçoit aussitôt un email qui indique le rang de l’erreur dans la série.  
+- **Après 3 envois refusés à la suite**, la target est **désactivée** : elle n’est plus proposée aux utilisateurs, et l’email le signale. Un envoi accepté par la destination remet le compteur à zéro.  
+- **La destination ne répond pas** (erreur réseau, délai dépassé, réponse `5xx`) : l’envoi est retenté plusieurs fois. S’il échoue encore, le propriétaire est prévenu ; plusieurs échecs sont regroupés dans un seul email. Ces erreurs ne désactivent jamais la target.  
+- **Corriger** : dans l’admin, corriger l’URL, la clé d’autorisation ou le schéma d’autorisation de la target, et la réactiver si elle a été désactivée. Les envois que la destination n’a pas reçus lui sont alors transmis automatiquement, du plus ancien au plus récent.
+
+Les erreurs enregistrées sont conservées 90 jours.
 
 ## Notifications
 

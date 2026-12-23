@@ -135,13 +135,15 @@ The file then becomes a commit of one file, notified to the target like the othe
 |---|---|---|
 | `GET /targets` | any user | the enabled, visible targets the user may use (`allowedGroups`), not paginated; filter `query` (on the name) |
 | `GET /targets/{id}` | users of the target | `name`, `slug`, `description`, `hasForm`, `hasData` |
-| `GET /targets/{id}/settings` | admin | also `targetUrl`, `authorizationScheme`, `hasAuthorizationKey`, `defaultDestination`, `allowedGroups` |
+| `GET /targets/{id}/settings` | admin | also `targetUrl`, `authorizationScheme`, `hasAuthorizationKey`, `defaultDestination`, `allowedGroups`, `ownerId` |
 | `POST /targets`, `PATCH /targets/{id}`, `DELETE /targets/{id}` | admin | |
 | `GET /targets/{id}/form`, `PUT /targets/{id}/form` | users of the target; form editors to write | see [Form Configuration](./form_config.md#endpoints) |
 | `GET /targets/{id}/data`, `PUT /targets/{id}/data` | target data editors | see [Form Configuration](./form_config.md#endpoints) |
 | `GET /targets/{id}/form-fields/{key}/options` | users of the target, upload link | values of an entity field of the form, read from Databox |
 
 A disabled or hidden target is neither listed nor readable by its ID through the API, admins included (`404`): it is managed in the admin. A hidden target still accepts uploads by its slug (`targetSlug`).
+
+`ownerId` is the user notified when the target URL refuses the commits (see [Delivery errors](./request_flow.md#delivery-errors)): the user creating the target, unless `ownerId` is given; `PATCH` changes it, `null` removes it. A target refusing 3 commits in a row is disabled, hence no longer readable through the API: it is enabled again in the admin.
 
 The authorization key is written only: it is never read back (`hasAuthorizationKey`). `targetUrl` must use `https`, except for a host of the stack without dot (`http://databox-api/…`) and in the dev and test environments (`App\Validation\SecureTargetUrl`). When the URL moves to another origin (scheme, host or port), the key is removed, unless a new key is given along with it.
 

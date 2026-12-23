@@ -13,7 +13,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
 /**
  * Notifies the target of a commit through AssetConsumerNotify, whose handler sends the commit to the target each
  * time: Commit::$notifyDispatchedAt records the dispatch, so that a retried commit dispatches it again only when
- * the dispatch failed.
+ * the dispatch failed. It is null again once the target refused the commit, or was disabled: such a commit is sent
+ * when the target is fixed (see ResendPendingCommits).
  */
 final readonly class CommitNotifier
 {
@@ -50,11 +51,21 @@ final readonly class CommitNotifier
 
     /**
      * Dispatches the notification again, as asked by an administrator.
+     *
+     * Marked before being sent, as in notifyOnce(): the handler unmarks a commit its target refuses, which a mark
+     * set afterwards would hide.
      */
     public function notifyAgain(string $commitId): void
     {
-        $this->bus->dispatch(new AssetConsumerNotify($commitId));
         $this->getRepository()->setNotifyDispatchedAt($commitId, new \DateTimeImmutable());
+
+        try {
+            $this->bus->dispatch(new AssetConsumerNotify($commitId));
+        } catch (\Throwable $e) {
+            $this->getRepository()->setNotifyDispatchedAt($commitId, null);
+
+            throw $e;
+        }
     }
 
     private function getRepository(): CommitRepository

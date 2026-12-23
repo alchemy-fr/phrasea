@@ -1,0 +1,10 @@
+{% block subject %}{{ (disabled ? 'target.delivery_rejected.in_app.subject_disabled' : 'target.delivery_rejected.in_app.subject')|trans({}, 'notifications')|raw }}{% endblock %}
+
+{% block body %}{{ (disabled ? 'target.delivery_rejected.in_app.body_disabled' : 'target.delivery_rejected.in_app.body')|trans({
+    '%name%': targetName|e,
+    '%reason%': (reason|default('target.no_answer'|trans({}, 'notifications')))|e,
+    '%errorCount%': errorCount,
+    '%maxErrors%': maxErrors,
+}, 'notifications')|raw }}{% endblock %}
+
+{% block uri %}{{ url|default('') }}{% endblock %}

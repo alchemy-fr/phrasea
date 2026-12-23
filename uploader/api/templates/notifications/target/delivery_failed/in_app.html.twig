@@ -1,0 +1,8 @@
+{% block subject %}{{ 'target.delivery_failed.in_app.subject'|trans({}, 'notifications')|raw }}{% endblock %}
+
+{% block body %}{{ 'target.delivery_failed.in_app.body'|trans({
+    '%name%': targetName|e,
+    '%reason%': (reason|default('target.no_answer'|trans({}, 'notifications')))|e,
+}, 'notifications')|raw }}{% endblock %}
+
+{% block uri %}{{ url|default('') }}{% endblock %}

@@ -374,6 +374,15 @@ class McpTest extends AbstractUploaderTestCase
         $settings = $this->mcpCallTool($admin, 'get_target_settings', ['id' => $target['id']]);
         $this->assertSame(['group-a'], $settings['allowedGroups']);
         $this->assertFalse($settings['hasAuthorizationKey']);
+        $this->assertSame(KeycloakClientTestMock::ADMIN_UID, $settings['ownerId'], 'The creator of a target is its owner');
+
+        $updated = $this->mcpCallTool($admin, 'update_target', ['id' => $target['id'], 'ownerId' => KeycloakClientTestMock::USER_UID]);
+        $this->assertSame(KeycloakClientTestMock::USER_UID, $updated['ownerId']);
+        $updated = $this->mcpCallTool($admin, 'update_target', ['id' => $target['id'], 'clear' => ['ownerId']]);
+        $this->assertNull($updated['ownerId'] ?? null);
+
+        $owned = $this->mcpCallTool($admin, 'create_target', ['name' => 'Owned', 'ownerId' => KeycloakClientTestMock::OTHER_USER_UID]);
+        $this->assertSame(KeycloakClientTestMock::OTHER_USER_UID, $this->mcpCallTool($admin, 'get_target_settings', ['id' => $owned['id']])['ownerId']);
 
         $form = [
             'version' => 1,

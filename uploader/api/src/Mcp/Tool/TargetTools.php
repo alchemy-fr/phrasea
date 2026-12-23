@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp\Tool;
 
 use Alchemy\McpBundle\Api\ApiClient;
+use App\Consumer\TargetDeliveryReporter;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Mcp\Schema\ToolAnnotations;
@@ -17,7 +18,7 @@ final readonly class TargetTools
     /**
      * The settings of a target that update_target can remove.
      */
-    private const array CLEARABLE_FIELDS = ['slug', 'description', 'targetUrl', 'defaultDestination', 'authorizationScheme', 'authorizationKey', 'allowedGroups'];
+    private const array CLEARABLE_FIELDS = ['slug', 'description', 'targetUrl', 'defaultDestination', 'authorizationScheme', 'authorizationKey', 'allowedGroups', 'ownerId'];
 
     public function __construct(
         private ApiClient $client,
@@ -152,7 +153,7 @@ final readonly class TargetTools
      */
     #[McpTool(
         name: 'get_target_settings',
-        description: 'Get a target with its delivery settings: target URL, default destination, authorization scheme, whether it has an authorization key (never the key itself) and the Keycloak groups allowed to upload. Requires the admin role.',
+        description: 'Get a target with its delivery settings: target URL, default destination, authorization scheme, whether it has an authorization key (never the key itself), the Keycloak groups allowed to upload and its owner. Requires the admin role.',
         annotations: new ToolAnnotations(readOnlyHint: true),
     )]
     public function getSettings(
@@ -169,7 +170,7 @@ final readonly class TargetTools
      */
     #[McpTool(
         name: 'create_target',
-        description: 'Create an upload target. Each commit is notified to "targetUrl" (https, e.g. the incoming-commit URL of a Databox Uploader integration) with "authorizationScheme" and "authorizationKey"; without URL, the destination lists the commits itself (pull mode). Set its form with update_target_form afterwards. Requires the admin role.',
+        description: 'Create an upload target. Each commit is notified to "targetUrl" (https, e.g. the incoming-commit URL of a Databox Uploader integration) with "authorizationScheme" and "authorizationKey"; without URL, the destination lists the commits itself (pull mode). Its owner ("ownerId", the current user by default) is told when the target URL refuses the commits; a target refusing '.TargetDeliveryReporter::MAX_CONSECUTIVE_ERRORS.' commits in a row is disabled. Set its form with update_target_form afterwards. Requires the admin role.',
         annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, idempotentHint: false),
     )]
     public function create(
@@ -188,6 +189,8 @@ final readonly class TargetTools
         ?string $authorizationKey = null,
         #[Schema(description: 'IDs of the Keycloak groups allowed to upload; empty or unset: everybody', items: ['type' => 'string'])]
         ?array $allowedGroups = null,
+        #[Schema(description: 'ID of the user told when the target URL refuses the commits; unset: the current user', maxLength: 36)]
+        ?string $ownerId = null,
     ): array {
         return $this->client->post('/targets', self::buildBody(
             name: $name,
@@ -198,6 +201,7 @@ final readonly class TargetTools
             authorizationScheme: $authorizationScheme,
             authorizationKey: $authorizationKey,
             allowedGroups: $allowedGroups,
+            ownerId: $ownerId,
         ));
     }
 
@@ -230,6 +234,8 @@ final readonly class TargetTools
         ?string $authorizationKey = null,
         #[Schema(description: 'IDs of the Keycloak groups allowed to upload; empty: everybody', items: ['type' => 'string'])]
         ?array $allowedGroups = null,
+        #[Schema(description: 'ID of the user told when the target URL refuses the commits', maxLength: 36)]
+        ?string $ownerId = null,
         #[Schema(description: 'Settings to remove', items: ['type' => 'string', 'enum' => self::CLEARABLE_FIELDS])]
         ?array $clear = null,
     ): array {
@@ -242,6 +248,7 @@ final readonly class TargetTools
             authorizationScheme: $authorizationScheme,
             authorizationKey: $authorizationKey,
             allowedGroups: $allowedGroups,
+            ownerId: $ownerId,
         );
         foreach (array_intersect(self::CLEARABLE_FIELDS, $clear ?? []) as $field) {
             $body[$field] = null;
@@ -353,6 +360,7 @@ final readonly class TargetTools
         ?string $authorizationScheme,
         ?string $authorizationKey,
         ?array $allowedGroups,
+        ?string $ownerId,
     ): array {
         return ApiClient::withoutNulls([
             'name' => $name,
@@ -363,6 +371,7 @@ final readonly class TargetTools
             'authorizationScheme' => $authorizationScheme,
             'authorizationKey' => $authorizationKey,
             'allowedGroups' => null !== $allowedGroups ? array_values($allowedGroups) : null,
+            'ownerId' => $ownerId,
         ]);
     }
 }

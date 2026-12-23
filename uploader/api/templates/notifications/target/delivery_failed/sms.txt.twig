@@ -1,0 +1,4 @@
+{{ 'target.delivery_failed.sms.body'|trans({
+    '%name%': targetName,
+    '%reason%': reason|default('target.no_answer'|trans({}, 'notifications')),
+}, 'notifications')|raw }}

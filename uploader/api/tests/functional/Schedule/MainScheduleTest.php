@@ -33,6 +33,11 @@ final class MainScheduleTest extends KernelTestCase
             }
         }
 
-        $this->assertSame(['app:asset:clean-expired', 'alchemy:storage:prune-multipart-uploads'], $commands);
+        $this->assertSame([
+            'app:asset:clean-expired',
+            'alchemy:storage:prune-multipart-uploads',
+            'app:target:purge-delivery-errors',
+            'alchemy:notifier:digest:flush',
+        ], $commands);
     }
 }

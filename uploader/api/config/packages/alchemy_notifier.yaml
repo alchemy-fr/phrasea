@@ -9,6 +9,13 @@ alchemy_notifier:
         # Sent to the uploader once their commit has been acknowledged
         'commit:acknowledged':
             channels: [email, in_app]
+        # Sent to the owner of a target that refused a commit (TargetDeliveryReporter); tells when the target is disabled
+        'target:delivery_rejected':
+            channels: [email, in_app]
+        # Sent to the owner of a target once the worker gave up sending it a commit (TargetDeliveryRetryExhaustedListener)
+        'target:delivery_failed':
+            channels: [email, in_app]
+            digest: { enabled: true, inactivity_delay: 600, max_delay: 3600, group_by: targetId }
 
 twig:
     paths:
