@@ -112,6 +112,7 @@ final readonly class KeycloakConfigurator implements ConfiguratorInterface
         }
 
         $this->configureApiAudiences();
+        $this->configureAdminApiAccess();
     }
 
     private function createDefaultAdmin(bool $hasTestPreset): void
@@ -233,6 +234,48 @@ final readonly class KeycloakConfigurator implements ConfiguratorInterface
         }
 
         return $clients;
+    }
+
+    /**
+     * Gives the client scope opening the Admin API of Keycloak to the clients whose access tokens reach it.
+     * It grants no right by itself: the "realm-management" roles of the token owner still apply.
+     */
+    private function configureAdminApiAccess(): void
+    {
+        if (null === $this->keycloakManager->getScopeByName(KeycloakInterface::ADMIN_API_SCOPE)) {
+            // Keycloak older than 26.8.2, which does not check the audience of these tokens
+            return;
+        }
+
+        foreach ($this->getAdminApiClients() as $clientId) {
+            $client = $this->keycloakManager->getClientByClientId($clientId);
+            if (null === $client) {
+                continue;
+            }
+
+            $this->keycloakManager->addScopeToClient(KeycloakInterface::ADMIN_API_SCOPE, $client['id'], true);
+        }
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getAdminApiClients(): array
+    {
+        return array_values(array_unique([
+            // Service accounts of the APIs: users and groups
+            ...array_map(
+                fn (string $app): string => EnvHelper::getEnvOrThrow(sprintf('%s_ADMIN_CLIENT_ID', strtoupper($app))),
+                $this->symfonyApplications,
+            ),
+            // The APIs forward the token of the user to manage the groups and the OAuth clients
+            ...array_map(
+                fn (string $app): string => EnvHelper::getEnvOrThrow(sprintf('%s_CLIENT_ID', strtoupper($app))),
+                $this->frontendApplications,
+            ),
+            // Created by the "dev" preset
+            'postman',
+        ]));
     }
 
     private static function getApiScopeName(string $app): string

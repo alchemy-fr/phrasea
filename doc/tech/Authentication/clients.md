@@ -57,6 +57,22 @@ These do not go through the access tokens, and are not affected: upload links of
 `scope`, `nonce` and the PKCE parameters as well, for a native client only knowing the API such as the
 desktop app).
 
+## Admin API of Keycloak
+
+Since Keycloak 26.8.2, its Admin REST API (`/admin/realms/…`) answers `401` to the access tokens issued without
+the built-in client scope `kc-admin-api`, whatever the roles of their owner. The scope grants no right by itself:
+the `realm-management` roles still apply. The configurator gives it, as a **default** scope, to the clients whose
+tokens reach that API:
+
+- `*_ADMIN_CLIENT_ID`: the service accounts of the APIs, which read the users and the groups;
+- `DATABOX_CLIENT_ID`, `EXPOSE_CLIENT_ID`, `UPLOADER_CLIENT_ID`, `DASHBOARD_CLIENT_ID` and `postman` (`dev` preset):
+  the APIs forward the token of the user to manage the groups and the OAuth clients.
+
+Any other client managing the groups or the OAuth clients through an API of Phrasea, or calling the Admin API
+directly (script with client credentials…), must be given `kc-admin-api` in Keycloak, as below. With an older
+Keycloak, the scope does not exist and the configurator skips this step: run it again (`bin/migrate.sh`) after
+upgrading Keycloak.
+
 ## Allowing a new client
 
 A refused token answers `401 Invalid token.`, and the API logs a warning naming the client and the scope it
