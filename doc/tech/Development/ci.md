@@ -23,10 +23,13 @@ No service is started. Per Symfony project (`composer test:quick`):
 Every lib in `lib/php/*` runs its own `composer test` (var-dump-check, plus
 PHPUnit for the libs that have tests).
 
-JS (`pnpm test:quick`): `pnpm lint` (eslint), `pnpm typecheck` (`tsc`) and
+JS (`pnpm test:quick`): `pnpm lint` (eslint), `pnpm typecheck` (`tsc`),
 `pnpm test` (vitest: the clients, the `databox/indexer`
 unit suite, `@alchemy/api`, `@alchemy/auth`, `@alchemy/core`, `@alchemy/i18n`,
-`@alchemy/theme`, `@alchemy/ui`).
+`@alchemy/theme`, `@alchemy/ui`) and `pnpm doc:check`
+(`bin/dev/check-doc-mdx.mjs`: compiles `doc/**/*.md`, `doc/**/*.mdx` and the
+comments of the `.env` variables as MDX, see
+[Documentation builder](#documentation-builder)).
 
 In CI the PHP part runs on the runner with `setup-php` and a Composer cache,
 the JS part with pnpm; no image is built.
@@ -281,3 +284,13 @@ contain a `/`). It runs:
 
 Tags are left to `release.yaml`, which triggers the builder after the Docker
 Hub publication to rebuild every released version.
+
+The builder compiles every page as MDX, the `.md` ones included: outside code,
+a `<word>` is a JSX tag and `{…}` a JavaScript expression, which fail the build
+of the whole documentation or vanish from the page. Put them in backticks
+(`` `<application>/<queue>=<seconds>` ``). This applies to `doc/**`, to the
+comments of the `.env` variables (they become the page `_env_variables.md`) and
+to the OpenAPI descriptions and summaries of the three APIs (attributes of the
+resources, PHPDoc of the properties). `pnpm doc:check` (quick tier) checks the
+first two, `OpenApiDescriptionsTest` (functional suite of each API) the third.
+A page that needs a JSX component or an `import` is a `.mdx`.

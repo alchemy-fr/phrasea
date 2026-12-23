@@ -388,7 +388,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 ),
                 'order' => new QueryParameter(
                     schema: ['type' => 'object', 'additionalProperties' => ['type' => 'string', 'enum' => ['asc', 'desc', 'ASC', 'DESC']]],
-                    description: 'Sort: order[<attribute slug or @built-in>]=asc|desc',
+                    description: 'Sort: `order[<attribute slug or @built-in>]=asc|desc`',
                     openApi: new OpenApiParameter(name: 'order', in: 'query', style: 'deepObject', explode: true, schema: ['type' => 'object', 'additionalProperties' => ['type' => 'string', 'enum' => ['asc', 'desc']]]),
                 ),
                 'group' => new QueryParameter(
@@ -397,7 +397,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 ),
                 'context' => new QueryParameter(
                     schema: ['type' => 'object', 'properties' => ['position' => ['type' => 'string']]],
-                    description: 'Search context: context[position]=<collection or story ID> for the @position sort',
+                    description: 'Search context: `context[position]=<collection or story ID>` for the @position sort',
                     openApi: new OpenApiParameter(name: 'context', in: 'query', style: 'deepObject', explode: true, schema: ['type' => 'object', 'properties' => ['position' => ['type' => 'string']]]),
                 ),
                 'limit' => new QueryParameter(

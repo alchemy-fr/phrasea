@@ -170,6 +170,7 @@ The canonical project lists (used by the whole-repo scripts) live in `bin/vars.s
 ## Conventions
 
 - Frontend (every client): Next.js (App Router) + React 19 + TypeScript, Tailwind CSS v4 + Radix primitives, TanStack Query, Zustand; see the `README.md` of `databox/client`, `uploader/client`, `expose/client` and `dashboard/client`.
+- **Docs are compiled as MDX**: outside code, `<word>` is read as a JSX tag and `{…}` as an expression; put them in backticks in `doc/**/*.md`, in the comments of the `.env` variables and in the OpenAPI descriptions (`pnpm doc:check`, `OpenApiDescriptionsTest`).
 - A **pre-commit hook** (Husky + lint-staged) runs formatting/CS on staged files; keep code lint-clean.
 - New PHP shared bundles use the modern structure (`src/` + `config/` + an `AbstractBundle` class) rather than the legacy layout.
 - **Tagged services: the index lives in `#[AsTaggedItem]`, written once.** A service in a tagged locator/iterator (`#[AutoconfigureTag]`, `_instanceof`) declares its index with `#[AsTaggedItem(index: …)]` — never with `defaultIndexMethod`, deprecated since Symfony 8.1. If a static method also exposes that value (`getName()`, `getKey()`, …), it returns a shared constant used by the attribute (`public const string NAME = 'index_assets';` + `#[AsTaggedItem(index: self::NAME)]` + `return self::NAME;`); if nothing calls that method, drop it from the class and the interface instead.

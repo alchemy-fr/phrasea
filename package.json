@@ -10,14 +10,16 @@
         "test": "turbo run test",
         "typecheck": "turbo run typecheck",
         "format:check": "turbo run format:check --parallel",
-        "test:quick": "pnpm lint && pnpm typecheck && pnpm test",
+        "test:quick": "pnpm lint && pnpm typecheck && pnpm test && pnpm doc:check",
         "brand": "node brand/deploy.mjs",
+        "doc:check": "node bin/dev/check-doc-mdx.mjs",
         "prepare": "husky"
     },
     "devDependencies": {
         "@eslint/compat": "^2.1.1",
         "@eslint/eslintrc": "^3.3.7",
         "@eslint/js": "^10.0.1",
+        "@mdx-js/mdx": "^3.1.1",
         "eslint": "^10.13.0",
         "eslint-plugin-react": "^7.37.5",
         "eslint-plugin-react-hooks": "^7.1.1",

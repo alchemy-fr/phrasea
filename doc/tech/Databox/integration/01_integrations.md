@@ -546,7 +546,7 @@ Rules:
 
 - The `rules` of the configuration (1 to 50): a short `name`, the `instruction` the model checks (e.g. *"The logo must be fully visible, never cropped or distorted"*), a `weight` (1 to 10) and a `blocking` flag.
 - The model judges each rule, `pass`, `fail` or `not_applicable` (the rule does not concern the asset, e.g. a rule about a text when the asset shows none), with a short explanation in the `language` of the integration. It never gives a number.
-- **Reference images** (`referenceAssets`, 5 at most): assets of the workspace whose image shows the brand to the model (official logo, compliant examples), each with an optional `label` (e.g. *"Official logo"*). They are sent before the image of the asset, as *"Reference image N: <label>"*, and are not checked. A reference asset deleted since, or without image, is ignored.
+- **Reference images** (`referenceAssets`, 5 at most): assets of the workspace whose image shows the brand to the model (official logo, compliant examples), each with an optional `label` (e.g. *"Official logo"*). They are sent before the image of the asset, as `Reference image N: <label>`, and are not checked. A reference asset deleted since, or without image, is ignored.
 
 Score and verdict, computed by the integration from the answers:
 
