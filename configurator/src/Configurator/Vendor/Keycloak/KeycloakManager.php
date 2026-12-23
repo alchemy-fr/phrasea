@@ -288,7 +288,7 @@ final class KeycloakManager
         return $response->toArray();
     }
 
-    private function getScopeByName(string $name): ?array
+    public function getScopeByName(string $name): ?array
     {
         $scopes = $this->getScopes();
 

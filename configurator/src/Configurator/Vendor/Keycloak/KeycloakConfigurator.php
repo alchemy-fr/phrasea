@@ -135,12 +135,57 @@ final readonly class KeycloakConfigurator implements ConfiguratorInterface
                 ],
             ]);
         }
+
+        $this->configureAdminApiAccess();
     }
 
     public function synchronize(): void
     {
         $this->configureRealm();
         $this->configureClients();
+        $this->configureAdminApiAccess();
+    }
+
+    /**
+     * Gives the client scope opening the Admin API of Keycloak to the clients whose access tokens reach it.
+     * It grants no right by itself: the "realm-management" roles of the token owner still apply.
+     */
+    private function configureAdminApiAccess(): void
+    {
+        if (null === $this->keycloakManager->getScopeByName(KeycloakInterface::ADMIN_API_SCOPE)) {
+            // Keycloak older than 26.8.2, which does not check the audience of these tokens
+            return;
+        }
+
+        foreach ($this->getAdminApiClients() as $clientId) {
+            $client = $this->keycloakManager->getClientByClientId($clientId);
+            if (null === $client) {
+                continue;
+            }
+
+            $this->keycloakManager->addScopeToClient(KeycloakInterface::ADMIN_API_SCOPE, $client['id'], true);
+        }
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getAdminApiClients(): array
+    {
+        return array_values(array_unique([
+            // Service accounts of the APIs: users and groups
+            ...array_map(
+                fn (string $app): string => EnvHelper::getEnvOrThrow(sprintf('%s_ADMIN_CLIENT_ID', strtoupper($app))),
+                $this->symfonyApplications,
+            ),
+            // The APIs forward the token of the user to list the users and the groups
+            ...array_map(
+                fn (string $app): string => EnvHelper::getEnvOrThrow(sprintf('%s_CLIENT_ID', strtoupper($app))),
+                $this->frontendApplications,
+            ),
+            // Created by the "dev" preset
+            'postman',
+        ]));
     }
 
     private function configureClients(): void
