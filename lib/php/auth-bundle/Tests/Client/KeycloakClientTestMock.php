@@ -67,6 +67,18 @@ class KeycloakClientTestMock implements HttpClientInterface
      */
     public static array $groupWrites = [];
 
+    /**
+     * Users created during the test, by ID, as sent to the IdP.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    public static array $createdUsers = [];
+
+    public static function resetUsers(): void
+    {
+        self::$createdUsers = [];
+    }
+
     public static function resetGroups(): void
     {
         self::$createdGroups = [];
@@ -378,6 +390,34 @@ class KeycloakClientTestMock implements HttpClientInterface
             ], $ids)));
         }
 
+        if (str_ends_with($url, '/admin/realms/phrasea/users') && 'POST' === $method) {
+            $username = (string) ($options['json']['username'] ?? '');
+            if ([] !== self::findCreatedUsers($username)) {
+                return $this->createResponse($args, 409, ['errorMessage' => 'User exists with same username']);
+            }
+            $hash = md5('user:'.$username);
+            $userId = sprintf('%s-%s-%s-%s-%s', substr($hash, 0, 8), substr($hash, 8, 4), substr($hash, 12, 4), substr($hash, 16, 4), substr($hash, 20, 12));
+            self::$createdUsers[$userId] = $options['json'];
+
+            return $this->createResponse($args, 201, [], ['Location' => $url.'/'.$userId]);
+        }
+
+        $username = $options['query']['username'] ?? null;
+        if ('GET' === $method && str_ends_with($url, '/admin/realms/phrasea/users') && is_string($username)) {
+            return $this->createResponse($args, 200, self::findCreatedUsers($username));
+        }
+
+        if ('GET' === $method && str_ends_with($url, '/admin/realms/phrasea/groups') && '' !== $search && 'true' === ($options['query']['exact'] ?? null)) {
+            $groups = [];
+            foreach (self::$createdGroups as $groupId => $group) {
+                if ($search === ($group['name'] ?? null)) {
+                    $groups[] = ['id' => $groupId, 'name' => $search, 'path' => '/'.$search];
+                }
+            }
+
+            return $this->createResponse($args, 200, $groups);
+        }
+
         return match (true) {
             str_ends_with($url, '/realms/phrasea') => $this->createResponse($args, 200, [
                 'public_key' => file_get_contents(__DIR__.'/key.pub'),
@@ -478,6 +518,21 @@ class KeycloakClientTestMock implements HttpClientInterface
         }
 
         return false;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function findCreatedUsers(string $username): array
+    {
+        $users = [];
+        foreach (self::$createdUsers as $userId => $user) {
+            if ($username === ($user['username'] ?? null)) {
+                $users[] = ['id' => $userId, 'username' => $username, 'email' => $user['email'] ?? null, 'enabled' => $user['enabled'] ?? true];
+            }
+        }
+
+        return $users;
     }
 
     /**

@@ -113,9 +113,12 @@ class WorkspaceOutputMapper implements OutputMapperInterface
 
         $userId = $this->getUser()?->getId();
         if (null !== $userId && $data->getOwnerId() !== $userId) {
-            $currentTerms ??= $this->termsManager->getCurrentTerms($data);
-            $output->termsUnsigned = null !== $currentTerms
-                && !$this->termsManager->hasSigned($currentTerms, $userId);
+            // The workspace is mapped once per asset of a list
+            $output->termsUnsigned = $this->capCache->get('w.terms.'.$data->getId().$this->getUserCacheId(), function () use ($data, $userId, $currentTerms): bool {
+                $currentTerms ??= $this->termsManager->getCurrentTerms($data);
+
+                return null !== $currentTerms && !$this->termsManager->hasSigned($currentTerms, $userId);
+            });
         } else {
             $output->termsUnsigned = false;
         }

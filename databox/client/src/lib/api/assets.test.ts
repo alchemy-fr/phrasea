@@ -10,11 +10,60 @@ vi.mock('./http', () => ({
     },
 }));
 
-import {ASSET_IDS_CHUNK, getAssetsByIds, runQuarantineBatch} from './assets';
+import {
+    ASSET_IDS_CHUNK,
+    getAssetsByIds,
+    runQuarantineBatch,
+    searchAssets,
+} from './assets';
 
 function idList(count: number): string[] {
     return Array.from({length: count}, (_, i) => `id-${i}`);
 }
+
+describe('searchAssets', () => {
+    beforeEach(() => {
+        get.mockReset();
+        get.mockResolvedValue({totalItems: 0, member: []});
+    });
+
+    it('refuses the facets unless told to ask for them', async () => {
+        const result = await searchAssets({query: 'foo'});
+
+        expect(get.mock.calls[0][1].params).toEqual({
+            query: 'foo',
+            facets: false,
+        });
+        expect(result.facets).toEqual({});
+    });
+
+    it('asks for the facets of a first page', async () => {
+        await searchAssets({query: 'foo', facets: true});
+
+        expect(get.mock.calls[0][1].params).toEqual({
+            query: 'foo',
+            facets: true,
+        });
+    });
+
+    it('refuses the facets of a next page, whose URL carries the search', async () => {
+        await searchAssets({url: '/assets?query=foo&facets=true&page=2'});
+        await searchAssets({url: '/assets?facets=true'});
+        await searchAssets({url: '/assets?facets=true&page=3', facets: false});
+        await searchAssets({url: '/assets?page=2'});
+        await searchAssets({url: '/assets'});
+        await searchAssets({url: '/assets?facets=false&page=2', facets: true});
+
+        expect(get.mock.calls.map(c => c[0])).toEqual([
+            '/assets?query=foo&page=2&facets=false',
+            '/assets?facets=false',
+            '/assets?page=3&facets=false',
+            '/assets?page=2&facets=false',
+            '/assets?facets=false',
+            '/assets?page=2&facets=true',
+        ]);
+    });
+});
 
 describe('getAssetsByIds', () => {
     beforeEach(() => {

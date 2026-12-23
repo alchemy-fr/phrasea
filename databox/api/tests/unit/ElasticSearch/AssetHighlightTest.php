@@ -73,12 +73,16 @@ class AssetHighlightTest extends TestCase
 
     public function testAQueryWithoutFuzzinessIsHighlightedAsIs(): void
     {
-        $highlight = new AssetHighlight()->create([
-            'bool' => ['filter' => [['term' => ['workspaceId' => 'w1']], ['match' => ['name' => 'x']]]],
-        ]);
+        $query = ['bool' => ['filter' => [['match' => ['name' => 'x']]]]];
+        $highlight = new AssetHighlight()->create($query);
 
         $this->assertSame(['name'], array_keys($highlight['fields']));
-        $this->assertArrayNotHasKey('highlight_query', $highlight);
+        $this->assertSame($query, $highlight['highlight_query']);
+    }
+
+    public function testASearchWithoutCriteriaIsNotHighlighted(): void
+    {
+        $this->assertNull(new AssetHighlight()->create(null));
     }
 
     public function testTheHighlightCanBeDisabled(): void
@@ -94,26 +98,22 @@ class AssetHighlightTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed>|null $expected the fuzzy clause of the highlight query, null without highlight query
+     * @param array<string, mixed> $expected the fuzzy clause of the highlight query
      */
     #[DataProvider('provideFuzziness')]
-    public function testTheFuzzinessOfTheHighlightIsTuned(string $fuzziness, int $prefixLength, ?array $expected): void
+    public function testTheFuzzinessOfTheHighlightIsTuned(string $fuzziness, int $prefixLength, array $expected): void
     {
         $highlight = new AssetHighlight(fuzziness: $fuzziness, prefixLength: $prefixLength)->create(self::query());
 
-        if (null === $expected) {
-            $this->assertArrayNotHasKey('highlight_query', $highlight);
-        } else {
-            $this->assertSame(self::query($expected), $highlight['highlight_query']);
-        }
+        $this->assertSame(self::query($expected), $highlight['highlight_query']);
     }
 
     /**
-     * @return iterable<string, array{string, int, array<string, mixed>|null}>
+     * @return iterable<string, array{string, int, array<string, mixed>}>
      */
     public static function provideFuzziness(): iterable
     {
-        yield 'as the search' => [AssetHighlight::FUZZINESS_QUERY, 0, null];
+        yield 'as the search' => [AssetHighlight::FUZZINESS_QUERY, 0, self::FUZZY];
         yield 'as the search, with a prefix' => [AssetHighlight::FUZZINESS_QUERY, 1, [...self::FUZZY, 'prefix_length' => 1]];
         yield 'one typo' => ['AUTO:5,100', 0, [...self::FUZZY, 'fuzziness' => 'AUTO:5,100']];
         yield 'one typo, with a prefix' => ['1', 2, [...self::FUZZY, 'fuzziness' => '1', 'prefix_length' => 2]];

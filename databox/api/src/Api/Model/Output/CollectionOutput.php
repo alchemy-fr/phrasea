@@ -9,6 +9,7 @@ use App\Api\Model\Output\Traits\CapabilitiesDTOTrait;
 use App\Api\Model\Output\Traits\CreatedAtDTOTrait;
 use App\Api\Model\Output\Traits\ExtraMetadataDTOTrait;
 use App\Api\Model\Output\Traits\UpdatedAtDTOTrait;
+use App\Api\Serializer\FlatOutputInterface;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Entity\Core\Workspace;
@@ -16,7 +17,7 @@ use Symfony\Component\Serializer\Attribute\Context;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\Attribute\MaxDepth;
 
-class CollectionOutput extends AbstractUuidOutput
+class CollectionOutput extends AbstractUuidOutput implements FlatOutputInterface
 {
     use CreatedAtDTOTrait;
     use UpdatedAtDTOTrait;

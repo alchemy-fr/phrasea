@@ -82,6 +82,7 @@ final readonly class AssetTools
             'order' => $order,
             'page' => $page,
             'limit' => $limit,
+            'facets' => $withFacets ? 'true' : 'false',
         ]), $withFacets ? ['facets'] : []);
     }
 

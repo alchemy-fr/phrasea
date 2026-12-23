@@ -6,6 +6,7 @@ namespace App\Api\Model\Output;
 
 use App\Api\Model\Output\Traits\CreatedAtDTOTrait;
 use App\Api\Model\Output\Traits\UpdatedAtDTOTrait;
+use App\Api\Serializer\FlatOutputInterface;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetAttachment;
 use App\Entity\Core\AssetFileVersion;
@@ -15,7 +16,7 @@ use App\Entity\Core\FileAnalysisStateEnum;
 use App\Entity\Core\Share;
 use Symfony\Component\Serializer\Attribute\Groups;
 
-class FileOutput extends AbstractUuidOutput
+class FileOutput extends AbstractUuidOutput implements FlatOutputInterface
 {
     use CreatedAtDTOTrait;
     use UpdatedAtDTOTrait;
