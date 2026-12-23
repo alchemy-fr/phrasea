@@ -56,8 +56,9 @@ async function openFromButton() {
     );
 }
 
-async function closeDialog() {
+async function closeDialog(whileClosing?: () => void) {
     fireEvent.keyDown(document.activeElement!, {key: 'Escape'});
+    whileClosing?.();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // Radix gives the focus back in a timeout
     await act(() => new Promise(resolve => setTimeout(resolve)));
@@ -93,6 +94,32 @@ describe('focus return of a dialog', () => {
         await closeDialog();
 
         expect(document.activeElement).not.toBe(screen.getByText('open'));
+    });
+
+    it('leaves the focus where it went while the dialog was closing', async () => {
+        render(
+            <>
+                <Screen />
+                <Input aria-label="other" />
+            </>
+        );
+        await openFromButton();
+        const other = screen.getByLabelText('other');
+        await closeDialog(() => other.focus());
+
+        expect(document.activeElement).toBe(other);
+    });
+
+    it('goes back to the button from a container around it', async () => {
+        render(
+            <div tabIndex={-1} data-testid="around">
+                <Screen />
+            </div>
+        );
+        await openFromButton();
+        await closeDialog(() => screen.getByTestId('around').focus());
+
+        expect(document.activeElement).toBe(screen.getByText('open'));
     });
 
     it('does nothing when the element is gone', async () => {
