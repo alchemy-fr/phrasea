@@ -13,6 +13,7 @@ class UriJwtManagerTest extends TestCase
     private const string BASE_URI = 'https://api.test';
     private const string URI = 'https://api.test/assets/42/download';
     private const string KEY = '0123456789abcdef0123456789abcdef';
+    private const string SHORT_KEY = '0123456789abcdef0123456789a';
 
     public function testSignedUriIsValid(): void
     {
@@ -44,5 +45,28 @@ class UriJwtManagerTest extends TestCase
 
         $this->expectException(AccessDeniedHttpException::class);
         new UriJwtManager(self::KEY, self::BASE_URI, 60)->validateJWT(self::URI, $jwt);
+    }
+
+    public function testSigningWithATooShortKeyNamesTheSecret(): void
+    {
+        $manager = new UriJwtManager(self::SHORT_KEY, self::BASE_URI, 60);
+
+        $this->expectTooShortKey();
+        $manager->signUri(self::URI);
+    }
+
+    public function testValidatingWithATooShortKeyNamesTheSecret(): void
+    {
+        $jwt = new UriJwtManager(self::KEY, self::BASE_URI, 60)->createToken(self::URI);
+        $manager = new UriJwtManager(self::SHORT_KEY, self::BASE_URI, 60);
+
+        $this->expectTooShortKey();
+        $manager->validateJWT(self::URI, $jwt);
+    }
+
+    private function expectTooShortKey(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageMatches('/APP_SECRET is 27 characters long.+at least 32/');
     }
 }

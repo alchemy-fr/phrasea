@@ -47,8 +47,10 @@ signed URL as an attachment.
 ## Signed URLs
 
 The API signs its own URLs with a JWT in the `?jwt=` query parameter (`UriJwtManager` of
-`auth-bundle`, HMAC with `APP_SECRET`). The token covers the whole URL, and gives access to it
-without any other credential: no password, no share link, no access token. It is used for:
+`auth-bundle`, HMAC SHA-256 with `APP_SECRET`). The token covers the whole URL, and gives access
+to it without any other credential: no password, no share link, no access token. The key must be
+at least 32 characters long (256 bits), see
+[Secure your installation](../01_setup.md#secure-your-installation). It is used for:
 
 - the download URLs, the archive and the email requests;
 - the stylesheet of a publication hidden from anonymous visitors (see

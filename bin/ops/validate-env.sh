@@ -4,6 +4,8 @@
 # - error: a variable unknown to .env (obsolete or misspelled);
 # - error: a variable marked @change-me in .env that is not set, is empty,
 #   still starts with __CHANGE_ME_ or keeps the .env default;
+# - error: a variable shorter than the "@min-length <n>" of its .env annotation
+#   (counted in bytes);
 # - warning: any other variable whose value is the same as the .env default
 #   (useless override, which also hides later changes of the default);
 # - warning: a variable defined several times (the last definition wins).
@@ -101,13 +103,14 @@ function parse_value {
 #   assignment (a quoted value may span several lines, from E_START to E_END,
 #   1-based);
 # - E_CHANGE_ME (1 after a "# @change-me" line), E_GENERATE (the mode of a
-#   "# @generate <mode>" line), E_DOC (the other comment lines right above);
+#   "# @generate <mode>" line), E_MIN_LENGTH (the value of a "# @min-length <n>"
+#   line), E_DOC (the other comment lines right above);
 # - INVALID_LINES: the lines that are neither blank, comments nor assignments.
 function scan_file {
   local file="$1" count i raw start key
-  local change_me_pending=0 generate_pending="" doc_pending=""
+  local change_me_pending=0 generate_pending="" min_length_pending="" doc_pending=""
   E_KEY=(); E_PREFIX=(); E_VALUE=(); E_START=(); E_END=()
-  E_CHANGE_ME=(); E_GENERATE=(); E_DOC=(); INVALID_LINES=()
+  E_CHANGE_ME=(); E_GENERATE=(); E_MIN_LENGTH=(); E_DOC=(); INVALID_LINES=()
   mapfile -t FILE_LINES < "$file"
   count=${#FILE_LINES[@]}
   i=0
@@ -118,6 +121,8 @@ function scan_file {
       change_me_pending=1
     elif [[ "${line}" =~ ^[[:space:]]*#[[:space:]]*@generate[[:space:]]+(.*[^[:space:]])[[:space:]]*$ ]]; then
       generate_pending="${BASH_REMATCH[1]}"
+    elif [[ "${line}" =~ ^[[:space:]]*#[[:space:]]*@min-length[[:space:]]+(.*[^[:space:]])[[:space:]]*$ ]]; then
+      min_length_pending="${BASH_REMATCH[1]}"
     elif [[ "${line}" =~ ^[[:space:]]*#[[:space:]]*@ ]]; then
       :
     elif [[ "${line}" =~ ^[[:space:]]*#[[:space:]]?(.*)$ ]]; then
@@ -143,8 +148,9 @@ function scan_file {
       E_END+=($((i + 1)))
       E_CHANGE_ME+=("${change_me_pending}")
       E_GENERATE+=("${generate_pending}")
+      E_MIN_LENGTH+=("${min_length_pending}")
       E_DOC+=("${doc_pending}")
-      change_me_pending=0; generate_pending=""; doc_pending=""
+      change_me_pending=0; generate_pending=""; min_length_pending=""; doc_pending=""
     else
       INVALID_LINES+=("${start}")
     fi
@@ -152,7 +158,7 @@ function scan_file {
   done
 }
 
-declare -A DEFAULTS=() CHANGE_ME=() GENERATOR=() DOC=()
+declare -A DEFAULTS=() CHANGE_ME=() GENERATOR=() MIN_LENGTH=() DOC=()
 CHANGE_ME_KEYS=()
 scan_file "${ENV_FILE}"
 for i in "${!E_KEY[@]}"; do
@@ -166,13 +172,26 @@ for i in "${!E_KEY[@]}"; do
   if [ -n "${E_GENERATE[$i]}" ]; then
     GENERATOR["${key}"]="${E_GENERATE[$i]}"
   fi
+  if [ -n "${E_MIN_LENGTH[$i]}" ]; then
+    if ! [[ "${E_MIN_LENGTH[$i]}" =~ ^[1-9][0-9]*$ ]]; then
+      >&2 echo "${RED}Invalid @min-length of ${key} in ${ENV_FILE}: ${E_MIN_LENGTH[$i]}${RESET}"
+      exit 2
+    fi
+    MIN_LENGTH["${key}"]="${E_MIN_LENGTH[$i]}"
+  fi
 done
+
+# Length in bytes, which is what a signing key is measured in.
+function byte_length {
+  local LC_ALL=C
+  printf '%s' "${#1}"
+}
 
 # Analyse the .env.local into errors, warnings, REMOVABLE (entry index =>
 # reason), INVALID_CHANGE_ME (key => reason) and LAST (key => index of its
 # last entry).
 function analyse_local {
-  local i key last
+  local i key last length
   declare -gA LAST=() INVALID_CHANGE_ME=()
   declare -ga REMOVABLE=()
   errors=()
@@ -220,6 +239,19 @@ function analyse_local {
       continue
     fi
     errors+=("${key} (line ${E_START[$i]}): @change-me, ${INVALID_CHANGE_ME[${key}]}")
+  done
+
+  for key in "${!MIN_LENGTH[@]}"; do
+    [ -n "${LAST[${key}]+x}" ] || continue
+    [ -z "${INVALID_CHANGE_ME[${key}]+x}" ] || continue
+    i="${LAST[${key}]}"
+    [ -n "${E_VALUE[$i]}" ] || continue
+    length="$(byte_length "${E_VALUE[$i]}")"
+    [ "${length}" -lt "${MIN_LENGTH[${key}]}" ] || continue
+    errors+=("${key} (line ${E_START[$i]}): ${length} characters, at least ${MIN_LENGTH[${key}]} required (@min-length)")
+    if [ -n "${CHANGE_ME[${key}]+x}" ]; then
+      INVALID_CHANGE_ME["${key}"]="shorter than ${MIN_LENGTH[${key}]} characters"
+    fi
   done
 }
 

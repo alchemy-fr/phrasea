@@ -103,6 +103,48 @@ function check_default_secrets {
   exit 1
 }
 
+# Refuse to deploy with a secret shorter than the "# @min-length <n>" annotation
+# of its variable in .env, counted in bytes. Checked in every environment, and
+# PHRASEA_ALLOW_DEFAULT_SECRETS does not skip it: a key that is too short does
+# not sign anything, whatever the stack is for. An empty variable is left alone.
+# Usage (after load-env): check_secret_lengths
+function check_secret_lengths {
+  local name min value length
+  local short=()
+  while read -r name min; do
+    value="${!name}"
+    [ -n "${value}" ] || continue
+    length=$(LC_ALL=C; printf '%s' "${#value}")
+    if [ "${length}" -lt "${min}" ]; then
+      short+=("${name}: ${length} characters, at least ${min} required")
+    fi
+  done < <(awk '
+    /^[ \t]*#[ \t]*@min-length[ \t]+[0-9]+[ \t]*$/ { min = $NF; next }
+    /^[ \t]*$/ { min = ""; next }
+    /^[ \t]*(export[ \t]+)?[A-Za-z_][A-Za-z0-9_]*=/ {
+      if (min != "") {
+        name = $0
+        sub(/^[ \t]*(export[ \t]+)?/, "", name)
+        sub(/=.*/, "", name)
+        print name, min
+      }
+      min = ""
+    }
+  ' .env)
+
+  if [ ${#short[@]} -eq 0 ]; then
+    return 0
+  fi
+
+  >&2 echo "Refusing to deploy: these secrets are too short."
+  for name in "${short[@]}"; do
+    >&2 echo "  - ${name}"
+  done
+  >&2 echo "They sign the temporary URLs of the APIs with HMAC SHA-256, which needs a key of 256 bits."
+  >&2 echo "Generate one with: openssl rand -hex 32"
+  exit 1
+}
+
 # Whether CONFIGURATOR_CONFIGURE_<NAME> is enabled, read like
 # ConfiguratorFlags::isEnabled() of the configurator so that the scripts and the
 # configurator agree: only 1, true, on or yes (any case) enable it; unset, empty
