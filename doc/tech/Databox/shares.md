@@ -90,8 +90,9 @@ A share protected by a password (`App\Service\Share\ShareAccessManager`):
 - The owner and the users allowed to share all its assets read it without the password.
 - A protected share gives **no permalink**: `GET /s/{id}/a/…` answers 404, whoever asks,
   and its `alternateUrls[].url` and `attachments[].url` are temporary signed URLs of the
-  storage. Only its page is shared: no Matomo content impression is tracked for it, and the
-  [share export](./automation-share-export.md) exports no rendition URL.
+  storage. Only its page is shared: the [share export](./automation-share-export.md) exports
+  no rendition URL, and displaying its files tracks no Matomo content impression (downloading
+  them does).
 - Its [download links](#download) are temporary too: they carry a `jwt` signed for the share,
   the asset and the rendition, handed out with the share once the password is given, in place
   of the `token`. The link is refused (404) once the share is disabled, out of its dates,
