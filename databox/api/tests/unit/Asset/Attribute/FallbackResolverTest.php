@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Asset\Attribute;
 
 use App\Attribute\AttributeTypeRegistry;
+use App\Attribute\AttributeValueChecker;
 use App\Attribute\Type\AttributeTypeInterface;
 use App\Attribute\Type\IpAttributeType;
 use App\Attribute\Type\TextAttributeType;
@@ -298,6 +299,43 @@ class FallbackResolverTest extends TestCase
         $this->assertTrue($attributes[0]->isInvalid());
     }
 
+    public function testValueOutOfTheLimitsIsFlaggedWithoutDisablingTheDefinition(): void
+    {
+        $definition = $this->createDefinition('title', [
+            'fallback' => ['en' => 'A title far too long'],
+            'maxLength' => 10,
+        ]);
+
+        $attributes = $this->createResolver()->resolveAttrFallback(
+            $this->createAsset($this->createFile()),
+            'en',
+            $definition,
+            new AttributeIndex(),
+        );
+
+        $this->assertCount(1, $attributes);
+        $this->assertSame('A title far too long', $attributes[0]->getValue());
+        $this->assertTrue($attributes[0]->isInvalid());
+    }
+
+    public function testValueWithinTheLimitsIsNotFlagged(): void
+    {
+        $definition = $this->createDefinition('title', [
+            'fallback' => ['en' => 'Short'],
+            'maxLength' => 10,
+        ]);
+
+        $attributes = $this->createResolver()->resolveAttrFallback(
+            $this->createAsset($this->createFile()),
+            'en',
+            $definition,
+            new AttributeIndex(),
+        );
+
+        $this->assertCount(1, $attributes);
+        $this->assertFalse($attributes[0]->isInvalid());
+    }
+
     public function testTemplateDoesNotCrashWhenTheAssetHasNoFile(): void
     {
         $definition = $this->createDefinition('credit', [
@@ -357,11 +395,12 @@ class FallbackResolverTest extends TestCase
             new TemplateResolver(),
             $typeRegistry,
             $repository,
+            new AttributeValueChecker($typeRegistry),
         ));
     }
 
     /**
-     * @param array{enabled?: bool, multiple?: bool, allowInvalid?: bool, type?: string, fallback?: array<string, string>} $options
+     * @param array{enabled?: bool, multiple?: bool, allowInvalid?: bool, type?: string, fallback?: array<string, string>, maxLength?: int} $options
      */
     private function createDefinition(string $slug, array $options = []): AttributeDefinition
     {
@@ -380,6 +419,8 @@ class FallbackResolverTest extends TestCase
         $definition->method('isAllowInvalid')->willReturn($options['allowInvalid'] ?? false);
         $definition->method('getType')->willReturn($options['type'] ?? TextAttributeType::NAME);
         $definition->method('getFallback')->willReturn($options['fallback'] ?? null);
+        $definition->method('getMaxLength')->willReturn($options['maxLength'] ?? null);
+        $definition->method('hasValueLimits')->willReturn(isset($options['maxLength']));
 
         return $this->definitions[$slug] = $definition;
     }

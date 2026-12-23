@@ -133,6 +133,15 @@ class WorkspaceTemplaterTest extends AbstractDataboxTestCase
         $this->assertSame($newList->getId(), $newAd->getEntityList()->getId());
         $this->assertSame([$newRd->getId()], $newAd->getWriteMetadataRenditions()->map(fn (RenditionDefinition $rd) => $rd->getId())->getValues());
 
+        /** @var AttributeDefinition $newKeywords */
+        $newKeywords = $em->getRepository(AttributeDefinition::class)->findOneBy(['workspace' => $target, 'name' => 'Keywords']);
+        $this->assertSame([2, 42, 1, 10], [$newKeywords->getMinLength(), $newKeywords->getMaxLength(), $newKeywords->getMinEntries(), $newKeywords->getMaxEntries()]);
+        $this->assertNull($newKeywords->getMinValue());
+        /** @var AttributeDefinition $newRating */
+        $newRating = $em->getRepository(AttributeDefinition::class)->findOneBy(['workspace' => $target, 'name' => 'Rating']);
+        $this->assertSame([0.5, 5.0], [$newRating->getMinValue(), $newRating->getMaxValue()]);
+        $this->assertNull($newRating->getMaxEntries());
+
         /** @var WorkspaceIntegration $integration */
         $integration = $em->getRepository(WorkspaceIntegration::class)->findOneBy(['workspace' => $target, 'name' => 'renditions']);
         $this->assertSame(['renditions' => [$newRd->getId()]], $integration->getConfig());
@@ -477,9 +486,29 @@ class WorkspaceTemplaterTest extends AbstractDataboxTestCase
         $ad->setTranslations(['name' => ['fr' => 'Description FR']]);
         $ad->setWriteMetadataRenditions([$rendition]);
         $ad->setRequired(true);
-        $ad->setMaxLength(42);
         $ad->setAiPrompt('Guess the main color');
         $em->persist($ad);
+
+        $keywords = new AttributeDefinition();
+        $keywords->setWorkspace($workspace);
+        $keywords->setPolicy($attributePolicy);
+        $keywords->setName('Keywords');
+        $keywords->setType('keyword');
+        $keywords->setMultiple(true);
+        $keywords->setMinLength(2);
+        $keywords->setMaxLength(42);
+        $keywords->setMinEntries(1);
+        $keywords->setMaxEntries(10);
+        $em->persist($keywords);
+
+        $rating = new AttributeDefinition();
+        $rating->setWorkspace($workspace);
+        $rating->setPolicy($attributePolicy);
+        $rating->setName('Rating');
+        $rating->setType('number');
+        $rating->setMinValue(0.5);
+        $rating->setMaxValue(5);
+        $em->persist($rating);
 
         $green = new AttributeEntity();
         $green->setWorkspace($workspace);

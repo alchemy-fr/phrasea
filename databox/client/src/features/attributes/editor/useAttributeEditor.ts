@@ -2,6 +2,7 @@
 
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
+import {useTranslation} from 'react-i18next';
 import {AssetTypeFilter, type Attribute} from '@/types/api';
 import {getAssetAttributes} from '@/lib/api/assets';
 import {useAttributeDefinitionList} from '@/features/attributes/useAttributeDefinitionList';
@@ -10,6 +11,7 @@ import {
     buildAttributeIndex,
     computeBatchActions,
     DefinitionIndex,
+    getAttributeErrors,
 } from './attributeEditorModel';
 import type {OnAttributeChange} from './AttributesEditor';
 
@@ -17,16 +19,27 @@ import type {OnAttributeChange} from './AttributesEditor';
  * State of an attribute form for a workspace: loads definitions page by page
  * (`hasMore` / `loadMore`) and the asset's current attributes when editing,
  * tracks local edits and computes the batch actions to persist.
+ *
+ * `errors` holds the limits of the definitions the values break, as the API
+ * judges them: what changed when editing an asset, every value and mandatory
+ * attribute when creating one.
  */
 export function useAttributeEditor({
     workspaceId,
     assetId,
     target,
+    allDefinitions = false,
 }: {
     workspaceId: string | undefined;
     assetId?: string;
     target: AssetTypeFilter;
+    /**
+     * Loads every page of definitions on its own: a mandatory attribute of a
+     * page not loaded yet would not be asked for.
+     */
+    allDefinitions?: boolean;
 }) {
+    const {t} = useTranslation();
     const filters = useMemo(
         () => ({workspaceId, target}),
         [workspaceId, target]
@@ -35,6 +48,27 @@ export function useAttributeEditor({
         pageSize: 100,
         enabled: !!workspaceId,
     });
+
+    const {
+        items: loadedDefinitions,
+        hasMore,
+        loadMore,
+        loadingMore,
+        error: definitionsError,
+        loading: definitionsLoading,
+    } = list;
+    // A failed page stops the loading: the API has the last word
+    const definitionsPending =
+        allDefinitions &&
+        !!workspaceId &&
+        (definitionsLoading || (hasMore && !definitionsError));
+    // `loadedDefinitions`: a page can come in without `loadingMore` ever
+    // rendering as true, leaving nothing else to ask for the next one
+    useEffect(() => {
+        if (definitionsPending && hasMore && !loadingMore) {
+            loadMore();
+        }
+    }, [definitionsPending, hasMore, loadingMore, loadMore, loadedDefinitions]);
 
     const definitions = useMemo<DefinitionIndex>(() => {
         const index: DefinitionIndex = {};
@@ -115,6 +149,15 @@ export function useAttributeEditor({
         [attributes, definitions, remoteIndex]
     );
 
+    const errors = useMemo(
+        () =>
+            getAttributeErrors(attributes, definitions, t, {
+                remote: assetId ? remoteIndex : undefined,
+                target,
+            }),
+        [attributes, definitions, t, assetId, remoteIndex, target]
+    );
+
     const reset = useCallback(() => {
         setAttributes(remoteIndex);
         setDirty(false);
@@ -135,11 +178,15 @@ export function useAttributeEditor({
         onChange,
         getActions,
         dirty,
+        errors,
+        hasErrors: Object.keys(errors).length > 0,
         reset,
         loading: remote.isLoading || list.loading,
-        hasMore: list.hasMore,
-        loadMore: list.loadMore,
-        loadingMore: list.loadingMore,
+        hasMore,
+        loadMore,
+        loadingMore,
+        /** With `allDefinitions`: some definitions are still to come */
+        definitionsPending,
         applyRemote,
         setAttributes,
     };

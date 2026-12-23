@@ -38,6 +38,18 @@ final readonly class AttributeDefinitionTools
 
     private const string WRITE_METADATA_RENDITIONS = 'IDs of the rendition definitions whose files get its value written into ("writeMetadata"); all of them when empty';
 
+    private const string MIN_LENGTH = 'Shortest length of a value, in characters ("text", "textarea" and "keyword" types)';
+
+    private const string MAX_LENGTH = 'Longest length of a value, in characters ("text", "textarea" and "keyword" types)';
+
+    private const string MIN_VALUE = 'Lowest value ("number", "duration" and "filesize" types, in their raw unit)';
+
+    private const string MAX_VALUE = 'Highest value ("number", "duration" and "filesize" types, in their raw unit)';
+
+    private const string MIN_ENTRIES = 'Lowest number of values of a "multiple" definition, per locale: 1 or more makes it mandatory';
+
+    private const string MAX_ENTRIES = 'Highest number of values of a "multiple" definition, per locale';
+
     public function __construct(
         private ApiClient $client,
     ) {
@@ -161,6 +173,18 @@ final readonly class AttributeDefinitionTools
         ?array $writeMetadataRenditionIds = null,
         #[Schema(description: 'Technical key, unique in the workspace')]
         ?string $key = null,
+        #[Schema(description: self::MIN_LENGTH, minimum: 0)]
+        ?int $minLength = null,
+        #[Schema(description: self::MAX_LENGTH, minimum: 1)]
+        ?int $maxLength = null,
+        #[Schema(description: self::MIN_VALUE)]
+        ?float $minValue = null,
+        #[Schema(description: self::MAX_VALUE)]
+        ?float $maxValue = null,
+        #[Schema(description: self::MIN_ENTRIES, minimum: 0)]
+        ?int $minEntries = null,
+        #[Schema(description: self::MAX_ENTRIES, minimum: 1)]
+        ?int $maxEntries = null,
         #[Schema(definition: ToolSchemas::TARGET)]
         ?int $target = null,
         #[Schema(definition: ToolSchemas::LABELS)]
@@ -196,6 +220,12 @@ final readonly class AttributeDefinitionTools
             'writeMetadata' => $writeMetadata,
             'writeMetadataRenditions' => self::renditionDefinitionIris($writeMetadataRenditionIds),
             'key' => $key,
+            'minLength' => $minLength,
+            'maxLength' => $maxLength,
+            'minValue' => $minValue,
+            'maxValue' => $maxValue,
+            'minEntries' => $minEntries,
+            'maxEntries' => $maxEntries,
             'target' => $target,
             'labels' => $labels,
             'translations' => $translations,
@@ -215,7 +245,7 @@ final readonly class AttributeDefinitionTools
      */
     #[McpTool(
         name: 'update_attribute_definition',
-        description: 'Update an attribute definition. Only the given fields are changed. Changing the type converts the existing values, or is refused when they cannot be.',
+        description: 'Update an attribute definition. Only the given fields are changed. Changing the type converts the existing values, or is refused when they cannot be. A limit (minLength, maxValue, …) can be set or changed here, not removed.',
         annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, idempotentHint: true),
     )]
     public function updateDefinition(
@@ -256,6 +286,18 @@ final readonly class AttributeDefinitionTools
         ?array $writeMetadata = null,
         #[Schema(description: self::WRITE_METADATA_RENDITIONS.', [] for all of them', items: ['type' => 'string'])]
         ?array $writeMetadataRenditionIds = null,
+        #[Schema(description: self::MIN_LENGTH, minimum: 0)]
+        ?int $minLength = null,
+        #[Schema(description: self::MAX_LENGTH, minimum: 1)]
+        ?int $maxLength = null,
+        #[Schema(description: self::MIN_VALUE)]
+        ?float $minValue = null,
+        #[Schema(description: self::MAX_VALUE)]
+        ?float $maxValue = null,
+        #[Schema(description: self::MIN_ENTRIES, minimum: 0)]
+        ?int $minEntries = null,
+        #[Schema(description: self::MAX_ENTRIES, minimum: 1)]
+        ?int $maxEntries = null,
         #[Schema(definition: ToolSchemas::TARGET)]
         ?int $target = null,
         #[Schema(definition: ToolSchemas::LABELS)]
@@ -289,6 +331,12 @@ final readonly class AttributeDefinitionTools
             'readFromMetadata' => $readFromMetadata,
             'writeMetadata' => $writeMetadata,
             'writeMetadataRenditions' => self::renditionDefinitionIris($writeMetadataRenditionIds),
+            'minLength' => $minLength,
+            'maxLength' => $maxLength,
+            'minValue' => $minValue,
+            'maxValue' => $maxValue,
+            'minEntries' => $minEntries,
+            'maxEntries' => $maxEntries,
             'target' => $target,
             'labels' => $labels,
             'translations' => $translations,

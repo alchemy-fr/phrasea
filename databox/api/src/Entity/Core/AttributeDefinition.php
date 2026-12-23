@@ -27,6 +27,7 @@ use App\Api\Model\Input\AttributeDefinitionInput;
 use App\Api\Model\Output\AttributeDefinitionOutput;
 use App\Api\Processor\DuplicateAttributeDefinitionProcessor;
 use App\Api\Processor\InputMapperProcessor;
+use App\Api\Processor\RevalidateAttributeDefinitionValuesProcessor;
 use App\Api\Processor\Sort\AttributeDefinitionSortProcessor;
 use App\Attribute\AttributeInterface;
 use App\Attribute\Type\EntityAttributeType;
@@ -38,6 +39,7 @@ use App\Entity\Traits\TranslationsTrait;
 use App\Entity\Traits\WorkspaceTrait;
 use App\Repository\Core\AttributeDefinitionRepository;
 use App\Security\Voter\AbstractVoter;
+use App\Validator\AttributeDefinitionLimitsConstraint;
 use App\Validator\AttributeDefinitionQuotaConstraint;
 use App\Validator\SameWorkspaceConstraint;
 use App\Validator\TwigConstraint;
@@ -87,6 +89,25 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
             input: false,
             processor: DuplicateAttributeDefinitionProcessor::class,
             name: 'duplicate_attribute_definition',
+        ),
+        new Post(
+            uriTemplate: '/attribute-definitions/{id}/revalidate-values',
+            status: 202,
+            openapi: new OpenApiOperation(
+                summary: 'Check the existing values against the limits',
+                description: 'Starts an operation task checking the values of every asset against the type and the limits of the definition ("minLength", "maxLength", "minValue", "maxValue"): the values out of them are flagged as invalid, the ones back within them no longer are. The task also reports the assets whose number of values is out of "minEntries" and "maxEntries". The response holds the ID of the task ("valuesRevalidationTaskId").',
+                requestBody: new RequestBody(
+                    content: new \ArrayObject([
+                        'application/json' => ['schema' => ['type' => 'object']],
+                    ]),
+                    required: false,
+                ),
+            ),
+            throwOnNotFound: true,
+            security: 'is_granted("'.AbstractVoter::EDIT.'", object)',
+            input: false,
+            processor: RevalidateAttributeDefinitionValuesProcessor::class,
+            name: 'revalidate_attribute_definition_values',
         ),
         new GetCollection(
             order: ['workspace' => 'ASC', 'position' => 'ASC', 'name' => 'ASC', 'id' => 'ASC'],
@@ -253,6 +274,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
     errorPath: 'name',
 )]
 #[AttributeDefinitionQuotaConstraint]
+#[AttributeDefinitionLimitsConstraint]
 class AttributeDefinition extends AbstractUuidEntity implements AuditableInterface, \Stringable, ErrorDisableInterface, LoggableChangeSetInterface
 {
     use CreatedAtTrait;
@@ -269,6 +291,10 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
     private const string OPT_EDITABLE_IN_GUI = 'gui-edit';
     private const string OPT_MIN_LENGTH = 'min-length';
     private const string OPT_MAX_LENGTH = 'max-length';
+    private const string OPT_MIN_VALUE = 'min-value';
+    private const string OPT_MAX_VALUE = 'max-value';
+    private const string OPT_MIN_ENTRIES = 'min-entries';
+    private const string OPT_MAX_ENTRIES = 'max-entries';
     private const string OPT_REQUIRED = 'req';
     private const string OPT_ANNOTATIONS = 'annotations';
     /**
@@ -442,6 +468,11 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
      * Operation task copying the values of the original, on a definition just duplicated.
      */
     public ?string $valuesCopyTaskId = null;
+
+    /**
+     * Operation task checking the values of the assets against the limits, on a definition whose check was just asked.
+     */
+    public ?string $valuesRevalidationTaskId = null;
 
     public function __construct()
     {
@@ -850,7 +881,7 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
 
     public function setEntityHierarchyDepthMin(?int $entityHierarchyDepthMin): void
     {
-        $this->setIntOption(self::OPT_HIERARCHY_DEPTH_MIN, $entityHierarchyDepthMin);
+        $this->setNumericOption(self::OPT_HIERARCHY_DEPTH_MIN, $entityHierarchyDepthMin);
     }
 
     public function getEntityHierarchyDepthMax(): ?int
@@ -860,7 +891,7 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
 
     public function setEntityHierarchyDepthMax(?int $entityHierarchyDepthMax): void
     {
-        $this->setIntOption(self::OPT_HIERARCHY_DEPTH_MAX, $entityHierarchyDepthMax);
+        $this->setNumericOption(self::OPT_HIERARCHY_DEPTH_MAX, $entityHierarchyDepthMax);
     }
 
     /**
@@ -877,7 +908,7 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
         return empty($options) ? null : $options;
     }
 
-    private function setIntOption(string $key, ?int $value): void
+    private function setNumericOption(string $key, int|float|null $value): void
     {
         if (null === $value) {
             unset($this->options[$key]);
@@ -946,13 +977,13 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
         return $this->options[self::OPT_EDITABLE_IN_GUI] ?? true;
     }
 
+    /**
+     * Length bounds (in characters, included) of a value, for the types supporting them
+     * ({@see \App\Attribute\Type\AttributeTypeInterface::supportsLengthLimits()}).
+     */
     public function setMaxLength(?int $maxLength): void
     {
-        if (null === $maxLength) {
-            unset($this->options[self::OPT_MAX_LENGTH]);
-        } else {
-            $this->options[self::OPT_MAX_LENGTH] = $maxLength;
-        }
+        $this->setNumericOption(self::OPT_MAX_LENGTH, $maxLength);
     }
 
     public function getMaxLength(): ?int
@@ -962,16 +993,79 @@ class AttributeDefinition extends AbstractUuidEntity implements AuditableInterfa
 
     public function setMinLength(?int $minLength): void
     {
-        if (null === $minLength) {
-            unset($this->options[self::OPT_MIN_LENGTH]);
-        } else {
-            $this->options[self::OPT_MIN_LENGTH] = $minLength;
-        }
+        $this->setNumericOption(self::OPT_MIN_LENGTH, $minLength);
     }
 
     public function getMinLength(): ?int
     {
         return $this->options[self::OPT_MIN_LENGTH] ?? null;
+    }
+
+    /**
+     * Bounds (included) of a numeric value, for the types supporting them
+     * ({@see \App\Attribute\Type\AttributeTypeInterface::supportsValueLimits()}).
+     */
+    public function setMinValue(?float $minValue): void
+    {
+        $this->setNumericOption(self::OPT_MIN_VALUE, $minValue);
+    }
+
+    public function getMinValue(): ?float
+    {
+        return self::toFloat($this->options[self::OPT_MIN_VALUE] ?? null);
+    }
+
+    public function setMaxValue(?float $maxValue): void
+    {
+        $this->setNumericOption(self::OPT_MAX_VALUE, $maxValue);
+    }
+
+    public function getMaxValue(): ?float
+    {
+        return self::toFloat($this->options[self::OPT_MAX_VALUE] ?? null);
+    }
+
+    /**
+     * Bounds (included) of the number of values of a multiple attribute, per locale.
+     * A minimum of 1 or more makes the attribute mandatory.
+     */
+    public function setMinEntries(?int $minEntries): void
+    {
+        $this->setNumericOption(self::OPT_MIN_ENTRIES, $minEntries);
+    }
+
+    public function getMinEntries(): ?int
+    {
+        return $this->options[self::OPT_MIN_ENTRIES] ?? null;
+    }
+
+    public function setMaxEntries(?int $maxEntries): void
+    {
+        $this->setNumericOption(self::OPT_MAX_ENTRIES, $maxEntries);
+    }
+
+    public function getMaxEntries(): ?int
+    {
+        return $this->options[self::OPT_MAX_ENTRIES] ?? null;
+    }
+
+    public function hasValueLimits(): bool
+    {
+        return null !== $this->getMinLength() || null !== $this->getMaxLength()
+            || null !== $this->getMinValue() || null !== $this->getMaxValue();
+    }
+
+    public function hasEntriesLimits(): bool
+    {
+        return $this->multiple && (null !== $this->getMinEntries() || null !== $this->getMaxEntries());
+    }
+
+    /**
+     * JSON gives back 5 for 5.0.
+     */
+    private static function toFloat(mixed $value): ?float
+    {
+        return is_numeric($value) ? (float) $value : null;
     }
 
     public function isRequired(): bool

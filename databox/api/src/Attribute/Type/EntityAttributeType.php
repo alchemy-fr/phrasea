@@ -431,4 +431,10 @@ final class EntityAttributeType extends TextAttributeType
     {
         return 'id';
     }
+
+    #[\Override]
+    public function supportsLengthLimits(): bool
+    {
+        return false;
+    }
 }

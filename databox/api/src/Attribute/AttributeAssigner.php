@@ -22,6 +22,7 @@ final readonly class AttributeAssigner
         private AttributeTypeRegistry $attributeTypeRegistry,
         private AttributeRepository $attributeRepository,
         private EntityManagerInterface $em,
+        private AttributeValueChecker $valueChecker,
     ) {
     }
 
@@ -99,7 +100,7 @@ final readonly class AttributeAssigner
         }
 
         $attribute->setValue($value);
-        $attribute->setInvalid(!empty($type->validate($normalizedValue)));
+        $attribute->setInvalid(null !== $this->valueChecker->getErrors($attribute->getDefinition(), $normalizedValue));
         $attribute->setPosition($data->position ?? 0);
     }
 

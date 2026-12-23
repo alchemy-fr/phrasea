@@ -19,6 +19,7 @@ use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Model\AssetTypeEnum;
 use App\OperationTask\Task\CopyAttributeValuesTask;
+use App\OperationTask\Task\RevalidateAttributeValuesTask;
 use App\Repository\Core\AttributeDefinitionRepository;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\InterceptedTransports;
@@ -1041,7 +1042,7 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
         $definition->setWriteMetadata(['XMP-dc:Subject']);
         $definition->addWriteMetadataRendition($rendition);
         $definition->setLabels(['foo' => 'bar']);
-        $definition->setMaxLength(42);
+        $definition->setRequired(true);
         $definition->setEditableInGui(false);
         $definition->setTarget(AssetTypeEnum::Both);
         $definition->setPosition(3);
@@ -1271,6 +1272,186 @@ final class AttributeDefinitionTest extends AbstractDataboxTestCase
 
         $this->assertSame(['Title'], $this->listNames(self::USER));
         $this->assertSame(0, $this->countTasks());
+    }
+
+    public function testLimitsAreWrittenReadAndCleared(): void
+    {
+        $this->setUpScene();
+
+        $data = $this->api('POST', '/attribute-definitions', self::USER, $this->definitionPayload([
+            'name' => 'Keywords',
+            'type' => KeywordAttributeType::NAME,
+            'multiple' => true,
+            'minLength' => 2,
+            'maxLength' => 50,
+            'minEntries' => 1,
+            'maxEntries' => 10,
+        ]))->toArray(false);
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertSame([2, 50, 1, 10], [$data['minLength'], $data['maxLength'], $data['minEntries'], $data['maxEntries']]);
+        $this->assertNull($data['minValue'] ?? null);
+        $iri = '/attribute-definitions/'.$data['id'];
+
+        // A bound that is not sent is kept, null removes it
+        $data = $this->api('PATCH', $iri, self::USER, ['maxLength' => null, 'maxEntries' => 5, 'searchable' => false])->toArray(false);
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSame(2, $data['minLength']);
+        $this->assertNull($data['maxLength'] ?? null);
+        $this->assertSame(1, $data['minEntries']);
+        $this->assertSame(5, $data['maxEntries']);
+
+        $definition = self::getEntityManager()->find(AttributeDefinition::class, $data['id']);
+        self::getEntityManager()->refresh($definition);
+        $this->assertSame(2, $definition->getMinLength());
+        $this->assertNull($definition->getMaxLength());
+
+        $data = $this->api('GET', $iri, self::USER)->toArray();
+        $this->assertSame(2, $data['minLength']);
+        $this->assertSame(5, $data['maxEntries']);
+    }
+
+    public function testValueLimitsOfANumber(): void
+    {
+        $this->setUpScene();
+
+        $data = $this->api('POST', '/attribute-definitions', self::USER, $this->definitionPayload([
+            'name' => 'Rating',
+            'type' => NumberAttributeType::NAME,
+            'minValue' => 0,
+            'maxValue' => 4.5,
+        ]))->toArray(false);
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertEquals(0, $data['minValue']);
+        $this->assertEquals(4.5, $data['maxValue']);
+
+        $data = $this->api('PATCH', '/attribute-definitions/'.$data['id'], self::USER, ['minValue' => -1.5, 'maxValue' => null])->toArray(false);
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertEquals(-1.5, $data['minValue']);
+        $this->assertNull($data['maxValue'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function getInvalidLimits(): iterable
+    {
+        yield 'minimum length over the maximum' => [['minLength' => 5, 'maxLength' => 4], 'minLength: The minimum must not exceed the maximum.'];
+        yield 'negative length' => [['minLength' => -1], 'minLength: This value should be either positive or zero.'];
+        yield 'zero maximum length' => [['maxLength' => 0], 'maxLength: This value should be 1 or more.'];
+        yield 'value limit on a text' => [['maxValue' => 10], 'maxValue: A "text" attribute has no value limit.'];
+        yield 'length limit on a number' => [['type' => NumberAttributeType::NAME, 'maxLength' => 10], 'maxLength: A "number" attribute has no length limit.'];
+        yield 'length limit on a code' => [['type' => 'code', 'minLength' => 1], 'minLength: A "code" attribute has no length limit.'];
+        yield 'minimum value over the maximum' => [['type' => NumberAttributeType::NAME, 'minValue' => 2, 'maxValue' => 1.5], 'minValue: The minimum must not exceed the maximum.'];
+        yield 'entries of a single value' => [['minEntries' => 1], 'minEntries: Only a multiple values attribute can limit its number of values.'];
+        yield 'minimum entries over the maximum' => [['multiple' => true, 'minEntries' => 3, 'maxEntries' => 2], 'minEntries: The minimum must not exceed the maximum.'];
+        yield 'zero maximum entries' => [['multiple' => true, 'maxEntries' => 0], 'maxEntries: This value should be 1 or more.'];
+    }
+
+    /**
+     * @param array<string, mixed> $limits
+     */
+    #[DataProvider('getInvalidLimits')]
+    public function testInconsistentLimitsAreRefused(array $limits, string $expected): void
+    {
+        $this->setUpScene();
+
+        $data = $this->api('POST', '/attribute-definitions', self::USER, $this->definitionPayload($limits))->toArray(false);
+
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertStringContainsString($expected, $data['detail']);
+    }
+
+    public function testLimitsAreDroppedWhenTheyNoLongerApply(): void
+    {
+        $this->setUpScene();
+        $definition = $this->createAttributeDefinition(['name' => 'Size', 'type' => NumberAttributeType::NAME, 'multiple' => true]);
+        $definition->setMinValue(1);
+        $definition->setMaxValue(10);
+        $definition->setMinEntries(1);
+        $definition->setMaxEntries(3);
+        $this->persistDefinition($definition);
+        $iri = '/attribute-definitions/'.$definition->getId();
+
+        InterceptedTransports::intercept(self::getContainer(), 'p1');
+        $data = $this->api('PATCH', $iri, self::USER, ['type' => TextAttributeType::NAME])->toArray(false);
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertNull($data['minValue'] ?? null);
+        $this->assertNull($data['maxValue'] ?? null);
+        $this->assertSame([1, 3], [$data['minEntries'], $data['maxEntries']], 'still a multiple attribute');
+
+        $data = $this->api('PATCH', $iri, self::USER, ['multiple' => false])->toArray(false);
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertNull($data['minEntries'] ?? null);
+        $this->assertNull($data['maxEntries'] ?? null);
+
+        // Sent along with the change that makes it meaningless, a bound is refused
+        $this->api('PATCH', $iri, self::USER, ['multiple' => false, 'maxEntries' => 2]);
+        $this->assertResponseStatusCodeSame(422);
+    }
+
+    public function testDuplicateCopiesTheLimits(): void
+    {
+        $this->setUpScene();
+        $definition = $this->createAttributeDefinition(['name' => 'Keywords', 'multiple' => true]);
+        $definition->setMinLength(2);
+        $definition->setMaxLength(42);
+        $definition->setMaxEntries(5);
+        $this->persistDefinition($definition);
+
+        $data = $this->duplicate($definition, self::USER);
+
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertSame([2, 42, 5], [$data['minLength'], $data['maxLength'], $data['maxEntries']]);
+        $this->assertNull($data['minEntries'] ?? null);
+    }
+
+    public function testRevalidateValuesQueuesATask(): void
+    {
+        $this->setUpScene();
+        $definition = $this->createAttributeDefinition(['name' => 'Title']);
+        $queue = InterceptedTransports::intercept(self::getContainer(), 'task');
+
+        $data = $this->api('POST', '/attribute-definitions/'.$definition->getId().'/revalidate-values', self::USER, [])->toArray(false);
+        $this->assertResponseStatusCodeSame(202);
+        $this->assertSame($definition->getId(), $data['id']);
+
+        $em = self::getEntityManager();
+        $em->clear();
+        $task = $em->find(OperationTask::class, $data['valuesRevalidationTaskId']);
+        $this->assertInstanceOf(OperationTask::class, $task);
+        $this->assertSame(RevalidateAttributeValuesTask::NAME, $task->getTask());
+        $this->assertSame(OperationTask::STATUS_PENDING, $task->getStatus());
+        $this->assertSame(self::USER, $task->getOwnerId());
+        $this->assertSame(['definitionId' => $definition->getId()], $task->getPayload());
+        $this->assertSame(
+            [$task->getId()],
+            array_map(static fn (RunOperationTask $m): string => $m->id, self::sentMessages($queue, RunOperationTask::class)),
+        );
+
+        // Only the response of the request tells it
+        $this->assertArrayNotHasKey('valuesRevalidationTaskId', $this->api('GET', '/attribute-definitions/'.$definition->getId(), self::USER)->toArray());
+    }
+
+    public function testRevalidateValuesRequiresTheWorkspaceEditPermission(): void
+    {
+        $this->setUpScene();
+        $definition = $this->createAttributeDefinition(['name' => 'Title']);
+        $uri = '/attribute-definitions/'.$definition->getId().'/revalidate-values';
+
+        $this->api('POST', $uri, null, []);
+        $this->assertResponseStatusCodeSame(401);
+
+        $this->api('POST', $uri, self::OTHER, []);
+        $this->assertResponseStatusCodeSame(403);
+
+        $this->api('POST', '/attribute-definitions/9b2a7f5e-0000-4000-8000-000000000000/revalidate-values', self::USER, []);
+        $this->assertResponseStatusCodeSame(404);
+
+        $this->assertSame(0, $this->countTasks());
+
+        $this->grantOnWorkspace(self::OTHER, $this->workspace, PermissionInterface::EDIT);
+        $this->api('POST', $uri, self::OTHER, []);
+        $this->assertResponseStatusCodeSame(202);
     }
 
     private function countTasks(): int

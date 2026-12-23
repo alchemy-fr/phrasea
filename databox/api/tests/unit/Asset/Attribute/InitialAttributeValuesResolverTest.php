@@ -10,6 +10,7 @@ use Alchemy\NotifierBundle\Subscriber\UserDirectoryRegistry;
 use Alchemy\NotifierBundle\Topic\TopicRegistry;
 use App\Attribute\AttributeAssigner;
 use App\Attribute\AttributeTypeRegistry;
+use App\Attribute\AttributeValueChecker;
 use App\Attribute\Type\TextAttributeType;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Attribute;
@@ -46,6 +47,7 @@ class InitialAttributeValuesResolverTest extends TestCase
             AttributeTypeRegistryTestFactory::create(),
             $this->createStub(AttributeRepository::class),
             $this->createStub(EntityManagerInterface::class),
+            new AttributeValueChecker(AttributeTypeRegistryTestFactory::create()),
         );
     }
 
@@ -148,6 +150,7 @@ class InitialAttributeValuesResolverTest extends TestCase
             $templateResolver,
             $attributeTypeRegistry,
             $adr,
+            new AttributeValueChecker($attributeTypeRegistry),
         );
 
         $iavr = new InitialAttributeValuesResolver(
@@ -168,6 +171,57 @@ class InitialAttributeValuesResolverTest extends TestCase
         }
 
         $this->assertEquals($this->normalizeExpected($expected), $result);
+    }
+
+    public function testValuesOutOfTheLimitsAreKeptAsInvalidWithoutDisablingTheDefinition(): void
+    {
+        $fromMetadata = new AttributeDefinition();
+        $fromMetadata->setName('Title');
+        $fromMetadata->setType(TextAttributeType::NAME);
+        $fromMetadata->setReadFromMetadata(['XMP-dc:Title']);
+        $fromMetadata->setMaxLength(5);
+
+        $fromTemplate = new AttributeDefinition();
+        $fromTemplate->setName('Credit');
+        $fromTemplate->setSlug('credit');
+        $fromTemplate->setType(TextAttributeType::NAME);
+        $fromTemplate->setInitialValues(['_' => 'A credit far too long']);
+        $fromTemplate->setMaxLength(5);
+
+        $adr = $this->createStub(AttributeDefinitionRepository::class);
+        $adr->method('getWorkspaceInitializeDefinitions')->willReturn([$fromMetadata, $fromTemplate]);
+        $adr->method('getWorkspaceDefinitions')->willReturn([$fromMetadata, $fromTemplate]);
+
+        $file = $this->createStub(File::class);
+        $file->method('getMetadata')->willReturn(['XMP-dc:Title' => ['A title far too long']]);
+        $file->method('getMetadataNameValues')->willReturnCallback(
+            static fn (string $name): ?array => 'XMP-dc:Title' === $name ? ['A title far too long'] : null
+        );
+
+        $asset = $this->createStub(Asset::class);
+        $asset->method('getSource')->willReturn($file);
+        $asset->method('getId')->willReturn(Uuid::uuid4()->toString());
+        $asset->method('getWorkspaceId')->willReturn(Uuid::uuid4()->toString());
+
+        $typeRegistry = AttributeTypeRegistryTestFactory::create();
+        $resolver = new InitialAttributeValuesResolver(
+            new AttributeValueResolver(new TemplateResolver(), $typeRegistry, $adr, new AttributeValueChecker($typeRegistry)),
+            $adr,
+            $this->attributeAssigner,
+            $this->createExceptionNotifier(),
+        );
+
+        $values = [];
+        foreach ($resolver->resolveInitialAttributes($asset) as $attribute) {
+            $values[$attribute->getDefinition()->getName()] = [$attribute->getValue(), $attribute->isInvalid()];
+        }
+
+        $this->assertSame([
+            'Title' => ['A title far too long', true],
+            'Credit' => ['A credit far too long', true],
+        ], $values);
+        $this->assertTrue($fromMetadata->isEnabled());
+        $this->assertTrue($fromTemplate->isEnabled());
     }
 
     private function createExceptionNotifier(): ExceptionNotifier

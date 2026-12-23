@@ -69,4 +69,10 @@ class AssetStatusAttributeType extends KeywordAttributeType
     {
         return false;
     }
+
+    #[\Override]
+    public function supportsLengthLimits(): bool
+    {
+        return false;
+    }
 }

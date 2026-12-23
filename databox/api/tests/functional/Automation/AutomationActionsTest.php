@@ -245,6 +245,59 @@ final class AutomationActionsTest extends AbstractDataboxTestCase
         $this->assertCount(1, $em->getRepository(Attribute::class)->findBy(['asset' => $asset->getId(), 'definition' => $definition->getId()]));
     }
 
+    public function testAttributeFailsOnlyTheAssetsLeftOutOfTheBounds(): void
+    {
+        $definition = $this->createAttributeDefinition([
+            'workspace' => $this->workspace,
+            'name' => 'Keywords',
+            'multiple' => true,
+            'no_flush' => true,
+        ]);
+        $definition->setMinEntries(1);
+        $definition->setMaxEntries(2);
+        self::getEntityManager()->flush();
+        $withValues = fn (string $name, array $values): Asset => $this->createAsset([
+            'workspace' => $this->workspace,
+            'ownerId' => self::OWNER,
+            'name' => $name,
+            'attributes' => array_map(static fn (string $value): array => ['definition' => $definition, 'value' => $value], $values),
+        ]);
+        $full = $withValues('Full', ['a', 'b']);
+        $free = $withValues('Free', ['a']);
+        $empty = $this->createOwnedAsset('Empty');
+
+        $state = $this->process(AttributeAction::class, [
+            'definitionId' => $definition->getId(),
+            'action' => 'add',
+            'value' => 'c',
+        ], [$full, $free, $empty]);
+
+        $this->assertSame(2, $state->getProcessed(), json_encode($state->getErrors()));
+        $this->assertSame(1, $state->getFailed());
+        $this->assertSame(
+            [['assetId' => $full->getId(), 'message' => 'Attribute "Keywords" accepts 2 values at most']],
+            $state->getErrors(),
+        );
+
+        $values = fn (Asset $asset): array => array_map(
+            fn (Attribute $attribute): string => $attribute->getValue(),
+            self::getEntityManager()->getRepository(Attribute::class)->findBy(['asset' => $asset->getId(), 'definition' => $definition->getId()]),
+        );
+        $this->assertEqualsCanonicalizing(['a', 'b'], $values($full));
+        $this->assertEqualsCanonicalizing(['a', 'c'], $values($free));
+        $this->assertSame(['c'], $values($empty));
+
+        // Emptying a mandatory attribute fails every asset, without stopping the run
+        $state = $this->process(AttributeAction::class, [
+            'definitionId' => $definition->getId(),
+            'action' => 'delete',
+        ], [$full, $free]);
+        $this->assertSame(0, $state->getProcessed());
+        $this->assertSame(2, $state->getFailed());
+        $this->assertCount(2, $values($full));
+        $this->assertTrue(self::getEntityManager()->isOpen());
+    }
+
     public function testAttributeValidation(): void
     {
         $definition = $this->createAttributeDefinition([

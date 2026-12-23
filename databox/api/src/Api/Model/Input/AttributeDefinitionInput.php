@@ -65,6 +65,42 @@ class AttributeDefinitionInput
     public ?int $entityHierarchyDepthMax;
 
     /**
+     * Shortest length (in characters) of a value, for the text, textarea and keyword types; null: no bound.
+     * Left unset (not sent), the bound is kept.
+     */
+    public ?int $minLength;
+
+    /**
+     * Longest length (in characters) of a value, for the text, textarea and keyword types; null: no bound.
+     * Left unset (not sent), the bound is kept.
+     */
+    public ?int $maxLength;
+
+    /**
+     * Lowest value, for the number, duration and filesize types (in their raw unit); null: no bound.
+     * Left unset (not sent), the bound is kept.
+     */
+    public ?float $minValue;
+
+    /**
+     * Highest value, for the number, duration and filesize types (in their raw unit); null: no bound.
+     * Left unset (not sent), the bound is kept.
+     */
+    public ?float $maxValue;
+
+    /**
+     * Lowest number of values (per locale) of a multiple attribute; null: no bound.
+     * 1 or more makes the attribute mandatory. Left unset (not sent), the bound is kept.
+     */
+    public ?int $minEntries;
+
+    /**
+     * Highest number of values (per locale) of a multiple attribute; null: no bound.
+     * Left unset (not sent), the bound is kept.
+     */
+    public ?int $maxEntries;
+
+    /**
      * @var string
      */
     public $fileType;

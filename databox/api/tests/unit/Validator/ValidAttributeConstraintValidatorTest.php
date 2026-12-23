@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Validator;
 
 use App\Attribute\AttributeTypeRegistry;
+use App\Attribute\AttributeValueChecker;
 use App\Attribute\Type\BooleanAttributeType;
 use App\Attribute\Type\DateTimeAttributeType;
 use App\Attribute\Type\EntityAttributeType;
@@ -47,7 +48,7 @@ class ValidAttributeConstraintValidatorTest extends ConstraintValidatorTestCase
         $entityType = new EntityAttributeType($repository, $this->createStub(Security::class), EntityAttributeTypeTest::createImageSetManager());
         $entityType->setLocaleContext(new LocaleContext(new RequestStack()));
 
-        return new ValidAttributeConstraintValidator(new AttributeTypeRegistry([
+        $registry = new AttributeTypeRegistry([
             BooleanAttributeType::NAME => new BooleanAttributeType(),
             DateTimeAttributeType::NAME => new DateTimeAttributeType(),
             EntityAttributeType::NAME => $entityType,
@@ -55,7 +56,9 @@ class ValidAttributeConstraintValidatorTest extends ConstraintValidatorTestCase
             NumberAttributeType::NAME => new NumberAttributeType(),
             PrivacyAttributeType::NAME => new PrivacyAttributeType(),
             TextAttributeType::NAME => new TextAttributeType(),
-        ]));
+        ]);
+
+        return new ValidAttributeConstraintValidator($registry, new AttributeValueChecker($registry));
     }
 
     #[DataProvider('getValidValues')]
@@ -108,6 +111,54 @@ class ValidAttributeConstraintValidatorTest extends ConstraintValidatorTestCase
     public function testInvalidValueIsAcceptedWhenAllowed(): void
     {
         $attribute = $this->createAttribute(EntityAttributeType::NAME, 'not-a-uuid');
+        $attribute->getDefinition()->setAllowInvalid(true);
+
+        $this->validator->validate($attribute, new ValidAttributeConstraint());
+
+        $this->assertNoViolation();
+    }
+
+    public function testValueOutOfTheLengthLimitsIsRefused(): void
+    {
+        $attribute = $this->createAttribute(TextAttributeType::NAME, 'abcdef');
+        $attribute->getDefinition()->setMaxLength(5);
+
+        $this->validator->validate($attribute, new ValidAttributeConstraint());
+
+        $this->buildViolation('This value is too long: 6 characters, 5 at most')
+            ->atPath('property.path.value')
+            ->setInvalidValue('abcdef')
+            ->assertRaised();
+    }
+
+    public function testValueOutOfTheValueLimitsIsRefused(): void
+    {
+        $attribute = $this->createAttribute(NumberAttributeType::NAME, '-1');
+        $attribute->getDefinition()->setMinValue(0);
+
+        $this->validator->validate($attribute, new ValidAttributeConstraint());
+
+        $this->buildViolation('This value is too low: -1, 0 at least')
+            ->atPath('property.path.value')
+            ->setInvalidValue('-1')
+            ->assertRaised();
+    }
+
+    public function testValueWithinTheLimitsIsAccepted(): void
+    {
+        $attribute = $this->createAttribute(TextAttributeType::NAME, 'abcde');
+        $attribute->getDefinition()->setMinLength(5);
+        $attribute->getDefinition()->setMaxLength(5);
+
+        $this->validator->validate($attribute, new ValidAttributeConstraint());
+
+        $this->assertNoViolation();
+    }
+
+    public function testValueOutOfTheLimitsIsAcceptedWhenInvalidValuesAreAllowed(): void
+    {
+        $attribute = $this->createAttribute(TextAttributeType::NAME, 'abcdef');
+        $attribute->getDefinition()->setMaxLength(5);
         $attribute->getDefinition()->setAllowInvalid(true);
 
         $this->validator->validate($attribute, new ValidAttributeConstraint());

@@ -173,7 +173,16 @@ final class AttributeAction extends AbstractAutomationAction
             $input->actions = [$this->createActionInput($batch->config)];
 
             try {
-                $this->batchAttributeManager->validate($workspaceId, $assetIds, $input);
+                $this->batchAttributeManager->validate($workspaceId, $assetIds, $input, checkEntries: false);
+                // An asset left with too few or too many values fails alone: the others are processed
+                $entriesErrors = $this->batchAttributeManager->getEntriesErrors($workspaceId, $assetIds, $input);
+                foreach ($entriesErrors as $assetId => $messages) {
+                    $batch->state->markFailed($assetId, implode(' ', array_unique($messages)));
+                }
+                $assetIds = array_values(array_diff($assetIds, array_map(strval(...), array_keys($entriesErrors))));
+                if (empty($assetIds)) {
+                    continue;
+                }
                 $this->batchAttributeManager->handleBatch($workspaceId, $assetIds, $input, $user, true);
             } catch (\Throwable $e) {
                 foreach ($assetIds as $assetId) {

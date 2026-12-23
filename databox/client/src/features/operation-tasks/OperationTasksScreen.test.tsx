@@ -77,6 +77,12 @@ describe('OperationTasksScreen', () => {
         expect(screen.queryByText('Copy attribute values')).toBeNull();
     });
 
+    it('offers the check of attribute values in the catalog', () => {
+        renderScreen(['new']);
+
+        expect(screen.getByText('Check attribute values')).toBeTruthy();
+    });
+
     it('has no form for the copy of attribute values', () => {
         renderScreen(['new', 'copy_attribute_values']);
 

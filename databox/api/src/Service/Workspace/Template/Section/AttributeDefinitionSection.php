@@ -67,6 +67,10 @@ final class AttributeDefinitionSection extends AbstractTemplateSection
             'required' => $item->isRequired(),
             'maxLength' => $item->getMaxLength(),
             'minLength' => $item->getMinLength(),
+            'minValue' => $item->getMinValue(),
+            'maxValue' => $item->getMaxValue(),
+            'minEntries' => $item->getMinEntries(),
+            'maxEntries' => $item->getMaxEntries(),
         ], $this->findByWorkspace(AttributeDefinition::class, $workspace, ['position' => 'ASC', 'name' => 'ASC']));
     }
 
@@ -139,6 +143,10 @@ final class AttributeDefinitionSection extends AbstractTemplateSection
             $o->setRequired($item['required'] ?? false);
             $o->setMaxLength($item['maxLength'] ?? null);
             $o->setMinLength($item['minLength'] ?? null);
+            $o->setMinValue(isset($item['minValue']) ? (float) $item['minValue'] : null);
+            $o->setMaxValue(isset($item['maxValue']) ? (float) $item['maxValue'] : null);
+            $o->setMinEntries($item['minEntries'] ?? null);
+            $o->setMaxEntries($item['maxEntries'] ?? null);
             $this->em->persist($o);
 
             $context->register(self::getKey(), $item['id'] ?? null, $o);

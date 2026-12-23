@@ -1,5 +1,11 @@
 import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {I18nextProvider} from 'react-i18next';
 import {createI18n} from '@/i18n';
@@ -46,6 +52,7 @@ const api = vi.hoisted(() => ({
     getMetadataTags: vi.fn(),
     putAttributeDefinition: vi.fn(),
     duplicateAttributeDefinition: vi.fn(),
+    revalidateAttributeValues: vi.fn(),
 }));
 
 vi.mock('@/lib/api/metadata', async importOriginal => ({
@@ -472,5 +479,309 @@ describe('AttributeDefinitionsTab duplication', () => {
         expect(api.duplicateAttributeDefinition).not.toHaveBeenCalled();
         expect(navigate).not.toHaveBeenCalled();
         expect(toast.success).not.toHaveBeenCalled();
+    });
+});
+
+describe('AttributeDefinitionsTab limits', () => {
+    const limited = (
+        type: AttributeType,
+        props: Partial<AttributeDefinition> = {}
+    ) => ({...definition(type), ...props}) as AttributeDefinition;
+
+    beforeAll(() => {
+        globalThis.ResizeObserver ??= class {
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        } as unknown as typeof ResizeObserver;
+        Element.prototype.scrollIntoView ??= () => undefined;
+    });
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        auth.roles = [];
+        api.getAttributeFieldTypes.mockResolvedValue([
+            {name: 'text', displayName: 'Text', changeableTo: ['entity']},
+            {name: 'entity', displayName: 'Entity', changeableTo: ['text']},
+        ]);
+        api.getAttributePolicies.mockResolvedValue({total: 0, items: []});
+        api.getMetadataTags.mockResolvedValue([]);
+        api.putAttributeDefinition.mockImplementation(
+            async (_id: string, data: Partial<AttributeDefinition>) => ({
+                ...definition(AttributeType.Text),
+                ...data,
+            })
+        );
+        api.revalidateAttributeValues.mockResolvedValue({
+            ...definition(AttributeType.Text),
+            valuesRevalidationTaskId: 't9',
+        });
+    });
+
+    const field = (name: string) =>
+        screen.findByRole('spinbutton', {name}) as Promise<HTMLInputElement>;
+
+    const type = (input: HTMLInputElement, value: string) =>
+        fireEvent.change(input, {target: {value}});
+
+    const saveButton = () =>
+        screen.getByRole('button', {name: /Save/}) as HTMLButtonElement;
+
+    const revalidateBox = () =>
+        screen.getByRole('checkbox', {
+            name: /Check the existing values in the background/,
+        });
+
+    const confirmSave = () =>
+        fireEvent.click(
+            within(screen.getByRole('dialog')).getByRole('button', {
+                name: 'Save',
+            })
+        );
+
+    const sent = () => api.putAttributeDefinition.mock.calls[0][1];
+
+    it('offers the limits of the type and of multiple values', async () => {
+        renderTab(limited(AttributeType.Text, {minLength: 2, maxLength: 5}));
+
+        expect((await field('Minimum length')).value).toBe('2');
+        expect((await field('Maximum length')).value).toBe('5');
+        expect(screen.queryByRole('spinbutton', {name: 'Minimum value'})).toBe(
+            null
+        );
+        expect(
+            screen.queryByRole('spinbutton', {
+                name: 'Minimum number of values',
+            })
+        ).toBe(null);
+
+        fireEvent.click(
+            screen.getByRole('checkbox', {name: /Multiple values/})
+        );
+        await field('Minimum number of values');
+        await field('Maximum number of values');
+        expect(
+            screen.getByText(
+                'With a minimum, the attribute becomes mandatory when an asset is created.'
+            )
+        ).toBeTruthy();
+    });
+
+    it('offers the bounds of the value of a number', async () => {
+        renderTab(limited(AttributeType.Number, {minValue: 0.5}));
+
+        expect((await field('Minimum value')).value).toBe('0.5');
+        await field('Maximum value');
+        expect(screen.queryByRole('spinbutton', {name: 'Minimum length'})).toBe(
+            null
+        );
+    });
+
+    it('offers no limit on the other types', async () => {
+        renderTab(limited(AttributeType.Html));
+
+        await waitFor(() => expect(screen.getByText('Slug')).toBeTruthy());
+        expect(screen.queryByRole('spinbutton', {name: 'Minimum length'})).toBe(
+            null
+        );
+
+        fireEvent.click(saveButton());
+        await waitFor(() =>
+            expect(api.putAttributeDefinition).toHaveBeenCalledTimes(1)
+        );
+        expect(sent()).not.toHaveProperty('minLength');
+        expect(sent()).not.toHaveProperty('minValue');
+        expect(sent()).not.toHaveProperty('minEntries');
+    });
+
+    it('refuses a minimum above the maximum', async () => {
+        renderTab(limited(AttributeType.Text));
+
+        type(await field('Minimum length'), '10');
+        type(await field('Maximum length'), '5');
+
+        await screen.findByText('The minimum must not exceed the maximum');
+        expect(saveButton().disabled).toBe(true);
+
+        type(await field('Maximum length'), '10');
+        await waitFor(() => expect(saveButton().disabled).toBe(false));
+    });
+
+    it('refuses a length that is not a whole positive number', async () => {
+        renderTab(limited(AttributeType.Text));
+
+        type(await field('Maximum length'), '0');
+        await screen.findByText(
+            'Whole numbers only, 0 or more, and a maximum of 1 or more'
+        );
+        expect(saveButton().disabled).toBe(true);
+
+        type(await field('Maximum length'), '');
+        type(await field('Minimum length'), '1.5');
+        await waitFor(() => expect(saveButton().disabled).toBe(true));
+
+        type(await field('Minimum length'), '0');
+        await waitFor(() => expect(saveButton().disabled).toBe(false));
+    });
+
+    it('asks before saving changed limits, without checking the values by default', async () => {
+        renderTab(limited(AttributeType.Text, {maxLength: 5}));
+
+        type(await field('Minimum length'), '2');
+        fireEvent.click(saveButton());
+
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog.textContent).toContain('Save the new limits?');
+        expect(revalidateBox().getAttribute('aria-checked')).toBe('false');
+        expect(api.putAttributeDefinition).not.toHaveBeenCalled();
+
+        confirmSave();
+
+        await waitFor(() =>
+            expect(toast.success).toHaveBeenCalledWith('Attribute saved')
+        );
+        expect(sent()).toMatchObject({minLength: 2, maxLength: 5});
+        expect(sent()).not.toHaveProperty('minValue');
+        expect(sent()).not.toHaveProperty('minEntries');
+        expect(api.revalidateAttributeValues).not.toHaveBeenCalled();
+        expect(toast.info).not.toHaveBeenCalled();
+    });
+
+    it('removes an emptied limit with null', async () => {
+        renderTab(limited(AttributeType.Text, {minLength: 2, maxLength: 5}));
+
+        type(await field('Maximum length'), '');
+        fireEvent.click(saveButton());
+        await screen.findByRole('dialog');
+        confirmSave();
+
+        await waitFor(() =>
+            expect(api.putAttributeDefinition).toHaveBeenCalledTimes(1)
+        );
+        expect(sent()).toMatchObject({minLength: 2, maxLength: null});
+    });
+
+    it('saves nothing when the dialog is cancelled', async () => {
+        renderTab(limited(AttributeType.Text));
+
+        type(await field('Maximum length'), '5');
+        fireEvent.click(saveButton());
+        await screen.findByRole('dialog');
+        fireEvent.click(revalidateBox());
+        fireEvent.click(screen.getByRole('button', {name: 'Cancel'}));
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+        expect(api.putAttributeDefinition).not.toHaveBeenCalled();
+        expect(api.revalidateAttributeValues).not.toHaveBeenCalled();
+        expect((await field('Maximum length')).value).toBe('5');
+    });
+
+    it('checks the existing values on demand, once saved', async () => {
+        renderTab(limited(AttributeType.Text));
+
+        type(await field('Maximum length'), '5');
+        fireEvent.click(saveButton());
+        await screen.findByRole('dialog');
+        fireEvent.click(revalidateBox());
+        confirmSave();
+
+        await waitFor(() =>
+            expect(api.revalidateAttributeValues).toHaveBeenCalledWith('a1')
+        );
+        expect(
+            api.putAttributeDefinition.mock.invocationCallOrder[0]
+        ).toBeLessThan(
+            api.revalidateAttributeValues.mock.invocationCallOrder[0]
+        );
+        await waitFor(() => expect(toast.info).toHaveBeenCalledTimes(1));
+        expect(toast.info).toHaveBeenCalledWith(
+            'Checking the existing values in the background',
+            undefined
+        );
+        expect(toast.success).toHaveBeenCalledWith('Attribute saved');
+    });
+
+    it('links the check task for an admin', async () => {
+        auth.roles = ['admin'];
+        renderTab(limited(AttributeType.Text));
+
+        type(await field('Maximum length'), '5');
+        fireEvent.click(saveButton());
+        await screen.findByRole('dialog');
+        fireEvent.click(revalidateBox());
+        confirmSave();
+
+        await waitFor(() => expect(toast.info).toHaveBeenCalledTimes(1));
+        const {action} = toast.info.mock.calls[0][1];
+        expect(action.label).toBe('View the task');
+        action.onClick();
+        expect(router.push).toHaveBeenCalledWith('/admin/tasks/t9');
+    });
+
+    it('tells a failed check apart from the save', async () => {
+        api.revalidateAttributeValues.mockRejectedValue(new Error('Boom'));
+        renderTab(limited(AttributeType.Text));
+
+        type(await field('Maximum length'), '5');
+        fireEvent.click(saveButton());
+        await screen.findByRole('dialog');
+        fireEvent.click(revalidateBox());
+        confirmSave();
+
+        await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+        expect(toast.error).toHaveBeenCalledWith(
+            'The attribute is saved, but the check of the existing values could not be started',
+            {description: 'Boom'}
+        );
+        expect(toast.success).toHaveBeenCalledWith('Attribute saved');
+    });
+
+    it('saves unchanged limits without asking', async () => {
+        renderTab(limited(AttributeType.Text, {minLength: 2, maxLength: 5}));
+
+        await field('Minimum length');
+        fireEvent.click(saveButton());
+
+        await waitFor(() =>
+            expect(api.putAttributeDefinition).toHaveBeenCalledTimes(1)
+        );
+        expect(screen.queryByRole('dialog')).toBe(null);
+        expect(sent()).toMatchObject({minLength: 2, maxLength: 5});
+    });
+
+    it('does not offer the check when the type changes to entity', async () => {
+        renderTab(limited(AttributeType.Text, {maxLength: 5}));
+
+        const select = await waitFor(() => {
+            const found = screen
+                .getAllByRole('combobox')
+                .find(c => c.textContent === 'Text');
+            expect(found).toBeTruthy();
+
+            return found as HTMLButtonElement;
+        });
+        fireEvent.click(select);
+        fireEvent.click(await screen.findByRole('option', {name: 'Entity'}));
+        await waitFor(() =>
+            expect(
+                screen.queryByRole('spinbutton', {name: 'Maximum length'})
+            ).toBe(null)
+        );
+        fireEvent.click(saveButton());
+
+        fireEvent.click(
+            await screen.findByRole('button', {name: 'Change the type'})
+        );
+
+        await waitFor(() =>
+            expect(api.putAttributeDefinition).toHaveBeenCalledTimes(1)
+        );
+        expect(sent()).not.toHaveProperty('maxLength');
+        expect(
+            screen.queryByRole('checkbox', {
+                name: /Check the existing values in the background/,
+            })
+        ).toBe(null);
+        expect(api.revalidateAttributeValues).not.toHaveBeenCalled();
     });
 });

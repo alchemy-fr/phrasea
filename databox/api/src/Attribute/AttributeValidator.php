@@ -38,6 +38,7 @@ final readonly class AttributeValidator
         private AttributeTypeRegistry $typeRegistry,
         private EntityHierarchyValueValidator $hierarchyValueValidator,
         private AttributeEntityRepository $attributeEntityRepository,
+        private AttributeValueChecker $valueChecker,
     ) {
     }
 
@@ -81,7 +82,7 @@ final readonly class AttributeValidator
                     if (null !== $v) {
                         $normalized = $type->normalizeValue($v);
                         if (null !== $normalized) {
-                            $this->addErrorsToContext($definition, $attributeInput, $validationContext, $this->validateValue($definition, $type, $normalized));
+                            $this->addErrorsToContext($definition, $attributeInput, $validationContext, $this->validateValue($definition, $normalized));
                             $this->validateEntityOfList($definition, $type, $normalized, $validationContext);
                         }
                     }
@@ -91,7 +92,7 @@ final readonly class AttributeValidator
                 $normalized = $type->normalizeValue($value);
 
                 if (null !== $normalized) {
-                    $this->addErrorsToContext($definition, $attributeInput, $validationContext, $this->validateValue($definition, $type, $normalized));
+                    $this->addErrorsToContext($definition, $attributeInput, $validationContext, $this->validateValue($definition, $normalized));
                     $this->validateEntityOfList($definition, $type, $normalized, $validationContext);
                 }
             }
@@ -101,9 +102,9 @@ final readonly class AttributeValidator
     /**
      * @return string[]|null
      */
-    private function validateValue(AttributeDefinition $definition, AttributeTypeInterface $type, mixed $normalized): ?array
+    private function validateValue(AttributeDefinition $definition, mixed $normalized): ?array
     {
-        return $type->validate($normalized) ?? $this->hierarchyValueValidator->validate($definition, $normalized);
+        return $this->valueChecker->getErrors($definition, $normalized) ?? $this->hierarchyValueValidator->validate($definition, $normalized);
     }
 
     /**

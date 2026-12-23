@@ -7,6 +7,7 @@ namespace App\Api\Mapper\Input;
 use Alchemy\MessengerBundle\Listener\PostFlushStack;
 use Alchemy\MetadataManipulatorBundle\MetadataManipulator;
 use App\Api\Model\Input\AttributeDefinitionInput;
+use App\Attribute\AttributeTypeRegistry;
 use App\Attribute\Type\AttributeTypeChangeService;
 use App\Attribute\Type\EntityAttributeType;
 use App\Consumer\Handler\Attribute\AttributeDefinitionReindexAssets;
@@ -31,6 +32,7 @@ class AttributeDefinitionInputMapper extends AbstractInputMapper implements Inpu
         private readonly LoggerInterface $logger,
         private readonly MetadataManipulator $metadataManipulator,
         private readonly WritableMetadataPolicy $writableMetadataPolicy,
+        private readonly AttributeTypeRegistry $attributeTypeRegistry,
     ) {
     }
 
@@ -180,6 +182,7 @@ class AttributeDefinitionInputMapper extends AbstractInputMapper implements Inpu
         if (null !== $data->multiple) {
             $object->setMultiple($data->multiple);
         }
+        $this->mapLimits($data, $object);
         if (null !== $data->editable) {
             $object->setEditable($data->editable);
         }
@@ -215,6 +218,32 @@ class AttributeDefinitionInputMapper extends AbstractInputMapper implements Inpu
         }
         if ($data->isProvided('entityHierarchyDepthMax')) {
             $object->setEntityHierarchyDepthMax($data->entityHierarchyDepthMax);
+        }
+    }
+
+    /**
+     * Applied once the type and "multiple" are set: a bound that is not sent is kept as long as it still
+     * has a meaning on the definition, and dropped otherwise.
+     */
+    private function mapLimits(AttributeDefinitionInput $data, AttributeDefinition $object): void
+    {
+        $type = $this->attributeTypeRegistry->getType((string) $object->getType());
+        $applicable = [
+            'Length' => $type?->supportsLengthLimits() ?? true,
+            'Value' => $type?->supportsValueLimits() ?? true,
+            'Entries' => $object->isMultiple(),
+        ];
+
+        foreach ($applicable as $limit => $isApplicable) {
+            foreach (['min', 'max'] as $bound) {
+                $property = $bound.$limit;
+                $setter = 'set'.ucfirst($property);
+                if ($data->isProvided($property)) {
+                    $object->{$setter}($data->{$property});
+                } elseif (!$isApplicable) {
+                    $object->{$setter}(null);
+                }
+            }
         }
     }
 

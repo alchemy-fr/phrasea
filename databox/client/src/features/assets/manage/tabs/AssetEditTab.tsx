@@ -90,6 +90,7 @@ export function AssetEditTab({asset, refresh}: AssetTabProps) {
                     onLoadMore={editor.loadMore}
                     loadingMore={editor.loadingMore}
                     onChange={editor.onChange}
+                    errors={editor.errors}
                     disabled={!asset.capabilities.editAttributes}
                     target={
                         asset.storyCollection
@@ -110,7 +111,11 @@ export function AssetEditTab({asset, refresh}: AssetTabProps) {
                 >
                     {t('common.reset', 'Reset')}
                 </Button>
-                <Button onClick={save} disabled={!dirty} loading={saving}>
+                <Button
+                    onClick={save}
+                    disabled={!dirty || editor.hasErrors}
+                    loading={saving}
+                >
                     <SaveIcon /> {t('common.save', 'Save')}
                 </Button>
             </div>

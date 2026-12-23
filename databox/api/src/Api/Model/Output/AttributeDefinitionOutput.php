@@ -171,6 +171,18 @@ class AttributeDefinitionOutput extends AbstractUuidOutput implements CacheableE
     public ?int $maxLength = null;
 
     #[Groups([AttributeDefinition::GROUP_LIST])]
+    public ?float $minValue = null;
+
+    #[Groups([AttributeDefinition::GROUP_LIST])]
+    public ?float $maxValue = null;
+
+    #[Groups([AttributeDefinition::GROUP_LIST])]
+    public ?int $minEntries = null;
+
+    #[Groups([AttributeDefinition::GROUP_LIST])]
+    public ?int $maxEntries = null;
+
+    #[Groups([AttributeDefinition::GROUP_LIST])]
     public ?bool $canEdit = null;
 
     /**
@@ -206,4 +218,10 @@ class AttributeDefinitionOutput extends AbstractUuidOutput implements CacheableE
      */
     #[Groups([AttributeDefinition::GROUP_READ])]
     public ?string $valuesCopyTaskId = null;
+
+    /**
+     * Operation task checking the values of the assets against the limits, in the response of "revalidate-values" only.
+     */
+    #[Groups([AttributeDefinition::GROUP_READ])]
+    public ?string $valuesRevalidationTaskId = null;
 }

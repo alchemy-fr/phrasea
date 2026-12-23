@@ -69,4 +69,10 @@ class PrivacyAttributeType extends KeywordAttributeType
     {
         return true;
     }
+
+    #[\Override]
+    public function supportsLengthLimits(): bool
+    {
+        return false;
+    }
 }

@@ -8,11 +8,14 @@ import {AssetTypeFilter} from '@/types/api';
 import {AttributeWidget} from '@/features/attributes/widgets/AttributeWidget';
 import {
     AttrValue,
+    AttributeErrors,
     AttributeIndex,
+    DefinitionErrors,
     DefinitionIndex,
 } from './attributeEditorModel';
+import {getLimitsHelp} from '@/features/attributes/limits';
 import {Button} from '@alchemy/ui/ui/button';
-import {Label} from '@alchemy/ui/ui/input';
+import {FieldError, FieldHelp, Label} from '@alchemy/ui/ui/input';
 import {Tabs, TabsList, TabsTrigger, Alert} from '@alchemy/ui/ui/misc';
 import {NO_LOCALE, isRtl} from '@/lib/utils/locale';
 import {idFromIri} from '@/lib/utils/iri';
@@ -71,6 +74,8 @@ type Props = {
     attributes: AttributeIndex;
     definitions: DefinitionIndex;
     onChange: OnAttributeChange;
+    /** The limits the values break (`useAttributeEditor`), shown under their field */
+    errors?: AttributeErrors;
     disabled?: boolean;
     target: AssetTypeFilter;
     workspaceLocales?: string[];
@@ -88,6 +93,7 @@ export function AttributesEditor({
     attributes,
     definitions,
     onChange,
+    errors,
     disabled,
     target,
     workspaceLocales,
@@ -248,6 +254,7 @@ export function AttributesEditor({
                         ? idFromIri(def.entityList)
                         : def.entityList.id
                     : undefined;
+                const defErrors = errors?.[def.id];
 
                 return (
                     <div key={def.id}>
@@ -281,6 +288,11 @@ export function AttributesEditor({
                                             className="h-6 px-2 text-xs"
                                         >
                                             <Flag locale={l} /> {l}
+                                            <LocaleErrorMark
+                                                errors={defErrors}
+                                                locale={l}
+                                                value={attributes[def.id]?.[l]}
+                                            />
                                         </TabsTrigger>
                                     ))}
                                     <TabsTrigger
@@ -291,6 +303,13 @@ export function AttributesEditor({
                                             'attribute.untranslated',
                                             'Untranslated'
                                         )}
+                                        <LocaleErrorMark
+                                            errors={defErrors}
+                                            locale={NO_LOCALE}
+                                            value={
+                                                attributes[def.id]?.[NO_LOCALE]
+                                            }
+                                        />
                                     </TabsTrigger>
                                 </TabsList>
                             </Tabs>
@@ -312,6 +331,7 @@ export function AttributesEditor({
                             value={attributes[def.id]?.[locale]}
                             onChange={v => onChange(def.id, locale, v)}
                             disabled={disabled || !def.canEdit}
+                            errors={defErrors}
                         />
                     </div>
                 );
@@ -327,16 +347,47 @@ export function AttributeField({
     value,
     onChange,
     disabled,
+    errors,
 }: {
     definition: AttributeDefinition;
     locale: string;
     value: AttrValue | AttrValue[] | undefined;
     onChange: (v: AttrValue | AttrValue[] | undefined) => void;
     disabled?: boolean;
+    errors?: DefinitionErrors;
 }) {
     const {t} = useTranslation();
     const rtl = isRtl(locale === NO_LOCALE ? undefined : locale);
     const name = definition.displayName ?? definition.name;
+    const help = getLimitsHelp(definition, t);
+    const helpId = `attr-${definition.id}-help`;
+    const entriesError = errors?.localeEntries[locale] ?? errors?.entries;
+    const entriesErrorId = `attr-${definition.id}-entries-error`;
+    // What describes every value of the field: its limits, and the error on
+    // their number
+    const fieldDescription = [
+        entriesError ? entriesErrorId : null,
+        help ? helpId : null,
+    ].filter(Boolean);
+    const valueErrorId = (index?: number) =>
+        `attr-${definition.id}${index === undefined ? '' : `-${index}`}-error`;
+    const valueAria = (item: AttrValue | undefined, errorId: string) => {
+        const error = item ? errors?.values[item.id] : undefined;
+
+        return {
+            'aria-describedby':
+                [error ? errorId : null, ...fieldDescription]
+                    .filter(Boolean)
+                    .join(' ') || undefined,
+            'aria-invalid': !!error || !!entriesError,
+        };
+    };
+    const fieldMessages = (
+        <>
+            <FieldError id={entriesErrorId}>{entriesError}</FieldError>
+            <FieldHelp id={helpId}>{help}</FieldHelp>
+        </>
+    );
     // Shapes drawn over the asset: for definitions allowing them, and for
     // values that already carry some (an integration may have added them)
     const annotationButton = (
@@ -417,8 +468,12 @@ export function AttributeField({
                                             ? onValueKeyDown
                                             : undefined
                                     }
+                                    {...valueAria(item, valueErrorId(i))}
                                 />
                             </InvalidWrapper>
+                            <FieldError id={valueErrorId(i)}>
+                                {errors?.values[item.id]}
+                            </FieldError>
                         </div>
                         {annotationButton(
                             item,
@@ -449,6 +504,7 @@ export function AttributeField({
                     variant="outline"
                     size="sm"
                     disabled={disabled}
+                    aria-describedby={fieldDescription.join(' ') || undefined}
                     onClick={() =>
                         onChange([...list, {id: `new-${shortId()}`, value: ''}])
                     }
@@ -458,6 +514,7 @@ export function AttributeField({
                         name: definition.displayName ?? definition.name,
                     })}
                 </Button>
+                {fieldMessages}
             </div>
         );
     }
@@ -502,8 +559,13 @@ export function AttributeField({
                     }
                     disabled={disabled}
                     rtl={rtl}
+                    {...valueAria(single, valueErrorId())}
                 />
             </InvalidWrapper>
+            <FieldError id={valueErrorId()}>
+                {single ? errors?.values[single.id] : undefined}
+            </FieldError>
+            {fieldMessages}
         </div>
     );
 
@@ -516,6 +578,39 @@ export function AttributeField({
             <div className="flex-1">{widget}</div>
             {singleAnnotationButton}
         </div>
+    );
+}
+
+/**
+ * Tells that the values of a language break a limit, the language shown or not.
+ */
+function LocaleErrorMark({
+    errors,
+    locale,
+    value,
+}: {
+    errors: DefinitionErrors | undefined;
+    locale: string;
+    value: AttrValue | AttrValue[] | undefined;
+}) {
+    const {t} = useTranslation();
+    if (!errors) {
+        return null;
+    }
+    const values = Array.isArray(value) ? value : value ? [value] : [];
+    if (
+        !errors.localeEntries[locale] &&
+        !values.some(v => errors.values[v.id])
+    ) {
+        return null;
+    }
+
+    return (
+        <AlertTriangleIcon
+            className="size-3 text-destructive"
+            role="img"
+            aria-label={t('attribute.limits.locale_error', 'Invalid values')}
+        />
     );
 }
 

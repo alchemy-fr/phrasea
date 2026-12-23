@@ -98,4 +98,10 @@ class NumberAttributeType extends AbstractAttributeType
     {
         return true;
     }
+
+    #[\Override]
+    public function supportsValueLimits(): bool
+    {
+        return true;
+    }
 }
