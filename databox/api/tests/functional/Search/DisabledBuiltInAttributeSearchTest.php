@@ -68,7 +68,7 @@ class DisabledBuiltInAttributeSearchTest extends AbstractSearchTestCase
 
         $ownerCondition = sprintf('%s = "%s"', OwnerBuiltInAttribute::KEY, self::ADMIN);
 
-        $data = $this->getDataFromResponse($this->search(self::USER, []), 200);
+        $data = $this->getDataFromResponse($this->search(self::USER, ['facets' => 'true']), 200);
         $this->assertArrayNotHasKey(OwnerBuiltInAttribute::KEY, $data['facets']);
 
         // Refused like an unknown key, so that its existence is not confirmed
@@ -81,7 +81,7 @@ class DisabledBuiltInAttributeSearchTest extends AbstractSearchTestCase
         $this->assertNotContains(OwnerBuiltInAttribute::KEY, $this->getBuiltInAttributeIds(self::USER));
 
         // Unchanged for a user with the role
-        $data = $this->getDataFromResponse($this->search(self::ADMIN, []), 200);
+        $data = $this->getDataFromResponse($this->search(self::ADMIN, ['facets' => 'true']), 200);
         $this->assertArrayHasKey(OwnerBuiltInAttribute::KEY, $data['facets']);
 
         $data = $this->getDataFromResponse($this->search(self::ADMIN, ['group' => [OwnerBuiltInAttribute::KEY]]), 200);

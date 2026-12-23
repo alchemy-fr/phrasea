@@ -7,9 +7,25 @@ namespace Alchemy\AuthBundle\Repository;
 use Alchemy\AclBundle\Model\AclUserInterface;
 use Alchemy\AuthBundle\Security\JwtUser;
 use Psr\Cache\CacheItemPoolInterface;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Contracts\Service\ResetInterface;
 
-class UserRepository extends AbstractKeycloakRepository implements UserRepositoryInterface
+class UserRepository extends AbstractKeycloakRepository implements UserRepositoryInterface, ResetInterface
 {
+    /**
+     * As long as the shared cache keeps a user.
+     */
+    private const int LOCAL_LIFETIME = 60;
+
+    private const int LOCAL_MAX_USERS = 1000;
+
+    /**
+     * The users already read by this process: the shared cache costs a round trip per
+     * read, and a list of objects asks for the same few owners once per object.
+     * Emptied between two requests or messages.
+     */
+    private ?ArrayAdapter $localUsers = null;
+
     public function getUsers(array $options = []): array
     {
         $accessToken = $options['access_token'] ?? null;
@@ -43,10 +59,12 @@ class UserRepository extends AbstractKeycloakRepository implements UserRepositor
         });
 
         foreach ($users as $userId => $user) {
-            if ($this->keycloakRealmCache instanceof CacheItemPoolInterface) {
-                $item = $this->keycloakRealmCache->getItem('u_'.$userId);
-                $item->set($user);
-                $this->keycloakRealmCache->save($item);
+            foreach ([$this->keycloakRealmCache, $this->getLocalUsers()] as $cache) {
+                if ($cache instanceof CacheItemPoolInterface) {
+                    $item = $cache->getItem('u_'.$userId);
+                    $item->set($user);
+                    $cache->save($item);
+                }
             }
         }
 
@@ -59,9 +77,14 @@ class UserRepository extends AbstractKeycloakRepository implements UserRepositor
             return $this->oauthClient->getUser($options['access_token'], $userId, $options);
         }
 
-        return $this->keycloakRealmCache->get('u_'.$userId, function () use ($userId): ?array {
+        return $this->getLocalUsers()->get('u_'.$userId, fn (): ?array => $this->keycloakRealmCache->get('u_'.$userId, function () use ($userId): ?array {
             return $this->executeWithAccessToken(fn (string $accessToken): ?array => $this->oauthClient->getUser($accessToken, $userId));
-        });
+        }));
+    }
+
+    public function reset(): void
+    {
+        $this->localUsers?->reset();
     }
 
     /**
@@ -96,5 +119,10 @@ class UserRepository extends AbstractKeycloakRepository implements UserRepositor
     public function getAclGroupsId(AclUserInterface $user): array
     {
         return $user->getGroups();
+    }
+
+    private function getLocalUsers(): ArrayAdapter
+    {
+        return $this->localUsers ??= new ArrayAdapter(self::LOCAL_LIFETIME, false, 0, self::LOCAL_MAX_USERS);
     }
 }

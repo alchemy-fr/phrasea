@@ -153,7 +153,7 @@ class AttributeWorkspaceVisibilityTest extends AbstractSearchTestCase
         $this->getEntityManager()->flush();
         self::releaseIndex();
 
-        $facets = $this->searchAssets([])['facets'];
+        $facets = $this->searchAssets(['facets' => 'true'])['facets'];
         $this->assertSame(['1000'], array_column($facets['salary_text_s']['buckets'], 'key'));
         $this->assertSame(1, $facets['salary_text_s']['missing_count']);
         $this->assertSame('Salary', $facets['salary_text_s']['meta']['displayName']);
@@ -161,7 +161,7 @@ class AttributeWorkspaceVisibilityTest extends AbstractSearchTestCase
         $this->assertEqualsCanonicalizing(['Paris', 'Rome'], array_column($facets['city_text_s']['buckets'], 'key'));
         $this->assertSame(1, $facets['city_text_s']['missing_count']);
 
-        $facets = $this->searchAssets(['ids' => [$hidden->getId()]])['facets'];
+        $facets = $this->searchAssets(['ids' => [$hidden->getId()], 'facets' => 'true'])['facets'];
         $this->assertSame([], $facets['salary_text_s']['buckets']);
         $this->assertSame(0, $facets['salary_text_s']['missing_count']);
         $this->assertSame(['Rome'], array_column($facets['city_text_s']['buckets'], 'key'));

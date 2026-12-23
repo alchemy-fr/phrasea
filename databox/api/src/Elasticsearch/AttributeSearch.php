@@ -524,14 +524,17 @@ class AttributeSearch
     /**
      * @param string[]             $groupIds
      * @param array<string, mixed> $options
+     *
+     * @return string[] the facets whose missing count is deduced from their buckets (see FacetHandler::normalizeBuckets())
      */
     public function buildFacets(
         Query $query,
         ?string $userId,
         array $groupIds,
         array $options = [],
-    ): void {
+    ): array {
         $position = $options['context']['position'] ?? null;
+        $deducedMissing = [];
 
         $attributeTypes = array_map(fn (AttributeTypeInterface $attributeType): string => $attributeType::getName(), array_filter($this->typeRegistry->getTypes(), fn (AttributeTypeInterface $attributeType): bool => $attributeType->supportsAggregation()));
 
@@ -636,16 +639,27 @@ class AttributeSearch
             }
 
             $agg->setMeta($meta);
-            $missingAgg = new Missing(null !== $visibility ? FacetHandler::VISIBLE_AGG : $fieldName.FacetHandler::MISSING_SUFFIX, $fullFieldName);
+            // The buckets of a single-valued field already tell how many documents have no value
+            $deduceMissing = !$definition->isMultiple() && ESFacetInterface::TYPE_GEO_DISTANCE !== $type->getFacetType();
+            if ($deduceMissing) {
+                $deducedMissing[] = $fieldName;
+            }
+            $missingAgg = $deduceMissing ? null : new Missing(null !== $visibility ? FacetHandler::VISIBLE_AGG : $fieldName.FacetHandler::MISSING_SUFFIX, $fullFieldName);
 
             if (null !== $visibility) {
                 $agg = (new Aggregation\Filter($fieldName, $visibility))->addAggregation($agg);
-                $missingAgg = (new Aggregation\Filter($fieldName.FacetHandler::MISSING_SUFFIX, $visibility))->addAggregation($missingAgg);
+                if (null !== $missingAgg) {
+                    $missingAgg = (new Aggregation\Filter($fieldName.FacetHandler::MISSING_SUFFIX, $visibility))->addAggregation($missingAgg);
+                }
             }
 
             $query->addAggregation($agg);
-            $query->addAggregation($missingAgg);
+            if (null !== $missingAgg) {
+                $query->addAggregation($missingAgg);
+            }
         }
+
+        return $deducedMissing;
     }
 
     /**

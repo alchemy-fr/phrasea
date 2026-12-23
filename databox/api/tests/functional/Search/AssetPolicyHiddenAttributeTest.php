@@ -148,9 +148,9 @@ class AssetPolicyHiddenAttributeTest extends AbstractSearchTestCase
         $this->assertStringContainsString('Aaa secret', $content);
         $this->assertStringContainsString('Hidden name', $content);
 
-        $facets = $this->search(self::TARGET, ['ids' => $all])['facets'];
+        $facets = $this->search(self::TARGET, ['ids' => $all, 'facets' => 'true'])['facets'];
         $this->assertEqualsCanonicalizing(['Bbb', 'Ccc'], array_column($facets['ptitle_text_s']['buckets'], 'key'));
-        $facets = $this->search(self::OTHER, ['ids' => $all])['facets'];
+        $facets = $this->search(self::OTHER, ['ids' => $all, 'facets' => 'true'])['facets'];
         $this->assertEqualsCanonicalizing(['Aaa secret', 'Bbb', 'Ccc'], array_column($facets['ptitle_text_s']['buckets'], 'key'));
 
         // Conditions and full text
@@ -195,7 +195,7 @@ class AssetPolicyHiddenAttributeTest extends AbstractSearchTestCase
         $this->hideFromTarget([$this->title], []);
         self::populateSearchIndices();
 
-        $this->assertSame([], $this->search(self::TARGET, ['ids' => [$asset->getId()]])['facets']['ptitle_text_s']['buckets'] ?? []);
+        $this->assertSame([], $this->search(self::TARGET, ['ids' => [$asset->getId()], 'facets' => 'true'])['facets']['ptitle_text_s']['buckets'] ?? []);
         // Like any field the user may read nowhere
         $this->search(self::TARGET, ['conditions' => ['ptitle = "Aaa secret"']], 400);
         $this->search(self::TARGET, ['order' => ['ptitle_text_s' => 'asc']], 400);

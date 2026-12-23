@@ -27,33 +27,53 @@ final readonly class FacetHandler
     ) {
     }
 
-    public function addBuiltInFacets(Query $query): void
+    /**
+     * @return string[] the facets whose missing count is deduced from their buckets (see countMissing())
+     */
+    public function addBuiltInFacets(Query $query): array
     {
+        $deducedMissing = [];
         foreach ($this->builtInAttributeRegistry->getAll() as $item) {
             if (!$item->isFacet() || !$item->isEnabled()) {
                 continue;
             }
 
             $item->buildFacet($query, $this->translator);
-            if ($item->includesMissing()) {
+            if (!$item->includesMissing()) {
+                continue;
+            }
+
+            if ($item->isMultiple()) {
                 $missingAgg = new Missing($item::getKey().self::MISSING_SUFFIX, $item::getName());
                 $query->addAggregation($missingAgg);
+            } else {
+                $deducedMissing[] = $item::getKey();
             }
         }
+
+        return $deducedMissing;
     }
 
     /**
      * @param array<string, mixed> $facets
+     * @param string[]             $deducedMissing the facets of single-valued fields that have no "missing" aggregation
+     * @param int                  $total          the number of documents matching the search
      *
      * @return array<string, mixed>
      */
-    public function normalizeBuckets(array $facets): array
+    public function normalizeBuckets(array $facets, array $deducedMissing = [], int $total = 0): array
     {
         $missing = [];
         $mergedFacets = [];
         foreach ($facets as $k => $f) {
+            $scope = $total;
             if (isset($f[self::VISIBLE_AGG])) {
+                $scope = $f['doc_count'];
                 $f = $f[self::VISIBLE_AGG];
+            }
+
+            if (\in_array($k, $deducedMissing, true) && null !== $count = self::countMissing($f, $scope)) {
+                $missing[$k] = $count;
             }
 
             if (str_ends_with((string) $k, self::MISSING_SUFFIX)) {
@@ -92,5 +112,25 @@ final readonly class FacetHandler
         }
 
         return $mergedFacets;
+    }
+
+    /**
+     * The documents without a value, out of the $scope documents aggregated, for a single-valued
+     * field: each document with a value is in exactly one bucket, returned or not. A "missing"
+     * aggregation would walk every matching document a second time for the same number.
+     *
+     * @param array<string, mixed> $facet the response of a terms or auto_date_histogram aggregation
+     *
+     * @return int|null null when the aggregation does not count every document with a value
+     */
+    private static function countMissing(array $facet, int $scope): ?int
+    {
+        if (!isset($facet['sum_other_doc_count']) && !isset($facet['interval'])) {
+            return null;
+        }
+
+        $withValue = ($facet['sum_other_doc_count'] ?? 0) + array_sum(array_column($facet['buckets'] ?? [], 'doc_count'));
+
+        return max(0, $scope - $withValue);
     }
 }

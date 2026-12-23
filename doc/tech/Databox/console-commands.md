@@ -179,6 +179,17 @@ values are public: change them in production). See [Audit log](./audit-log.md),
 [Attribute versions](./attribute-versions.md), [Asset lifecycle](./asset-lifecycle.md) and
 [Secrets](./secrets.md).
 
+## Performance dataset
+
+| Command                     | Purpose                                                                                                                                             | Arguments and options                                                                                                                                                                                  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `app:perf-dataset:generate` | Writes a SQL dump of a whole workspace holding the given number of assets, after creating its users and groups in Keycloak; in `dev`, offers to load it | `assets`; `--output-dir`, `--seed`, `--preset`, `--jobs`, `--resume`, `--no-keycloak`, `--import`, `--populate`… see [Performance dataset](./perf-dataset.md#options)                                |
+| `app:perf-dataset:import`   | Replaces the content of the database with such a dump; `dev` environment only                                                                         | `directory`; `--force`, `-f`: no confirmation; `--jobs`; `--fast` / `--safe`; `--restore-indexes`; `--populate` / `--no-populate`, see [Loading a dump](./perf-dataset.md#loading-a-dump) |
+
+:::warning
+The import empties every table of the database, every workspace included.
+:::
+
 ## Configuration and setup
 
 | Command                           | Purpose                                                                                      | Arguments and options |
@@ -220,4 +231,5 @@ twice when two scheduler containers overlap, and only the last missed run is cau
 - [Administration](./administration.md)
 - [Workers](./workers.md)
 - [Populate](./es_populate.md)
+- [Performance dataset](./perf-dataset.md)
 - [Environment variables](../Configuration/01_env_var.mdx)

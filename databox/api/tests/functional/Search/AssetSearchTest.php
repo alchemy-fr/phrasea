@@ -7,7 +7,10 @@ namespace App\Tests\Functional\Search;
 use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use App\Attribute\Type\DateTimeAttributeType;
+use App\Elasticsearch\AssetSearch;
 use App\Tests\Functional\AbstractSearchTestCase;
+use FOS\ElasticaBundle\Event\PostElasticaRequestEvent;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 class AssetSearchTest extends AbstractSearchTestCase
 {
@@ -571,6 +574,122 @@ class AssetSearchTest extends AbstractSearchTestCase
 
         $client->request('GET', '/assets', ['query' => ['order' => ['@createdAt' => 'sideways']]]);
         $this->assertResponseStatusCodeSame(400);
+    }
+
+    public function testFacetsAreLeftOutOnDemand(): void
+    {
+        $workspace = $this->createWorkspace([
+            'no_acl' => true,
+            'public' => true,
+            'no_flush' => true,
+        ]);
+        foreach (['A', 'B'] as $name) {
+            $this->createAsset([
+                'public' => true,
+                'workspace' => $workspace,
+                'name' => $name,
+            ]);
+        }
+        self::releaseIndex();
+
+        $client = self::createClient();
+        $withFacets = $this->getDataFromResponse($client->request('GET', '/assets', ['query' => ['facets' => 'true']]), 200);
+        $this->assertSame([$workspace->getId()], array_column(array_column($withFacets['facets']['@workspace']['buckets'], 'key'), 'value'));
+        $this->assertSame(2, $withFacets['facets']['@workspace']['buckets'][0]['doc_count']);
+        $this->assertSame(0, $withFacets['facets']['@workspace']['missing_count']);
+
+        $withoutFacets = $this->getDataFromResponse($client->request('GET', '/assets', ['query' => ['facets' => 'false']]), 200);
+        $this->assertArrayNotHasKey('facets', $withoutFacets);
+        $this->assertSame($withFacets['totalItems'], $withoutFacets['totalItems']);
+        $this->assertSame(array_column($withFacets['member'], 'id'), array_column($withoutFacets['member'], 'id'));
+
+        $byDefault = $this->getDataFromResponse($client->request('GET', '/assets'), 200);
+        $this->assertEquals($withFacets['facets'], $byDefault['facets']);
+    }
+
+    public function testTheTotalIsNotCountedForACallerThatOnlyReadsThePage(): void
+    {
+        $workspace = $this->createWorkspace([
+            'no_acl' => true,
+            'public' => true,
+            'no_flush' => true,
+        ]);
+        foreach (['A', 'B'] as $name) {
+            $this->createAsset([
+                'public' => true,
+                'workspace' => $workspace,
+                'name' => $name,
+            ]);
+        }
+        self::releaseIndex();
+
+        $requests = 0;
+        self::getContainer()->get(EventDispatcherInterface::class)->addListener(
+            PostElasticaRequestEvent::class,
+            static function () use (&$requests): void {
+                ++$requests;
+            },
+        );
+        /** @var AssetSearch $assetSearch */
+        $assetSearch = self::getContainer()->get(AssetSearch::class);
+
+        [$counted] = $assetSearch->search(null, []);
+        $this->assertSame(2, $requests);
+        $this->assertSame(2, $counted->getNbResults());
+
+        $requests = 0;
+        [$page] = $assetSearch->search(null, [], withTotal: false);
+        $this->assertSame(1, $requests);
+        $this->assertCount(2, [...$page]);
+
+        $this->expectException(\LogicException::class);
+        $page->getNbResults();
+    }
+
+    /**
+     * The request of the hits does not count the matches: the total comes from the request of the
+     * facets, or from a request of its own. Without words to search, the score does not order them.
+     */
+    public function testTheTotalIsCountedApartFromTheHits(): void
+    {
+        $workspace = $this->createWorkspace([
+            'public' => true,
+            'no_flush' => true,
+        ]);
+        $description = $this->createAttributeDefinition([
+            'workspace' => $workspace,
+            'name' => 'Description',
+            'no_flush' => true,
+        ]);
+        $this->getEntityManager()->flush();
+        foreach (['Lake A', 'Lake B', 'Lake C'] as $name) {
+            $this->createAsset([
+                'public' => true,
+                'workspace' => $workspace,
+                'name' => $name,
+                'attributes' => [
+                    ['definition' => $description, 'value' => $name],
+                ],
+            ]);
+        }
+        self::releaseIndex();
+
+        $client = self::createClient();
+        foreach (['false', 'true'] as $facets) {
+            $data = $this->getDataFromResponse($client->request('GET', '/assets', ['query' => ['limit' => 2, 'facets' => $facets]]), 200);
+            $this->assertCount(2, $data['member']);
+            $this->assertSame(3, $data['totalItems']);
+            $this->assertSame(['createdAt' => 'DESC'], $data['debug:es']['query']['sort'][0]);
+            $this->assertArrayNotHasKey('highlight', $data['debug:es']['query']);
+        }
+
+        $data = $this->getDataFromResponse($client->request('GET', '/assets', ['query' => ['limit' => 2, 'page' => 2, 'query' => 'lake']]), 200);
+        $this->assertCount(1, $data['member']);
+        $this->assertSame(3, $data['totalItems']);
+        $query = $data['debug:es']['query'];
+        $this->assertSame(['_score' => 'DESC', 'createdAt' => 'DESC'], $query['sort'][0]);
+        // The access filters of the search are not matched again against the highlighted fields
+        $this->assertArrayNotHasKey('filter', $query['highlight']['highlight_query']['bool']);
     }
 
     /**

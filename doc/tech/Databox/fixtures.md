@@ -44,6 +44,9 @@ FIXTURES_GENERATE_IMAGES=true bin/dev/reset-db-fixtures.sh  # fast: plain colore
 bin/dev/reset-db-fixtures.sh                                # real images (network required)
 ```
 
+For a volume of data rather than a realistic content (hundreds of thousands to millions of
+assets, generated without any file), see [Performance dataset](./perf-dataset.md).
+
 ## Users
 
 The users are created in Keycloak on the fly by `keycloakUser()` (`<username>@phrasea.local`,

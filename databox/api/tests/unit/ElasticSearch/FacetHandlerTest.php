@@ -58,6 +58,46 @@ class FacetHandlerTest extends TestCase
     }
 
     /**
+     * A single-valued field needs no "missing" aggregation: the documents out of every bucket,
+     * returned or not, are the ones without a value.
+     */
+    public function testTheMissingCountOfASingleValuedFacetIsDeducedFromItsBuckets(): void
+    {
+        $handler = new FacetHandler(
+            new BuiltInAttributeRegistry(new ServiceLocator([])),
+            AttributeTypeRegistryTestFactory::create(),
+            $this->createStub(TranslatorInterface::class),
+        );
+
+        $terms = [
+            'doc_count_error_upper_bound' => 0,
+            'sum_other_doc_count' => 4,
+            'buckets' => [['key' => 'a', 'doc_count' => 2], ['key' => 'b', 'doc_count' => 1]],
+        ];
+        $histogram = [
+            'buckets' => [['key' => 1_700_000_000_000, 'doc_count' => 6]],
+            'interval' => '1y',
+        ];
+        $ranges = ['buckets' => [['key' => '0', 'doc_count' => 1]]];
+
+        $facets = $handler->normalizeBuckets([
+            'city_text_s' => $terms,
+            'date_date_s' => $histogram,
+            'full_text_s' => ['doc_count_error_upper_bound' => 0, 'sum_other_doc_count' => 0, 'buckets' => [['key' => 'a', 'doc_count' => 10]]],
+            'filtered_text_s' => ['doc_count' => 8, FacetHandler::VISIBLE_AGG => $terms],
+            'tags_text_m' => $terms,
+            'place_geo-point_s' => $ranges,
+        ], ['city_text_s', 'date_date_s', 'full_text_s', 'filtered_text_s', 'place_geo-point_s'], 10);
+
+        $this->assertSame(3, $facets['city_text_s']['missing_count']);
+        $this->assertSame(4, $facets['date_date_s']['missing_count']);
+        $this->assertSame(0, $facets['full_text_s']['missing_count']);
+        $this->assertSame(1, $facets['filtered_text_s']['missing_count']);
+        $this->assertArrayNotHasKey('missing_count', $facets['tags_text_m']);
+        $this->assertArrayNotHasKey('missing_count', $facets['place_geo-point_s']);
+    }
+
+    /**
      * The @owner facet requires the role set in API_ASSET_OWNER_PROPERTY_REQUIRED_ROLE, if any:
      * an anonymous user has none.
      *
@@ -78,9 +118,11 @@ class FacetHandlerTest extends TestCase
         );
 
         $query = new Query();
-        $handler->addBuiltInFacets($query);
+        $deducedMissing = $handler->addBuiltInFacets($query);
 
         $this->assertSame($expectedAggregations, array_keys($query->toArray()['aggs'] ?? []));
+        // An asset has a single owner: no "missing" aggregation
+        $this->assertSame($expectedAggregations, $deducedMissing);
     }
 
     /**
@@ -88,7 +130,7 @@ class FacetHandlerTest extends TestCase
      */
     public static function getOwnerFacetCases(): iterable
     {
-        yield 'no required role' => ['', [OwnerBuiltInAttribute::KEY, OwnerBuiltInAttribute::KEY.FacetHandler::MISSING_SUFFIX]];
+        yield 'no required role' => ['', [OwnerBuiltInAttribute::KEY]];
         yield 'required role missing' => ['admin', []];
     }
 }

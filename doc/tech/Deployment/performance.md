@@ -83,3 +83,37 @@ The APIs log a `Slow request` warning for every request longer than `SLOW_REQUES
 `0` disables it), with its method, route, path (without the query string, which may hold search terms), status,
 duration, the backend timings (`es`, `db`, only with `SERVER_TIMING_ENABLED`) and the peak memory. It goes to the logs of the PHP container only,
 not to Sentry.
+
+## Asset search
+
+`GET /assets` sends two requests to Elasticsearch:
+
+- the **hits**: the IDs of the page, sorted and highlighted. The assets are then loaded from the database. This
+  request does not count the matching assets: an exact count makes Elasticsearch go through every one of them, where
+  it can otherwise skip those that cannot reach the page. Without words to search, the default order is the creation
+  date alone, not the score (the same for every asset), for the same reason.
+- the **total**: the number of matching assets, without any hit, and with `facets=true` the facets: the aggregations
+  over every matching asset. They are the expensive half of a search (one aggregation per facet, each walking every
+  matching document), and do not depend on the page nor on the sort.
+
+Elasticsearch keeps the response of the total request in its
+[shard request cache](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/shard-request-cache-settings)
+until the index changes: the same search by the same user (or by users with the same rights) is then answered from
+the cache. The cache takes 1% of the heap by default (`indices.requests.cache.size`).
+
+The facets are not computed with `facets=false`: the response then has no `facets` key. The databox client asks for
+the facets of the first page of a search (`facets=true`), not of the next ones. A request without the parameter still
+gets the facets: this default is deprecated, and from 6.0 they are only computed with `facets=true`.
+
+The highlight only matches the criteria of the user (words searched, conditions) against the hits, not the filters
+the search adds (access rights, attribute filter rules, status): see the `SEARCH_HIGHLIGHT_*` variables for the rest.
+
+Once Elasticsearch has answered, the time is spent in PHP, building the response: a page of 50 assets is about 1,900
+objects to normalize, two thirds of them attributes. That time grows with the page size (`limit`) and with the number
+of attributes each asset exposes, not with the size of the index. What the assets of a page share is loaded in batches
+(attributes, renditions, collection hierarchies, permissions), so the number of SQL queries does not grow with the page.
+
+The CPU limit of the Elasticsearch container must match what the JVM believes it has: set
+[`node.processors`](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/thread-pool-settings#node.processors)
+to the number of CPUs granted, otherwise its thread pools are sized for every core of the host and the searches
+fight for the quota. The bundled Elasticsearch of Docker Compose gets `ELASTICSEARCH_CPU_LIMIT`.

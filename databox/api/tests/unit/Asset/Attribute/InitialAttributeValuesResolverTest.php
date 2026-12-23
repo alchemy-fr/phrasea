@@ -31,6 +31,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\Nonstandard\Uuid;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Yaml\Yaml;
@@ -187,7 +188,7 @@ class InitialAttributeValuesResolverTest extends TestCase
                 $this->createStub(Security::class),
             ),
             new ErrorDisableHandler($em, $this->createStub(ManagerRegistry::class)),
-            new IntegrationRegistry([]),
+            new IntegrationRegistry(new ServiceLocator([])),
         );
     }
 

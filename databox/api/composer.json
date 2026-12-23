@@ -183,6 +183,7 @@
         "dragonmantank/cron-expression": "^3.4",
         "enshrined/svg-sanitize": "^1.1",
         "exercise/htmlpurifier-bundle": "^5.2",
+        "fakerphp/faker": "^1.24",
         "friendsofsymfony/elastica-bundle": "^7.2",
         "gedmo/doctrine-extensions": "^3.17",
         "hautelook/alice-bundle": "^2.17",

@@ -83,7 +83,7 @@ final class AssetEntityBranchSearchTest extends AbstractSearchTestCase
     {
         $this->setUpScene();
 
-        $data = $this->search([]);
+        $data = $this->search(['facets' => 'true']);
         $buckets = [];
         $facet = array_find($data['facets'], fn (array $f): bool => 'Lieu' === $f['meta']['displayName']);
         foreach ($facet['buckets'] as $bucket) {

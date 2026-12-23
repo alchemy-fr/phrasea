@@ -13,14 +13,18 @@ final class AttributeIndex
      */
     private array $definitions = [];
 
+    /**
+     * The definitions are ordered by position when read, not each time one is added.
+     */
+    private bool $sorted = true;
+
     public function addAttribute(Attribute $attribute): void
     {
         $definition = $attribute->getDefinition();
         $definitionId = $definition->getId();
         if (!isset($this->definitions[$definitionId])) {
             $this->definitions[$definitionId] = new DefinitionIndex($definition);
-
-            uasort($this->definitions, fn (DefinitionIndex $a, DefinitionIndex $b) => $a->getDefinition()->getPosition() <=> $b->getDefinition()->getPosition());
+            $this->sorted = false;
         }
         $this->definitions[$definitionId]->addAttribute($attribute);
     }
@@ -56,6 +60,8 @@ final class AttributeIndex
      */
     public function getDefinitions(): array
     {
+        $this->sort();
+
         return $this->definitions;
     }
 
@@ -64,8 +70,20 @@ final class AttributeIndex
      */
     public function getFlattenAttributes(): array
     {
+        $this->sort();
         $arrays = array_values(array_map(fn (DefinitionIndex $definitionIndex): array => $definitionIndex->getFlattenAttributes(), $this->definitions));
 
         return array_merge(...$arrays);
+    }
+
+    private function sort(): void
+    {
+        if ($this->sorted) {
+            return;
+        }
+
+        // A stable sort: the definitions sharing a position stay in the order they were added
+        uasort($this->definitions, static fn (DefinitionIndex $a, DefinitionIndex $b): int => $a->getDefinition()->getPosition() <=> $b->getDefinition()->getPosition());
+        $this->sorted = true;
     }
 }

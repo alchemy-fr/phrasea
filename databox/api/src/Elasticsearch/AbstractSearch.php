@@ -194,12 +194,9 @@ abstract class AbstractSearch
             // The readable workspaces include the public ones (whose terms the user signed)
             $permittedWorkspaces = $this->workspaceRepository->getReadableWorkspaceIds($userId, $groupIds, false);
             if (!empty($permittedWorkspaces)) {
-                $workspaceBoolQuery = new Query\BoolQuery();
-                $workspaceBoolQuery->addMust(new Query\Terms('workspaceId', $permittedWorkspaces));
-                $workspaceBoolQuery->addMust(new Query\Range('privacy', [
+                $should[] = new Query\Range('privacy', [
                     'gte' => $memberMinPrivacy,
-                ]));
-                $should[] = $workspaceBoolQuery;
+                ]);
             }
 
             $should[] = new Query\Term(['ownerId' => $userId]);
@@ -209,12 +206,9 @@ abstract class AbstractSearch
         } else {
             $permittedWorkspaces = $this->workspaceRepository->getPublicWorkspaceIds();
             if (!empty($permittedWorkspaces)) {
-                $publicWorkspaceBoolQuery = new Query\BoolQuery();
-                $publicWorkspaceBoolQuery->addMust(new Query\Terms('workspaceId', $permittedWorkspaces));
-                $publicWorkspaceBoolQuery->addMust(new Query\Range('privacy', [
+                $should[] = new Query\Range('privacy', [
                     'gte' => WorkspaceItemPrivacyInterface::PUBLIC,
-                ]));
-                $should[] = $publicWorkspaceBoolQuery;
+                ]);
             }
         }
 
@@ -227,6 +221,7 @@ abstract class AbstractSearch
             $aclQuery->addShould($query);
         }
 
+        // The privacy clauses of $aclQuery only open the permitted workspaces, filtered here once for all of them
         $workspacesQuery = new Query\BoolQuery();
         $workspacesQuery->addMust(new Query\Terms('workspaceId', $permittedWorkspaces));
         $workspacesQuery->addMust($aclQuery);

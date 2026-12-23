@@ -23,6 +23,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -228,7 +229,7 @@ final class ExceptionNotifierTest extends TestCase
                 $this->createStub(Security::class),
             ),
             new ErrorDisableHandler($em, $this->createStub(ManagerRegistry::class)),
-            new IntegrationRegistry([RemoveBgIntegration::getName() => $removeBg]),
+            new IntegrationRegistry(new ServiceLocator([RemoveBgIntegration::getName() => static fn (): RemoveBgIntegration => $removeBg])),
             $clientUrl,
         );
     }

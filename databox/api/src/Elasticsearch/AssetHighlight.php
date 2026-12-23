@@ -18,6 +18,10 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *   highlighted field (seconds for a page of hits with two edits, ten times less with one), so by
  *   default the highlight query is the search query without fuzziness: the words only found by
  *   approximation are not highlighted.
+ *
+ * The highlight query is made of the criteria of the user only: the filters the search adds (access
+ * control, attribute filter rules, status…) would otherwise be matched again against each highlighted
+ * field of each hit, for nothing (about half of the time of a highlight).
  */
 final readonly class AssetHighlight
 {
@@ -86,13 +90,14 @@ final readonly class AssetHighlight
     }
 
     /**
-     * @param array<string, mixed> $query the "query" part of the search request, as an array
+     * @param array<string, mixed>|null $query the criteria of the user (query string, conditions), as an
+     *                                         Elasticsearch query, null when the search has none
      *
-     * @return array<string, mixed>|null null when the highlight is disabled
+     * @return array<string, mixed>|null null when the highlight is disabled or there is nothing to highlight
      */
-    public function create(array $query): ?array
+    public function create(?array $query): ?array
     {
-        if (!$this->enabled) {
+        if (!$this->enabled || null === $query) {
             return null;
         }
 
@@ -121,13 +126,9 @@ final readonly class AssetHighlight
             $highlight['max_analyzed_offset'] = $this->maxAnalyzedOffset;
         }
 
-        if (self::FUZZINESS_QUERY !== $this->fuzziness || $this->prefixLength > 0) {
-            $fuzzy = false;
-            $highlightQuery = $this->tuneFuzziness($query, $fuzzy);
-            if ($fuzzy) {
-                $highlight['highlight_query'] = $highlightQuery;
-            }
-        }
+        $highlight['highlight_query'] = self::FUZZINESS_QUERY !== $this->fuzziness || $this->prefixLength > 0
+            ? $this->tuneFuzziness($query)
+            : $query;
 
         return $highlight;
     }
@@ -184,14 +185,12 @@ final readonly class AssetHighlight
 
     /**
      * @param array<mixed> $node
-     * @param bool         $found set to true when the query has a fuzzy clause
      *
      * @return array<mixed>
      */
-    private function tuneFuzziness(array $node, bool &$found): array
+    private function tuneFuzziness(array $node): array
     {
         if (\array_key_exists('fuzziness', $node)) {
-            $found = true;
             if (self::FUZZINESS_NONE === $this->fuzziness) {
                 unset($node['fuzziness'], $node['prefix_length']);
             } else {
@@ -206,7 +205,7 @@ final readonly class AssetHighlight
 
         foreach ($node as $key => $value) {
             if (\is_array($value)) {
-                $node[$key] = $this->tuneFuzziness($value, $found);
+                $node[$key] = $this->tuneFuzziness($value);
             }
         }
 

@@ -41,7 +41,7 @@ class AttributeSuggestionSearchTest extends AbstractSearchTestCase
         $this->assertSame([], $this->searchIds(['ids' => $ids, 'query' => 'Sunrise']));
         $this->assertSame([], $this->searchIds(['conditions' => ['ptitle = "Sunrise"']]));
         $this->assertSame($ids, $this->searchIds(['ids' => $ids, 'query' => 'Sunset']));
-        $facets = $this->search(['ids' => $ids])['facets'];
+        $facets = $this->search(['ids' => $ids, 'facets' => 'true'])['facets'];
         $this->assertSame(['Sunset'], array_column($facets['ptitle_text_s']['buckets'], 'key'));
 
         $suggestion = self::getEntityManager()->getRepository(Attribute::class)->findOneBy([
