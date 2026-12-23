@@ -35,6 +35,21 @@ function focusAgain(element: HTMLElement | null): boolean {
 }
 
 /**
+ * Whether the focus went elsewhere while the screen opened from the element
+ * was closing. A container of the element does not count: a focus trap around
+ * it falls back on its own content when the focused node is removed.
+ */
+function focusMovedAwayFrom(origin: HTMLElement | null): boolean {
+    const active = document.activeElement;
+
+    return (
+        !!active &&
+        active !== document.body &&
+        !(origin && active.contains(origin))
+    );
+}
+
+/**
  * Reads the focused element on its first render. Must be a child of the
  * content of the dialog: the component around it also renders while the dialog
  * is closed, and an `autoFocus` field takes the focus before the effects.
@@ -53,6 +68,8 @@ export function FocusOrigin({
  * Gives the focus back to the element a dialog was opened from. Radix does it
  * for a dialog with a trigger only, which the imperative ones do not have.
  * `onOpen` goes to a `FocusOrigin`, `onCloseAutoFocus` to the Radix content.
+ * Radix calls the latter in a timeout after the content is unmounted: what
+ * the user focused in between keeps the focus.
  */
 export function useFocusReturn(
     onCloseAutoFocus: ((event: Event) => void) | undefined
@@ -66,7 +83,13 @@ export function useFocusReturn(
         onOpen,
         onCloseAutoFocus: (event: Event) => {
             onCloseAutoFocus?.(event);
-            if (!event.defaultPrevented && focusAgain(origin.current)) {
+            if (event.defaultPrevented) {
+                return;
+            }
+            if (
+                focusMovedAwayFrom(origin.current) ||
+                focusAgain(origin.current)
+            ) {
                 event.preventDefault();
             }
         },
