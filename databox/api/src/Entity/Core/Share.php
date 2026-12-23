@@ -15,6 +15,7 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\QueryParameter;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\Api\Model\Output\ShareAlternateUrlOutput;
 use App\Api\Model\Output\ShareAttachmentOutput;
 use App\Api\Model\Output\ShareTermsOutput;
@@ -77,7 +78,29 @@ use Symfony\Component\String\ByteString;
                     self::GROUP_PUBLIC_READ,
                 ],
             ],
-            name: 'share_public_rendition',
+            name: ShareRenditionProvider::DISPLAY_OPERATION,
+            provider: ShareRenditionProvider::class,
+            extraProperties: [
+                '_api_disable_swagger_provider' => true,
+            ],
+        ),
+        new Get(
+            uriTemplate: '/s/{id}/a/{asset}/r/{rendition}/download',
+            openapi: new OpenApiOperation(
+                summary: 'Downloads a rendition of a shared asset',
+                description: 'The link given as `downloadUrl` in the `alternateUrls` of the share, with the `token` of the share, or a temporary `jwt` for a share protected by a password (404 otherwise). Logs the download in the audit log, then redirects (302) to the file served as an attachment, or answers `{"url": "…"}` when JSON is asked first (`Accept: application/json`).',
+            ),
+            uriVariables: [
+                'id' => 'id',
+                'asset' => 'asset',
+                'rendition' => 'rendition',
+            ],
+            normalizationContext: [
+                'groups' => [
+                    self::GROUP_PUBLIC_READ,
+                ],
+            ],
+            name: ShareRenditionProvider::DOWNLOAD_OPERATION,
             provider: ShareRenditionProvider::class,
             extraProperties: [
                 '_api_disable_swagger_provider' => true,

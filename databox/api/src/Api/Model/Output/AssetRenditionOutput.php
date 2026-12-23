@@ -56,4 +56,12 @@ class AssetRenditionOutput extends AbstractUuidOutput
 
     #[Groups([AssetRendition::GROUP_LIST, AssetRendition::GROUP_READ, Share::GROUP_PUBLIC_READ])]
     public bool $ready = false;
+
+    /**
+     * The link to download the file with: it logs the download in the audit log, then
+     * redirects to the file served as an attachment. Temporary, as the URL of the file, and
+     * usable without access token. Null when the file is not served.
+     */
+    #[Groups([AssetRendition::GROUP_LIST, AssetRendition::GROUP_READ, Asset::GROUP_READ])]
+    public ?string $downloadUrl = null;
 }

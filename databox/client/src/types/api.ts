@@ -278,6 +278,12 @@ export interface AssetRendition extends HydraObject, Entity {
     name: string;
     displayName: string;
     file?: ApiFile;
+    /**
+     * Link of the API downloading the file (attachment, logged in the audit
+     * log), where `file.url` displays it. Absent when the file is not served,
+     * in the lists of assets, and with an older API.
+     */
+    downloadUrl?: string | null;
     ready: boolean;
     dirty?: boolean;
     projection?: boolean;
@@ -742,6 +748,8 @@ export type FaceBox = {x: number; y: number; w: number; h: number};
 export interface AssetFileVersion extends Entity {
     asset: Asset;
     file: ApiFile;
+    /** Same as `AssetRendition.downloadUrl` */
+    downloadUrl?: string | null;
     name: string;
     createdAt: string;
 }
@@ -1077,6 +1085,11 @@ export type ShareAlternateUrl = {
     /** Translated name of the rendition definition */
     displayName?: string | null;
     url: string;
+    /**
+     * Link of the API downloading the file (attachment, logged in the audit
+     * log), where `url` displays it. Absent with an older API.
+     */
+    downloadUrl?: string | null;
     type?: string | null;
     size?: number | null;
     /** The shared asset this URL belongs to */

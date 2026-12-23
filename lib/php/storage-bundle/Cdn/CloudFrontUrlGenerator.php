@@ -54,6 +54,7 @@ class CloudFrontUrlGenerator
             $options['type'] ?? null,
             basename($path),
             ($options['inline'] ?? false) && !($options['download'] ?? false),
+            $options['contentDisposition'] ?? null,
         );
         $query = [
             'response-content-type' => $headers['contentType'],

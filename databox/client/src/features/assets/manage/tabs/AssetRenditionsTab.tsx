@@ -240,8 +240,9 @@ function RenditionCard({
                 <div className="flex flex-wrap gap-1 pt-1">
                     {file?.url ? (
                         <Button variant="ghost" size="sm" asChild>
+                            {/* A new tab: an expired link must not replace the app */}
                             <a
-                                href={file.url}
+                                href={rendition.downloadUrl ?? file.url}
                                 download
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -269,6 +270,7 @@ function RenditionCard({
                                                 rendition.name,
                                             renditionId: rendition.id,
                                             file,
+                                            downloadUrl: rendition.downloadUrl,
                                         },
                                     })
                                 }

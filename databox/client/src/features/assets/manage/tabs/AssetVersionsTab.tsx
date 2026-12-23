@@ -61,7 +61,7 @@ export function AssetVersionsTab({asset}: AssetTabProps) {
                             {v.file.url ? (
                                 <Button variant="ghost" size="sm" asChild>
                                     <a
-                                        href={v.file.url}
+                                        href={v.downloadUrl ?? v.file.url}
                                         download
                                         target="_blank"
                                         rel="noopener noreferrer"

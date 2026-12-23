@@ -56,6 +56,7 @@ class UrlSignerTest extends TestCase
     public static function getOptions(): array
     {
         $attachment = 'attachment; filename=foo.bin';
+        $named = "attachment; filename=\"Summer - Preview.jpg\"; filename*=utf-8''%C3%89t%C3%A9%20-%20Preview.jpg";
 
         return [
             'no option' => [[], 'application/octet-stream', $attachment],
@@ -68,6 +69,9 @@ class UrlSignerTest extends TestCase
             'html inline' => [['type' => 'text/html', 'inline' => true], 'application/octet-stream', $attachment],
             'xml inline' => [['type' => 'application/xml', 'inline' => true], 'application/octet-stream', $attachment],
             'text download' => [['type' => 'text/plain', 'download' => true], 'application/octet-stream', $attachment],
+            'named download' => [['type' => 'image/jpeg', 'download' => true, 'contentDisposition' => $named], 'image/jpeg', $named],
+            'named download of a type never displayed' => [['type' => 'text/html', 'inline' => true, 'contentDisposition' => $named], 'application/octet-stream', $named],
+            'name ignored inline' => [['type' => 'image/jpeg', 'inline' => true, 'contentDisposition' => $named], 'image/jpeg', null],
         ];
     }
 

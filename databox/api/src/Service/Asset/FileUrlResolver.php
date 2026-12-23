@@ -7,9 +7,11 @@ namespace App\Service\Asset;
 use Alchemy\CoreBundle\Cache\TemporaryCacheFactory;
 use Alchemy\StorageBundle\Storage\UrlSigner;
 use App\Entity\Core\File;
+use App\Util\ContentDispositionUtil;
 use App\Util\UrlPattern;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 
@@ -52,6 +54,31 @@ final class FileUrlResolver
             File::STORAGE_URL => UrlPattern::isHttpUrl($file->getPath()) ? $file->getPath() : null,
             default => throw new \RuntimeException(sprintf('Unsupported storage "%s"', $file->getStorage())),
         };
+    }
+
+    /**
+     * The URL serving the file as an attachment named $filename. Never shared between
+     * requests: the name is part of the signature. A URL-stored file follows the rule
+     * of resolveUrl(), its name is the one its host gives it.
+     */
+    public function resolveDownloadUrl(File $file, string $filename): ?string
+    {
+        return match ($file->getStorage()) {
+            File::STORAGE_S3_MAIN => $this->urlSigner->getSignedUrl($file->getPath(), [
+                'type' => $file->getType(),
+                'download' => true,
+                'contentDisposition' => ContentDispositionUtil::make(HeaderUtils::DISPOSITION_ATTACHMENT, $filename),
+            ]),
+            default => $this->resolveUrl($file),
+        };
+    }
+
+    /**
+     * Validity (in seconds) of the signed URLs.
+     */
+    public function getTtl(): int
+    {
+        return $this->urlSigner->getTtl();
     }
 
     /**

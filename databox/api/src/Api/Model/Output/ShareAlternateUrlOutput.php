@@ -24,6 +24,7 @@ final readonly class ShareAlternateUrlOutput
         private ?string $definitionId = null,
         private ?string $displayName = null,
         private ?int $size = null,
+        private ?string $downloadUrl = null,
     ) {
     }
 
@@ -55,6 +56,17 @@ final readonly class ShareAlternateUrlOutput
     public function getUrl(): string
     {
         return $this->url;
+    }
+
+    /**
+     * The link to download the file with, where `url` displays it: it logs the download in
+     * the audit log, then redirects to the file served as an attachment. Temporary when the
+     * share is protected by a password.
+     */
+    #[Groups([Share::GROUP_PUBLIC_READ, Share::GROUP_READ])]
+    public function getDownloadUrl(): ?string
+    {
+        return $this->downloadUrl;
     }
 
     #[Groups([Share::GROUP_PUBLIC_READ, Share::GROUP_READ])]

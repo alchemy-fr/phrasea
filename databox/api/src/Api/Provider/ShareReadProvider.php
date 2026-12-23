@@ -20,6 +20,7 @@ use App\Entity\Core\Share;
 use App\Entity\Core\TermsVersion;
 use App\Model\ShareTokenAccessEnum;
 use App\Security\Voter\AbstractVoter;
+use App\Service\Asset\FileDownloadResponder;
 use App\Service\Asset\FileUrlResolver;
 use App\Service\Share\ShareAccessManager;
 use App\Service\Share\ShareAttachmentResolver;
@@ -101,7 +102,8 @@ final class ShareReadProvider implements ProviderInterface
 
     /**
      * A share protected by a password gives no durable link: its URLs are the
-     * temporary signed URLs of the storage, never the permalinks of the share.
+     * temporary signed URLs of the storage, never the permalinks of the share,
+     * and its download links carry a temporary token.
      */
     private function provideAssetAlternateUrls(Share $item, Asset $asset): void
     {
@@ -124,6 +126,7 @@ final class ShareReadProvider implements ProviderInterface
                 $definition->getId(),
                 $definition->getTranslatedField(RenditionDefinition::TR_FIELD_NAME, $this->getPreferredLocales($definition->getWorkspace()), $definition->getName()),
                 null !== $file->getSize() ? (int) $file->getSize() : null,
+                FileDownloadResponder::isServed($file) ? $this->renditionUrlGenerator->generateDownloadUrl($item, $asset, $definition) : null,
             );
         }
     }

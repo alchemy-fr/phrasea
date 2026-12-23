@@ -404,8 +404,46 @@ describe('AssetAuditDialog', () => {
             {actions: ['asset_downloaded']},
             undefined
         );
-        expect(
-            screen.getByText(/downloads from a public share link/)
-        ).toBeTruthy();
+        expect(screen.getByText('They are kept for 365 days.')).toBeTruthy();
+    });
+
+    it('tells which file was downloaded, by whom and through which share link', async () => {
+        api.getAssetAuditLogs.mockResolvedValue({
+            total: 4,
+            items: [
+                log('l1', {
+                    action: 'asset_downloaded',
+                    data: {fileVersion: {id: 'v1', name: 'Before retouching'}},
+                }),
+                log('l2', {
+                    action: 'asset_downloaded',
+                    data: {renditionNames: ['crop-16x9']},
+                }),
+                log('l3', {
+                    action: 'asset_downloaded',
+                    actorType: AuditLogActorType.Anonymous,
+                    user: null,
+                    data: {renditions: ['rd1'], shareId: 'sh1'},
+                }),
+                log('l4', {
+                    action: 'asset_downloaded',
+                    data: {renditions: ['rd1'], shareId: 'deleted'},
+                }),
+            ],
+        });
+        renderDialog();
+        openTab('downloads');
+
+        const downloads = await screen.findAllByTestId('asset-audit-download');
+        await waitFor(() => expect(downloads[2].textContent).toContain('Web'));
+        expect(downloads[0].textContent).toContain(
+            'aliceVersion "Before retouching"'
+        );
+        expect(downloads[0].textContent).not.toContain('share link');
+        expect(downloads[1].textContent).toContain('alicecrop-16x9');
+        expect(downloads[2].textContent).toContain(
+            'AnonymousWebvia share link "Press kit"'
+        );
+        expect(downloads[3].textContent).toContain('aliceWebvia a share link');
     });
 });

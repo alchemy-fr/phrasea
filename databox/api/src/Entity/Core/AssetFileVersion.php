@@ -14,7 +14,9 @@ use ApiPlatform\Metadata\Get;
 
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\QueryParameter;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\Api\Provider\AssetFileVersionCollectionProvider;
+use App\Api\Provider\AssetFileVersionDownloadProvider;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -23,6 +25,18 @@ use Symfony\Component\Serializer\Attribute\Groups;
     shortName: 'asset-file-version',
     operations: [
         new Get(security: 'is_granted("READ", object)'),
+        new Get(
+            uriTemplate: '/asset-file-versions/{id}/download',
+            openapi: new OpenApiOperation(
+                summary: 'Downloads a version of the source file',
+                description: 'The link given as `downloadUrl` of the version, with its `jwt` query parameter (403 without a valid one; no access token needed). Logs the download in the audit log, then redirects (302) to the file served as an attachment, or answers `{"url": "…"}` when JSON is asked first (`Accept: application/json`).',
+            ),
+            name: AssetFileVersionDownloadProvider::OPERATION,
+            provider: AssetFileVersionDownloadProvider::class,
+            extraProperties: [
+                '_api_disable_swagger_provider' => true,
+            ],
+        ),
         new Delete(security: 'is_granted("DELETE", object)'),
         new GetCollection(
             parameters: [
@@ -67,6 +81,14 @@ class AssetFileVersion extends AbstractUuidEntity implements ESIndexableDependen
      */
     #[ORM\Column(type: Types::JSON)]
     private array $context = [];
+
+    /**
+     * The link to download the file with: it logs the download in the audit log, then
+     * redirects to the file served as an attachment. Temporary, as the URL of the file, and
+     * usable without access token. Null when the content of the file is not given.
+     */
+    #[Groups([AssetFileVersion::GROUP_LIST])]
+    public ?string $downloadUrl = null;
 
     public function getVersionName(): ?string
     {

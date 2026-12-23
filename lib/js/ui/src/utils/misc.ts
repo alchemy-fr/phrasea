@@ -82,16 +82,25 @@ export function downloadUrl(url: string, filename?: string): void {
 /** Above this size, a file is not buffered in memory to be saved */
 const maxBufferedDownloadSize = 500 * 1024 * 1024;
 
+/** Delay after a download started by navigation, before the next one */
+const navigationDownloadDelay = 1500;
+
 /**
  * Saves the file at `url` under `filename`. A cross-origin URL ignores the
  * `download` attribute of a link (the browser opens images, PDFs… instead
  * of saving them), so the file is fetched and saved from memory; it falls
  * back to opening the URL when it cannot be fetched (CORS) or is too big.
+ *
+ * With `attachment`, the URL is known to serve the file as an attachment:
+ * the fallback follows it in the page itself, which the download does not
+ * leave, instead of opening a window. It then waits before resolving, as
+ * two navigations too close cancel each other.
  */
 export async function saveUrlAs(
     url: string,
     filename: string,
-    size?: number
+    size?: number,
+    {attachment = false}: {attachment?: boolean} = {}
 ): Promise<void> {
     if (!size || size <= maxBufferedDownloadSize) {
         try {
@@ -112,7 +121,19 @@ export async function saveUrlAs(
             // Falls back to the plain link below
         }
     }
-    downloadUrl(url, filename);
+    if (!attachment) {
+        downloadUrl(url, filename);
+
+        return;
+    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    await new Promise(resolve => setTimeout(resolve, navigationDownloadDelay));
 }
 
 /**

@@ -221,8 +221,8 @@ final class JsonLdSnapshotTest extends AbstractSearchTestCase
 
     /**
      * Fixture IDs become "<name>", other UUIDs "<uuid>"; the client URL (which
-     * depends on the environment), dates, signatures and generated IDs are
-     * masked and keys are sorted.
+     * depends on the environment), dates, signatures, download tokens and
+     * generated IDs are masked and keys are sorted.
      */
     private static function normalize(mixed $data): mixed
     {
@@ -250,6 +250,6 @@ final class JsonLdSnapshotTest extends AbstractSearchTestCase
         $data = preg_replace('#/\.well-known/genid/[0-9a-f]+#', '<genid>', $data);
         $data = preg_replace('/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}:\d{2}|Z)/', '<date>', $data);
 
-        return preg_replace('/(X-Amz-[A-Za-z]+|Expires|Signature)=[^&"]+/', '$1=<masked>', $data);
+        return preg_replace('/(X-Amz-[A-Za-z]+|Expires|Signature|jwt)=[^&"]+/', '$1=<masked>', $data);
     }
 }

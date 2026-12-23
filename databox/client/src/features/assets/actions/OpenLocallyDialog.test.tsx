@@ -53,9 +53,21 @@ describe('OpenLocallyDialog', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         misc.getAssetRenditions.mockResolvedValue([
-            {id: 'rs', name: 'source', file: {url: 'https://files/source'}},
-            {id: 'r1', name: 'preview', file: {url: 'https://files/r1'}},
+            {
+                id: 'rs',
+                name: 'source',
+                file: {url: 'https://files/source'},
+                downloadUrl: 'https://api.test/renditions/rs/download?jwt=s',
+            },
+            {
+                id: 'r1',
+                name: 'preview',
+                file: {url: 'https://files/r1'},
+                downloadUrl: 'https://api.test/renditions/r1/download?jwt=1',
+            },
             {id: 'r2', name: 'pending'},
+            // Served by an older API: no download link
+            {id: 'r3', name: 'legacy', file: {url: 'https://files/r3'}},
         ]);
     });
 
@@ -66,6 +78,7 @@ describe('OpenLocallyDialog', () => {
         expect(links.map(l => l.textContent?.trim())).toEqual([
             'Source file',
             'preview',
+            'legacy',
         ]);
         expect(links[0].getAttribute('href')).toBe(
             'phrasea://open?server=https%3A%2F%2Fapi.test&asset=a1'
@@ -82,6 +95,7 @@ describe('OpenLocallyDialog', () => {
         expect(links.map(l => l.textContent?.trim())).toEqual([
             'source',
             'preview',
+            'legacy',
         ]);
         expect(links[0].getAttribute('href')).toBe(
             'phrasea://open?server=https%3A%2F%2Fapi.test&asset=a1&rendition=rs'
@@ -100,10 +114,35 @@ describe('OpenLocallyDialog', () => {
                 .getByRole('link', {name: 'Install the desktop app'})
                 .getAttribute('href')
         ).toBe('https://get.test/desktop');
+        // The link of the API, which logs the download
         expect(
             screen
                 .getByRole('link', {name: 'Download the file'})
                 .getAttribute('href')
-        ).toBe('https://files/r1');
+        ).toBe('https://api.test/renditions/r1/download?jwt=1');
+    });
+
+    it('downloads the source file through the link of its rendition', async () => {
+        await renderDialog(asset(true));
+
+        fireEvent.click(await screen.findByRole('link', {name: 'Source file'}));
+
+        expect(
+            screen
+                .getByRole('link', {name: 'Download the file'})
+                .getAttribute('href')
+        ).toBe('https://api.test/renditions/rs/download?jwt=s');
+    });
+
+    it('downloads the file itself without a download link', async () => {
+        await renderDialog(asset(true));
+
+        fireEvent.click(await screen.findByRole('link', {name: 'legacy'}));
+
+        expect(
+            screen
+                .getByRole('link', {name: 'Download the file'})
+                .getAttribute('href')
+        ).toBe('https://files/r3');
     });
 });

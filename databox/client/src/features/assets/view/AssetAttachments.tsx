@@ -127,6 +127,8 @@ export function AssetAttachments({asset}: {asset: Asset}) {
                                     <DropdownMenuItem asChild>
                                         <a
                                             href={
+                                                att.attachment.source
+                                                    .downloadUrl ??
                                                 att.attachment.source.file.url
                                             }
                                             download

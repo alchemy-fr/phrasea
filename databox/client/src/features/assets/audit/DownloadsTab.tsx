@@ -18,7 +18,13 @@ const FILTERS = {actions: ['asset_downloaded']};
 export function DownloadsTab({asset}: {asset: Asset}) {
     const {t, i18n} = useTranslation();
     const logs = useAssetAuditLogs(asset.id, FILTERS);
-    const retentionDays = useAssetAudit(asset.id).data?.retentionDays;
+    const audit = useAssetAudit(asset.id).data;
+    const retentionDays = audit?.retentionDays;
+    const shareNames = useMemo(
+        () =>
+            Object.fromEntries((audit?.shares ?? []).map(s => [s.id, s.name])),
+        [audit?.shares]
+    );
     const impersonators = useImpersonators(logs.data?.pages ?? []);
     const workspaceId = asset.workspace.id;
     // The entries hold the rendition definitions by id
@@ -49,62 +55,101 @@ export function DownloadsTab({asset}: {asset: Asset}) {
 
                     return items.length ? (
                         <ul className="divide-y rounded-md border bg-card">
-                            {items.map(log => (
-                                <li
-                                    key={log.id}
-                                    data-testid="asset-audit-download"
-                                    className="flex flex-wrap gap-x-3 gap-y-1 px-3 py-2 text-sm"
-                                >
-                                    <span className="w-40 shrink-0 text-muted-foreground">
-                                        {formatDateTime(
-                                            log.date,
-                                            'medium',
-                                            i18n.language
-                                        )}
-                                    </span>
-                                    <span className="font-medium break-all">
-                                        {actorLabel(log) ||
-                                            t(
-                                                'audit_log.actor_type.system',
-                                                'System'
+                            {items.map(log => {
+                                const data = getDownloadData(log);
+                                const files = [
+                                    ...data.renditions.map(
+                                        id =>
+                                            names[id] ??
+                                            (definitions.isLoading
+                                                ? '…'
+                                                : t(
+                                                      'asset_audit.downloads.unknown_rendition',
+                                                      'Unknown rendition'
+                                                  ))
+                                    ),
+                                    ...data.renditionNames,
+                                    ...(data.fileVersion !== undefined
+                                        ? [
+                                              t(
+                                                  'asset_audit.downloads.file_version',
+                                                  'Version "{{name}}"',
+                                                  {name: data.fileVersion}
+                                              ),
+                                          ]
+                                        : []),
+                                ];
+                                const shareName = data.shareId
+                                    ? shareNames[data.shareId]
+                                    : undefined;
+
+                                return (
+                                    <li
+                                        key={log.id}
+                                        data-testid="asset-audit-download"
+                                        className="flex flex-wrap gap-x-3 gap-y-1 px-3 py-2 text-sm"
+                                    >
+                                        <span className="w-40 shrink-0 text-muted-foreground">
+                                            {formatDateTime(
+                                                log.date,
+                                                'medium',
+                                                i18n.language
                                             )}
-                                        {log.impersonatorId ? (
-                                            <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                                                {t(
-                                                    'audit_log.via',
-                                                    'via {{name}}',
-                                                    {
-                                                        name: impersonators[
-                                                            log.impersonatorId
-                                                        ]
-                                                            ? getUserDisplayName(
-                                                                  impersonators[
-                                                                      log
-                                                                          .impersonatorId
-                                                                  ]
-                                                              )
-                                                            : log.impersonatorId,
-                                                    }
-                                                )}
-                                            </span>
-                                        ) : null}
-                                    </span>
-                                    <span className="min-w-0 flex-1 basis-40 break-words text-muted-foreground">
-                                        {getRenditionIds(log)
-                                            .map(
-                                                id =>
-                                                    names[id] ??
-                                                    (definitions.isLoading
-                                                        ? '…'
+                                        </span>
+                                        <span className="font-medium break-all">
+                                            {actorLabel(log) ||
+                                                (log.actorType ===
+                                                AuditLogActorType.Anonymous
+                                                    ? t(
+                                                          'audit_log.actor_type.anonymous',
+                                                          'Anonymous'
+                                                      )
+                                                    : t(
+                                                          'audit_log.actor_type.system',
+                                                          'System'
+                                                      ))}
+                                            {log.impersonatorId ? (
+                                                <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                                                    {t(
+                                                        'audit_log.via',
+                                                        'via {{name}}',
+                                                        {
+                                                            name: impersonators[
+                                                                log
+                                                                    .impersonatorId
+                                                            ]
+                                                                ? getUserDisplayName(
+                                                                      impersonators[
+                                                                          log
+                                                                              .impersonatorId
+                                                                      ]
+                                                                  )
+                                                                : log.impersonatorId,
+                                                        }
+                                                    )}
+                                                </span>
+                                            ) : null}
+                                        </span>
+                                        <span className="min-w-0 flex-1 basis-40 break-words text-muted-foreground">
+                                            {files.join(', ')}
+                                            {data.shareId ? (
+                                                <span className="ml-1.5 text-xs">
+                                                    {shareName
+                                                        ? t(
+                                                              'asset_audit.downloads.via_share',
+                                                              'via share link "{{name}}"',
+                                                              {name: shareName}
+                                                          )
                                                         : t(
-                                                              'asset_audit.downloads.unknown_rendition',
-                                                              'Unknown rendition'
-                                                          ))
-                                            )
-                                            .join(', ')}
-                                    </span>
-                                </li>
-                            ))}
+                                                              'asset_audit.downloads.via_unknown_share',
+                                                              'via a share link'
+                                                          )}
+                                                </span>
+                                            ) : null}
+                                        </span>
+                                    </li>
+                                );
+                            })}
                         </ul>
                     ) : (
                         <EmptyState
@@ -118,10 +163,6 @@ export function DownloadsTab({asset}: {asset: Asset}) {
             </AuditTabState>
             <LoadMore query={logs} />
             <AuditNote>
-                {t(
-                    'asset_audit.downloads.note',
-                    'The downloads from a public share link are not recorded.'
-                )}{' '}
                 <Retention days={retentionDays} />
             </AuditNote>
         </div>
@@ -134,12 +175,33 @@ function actorLabel(log: AuditLog): string | null | undefined {
         : (log.user?.username ?? log.user?.id);
 }
 
-function getRenditionIds(log: AuditLog): string[] {
-    const renditions = Array.isArray(log.data)
-        ? undefined
-        : log.data.renditions;
+type DownloadData = {
+    /** Ids of rendition definitions */
+    renditions: string[];
+    /** Renditions without a definition, by name */
+    renditionNames: string[];
+    /** Name of the downloaded version of the source file */
+    fileVersion?: string;
+    shareId?: string;
+};
 
-    return Array.isArray(renditions)
-        ? renditions.filter((id): id is string => typeof id === 'string')
-        : [];
+function getDownloadData(log: AuditLog): DownloadData {
+    const data = Array.isArray(log.data) ? {} : log.data;
+    const strings = (value: unknown): string[] =>
+        Array.isArray(value)
+            ? value.filter((v): v is string => typeof v === 'string')
+            : [];
+    const version = data.fileVersion as {name?: unknown} | null | undefined;
+
+    return {
+        renditions: strings(data.renditions),
+        renditionNames: strings(data.renditionNames),
+        fileVersion:
+            version && typeof version === 'object'
+                ? typeof version.name === 'string'
+                    ? version.name
+                    : ''
+                : undefined,
+        shareId: typeof data.shareId === 'string' ? data.shareId : undefined,
+    };
 }

@@ -12,7 +12,13 @@ export type ShareRendition = {
     /** Name of the rendition definition, to match renditions across assets */
     name: string;
     label: string;
+    /** Displays the file */
     url: string;
+    /**
+     * Link of the API downloading the file, logged in the audit log; absent
+     * with an older API
+     */
+    downloadUrl?: string;
     type?: string;
     size?: number;
 };
@@ -35,6 +41,7 @@ export function getShareRenditions(
             name: a.name,
             label: a.displayName || a.name,
             url: a.url,
+            downloadUrl: a.downloadUrl ?? undefined,
             type: a.type ?? undefined,
             size: a.size ?? undefined,
         }));

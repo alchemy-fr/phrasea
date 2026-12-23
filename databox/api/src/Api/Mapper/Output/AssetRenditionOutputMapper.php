@@ -7,8 +7,10 @@ namespace App\Api\Mapper\Output;
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use App\Api\Model\Output\AssetRenditionOutput;
 use App\Api\Traits\UserLocaleTrait;
+use App\Entity\Core\Asset;
 use App\Entity\Core\AssetRendition;
 use App\Entity\Core\RenditionDefinition;
+use App\Service\Asset\FileDownloadUrlGenerator;
 use App\Service\Asset\RenditionBuildHashManager;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
@@ -21,6 +23,7 @@ final class AssetRenditionOutputMapper implements OutputMapperInterface
 
     public function __construct(
         private readonly RenditionBuildHashManager $renditionBuildHashManager,
+        private readonly FileDownloadUrlGenerator $downloadUrlGenerator,
     ) {
     }
 
@@ -54,6 +57,11 @@ final class AssetRenditionOutputMapper implements OutputMapperInterface
 
         if ($this->hasGroup([AssetRendition::GROUP_LIST, AssetRendition::GROUP_READ], $context)) {
             $output->dirty = $this->renditionBuildHashManager->isRenditionDirty($data);
+        }
+
+        // Not in the lists of assets: a link is signed for each rendition
+        if ($this->hasGroup([AssetRendition::GROUP_LIST, AssetRendition::GROUP_READ, Asset::GROUP_READ], $context)) {
+            $output->downloadUrl = $this->downloadUrlGenerator->generateRenditionUrl($data);
         }
 
         return $output;

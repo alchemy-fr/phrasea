@@ -26,6 +26,8 @@ export type OpenLocallyTarget = {
     label: string;
     renditionId?: string;
     file?: ApiFile;
+    /** Link of the API downloading the file, logged in the audit log */
+    downloadUrl?: string | null;
 };
 
 /**
@@ -65,6 +67,9 @@ export function OpenLocallyDialog({
                   {
                       label: t('asset.open_locally.source', 'Source file'),
                       file: source,
+                      downloadUrl: renditions.data?.find(
+                          r => r.id === sourceRenditionId
+                      )?.downloadUrl,
                   },
               ]
             : []),
@@ -74,6 +79,7 @@ export function OpenLocallyDialog({
                 label: r.displayName ?? r.name,
                 renditionId: r.id,
                 file: r.file,
+                downloadUrl: r.downloadUrl,
             })),
     ];
 
@@ -135,7 +141,10 @@ export function OpenLocallyDialog({
                                 {launched.file?.url ? (
                                     <Button variant="outline" size="sm" asChild>
                                         <a
-                                            href={launched.file.url}
+                                            href={
+                                                launched.downloadUrl ??
+                                                launched.file.url
+                                            }
                                             download
                                             target="_blank"
                                             rel="noopener noreferrer"

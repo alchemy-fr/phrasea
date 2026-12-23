@@ -6,12 +6,14 @@ namespace App\Service\Share;
 
 use ApiPlatform\Metadata\UrlGeneratorInterface;
 use App\Api\Provider\ShareReadProvider;
+use App\Api\Provider\ShareRenditionProvider;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetRendition;
 use App\Entity\Core\File;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Share;
 use App\Repository\Core\AssetRenditionRepository;
+use App\Security\FileDownloadTokenManager;
 use App\Service\Asset\AssetPolicy\AssetPolicyManager;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -27,6 +29,7 @@ final readonly class ShareRenditionUrlGenerator
         private EntityManagerInterface $em,
         private UrlGeneratorInterface $urlGenerator,
         private AssetPolicyManager $assetPolicyManager,
+        private FileDownloadTokenManager $downloadTokenManager,
     ) {
     }
 
@@ -63,9 +66,54 @@ final readonly class ShareRenditionUrlGenerator
         return File::STORAGE_S3_MAIN === $file?->getStorage();
     }
 
+    /**
+     * The rendition of a definition the share link delivers for one of its assets, null when
+     * it delivers none: an asset it no longer delivers, a definition hidden by the asset
+     * policies or out of the link (same rules as getSharedRenditions()).
+     */
+    public function findSharedRendition(Share $share, string $assetId, string $definitionId): ?AssetRendition
+    {
+        $asset = array_find($share->getDeliverableAssets(), static fn (Asset $asset): bool => $asset->getId() === $assetId);
+        if (null === $asset
+            || in_array($definitionId, $this->assetPolicyManager->getPolicyApplicationFilter($asset)->getFilteredRenditions(), true)) {
+            return null;
+        }
+
+        $rendition = $this->em->getRepository(AssetRendition::class)->findOneBy([
+            'asset' => $asset->getId(),
+            'definition' => $definitionId,
+        ], [
+            'createdAt' => 'DESC',
+        ]);
+
+        return null !== $rendition
+            && ShareReadProvider::isRenditionShared($share, $rendition)
+            && self::isServable($rendition->getFile())
+            ? $rendition
+            : null;
+    }
+
+    /**
+     * The link downloading the rendition (see ShareRenditionProvider): a permalink opened by
+     * the token of the share, as generateUrl(). A share protected by a password gives no
+     * durable link: its download link carries a temporary token instead, which stands for
+     * the password.
+     */
+    public function generateDownloadUrl(Share $share, Asset $asset, RenditionDefinition $definition): string
+    {
+        return $this->urlGenerator->generate(ShareRenditionProvider::DOWNLOAD_OPERATION, [
+            'id' => $share->getId(),
+            'asset' => $asset->getId(),
+            'rendition' => $definition->getId(),
+            ...($share->getHasPassword()
+                ? [FileDownloadTokenManager::QUERY_PARAM => $this->downloadTokenManager->createShareToken($share, $asset, $definition)]
+                : [ShareAccessManager::TOKEN_PARAM => $share->getToken()]),
+        ], UrlGeneratorInterface::ABS_URL);
+    }
+
     public function generateUrl(Share $share, Asset $asset, RenditionDefinition $definition): string
     {
-        return $this->urlGenerator->generate('share_public_rendition', [
+        return $this->urlGenerator->generate(ShareRenditionProvider::DISPLAY_OPERATION, [
             'id' => $share->getId(),
             'asset' => $asset->getId(),
             'rendition' => $definition->getId(),
