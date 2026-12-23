@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
+use App\Entity\Target;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class TargetWriteTest extends AbstractUploaderTestCase
@@ -57,6 +58,63 @@ class TargetWriteTest extends AbstractUploaderTestCase
         foreach (['targetUrl', 'defaultDestination', 'authorizationScheme', 'allowedGroups', 'hasAuthorizationKey', 'authorizationKey'] as $key) {
             $this->assertArrayNotHasKey($key, $data);
         }
+    }
+
+    public function testTheCreatorOfATargetIsItsOwnerUnlessAnotherOneIsGiven(): void
+    {
+        $token = KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::ADMIN_UID);
+        $id = $this->createTargetWithSettings($token);
+
+        $data = $this->request($token, 'GET', '/targets/'.$id.'/settings')->toArray();
+        $this->assertSame(KeycloakClientTestMock::ADMIN_UID, $data['ownerId']);
+
+        // The owner is a setting of the admins only
+        $this->assertArrayNotHasKey('ownerId', $this->request($token, 'GET', '/targets/'.$id)->toArray());
+
+        $response = $this->request($token, 'PATCH', '/targets/'.$id, [
+            'ownerId' => KeycloakClientTestMock::USER_UID,
+        ]);
+        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertSame(KeycloakClientTestMock::USER_UID, $response->toArray()['ownerId']);
+
+        // Another change keeps the owner
+        $data = $this->request($token, 'PATCH', '/targets/'.$id, ['name' => 'Renamed'])->toArray();
+        $this->assertSame(KeycloakClientTestMock::USER_UID, $data['ownerId']);
+
+        $data = $this->request($token, 'PATCH', '/targets/'.$id, ['ownerId' => null])->toArray();
+        $this->assertNull($data['ownerId'] ?? null);
+        $this->assertNull($this->request($token, 'GET', '/targets/'.$id.'/settings')->toArray()['ownerId'] ?? null);
+
+        $response = $this->request($token, 'POST', '/targets', [
+            'name' => 'Owned by someone else',
+            'ownerId' => KeycloakClientTestMock::OTHER_USER_UID,
+        ]);
+        $this->assertEquals(201, $response->getStatusCode());
+        $data = $this->request($token, 'GET', '/targets/'.$response->toArray()['id'].'/settings')->toArray();
+        $this->assertSame(KeycloakClientTestMock::OTHER_USER_UID, $data['ownerId']);
+
+        $response = $this->request($token, 'PATCH', '/targets/'.$id, ['ownerId' => str_repeat('a', 37)]);
+        $this->assertEquals(422, $response->getStatusCode());
+        $this->assertSame('ownerId', $response->toArray(false)['violations'][0]['propertyPath']);
+    }
+
+    public function testTheDeliveryStateOfATargetIsNotWritable(): void
+    {
+        $token = KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::ADMIN_UID);
+        $id = $this->createTargetWithSettings($token);
+
+        $data = $this->request($token, 'PATCH', '/targets/'.$id, [
+            'deliveryErrorCount' => 2,
+            'disabledByErrorsAt' => '2026-12-01T10:00:00+00:00',
+        ])->toArray();
+        $this->assertArrayNotHasKey('deliveryErrorCount', $data);
+        $this->assertArrayNotHasKey('disabledByErrorsAt', $data);
+
+        $em = self::getEntityManager();
+        $em->clear();
+        $target = $em->find(Target::class, $id);
+        $this->assertSame(0, $target->getDeliveryErrorCount());
+        $this->assertNull($target->getDisabledByErrorsAt());
     }
 
     public function testUserCannotReadNorUpdateTheSettingsOfATarget(): void

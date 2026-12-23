@@ -9,3 +9,41 @@ commit:
             body: 'Votre import de %count% fichier a été traité.|Votre import de %count% fichiers a été traité.'
         sms:
             body: 'Votre import de %count% fichier a été traité.|Votre import de %count% fichiers a été traité.'
+notification_digest:
+    more: '<p>…et %count% de plus.</p>'
+    more_items: '…et %count% de plus'
+target:
+    greeting: '<p>Bonjour %recipient%,</p>'
+    files: '%count% fichier|%count% fichiers'
+    no_answer: 'pas de réponse (erreur réseau ou délai dépassé)'
+    check: '<p>Vérifiez l’URL, la clé d’autorisation et le schéma d’autorisation de la cible dans l’<a href="%url%">administration de l’Uploader</a>.</p>'
+    action: 'Ouvrir la cible'
+    delivery_rejected:
+        email:
+            subject: 'La cible %name% a refusé un envoi'
+            subject_disabled: 'La cible %name% a été désactivée'
+            body: '<p>La cible <strong>%name%</strong> a refusé l’envoi du %date% (%files%) : <strong>%reason%</strong>. L’envoi n’a pas été livré.</p>'
+            warning: '<p>C’est l’erreur %errorCount% sur %maxErrors% à la suite : la cible sera désactivée à l’erreur %maxErrors%. Un envoi accepté par la cible remet le compteur à zéro.</p>'
+            disabled: '<p>C’est l’erreur %errorCount% sur %maxErrors% à la suite : la cible <strong>est maintenant désactivée</strong>. Les envois vers elle sont refusés, et ceux qu’elle n’a pas reçus sont en attente. Une fois ses réglages corrigés, réactivez la cible dans l’administration : les envois en attente lui sont transmis.</p>'
+        in_app:
+            subject: 'Envoi refusé par une cible'
+            subject_disabled: 'Cible désactivée'
+            body: 'La cible <strong>%name%</strong> a refusé un envoi (%reason%) : erreur %errorCount% sur %maxErrors% avant sa désactivation.'
+            body_disabled: 'La cible <strong>%name%</strong> a refusé %maxErrors% envois à la suite (%reason%) et est maintenant désactivée. Réactivez-la dans l’administration pour transmettre les envois en attente.'
+        sms:
+            body: 'Uploader : la cible %name% a refusé un envoi (%reason%), erreur %errorCount% sur %maxErrors%.'
+            body_disabled: 'Uploader : la cible %name% a refusé %maxErrors% envois à la suite (%reason%) et est maintenant désactivée.'
+    delivery_failed:
+        email:
+            subject: 'La cible %name% est injoignable'
+            body: '<p>L’envoi du %date% (%files%) n’a pas pu être transmis à la cible <strong>%name%</strong> après plusieurs essais : <strong>%reason%</strong>. Il est conservé parmi les messages en échec de l’administration, et repart quand la cible est enregistrée avec une autre URL ou une autre autorisation.</p>'
+        email_digest:
+            subject: '{1}1 envoi n’a pas pu être transmis à sa cible|]1,Inf[%count% envois n’ont pas pu être transmis à leur cible'
+            group: '<p>%count% envoi n’a pas pu être transmis à la cible <a href="%url%">%name%</a> après plusieurs essais :</p>|<p>%count% envois n’ont pas pu être transmis à la cible <a href="%url%">%name%</a> après plusieurs essais :</p>'
+            item: 'envoi du %date% (%files%) : <strong>%reason%</strong>'
+            check: '<p>Vérifiez l’URL, la clé d’autorisation et le schéma d’autorisation de ces cibles dans l’administration de l’Uploader. Les envois sont conservés parmi les messages en échec de l’administration.</p>'
+        in_app:
+            subject: 'Envoi non livré'
+            body: 'Un envoi n’a pas pu être transmis à la cible <strong>%name%</strong> après plusieurs essais (%reason%).'
+        sms:
+            body: 'Uploader : un envoi n’a pas pu être transmis à la cible %name% (%reason%).'

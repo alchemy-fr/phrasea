@@ -9,3 +9,41 @@ commit:
             body: 'Ihr Upload von %count% Datei wurde verarbeitet.|Ihr Upload von %count% Dateien wurde verarbeitet.'
         sms:
             body: 'Ihr Upload von %count% Datei wurde verarbeitet.|Ihr Upload von %count% Dateien wurde verarbeitet.'
+notification_digest:
+    more: '<p>…und %count% weitere.</p>'
+    more_items: '…und %count% weitere'
+target:
+    greeting: '<p>Hallo %recipient%,</p>'
+    files: '%count% Datei|%count% Dateien'
+    no_answer: 'keine Antwort (Netzwerkfehler oder Zeitüberschreitung)'
+    check: '<p>Prüfen Sie die URL, den Autorisierungsschlüssel und das Autorisierungsschema des Ziels in der <a href="%url%">Uploader-Administration</a>.</p>'
+    action: 'Ziel öffnen'
+    delivery_rejected:
+        email:
+            subject: 'Das Ziel %name% hat einen Upload abgelehnt'
+            subject_disabled: 'Das Ziel %name% wurde deaktiviert'
+            body: '<p>Das Ziel <strong>%name%</strong> hat den Upload vom %date% (%files%) abgelehnt: <strong>%reason%</strong>. Der Upload wurde nicht zugestellt.</p>'
+            warning: '<p>Das ist Fehler %errorCount% von %maxErrors% in Folge: Beim Fehler %maxErrors% wird das Ziel deaktiviert. Ein vom Ziel angenommener Upload setzt den Zähler zurück.</p>'
+            disabled: '<p>Das ist Fehler %errorCount% von %maxErrors% in Folge: Das Ziel <strong>ist jetzt deaktiviert</strong>. Uploads zu diesem Ziel werden abgelehnt, und die nicht zugestellten Uploads warten. Aktivieren Sie das Ziel in der Administration wieder, sobald seine Einstellungen korrigiert sind: Die wartenden Uploads werden ihm dann zugestellt.</p>'
+        in_app:
+            subject: 'Upload von einem Ziel abgelehnt'
+            subject_disabled: 'Ziel deaktiviert'
+            body: 'Das Ziel <strong>%name%</strong> hat einen Upload abgelehnt (%reason%): Fehler %errorCount% von %maxErrors% vor der Deaktivierung.'
+            body_disabled: 'Das Ziel <strong>%name%</strong> hat %maxErrors% Uploads in Folge abgelehnt (%reason%) und ist jetzt deaktiviert. Aktivieren Sie es in der Administration wieder, um die wartenden Uploads zuzustellen.'
+        sms:
+            body: 'Uploader: Das Ziel %name% hat einen Upload abgelehnt (%reason%), Fehler %errorCount% von %maxErrors%.'
+            body_disabled: 'Uploader: Das Ziel %name% hat %maxErrors% Uploads in Folge abgelehnt (%reason%) und ist jetzt deaktiviert.'
+    delivery_failed:
+        email:
+            subject: 'Das Ziel %name% ist nicht erreichbar'
+            body: '<p>Der Upload vom %date% (%files%) konnte dem Ziel <strong>%name%</strong> nach mehreren Versuchen nicht zugestellt werden: <strong>%reason%</strong>. Er bleibt bei den fehlgeschlagenen Nachrichten der Administration und wird erneut gesendet, wenn das Ziel mit einer anderen URL oder Autorisierung gespeichert wird.</p>'
+        email_digest:
+            subject: '{1}1 Upload konnte seinem Ziel nicht zugestellt werden|]1,Inf[%count% Uploads konnten ihrem Ziel nicht zugestellt werden'
+            group: '<p>%count% Upload konnte dem Ziel <a href="%url%">%name%</a> nach mehreren Versuchen nicht zugestellt werden:</p>|<p>%count% Uploads konnten dem Ziel <a href="%url%">%name%</a> nach mehreren Versuchen nicht zugestellt werden:</p>'
+            item: 'Upload vom %date% (%files%): <strong>%reason%</strong>'
+            check: '<p>Prüfen Sie die URL, den Autorisierungsschlüssel und das Autorisierungsschema dieser Ziele in der Uploader-Administration. Die Uploads bleiben bei den fehlgeschlagenen Nachrichten der Administration.</p>'
+        in_app:
+            subject: 'Upload nicht zugestellt'
+            body: 'Ein Upload konnte dem Ziel <strong>%name%</strong> nach mehreren Versuchen nicht zugestellt werden (%reason%).'
+        sms:
+            body: 'Uploader: Ein Upload konnte dem Ziel %name% nicht zugestellt werden (%reason%).'

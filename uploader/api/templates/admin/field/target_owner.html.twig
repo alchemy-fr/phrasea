@@ -1,0 +1,6 @@
+{# The owner of a target on the index and detail pages: a target without owner tells nobody about its delivery errors #}
+{% if field.value is null or field.value is same as('') %}
+    <span class="badge text-bg-warning" title="Nobody is told when the target URL refuses the commits">No owner</span>
+{% else %}
+    {{ include('@EasyAdmin/crud/field/choice.html.twig') }}
+{% endif %}

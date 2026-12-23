@@ -41,13 +41,17 @@ refused file types only fail when the worker downloads the file, and the downloa
 | `update_upload_link`           | Update an upload link (name, enabled, expiration, limits)                                          | `upload_link` permission (own links), admin; its creator may always disable it |
 | `delete_upload_link`           | Delete an upload link                                                                              | `upload_link` permission (own links), admin      |
 | `regenerate_upload_link_token` | Give an upload link a new token: the former URL stops working                                      | `upload_link` permission (own links), admin      |
-| `get_target_settings`          | Get a target with its delivery settings (`/targets/{id}/settings`)                                 | admin                                            |
-| `create_target`                | Create a target                                                                                    | admin                                            |
-| `update_target`                | Update a target                                                                                    | admin                                            |
+| `get_target_settings`          | Get a target with its delivery settings and its owner (`/targets/{id}/settings`)                   | admin                                            |
+| `create_target`                | Create a target; `ownerId` defaults to the current user                                            | admin                                            |
+| `update_target`                | Update a target, its owner (`ownerId`) included                                                    | admin                                            |
 | `delete_target`                | Delete a target, with its upload links                                                             | admin                                            |
 | `update_target_form`           | Replace or remove the upload form of a target (`PUT /targets/{id}/form`)                           | admin or form editing permission                 |
 | `get_target_data`              | Get the data merged into the form data of the commits of a target (`/targets/{id}/data`)           | admin or target data editing permission          |
 | `update_target_data`           | Replace or remove the data of a target (`PUT /targets/{id}/data`)                                  | admin or target data editing permission          |
 
 `update_target` and `update_upload_link` only send the given fields; the fields listed in their `clear` argument
-are reset to null (e.g. the authorization key of a target, the limits of a link).
+are reset to null (e.g. the authorization key or the owner of a target, the limits of a link).
+
+The owner of a target (`ownerId`) is notified when the target URL refuses the commits; a target refusing 3 commits in
+a row is disabled, and is then enabled again in the admin only (see
+[Delivery errors](./request_flow.md#delivery-errors)).

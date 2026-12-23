@@ -25,6 +25,7 @@ use App\Consumer\TargetPrivateOrigins;
 use App\DataProvider\TargetDataProvider;
 use App\Form\Builder\FormDefinition;
 use App\Form\Builder\InvalidFormDefinitionException;
+use App\Repository\TargetRepository;
 use App\Security\Voter\FormDataEditorVoter;
 use App\Validation\SecureTargetUrl;
 use Doctrine\DBAL\Types\Types;
@@ -102,7 +103,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
     ]
 )]
 #[ORM\Table]
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: TargetRepository::class)]
 #[ORM\HasLifecycleCallbacks]
 #[UniqueEntity(fields: ['slug'])]
 class Target extends AbstractUuidEntity implements \Stringable
@@ -170,6 +171,28 @@ class Target extends AbstractUuidEntity implements \Stringable
     #[Groups([self::GROUP_WRITE, self::GROUP_ADMIN])]
     private ?array $allowedGroups = null;
 
+    /**
+     * The user told about the commits the target URL refuses; without owner, nobody is.
+     */
+    #[ORM\Column(type: Types::STRING, length: 36, nullable: true)]
+    #[Assert\Length(max: 36)]
+    #[Groups([self::GROUP_WRITE, self::GROUP_ADMIN])]
+    private ?string $ownerId = null;
+
+    /**
+     * The commits the target URL refused in a row (see TargetDeliveryReporter): written in SQL by TargetRepository,
+     * as several workers count at once.
+     */
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 0])]
+    private int $deliveryErrorCount = 0;
+
+    /**
+     * When the target was disabled for having refused too many commits in a row, null once it is enabled again.
+     */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    // @phpstan-ignore property.unusedType (written in DQL by TargetRepository, hydrated by Doctrine)
+    private ?\DateTimeImmutable $disabledByErrorsAt = null;
+
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     #[Groups([self::GROUP_INDEX])]
     private \DateTimeImmutable $createdAt;
@@ -221,6 +244,9 @@ class Target extends AbstractUuidEntity implements \Stringable
 
     public function setAuthorizationKey(?string $authorizationKey): void
     {
+        if ($authorizationKey !== $this->authorizationKey) {
+            $this->deliveryErrorCount = 0;
+        }
         $this->authorizationKey = $authorizationKey;
         $this->authorizationKeySet = true;
     }
@@ -272,6 +298,9 @@ class Target extends AbstractUuidEntity implements \Stringable
 
     public function setTargetUrl(?string $targetUrl): void
     {
+        if ($targetUrl !== $this->targetUrl) {
+            $this->deliveryErrorCount = 0;
+        }
         $this->targetUrl = $targetUrl;
     }
 
@@ -343,6 +372,9 @@ class Target extends AbstractUuidEntity implements \Stringable
 
     public function setAuthorizationScheme(?string $authorizationScheme): void
     {
+        if ($authorizationScheme !== $this->authorizationScheme) {
+            $this->deliveryErrorCount = 0;
+        }
         $this->authorizationScheme = $authorizationScheme;
     }
 
@@ -361,9 +393,36 @@ class Target extends AbstractUuidEntity implements \Stringable
         return $this->enabled;
     }
 
+    /**
+     * Enabling a disabled target starts the count of the commits it refuses again.
+     */
     public function setEnabled(bool $enabled): void
     {
+        if ($enabled && !$this->enabled) {
+            $this->deliveryErrorCount = 0;
+            $this->disabledByErrorsAt = null;
+        }
         $this->enabled = $enabled;
+    }
+
+    public function getOwnerId(): ?string
+    {
+        return $this->ownerId;
+    }
+
+    public function setOwnerId(?string $ownerId): void
+    {
+        $this->ownerId = '' === $ownerId ? null : $ownerId;
+    }
+
+    public function getDeliveryErrorCount(): int
+    {
+        return $this->deliveryErrorCount;
+    }
+
+    public function getDisabledByErrorsAt(): ?\DateTimeImmutable
+    {
+        return $this->disabledByErrorsAt;
     }
 
     public function isHidden(): bool

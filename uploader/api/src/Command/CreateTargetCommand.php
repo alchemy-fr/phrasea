@@ -18,7 +18,7 @@ use Symfony\Component\Console\Output\OutputInterface;
     help: <<<EOT
 The <info>%command.name%</info> command creates a new upload target.
 
-<info>php %command.full_name% <slug> <name> <target-url> [--hidden]</info>
+<info>php %command.full_name% <slug> <name> <target-url> [--hidden] [--owner=<user id>]</info>
 
 EOT,
 )]
@@ -39,6 +39,8 @@ class CreateTargetCommand extends Command
         string $targetUrl,
         #[Option('Whether the target is hidden')]
         bool $hidden = false,
+        #[Option('ID of the user told about the delivery errors of the target')]
+        ?string $owner = null,
     ): int {
         $target = $this->em->getRepository(Target::class)->findOneBy([
             'slug' => $slug,
@@ -52,6 +54,9 @@ class CreateTargetCommand extends Command
         $target->setTargetUrl($targetUrl);
         $target->setHidden($hidden);
         $target->setName($name);
+        if (null !== $owner) {
+            $target->setOwnerId($owner);
+        }
         $this->em->persist($target);
         $this->em->flush();
 

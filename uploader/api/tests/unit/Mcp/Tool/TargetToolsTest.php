@@ -130,6 +130,29 @@ class TargetToolsTest extends AbstractToolTestCase
         ]);
     }
 
+    public function testCreateWithAnOwner(): void
+    {
+        $this->kernel->willRespond(['id' => 't1'], 201);
+
+        $this->tools->create('Foo', ownerId: 'user-1');
+
+        $this->assertLastRequest('POST', '/targets', body: [
+            'name' => 'Foo',
+            'ownerId' => 'user-1',
+        ]);
+    }
+
+    public function testUpdateTheOwner(): void
+    {
+        $this->kernel->willRespond(['id' => 't1']);
+        $this->tools->update('t1', ownerId: 'user-2');
+        $this->assertLastRequest('PATCH', '/targets/t1', body: ['ownerId' => 'user-2']);
+
+        $this->kernel->willRespond(['id' => 't1']);
+        $this->tools->update('t1', clear: ['ownerId']);
+        $this->assertLastRequest('PATCH', '/targets/t1', body: ['ownerId' => null]);
+    }
+
     public function testUpdate(): void
     {
         $this->kernel->willRespond(['id' => 't1']);

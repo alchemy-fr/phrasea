@@ -194,7 +194,7 @@ In the Uploader client interface: “Targets” menu. The list shows, for each t
 
 Each tab requires its own permission: the Properties one is for the administrators, the Form one requires the form edition permission and the Data one the target data edition permission. A user who has only one of them sees only that tab.
 
-Disabled and hidden targets are managed in the admin only.
+Disabled and hidden targets are managed in the admin only, as is the owner of a target (see [Delivery Errors of a Target](#delivery-errors-of-a-target)).
 
 ### New target
 
@@ -227,6 +227,18 @@ Forms described in JSON (LiForm) before version 5 were converted to the form bui
 The “Data” tab of the target editor allows you to pass, as a JSON object, additional data added to every upload of the target to describe the assets. Emptying it removes the data of the target.
 
 Data defined in the “Data” tab takes precedence over information entered in the form. Therefore, it is unnecessary to declare attribute values in the form if they are already referenced in the target data.
+
+## Delivery Errors of a Target
+
+In push mode, the Uploader sends each upload to the target URL. When the destination does not accept it, the error is recorded and shown in the admin (Uploads > Delivery errors), and the **owner** of the target is notified by email.
+
+- **Owner**: the user who created the target, unless an administrator chooses another one in the admin (Uploads > Targets, “Owner” field). A target without owner (“No owner” in the list) notifies nobody: the targets created before this feature have none, an administrator sets it.  
+- **The destination refuses the upload** (wrong authorization key, wrong URL: answer `401`, `403`, `404`…): the upload is not sent again, and the owner receives an email at once, telling which error it is in a row.  
+- **After 3 refused uploads in a row**, the target is **disabled**: it is no longer offered to the users, and the email says so. An upload the destination accepts resets the count.  
+- **The destination does not answer** (network error, timeout, answer `5xx`): the upload is sent again several times. When it still fails, the owner is notified; several failures are grouped in one email. These errors never disable the target.  
+- **Fixing**: in the admin, fix the target URL, the authorization key or the authorization scheme of the target, and enable it again when it was disabled. The uploads the destination did not receive are then sent to it automatically, the oldest first.
+
+The recorded errors are kept 90 days.
 
 ## Notifications
 

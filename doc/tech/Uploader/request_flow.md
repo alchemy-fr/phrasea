@@ -37,9 +37,25 @@ Content-Type: application/json
 
 - The scheme defaults to `ApiKey`. For a commit sent through an upload link, the publisher is the creator of the link.
 - No request is sent when the target has no URL (pull mode) or when its key is `avoid`.
-- The destination answers a 2xx within 60 seconds. Otherwise the message is retried by the worker, then kept with the failed messages of the admin.
+- The destination answers a 2xx within 60 seconds. Any other outcome is a delivery error: see [Delivery errors](#delivery-errors).
+- Nothing is sent to a disabled target, nor for an acknowledged commit: the commits of a disabled target wait until it is enabled again.
 - The request reaches the private network only for the origins of `DATABOX_API_URL` and `UPLOADER_TARGET_PRIVATE_ORIGINS`; to these origins, it does not follow redirections. See [Targets on the private network](./02_setup.md#targets-on-the-private-network).
 - The notification is queued once per commit (`Commit::$notifyDispatchedAt`, `CommitNotifier::notifyOnce`): a retried `POST /commit` does not notify the target again, unless the first notification could not be queued. An admin can send it again with the "trigger again" action of the Commits (`CommitNotifier::notifyAgain`).
+
+### Delivery errors
+
+Every error is recorded (`App\Entity\TargetDeliveryError`: target, commit, status, message, first 2 000 characters of the answer, attempt) by `App\Consumer\TargetDeliveryReporter`, and listed in the admin (Uploads > Delivery errors). The authorization key is never recorded. What happens next depends on the error:
+
+| Error | Examples | What happens |
+|---|---|---|
+| **Not retryable**: the target refuses the request | `3xx`, `4xx` (`401`, `403`, `404`…) except `408`, `425` and `429` | Not sent again, no failed message. Counts towards disabling the target. The owner of the target is notified at once (`target:delivery_rejected`). |
+| **Retryable**: the same request may pass later | `5xx`, `408`, `425`, `429`, network error, timeout, target on a private network that is not allowed | The message fails and the worker retries it. Once the retries are exhausted, it is kept with the failed messages of the admin and the owner is notified (`target:delivery_failed`, grouped in one email when several commits fail). Does not count towards disabling the target. |
+
+- **Disabling**: a target that refuses 3 commits in a row (`TargetDeliveryReporter::MAX_CONSECUTIVE_ERRORS`) is disabled, and the third notification says so. Uploads to it are then refused. A commit the target accepts resets the count, as does a change of its URL, authorization key or authorization scheme. The count is kept in SQL (`TargetRepository`), several workers sending commits at once.
+- **Owner**: the user notified (email and in-app) is the `ownerId` of the target, its creator unless changed. A target without owner is disabled the same way, but nobody is notified. The notifications give the status of the answer only, never the URL of the target nor the body of the answer.
+- **Sending again**: a commit that was not delivered has its `notifyDispatchedAt` set back to null. Enabling the target again, or changing the URL, authorization key or authorization scheme of an enabled target, sends every such commit, the oldest first (`App\Listener\Doctrine\TargetListener`, `ResendPendingCommits`). If the target still refuses them, it is disabled again after 3 errors and the others keep waiting.
+- A commit whose retries were exhausted while the target stays unchanged is not sent again by itself: retry its failed message, or use "trigger again".
+- The errors are deleted after 90 days (`app:target:purge-delivery-errors`, run every day by the scheduler).
 
 ## Reading and acknowledging
 
