@@ -13,6 +13,7 @@ use App\Consumer\Handler\Search\ComputeCollectionBranch;
 use App\Consumer\Handler\Search\IndexCollectionBranch;
 use App\Consumer\MessageDeduplication;
 use App\Entity\Core\Collection;
+use App\Entity\Core\CollectionAsset;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Event\PostPersistEventArgs;
@@ -110,7 +111,10 @@ class CollectionListener
         $em = $args->getObjectManager();
         $uow = $em->getUnitOfWork();
 
-        foreach ($uow->getScheduledEntityDeletions() as $entity) {
+        $deletions = $uow->getScheduledEntityDeletions();
+        $deletedCollectionAssets = array_filter($deletions, static fn (object $entity): bool => $entity instanceof CollectionAsset);
+
+        foreach ($deletions as $entity) {
             if ($entity instanceof Collection) {
                 // Cancel direct deletion
                 if (null === $entity->getDeletedAt()) {
@@ -118,12 +122,11 @@ class CollectionListener
                     $this->purgeScheduled[$entity->getId()] = true;
                 }
                 $uow->persist($entity);
-                // persist() cascades to the relations to the assets and keeps them too:
-                // the ones of an asset deleted in this flush have to go with it
-                foreach ($entity->getAssets()->toArray() as $collectionAsset) {
-                    if ($uow->isScheduledForDelete($collectionAsset->getAsset())) {
-                        $entity->getAssets()->removeElement($collectionAsset);
-                        $em->remove($collectionAsset);
+                // persist() cascades to the relations already loaded and cancels their deletion too.
+                // Never iterate over $entity->getAssets() here: it would load the whole collection.
+                foreach ($deletedCollectionAssets as $collectionAsset) {
+                    if ($collectionAsset->getCollection() === $entity) {
+                        $uow->scheduleForDelete($collectionAsset);
                     }
                 }
                 $uow->recomputeSingleEntityChangeSet($em->getClassMetadata(Collection::class), $entity);

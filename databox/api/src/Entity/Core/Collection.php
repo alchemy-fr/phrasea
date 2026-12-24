@@ -275,9 +275,12 @@ class Collection extends AbstractUuidEntity implements AuditableInterface, Follo
     private ?bool $hasChildren = null;
 
     /**
+     * No "remove" cascade: it would load every relation of the collection, which may hold
+     * a very large number of assets. CollectionDelete deletes them with a single query.
+     *
      * @var DoctrineCollection<int, CollectionAsset>|null
      */
-    #[ORM\OneToMany(mappedBy: 'collection', targetEntity: CollectionAsset::class, cascade: ['persist', 'remove'])]
+    #[ORM\OneToMany(mappedBy: 'collection', targetEntity: CollectionAsset::class, cascade: ['persist'])]
     private ?DoctrineCollection $assets = null;
 
     /**
