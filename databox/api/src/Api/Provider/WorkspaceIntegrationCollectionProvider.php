@@ -35,8 +35,15 @@ class WorkspaceIntegrationCollectionProvider extends AbstractCollectionProvider
         array $uriVariables = [],
         array $context = [],
     ): array|object {
-        $user = $this->security->getUser();
-        if (!$user instanceof JwtUser) {
+        $user = $this->getUserOrOAuthClient();
+        if (null === $user) {
+            return [];
+        }
+
+        // An OAuth client has no account nor group, hence no ACE: once allowed to list,
+        // it gets every integration the filters select, private ones included.
+        $jwtUser = $user instanceof JwtUser ? $user : null;
+        if (null === $jwtUser && !$this->isGranted(AbstractVoter::LIST, new WorkspaceIntegration())) {
             return [];
         }
 
@@ -59,14 +66,14 @@ class WorkspaceIntegrationCollectionProvider extends AbstractCollectionProvider
             $this->denyAccessUnlessGranted(AbstractVoter::READ, $workspace);
         }
 
-        if (!$this->isAdmin() && (
+        if (null !== $jwtUser && !$this->isAdmin() && (
             null === $workspace || !$this->isGranted(AbstractVoter::EDIT, $workspace)
         )) {
             $queryBuilder->addGroupBy('t.id');
             AccessControlEntryRepository::joinAcl(
                 $queryBuilder,
-                $user->getId(),
-                $user->getGroups(),
+                $jwtUser->getId(),
+                $jwtUser->getGroups(),
                 WorkspaceIntegration::OBJECT_TYPE,
                 't',
                 PermissionInterface::VIEW,
@@ -75,7 +82,7 @@ class WorkspaceIntegrationCollectionProvider extends AbstractCollectionProvider
                 paramPrefix: 'i',
             );
             $queryBuilder->andWhere('iace.id IS NOT NULL OR t.public = true OR t.ownerId = :uid')
-                ->setParameter('uid', $user->getId());
+                ->setParameter('uid', $jwtUser->getId());
         }
 
         $integrationContext = self::getParameterValue($operation, 'context');
@@ -103,14 +110,11 @@ class WorkspaceIntegrationCollectionProvider extends AbstractCollectionProvider
                 ->leftJoin('t.workspace', 'w')
                 ->andWhere('t.workspace IS NULL OR w.deletedAt IS NULL');
 
-            $user = $this->security->getUser();
-            if ($user instanceof JwtUser) {
+            if (null !== $jwtUser) {
                 $queryBuilder->addGroupBy('t.id');
-                $aclCondition = WorkspaceRepository::joinReadAcl($queryBuilder, $user->getId(), $user->getGroups(), 'w', 'wace', 'w');
+                $aclCondition = WorkspaceRepository::joinReadAcl($queryBuilder, $jwtUser->getId(), $jwtUser->getGroups(), 'w', 'wace', 'w');
                 $queryBuilder->andWhere(sprintf('%2$s OR %1$s.ownerId = :uid OR %1$s.public = true OR t.workspace IS NULL', 'w', $aclCondition))
-                    ->setParameter('uid', $user->getId());
-            } else {
-                $queryBuilder->andWhere('t.workspace IS NULL');
+                    ->setParameter('uid', $jwtUser->getId());
             }
         }
 

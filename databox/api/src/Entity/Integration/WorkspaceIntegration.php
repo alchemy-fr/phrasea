@@ -37,6 +37,7 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Component\Yaml\Exception\ParseException;
@@ -97,6 +98,8 @@ use Symfony\Component\Yaml\Yaml;
 #[ORM\Table]
 #[ORM\UniqueConstraint(name: 'uniq_integration_key', columns: ['workspace_id', 'name', 'integration'])]
 #[ORM\Entity]
+// As the SQL constraint: instance-wide and unnamed integrations are not compared
+#[UniqueEntity(fields: ['workspace', 'name', 'integration'], errorPath: 'name')]
 #[ValidIntegrationOptionsConstraint]
 class WorkspaceIntegration extends AbstractUuidEntity implements AuditableInterface, \Stringable, ErrorDisableInterface, WithOwnerIdInterface, LoggableChangeSetInterface, AclObjectInterface
 {
