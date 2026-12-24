@@ -61,7 +61,6 @@ class AssetListener
             if ($entityDelete instanceof Asset) {
                 if (null !== ($storyCollection = $entityDelete->getStoryCollection())) {
                     $storyCollection->setStoryAsset(null);
-                    $em->persist($storyCollection);
                     $em->remove($storyCollection);
                 }
             }

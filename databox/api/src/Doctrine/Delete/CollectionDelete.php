@@ -135,7 +135,7 @@ final readonly class CollectionDelete
 
         $this->deleteDependencies(AssetDataTemplate::class, $collectionId);
 
-        // The links are removed with the collection, without reindexing the linked assets
+        // The links are deleted in a single query, without reindexing the linked assets
         $linkedAssetIds = array_map(fn (array $row): string => (string) $row['id'], $this->em->createQueryBuilder()
             ->select('IDENTITY(ca.asset) AS id')
             ->from(CollectionAsset::class, 'ca')
@@ -143,6 +143,12 @@ final readonly class CollectionDelete
             ->setParameter('c', $collectionId)
             ->getQuery()
             ->getArrayResult());
+        $this->em->createQueryBuilder()
+            ->delete(CollectionAsset::class, 'ca')
+            ->andWhere('ca.collection = :c')
+            ->setParameter('c', $collectionId)
+            ->getQuery()
+            ->execute();
 
         $collection = $this->em->find(Collection::class, $collectionId);
         if ($collection instanceof Collection) {
