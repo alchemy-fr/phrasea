@@ -40,6 +40,8 @@ import type {WorkflowApiFilters} from '@/features/workflows/workflowFilters';
 export type BasketListOptions = {
     query?: string;
     includeArchived?: boolean;
+    /** `createdAt`: the most recently created baskets first */
+    order?: 'createdAt';
     url?: string;
 };
 

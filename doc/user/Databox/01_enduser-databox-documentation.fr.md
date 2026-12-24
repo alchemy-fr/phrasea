@@ -581,7 +581,7 @@ Un panier est une sélection d'assets, conservée temporairement ou durablement,
 
 ### Accéder aux paniers
 
-L'onglet **Paniers** du panneau latéral liste vos paniers, avec leur nombre d'éléments. Cliquez sur un panier pour l'ouvrir. **Afficher les archivés** affiche aussi les paniers archivés.
+L'onglet **Paniers** du panneau latéral liste vos paniers, avec leur nombre d'éléments, du plus récent au plus ancien. Cliquez sur un panier pour l'ouvrir. **Afficher les archivés** affiche aussi les paniers archivés.
 
 ### Créer un panier
 
