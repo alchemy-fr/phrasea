@@ -118,6 +118,14 @@ class CollectionListener
                     $this->purgeScheduled[$entity->getId()] = true;
                 }
                 $uow->persist($entity);
+                // persist() cascades to the relations to the assets and keeps them too:
+                // the ones of an asset deleted in this flush have to go with it
+                foreach ($entity->getAssets()->toArray() as $collectionAsset) {
+                    if ($uow->isScheduledForDelete($collectionAsset->getAsset())) {
+                        $entity->getAssets()->removeElement($collectionAsset);
+                        $em->remove($collectionAsset);
+                    }
+                }
                 $uow->recomputeSingleEntityChangeSet($em->getClassMetadata(Collection::class), $entity);
                 $this->postFlushStack->addBusMessage(new DeleteCollection($entity->getId()));
             }
