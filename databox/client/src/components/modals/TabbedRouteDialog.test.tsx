@@ -1,5 +1,8 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, screen} from '@testing-library/react';
+import {I18nextProvider} from 'react-i18next';
+import {UnsavedChangesGuard} from '@alchemy/ui/modals/UnsavedChangesGuard';
+import {createI18n} from '@/i18n';
 import {RouteHistoryProvider} from './RouteDialog';
 import {DialogTab, TabbedRouteDialogShell} from './TabbedRouteDialog';
 import {
@@ -182,6 +185,63 @@ describe('TabbedRouteDialogShell', () => {
 
         expect(screen.queryByRole('tab', {name: 'Hidden'})).toBeNull();
         expect(screen.getByTestId('dialog-tab-info').hidden).toBe(false);
+    });
+
+    it('does not select a tab on focus, but on Enter', () => {
+        const pushState = vi
+            .spyOn(window.history, 'pushState')
+            .mockImplementation(() => {});
+        render(<Shell />);
+        const tab = screen.getByRole('tab', {name: 'Entities'});
+
+        act(() => tab.focus());
+        expect(pushState).not.toHaveBeenCalled();
+
+        act(() => {
+            fireEvent.keyDown(tab, {key: 'Enter'});
+        });
+        expect(pushState).toHaveBeenCalledOnce();
+        expect(pushState.mock.calls[0][2]).toBe(
+            '/workspaces/1/manage/entities'
+        );
+    });
+
+    // Before any test discards changes: a discard lets every navigation
+    // through for a second
+    it('keeps editing: the prompt closes and does not come back', async () => {
+        const pushState = vi
+            .spyOn(window.history, 'pushState')
+            .mockImplementation(() => {});
+        render(
+            <I18nextProvider i18n={createI18n('en')}>
+                <Shell tabList={dirtyTabs} />
+                <UnsavedChangesGuard />
+            </I18nextProvider>
+        );
+
+        selectTab('Entities');
+        expect(screen.getByTestId('unsaved-changes-dialog')).toBeTruthy();
+
+        act(() => {
+            fireEvent.click(screen.getByRole('button', {name: 'Keep editing'}));
+        });
+        // The prompt gives the focus back to the tab once unmounted, in a
+        // timeout
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 50));
+        });
+
+        expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+        expect(useUnsavedChangesStore.getState().pending).toBeNull();
+        expect(document.activeElement).toBe(
+            screen.getByRole('tab', {name: 'Entities'})
+        );
+        expect(
+            screen
+                .getByRole('tab', {name: 'Info'})
+                .getAttribute('aria-selected')
+        ).toBe('true');
+        expect(pushState).not.toHaveBeenCalled();
     });
 
     it('asks before leaving a tab holding unsaved changes', async () => {
