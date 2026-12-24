@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\AQL;
 
 use Alchemy\AclBundle\Model\AccessControlEntryInterface;
+use Alchemy\AuthBundle\Repository\GroupRepositoryInterface;
 use Alchemy\AuthBundle\Repository\UserRepositoryInterface;
 use App\Attribute\AttributeTypeRegistry;
 use App\Attribute\Type\AssetStatusAttributeType;
@@ -48,9 +49,11 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Repository\Core\AssetRepository;
 use App\Repository\Core\CollectionRepository;
+use App\Service\User\IdentityLookup;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Contracts\Service\ServiceLocatorTrait;
 use Symfony\Contracts\Service\ServiceProviderInterface;
@@ -530,7 +533,7 @@ class AQLDocumentEvaluatorTest extends TestCase
      */
     private function createDisabledOwnerBuiltInAttribute(): OwnerBuiltInAttribute
     {
-        $attribute = new OwnerBuiltInAttribute($this->createStub(UserRepositoryInterface::class), 'admin');
+        $attribute = new OwnerBuiltInAttribute(new IdentityLookup($this->createStub(UserRepositoryInterface::class), $this->createStub(GroupRepositoryInterface::class), new NullLogger()), 'admin');
         $attribute->setSecurity($this->createStub(Security::class));
 
         return $attribute;

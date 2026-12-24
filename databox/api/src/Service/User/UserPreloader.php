@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace App\Service\User;
 
-use Alchemy\AuthBundle\Repository\UserRepositoryInterface;
-
 /**
  * Loads users with as few requests to the IdP as possible: UserRepositoryInterface::getUser()
  * then reads each of them from its cache.
+ *
+ * Only an optimisation: it gives up silently when the IdP is unavailable.
  */
 final readonly class UserPreloader
 {
     private const int BATCH_SIZE = 100;
 
     public function __construct(
-        private UserRepositoryInterface $userRepository,
+        private IdentityLookup $identityLookup,
     ) {
     }
 
@@ -29,8 +29,11 @@ final readonly class UserPreloader
             return;
         }
 
-        foreach (array_chunk($userIds, self::BATCH_SIZE) as $ids) {
-            $this->userRepository->getUsersByIds($ids);
+        try {
+            foreach (array_chunk($userIds, self::BATCH_SIZE) as $ids) {
+                $this->identityLookup->getUsersByIds($ids);
+            }
+        } catch (IdentityUnavailableException) {
         }
     }
 }

@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace App\Api\Mapper\Output;
 
-use Alchemy\AuthBundle\Repository\GroupRepository;
-use Alchemy\AuthBundle\Repository\UserRepository;
 use App\Api\Model\Output\AttributeFilterRuleOutput;
 use App\Entity\Core\AttributeFilterRule;
+use App\Service\User\IdentityLookup;
+use App\Service\User\IdentityUnavailableException;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
 #[AsTaggedItem(index: AttributeFilterRuleOutput::class)]
 final readonly class AttributeFilterRuleOutputMapper implements OutputMapperInterface
 {
     public function __construct(
-        private UserRepository $userRepository,
-        private GroupRepository $groupRepository,
+        private IdentityLookup $identityLookup,
     ) {
     }
 
@@ -36,20 +35,30 @@ final readonly class AttributeFilterRuleOutputMapper implements OutputMapperInte
         $output->setCondition($data->getCondition());
 
         $output->setUsers(array_map(function (string $userId): array {
-            $user = $this->userRepository->getUser($userId);
+            try {
+                $user = $this->identityLookup->getUser($userId);
+                $name = $user ? $user['username'] : 'User not found';
+            } catch (IdentityUnavailableException) {
+                $name = $userId;
+            }
 
             return [
                 'id' => $userId,
-                'name' => $user ? $user['username'] : 'User not found',
+                'name' => $name,
             ];
         }, $data->getUserIds()));
 
         $output->setGroups(array_map(function (string $groupId): array {
-            $group = $this->groupRepository->getGroup($groupId);
+            try {
+                $group = $this->identityLookup->getGroup($groupId);
+                $name = $group ? $group['name'] : 'Group not found';
+            } catch (IdentityUnavailableException) {
+                $name = $groupId;
+            }
 
             return [
                 'id' => $groupId,
-                'name' => $group ? $group['name'] : 'Group not found',
+                'name' => $name,
             ];
         }, $data->getGroupIds()));
 

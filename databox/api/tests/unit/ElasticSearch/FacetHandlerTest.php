@@ -4,16 +4,26 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\ElasticSearch;
 
+use Alchemy\AuthBundle\Repository\GroupRepositoryInterface;
 use Alchemy\AuthBundle\Repository\UserRepositoryInterface;
+use App\Attribute\AttributeTypeRegistry;
+use App\Attribute\Type\KeywordAttributeType;
+use App\Attribute\Type\TextAttributeType;
 use App\Elasticsearch\BuiltInAttribute\BuiltInAttributeRegistry;
+use App\Elasticsearch\BuiltInAttribute\FileFamilyBuiltInAttribute;
 use App\Elasticsearch\BuiltInAttribute\OwnerBuiltInAttribute;
 use App\Elasticsearch\FacetHandler;
+use App\Service\User\IdentityLookup;
 use App\Tests\Unit\Attribute\Type\AttributeTypeRegistryTestFactory;
 use Elastica\Query;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
+use Psr\Log\LogLevel;
+use Psr\Log\NullLogger;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\ServiceLocator;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class FacetHandlerTest extends TestCase
@@ -24,6 +34,7 @@ class FacetHandlerTest extends TestCase
             new BuiltInAttributeRegistry(new ServiceLocator([])),
             AttributeTypeRegistryTestFactory::create(),
             $this->createStub(TranslatorInterface::class),
+            new NullLogger(),
         );
 
         $terms = [
@@ -67,6 +78,7 @@ class FacetHandlerTest extends TestCase
             new BuiltInAttributeRegistry(new ServiceLocator([])),
             AttributeTypeRegistryTestFactory::create(),
             $this->createStub(TranslatorInterface::class),
+            new NullLogger(),
         );
 
         $terms = [
@@ -106,7 +118,7 @@ class FacetHandlerTest extends TestCase
     #[DataProvider('getOwnerFacetCases')]
     public function testBuiltInFacetsSkipTheAttributesDisabledForTheUser(string $requiredRole, array $expectedAggregations): void
     {
-        $owner = new OwnerBuiltInAttribute($this->createStub(UserRepositoryInterface::class), $requiredRole);
+        $owner = new OwnerBuiltInAttribute($this->createIdentityLookup($this->createStub(UserRepositoryInterface::class)), $requiredRole);
         $owner->setSecurity($this->createStub(Security::class));
 
         $handler = new FacetHandler(
@@ -115,6 +127,7 @@ class FacetHandlerTest extends TestCase
             ])),
             AttributeTypeRegistryTestFactory::create(),
             $this->createStub(TranslatorInterface::class),
+            new NullLogger(),
         );
 
         $query = new Query();
@@ -132,5 +145,138 @@ class FacetHandlerTest extends TestCase
     {
         yield 'no required role' => ['', [OwnerBuiltInAttribute::KEY]];
         yield 'required role missing' => ['admin', []];
+    }
+
+    /**
+     * Keycloak refusing the token of the service account must not break the search: the owners are
+     * listed by their identifier, the other facets are untouched.
+     */
+    public function testAFacetWhoseBuiltInAttributeFailsKeepsItsRawBuckets(): void
+    {
+        $userRepository = $this->createStub(UserRepositoryInterface::class);
+        $userRepository->method('getUsersByIds')->willThrowException(new HttpException(401, '{"error":"HTTP 401 Unauthorized"}'));
+        $owner = new OwnerBuiltInAttribute($this->createIdentityLookup($userRepository), '');
+        $owner->setSecurity($this->createStub(Security::class));
+
+        $translator = $this->createStub(TranslatorInterface::class);
+        $translator->method('trans')->willReturnArgument(0);
+        $family = new FileFamilyBuiltInAttribute($translator);
+
+        $logger = $this->createRecordingLogger();
+        $handler = new FacetHandler(
+            new BuiltInAttributeRegistry(new ServiceLocator([
+                OwnerBuiltInAttribute::KEY => fn (): OwnerBuiltInAttribute => $owner,
+                FileFamilyBuiltInAttribute::KEY => fn (): FileFamilyBuiltInAttribute => $family,
+            ])),
+            AttributeTypeRegistryTestFactory::create(),
+            $translator,
+            $logger,
+        );
+
+        $ownerBuckets = [['key' => 'alice-id', 'doc_count' => 2], ['key' => 'bob-id', 'doc_count' => 1]];
+        $facets = $handler->normalizeBuckets([
+            OwnerBuiltInAttribute::KEY => [
+                'meta' => ['displayName' => 'Owner', 'type' => KeywordAttributeType::NAME],
+                'buckets' => $ownerBuckets,
+            ],
+            FileFamilyBuiltInAttribute::KEY => [
+                'meta' => ['displayName' => 'Family', 'type' => KeywordAttributeType::NAME],
+                'buckets' => [['key' => 'image', 'doc_count' => 3]],
+            ],
+        ]);
+
+        $this->assertSame($ownerBuckets, $facets[OwnerBuiltInAttribute::KEY]['buckets']);
+        $this->assertSame(
+            [['key' => ['value' => 'image', 'label' => 'file_family.image'], 'doc_count' => 3]],
+            $facets[FileFamilyBuiltInAttribute::KEY]['buckets'],
+        );
+        // IdentityLookup reports the cause as an error, the facet only warns
+        $this->assertSame([[LogLevel::WARNING, OwnerBuiltInAttribute::KEY]], $logger->records);
+    }
+
+    public function testTheFoundValuesOfAFacetWhoseBuiltInAttributeFailsKeepTheirRawBuckets(): void
+    {
+        $userRepository = $this->createStub(UserRepositoryInterface::class);
+        $userRepository->method('getUsersByIds')->willThrowException(new HttpException(401, 'Unauthorized'));
+        $owner = new OwnerBuiltInAttribute($this->createIdentityLookup($userRepository), '');
+        $owner->setSecurity($this->createStub(Security::class));
+
+        $logger = $this->createRecordingLogger();
+        $handler = new FacetHandler(
+            new BuiltInAttributeRegistry(new ServiceLocator([
+                OwnerBuiltInAttribute::KEY => fn (): OwnerBuiltInAttribute => $owner,
+            ])),
+            AttributeTypeRegistryTestFactory::create(),
+            $this->createStub(TranslatorInterface::class),
+            $logger,
+        );
+
+        $facet = $handler->getBuiltInFacetField(OwnerBuiltInAttribute::KEY);
+        $this->assertNotNull($facet);
+        $buckets = [['key' => 'alice-id', 'doc_count' => 2]];
+
+        $this->assertSame($buckets, $handler->normalizeFoundBuckets($facet, $buckets));
+        $this->assertSame([[LogLevel::WARNING, OwnerBuiltInAttribute::KEY]], $logger->records);
+    }
+
+    public function testAFacetWhoseTypeFailsKeepsItsRawBuckets(): void
+    {
+        $failingType = new class extends TextAttributeType {
+            public const string NAME = 'failing';
+
+            public function normalizeBuckets(array $buckets): array
+            {
+                throw new \LogicException('Unexpected bucket');
+            }
+        };
+
+        $logger = $this->createRecordingLogger();
+        $handler = new FacetHandler(
+            new BuiltInAttributeRegistry(new ServiceLocator([])),
+            new AttributeTypeRegistry([
+                TextAttributeType::NAME => new TextAttributeType(),
+                $failingType::NAME => $failingType,
+            ]),
+            $this->createStub(TranslatorInterface::class),
+            $logger,
+        );
+
+        $buckets = [['key' => 'a', 'doc_count' => 2]];
+        $facets = $handler->normalizeBuckets([
+            'broken_failing_s' => ['meta' => ['type' => $failingType::NAME], 'buckets' => $buckets],
+            'city_text_s' => ['buckets' => $buckets],
+        ]);
+
+        $this->assertSame($buckets, $facets['broken_failing_s']['buckets']);
+        $this->assertSame($buckets, $facets['city_text_s']['buckets']);
+        $this->assertSame([[LogLevel::ERROR, 'broken_failing_s']], $logger->records);
+    }
+
+    private function createIdentityLookup(UserRepositoryInterface $userRepository): IdentityLookup
+    {
+        return new IdentityLookup($userRepository, $this->createStub(GroupRepositoryInterface::class), new NullLogger());
+    }
+
+    /**
+     * @return AbstractLogger&object{records: list<array{string, string|null}>}
+     */
+    private function createRecordingLogger(): AbstractLogger
+    {
+        return new class extends AbstractLogger {
+            /**
+             * The level and the facet of each record.
+             *
+             * @var list<array{string, string|null}>
+             */
+            public array $records = [];
+
+            /**
+             * @param array<string, mixed> $context
+             */
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, $context['facet'] ?? null];
+            }
+        };
     }
 }

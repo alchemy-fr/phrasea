@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\AQL;
 
+use Alchemy\AuthBundle\Repository\GroupRepositoryInterface;
 use Alchemy\AuthBundle\Repository\UserRepositoryInterface;
 use App\Attribute\Type\BooleanAttributeType;
 use App\Attribute\Type\DateAttributeType;
@@ -34,10 +35,12 @@ use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Repository\Core\AssetRepository;
 use App\Repository\Core\CollectionRepository;
+use App\Service\User\IdentityLookup;
 use App\Tests\Unit\Attribute\Type\AttributeTypeRegistryTestFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Contracts\Service\ServiceLocatorTrait;
@@ -514,7 +517,7 @@ class AQLToESQueryTest extends TestCase
      */
     private function createDisabledOwnerBuiltInAttribute(Security $security): OwnerBuiltInAttribute
     {
-        $attribute = new OwnerBuiltInAttribute($this->createStub(UserRepositoryInterface::class), 'admin');
+        $attribute = new OwnerBuiltInAttribute(new IdentityLookup($this->createStub(UserRepositoryInterface::class), $this->createStub(GroupRepositoryInterface::class), new NullLogger()), 'admin');
         $attribute->setSecurity($security);
 
         return $attribute;
