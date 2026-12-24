@@ -219,7 +219,49 @@ class FacetHandlerTest extends TestCase
         $this->assertSame([[LogLevel::WARNING, OwnerBuiltInAttribute::KEY]], $logger->records);
     }
 
-    public function testAFacetWhoseTypeFailsKeepsItsRawBuckets(): void
+    /**
+     * Raw buckets have not been through the rights of the user: out of a failure of the identity
+     * provider, a facet that cannot normalize them shows none.
+     */
+    public function testAFacetWhoseBuiltInAttributeFailsUnexpectedlyHasNoBucket(): void
+    {
+        $userRepository = $this->createStub(UserRepositoryInterface::class);
+        $userRepository->method('getUsersByIds')->willThrowException(new \LogicException('Unexpected user'));
+        $owner = new OwnerBuiltInAttribute($this->createIdentityLookup($userRepository), '');
+        $owner->setSecurity($this->createStub(Security::class));
+
+        $logger = $this->createRecordingLogger();
+        $handler = new FacetHandler(
+            new BuiltInAttributeRegistry(new ServiceLocator([
+                OwnerBuiltInAttribute::KEY => fn (): OwnerBuiltInAttribute => $owner,
+            ])),
+            AttributeTypeRegistryTestFactory::create(),
+            $this->createStub(TranslatorInterface::class),
+            $logger,
+        );
+
+        $buckets = [['key' => 'alice-id', 'doc_count' => 2]];
+        $facets = $handler->normalizeBuckets([
+            OwnerBuiltInAttribute::KEY => [
+                'meta' => ['displayName' => 'Owner', 'type' => KeywordAttributeType::NAME],
+                'buckets' => $buckets,
+            ],
+            'city_text_s' => ['buckets' => $buckets],
+        ]);
+
+        $this->assertSame([], $facets[OwnerBuiltInAttribute::KEY]['buckets']);
+        $this->assertSame($buckets, $facets['city_text_s']['buckets']);
+
+        $facet = $handler->getBuiltInFacetField(OwnerBuiltInAttribute::KEY);
+        $this->assertNotNull($facet);
+        $this->assertSame([], $handler->normalizeFoundBuckets($facet, $buckets));
+        $this->assertSame([
+            [LogLevel::ERROR, OwnerBuiltInAttribute::KEY],
+            [LogLevel::ERROR, OwnerBuiltInAttribute::KEY],
+        ], $logger->records);
+    }
+
+    public function testAFacetWhoseTypeFailsHasNoBucket(): void
     {
         $failingType = new class extends TextAttributeType {
             public const string NAME = 'failing';
@@ -247,7 +289,7 @@ class FacetHandlerTest extends TestCase
             'city_text_s' => ['buckets' => $buckets],
         ]);
 
-        $this->assertSame($buckets, $facets['broken_failing_s']['buckets']);
+        $this->assertSame([], $facets['broken_failing_s']['buckets']);
         $this->assertSame($buckets, $facets['city_text_s']['buckets']);
         $this->assertSame([[LogLevel::ERROR, 'broken_failing_s']], $logger->records);
     }

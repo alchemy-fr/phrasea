@@ -18,6 +18,7 @@ use App\Integration\IntegrationInterface;
 use App\Integration\IntegrationRegistry;
 use App\Repository\Core\WorkspaceRepository;
 use App\Security\Voter\AbstractVoter;
+use App\Security\Voter\WorkspaceVoter;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class WorkspaceIntegrationCollectionProvider extends AbstractCollectionProvider
@@ -40,8 +41,8 @@ class WorkspaceIntegrationCollectionProvider extends AbstractCollectionProvider
             return [];
         }
 
-        // An OAuth client has no account nor group, hence no ACE: once allowed to list,
-        // it gets every integration the filters select, private ones included.
+        // An OAuth client has no account nor group, hence no ACE: once allowed to list, it gets
+        // every integration, private ones included, of the workspaces it may read.
         $jwtUser = $user instanceof JwtUser ? $user : null;
         if (null === $jwtUser && !$this->isGranted(AbstractVoter::LIST, new WorkspaceIntegration())) {
             return [];
@@ -115,6 +116,9 @@ class WorkspaceIntegrationCollectionProvider extends AbstractCollectionProvider
                 $aclCondition = WorkspaceRepository::joinReadAcl($queryBuilder, $jwtUser->getId(), $jwtUser->getGroups(), 'w', 'wace', 'w');
                 $queryBuilder->andWhere(sprintf('%2$s OR %1$s.ownerId = :uid OR %1$s.public = true OR t.workspace IS NULL', 'w', $aclCondition))
                     ->setParameter('uid', $jwtUser->getId());
+            } elseif (!$this->isAdmin() && !$this->hasScope(AbstractVoter::READ, WorkspaceVoter::SCOPE_PREFIX)) {
+                // The workspaces WorkspaceVoter lets a client without scope read, as the "workspace" filter checks
+                $queryBuilder->andWhere('t.workspace IS NULL OR w.public = true');
             }
         }
 

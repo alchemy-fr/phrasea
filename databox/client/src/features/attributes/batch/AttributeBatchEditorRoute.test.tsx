@@ -292,6 +292,33 @@ describe('AttributeBatchEditorRoute', () => {
         expect(byId('batch-add-d3').value).toBe('too long');
     });
 
+    it('keeps Tab in a field made of several controls', async () => {
+        await openEditor([
+            definition('d1', 'Title'),
+            definition('d5', 'Tint', {type: AttributeType.Color}),
+        ]);
+        expect(title()).toBe('Tint');
+        const hex = byId('batch-d5');
+        const swatch = document.querySelector<HTMLElement>(
+            '[data-batch-field] button'
+        )!;
+        // The field to type in, not the swatch laid before it
+        expect(focused()).toBe(hex);
+
+        expect(tab(hex, true)).toBe(true);
+        swatch.focus();
+        expect(tab(swatch)).toBe(true);
+        expect(title()).toBe('Tint');
+
+        // Out of its first and last controls, to another attribute
+        expect(tab(swatch, true)).toBe(false);
+        expect(title()).toBe('Title');
+        tab(focused());
+        expect(title()).toBe('Tint');
+        expect(tab(focused())).toBe(false);
+        expect(title()).toBe('Title');
+    });
+
     it('keeps the focus in the field of the only attribute to edit', async () => {
         await openEditor([definitions[2], definitions[3]]);
         expect(title()).toBe('Locked');

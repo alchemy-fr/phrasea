@@ -99,6 +99,20 @@ describe('MultiValueEditor', () => {
         expect(document.body.textContent).toContain('This value is too long');
     });
 
+    it('adds the typed value once Tab leaves a field made of several controls', () => {
+        const onAdd = vi.fn();
+        render(multiEditor(definition({type: AttributeType.Color}), onAdd));
+        const swatch = field().querySelector('button')!;
+
+        fireEvent.change(input(), {target: {value: '#ff0000'}});
+        tab(swatch);
+        tab(input(), {shiftKey: true});
+        expect(onAdd).not.toHaveBeenCalled();
+
+        tab(input());
+        expect(onAdd).toHaveBeenCalledWith('#ff0000');
+    });
+
     it('leaves Tab alone without a typed value', () => {
         const onAdd = vi.fn();
         render(multiEditor(definition(), onAdd));

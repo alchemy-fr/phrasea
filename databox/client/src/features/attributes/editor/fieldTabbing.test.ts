@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import {afterEach, describe, expect, it} from 'vitest';
-import {focusableIn, hasFocusableInStop, nextFieldStop} from './fieldTabbing';
+import {
+    entryIn,
+    focusableIn,
+    hasFocusableInStop,
+    nextFieldStop,
+} from './fieldTabbing';
 
 function build(html: string): HTMLElement {
     const root = document.createElement('div');
@@ -63,6 +68,18 @@ describe('fieldTabbing', () => {
         expect(focusableIn(byId('s1'))).toBe(byId('a'));
         expect(focusableIn(byId('s2'))).toBe(byId('s2'));
         expect(focusableIn(byId('s3'))).toBeUndefined();
+    });
+
+    it('enters a stop by the control to type in', () => {
+        build(`
+            <div id="s1"><button id="swatch">color</button><input id="hex"></div>
+            <div id="s2"><button id="pick">Pick</button><button>Clear</button></div>
+            <div id="s3"><button>x</button><input disabled></div>
+        `);
+
+        expect(entryIn(byId('s1'))).toBe(byId('hex'));
+        expect(entryIn(byId('s2'))).toBe(byId('pick'));
+        expect(entryIn(byId('s3'))).toBe(byId('s3').querySelector('button'));
     });
 
     it('tells whether the stop has another control to reach', () => {
