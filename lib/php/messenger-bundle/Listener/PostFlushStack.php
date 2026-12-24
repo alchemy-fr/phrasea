@@ -85,22 +85,22 @@ final class PostFlushStack
 
         $em = $args->getObjectManager();
         if ($em->getConnection()->getTransactionNestingLevel() > 0) {
-            while ($callback = array_shift($callbacks)) {
+            foreach ($callbacks as $callback) {
                 $this->terminateStackListener->addCallback($callback);
             }
 
-            while ($message = array_shift($messages)) {
+            foreach ($messages as $message) {
                 $this->terminateStackListener->addBusMessage($message);
             }
 
             return;
         }
 
-        while ($callback = array_shift($callbacks)) {
+        foreach ($callbacks as $callback) {
             $callback();
         }
 
-        while ($message = array_shift($messages)) {
+        foreach ($messages as $message) {
             $this->bus->dispatch($message);
         }
     }
