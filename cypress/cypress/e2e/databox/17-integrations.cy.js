@@ -90,6 +90,8 @@ describe('Integrations', () => {
 
         // Written by the form, read back as YAML
         routeDialog().within(() => {
+            // The form of the saved integration replaces the one of the new integration, back in form mode
+            cy.getBySel('integration-change-type').should('not.exist');
             cy.getBySel('integration-config-mode-yaml').click();
             cy.contains('attribute: faces').should('be.visible');
         });
