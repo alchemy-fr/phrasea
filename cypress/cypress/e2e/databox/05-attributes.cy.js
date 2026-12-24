@@ -98,6 +98,52 @@ describe('Attributes', () => {
         cy.get('@assetAttributes.all').should('have.length', 0);
     });
 
+    it('moves from field to field with Tab in the batch editor', () => {
+        const editor = () => cy.getBySel('batch-editor');
+        const title = () => editor().find('[data-batch-values] h2');
+        // The handler only takes Tab from the editor or the body, not from the document
+        const tab = (shiftKey = false) => cy.focused().trigger('keydown', {key: 'Tab', shiftKey});
+        const undoAll = () =>
+            editor()
+                .find('button[aria-label="Undo"]')
+                .then($undo => {
+                    if (!$undo.prop('disabled')) {
+                        cy.wrap($undo).click();
+                        undoAll();
+                    }
+                });
+
+        visitWorkspace(ctx.workspace.id);
+        waitForResults(3);
+        assetItem('Alpha').click();
+        assetItem('Charlie').click({ctrlKey: true});
+        cy.getBySel('selection-actions').contains('button', 'Edit attributes').click();
+        editor().contains('Edit attributes of 2 assets', {timeout: 30000}).should('be.visible');
+        editor().contains('button', 'Select all').invoke('text').should('not.contain', '{{');
+
+        // The field of the attribute has the focus as the editor opens
+        cy.focused().closest('[data-batch-values]').should('exist');
+
+        // So does the one of an attribute picked in the list
+        editor().contains('button', 'Description').click();
+        title().should('have.text', 'Description');
+        cy.focused().should('have.id', `batch-${ctx.description.id}`).type('Tabbed description');
+
+        tab();
+        title().should('not.have.text', 'Description');
+        cy.focused().invoke('attr', 'id').should('match', /^batch-/);
+        cy.focused().should('not.have.id', `batch-${ctx.description.id}`);
+
+        // The value typed right before Tab went to its own attribute
+        tab(true);
+        title().should('have.text', 'Description');
+        cy.focused().should('have.id', `batch-${ctx.description.id}`).and('have.value', 'Tabbed description');
+
+        // Nothing is left to save for the next test to leave the editor
+        undoAll();
+        editor().contains('button', 'Save').should('be.disabled');
+    });
+
     it('manages the entity lists of the workspace', () => {
         const valueCell = text => cy.getBySel('entity-grid').contains('[data-testid=cell-value]', text);
         const rowOf = text => valueCell(text).closest('[role=row]');

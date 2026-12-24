@@ -409,11 +409,11 @@ Attributes that you cannot edit are marked "read only".
 ### Batch editing
 
 1. Select several assets of the same workspace.
-2. Click **Edit attributes**. The batch editor opens with the selected assets at the top.
-3. In the list of attributes, choose an attribute (Tab and Shift+Tab move to the next and previous one).
+2. Click **Edit attributes**. The batch editor opens with the selected assets at the top, and the focus in the field of the current attribute: you can type right away.
+3. In the list of attributes, choose an attribute. Tab and Shift+Tab move to the next and previous one and put the focus in its field, so that you can fill several attributes in a row without the mouse.
 4. Enter the value. It applies to the assets selected at the top: click a thumbnail to work on it alone, ⌘-click on macOS (Ctrl-click elsewhere) or Shift-click to select several.
     - For a single-valued attribute, **Indeterminate** indicates that the assets have different values: a typed value applies to all of them.
-    - For a multi-valued attribute, each value shows the share of assets that have it, with a button to add it to all the selected assets and a button to remove it; **Add to all** adds a new value.
+    - For a multi-valued attribute, each value shows the share of assets that have it, with a button to add it to all the selected assets and a button to remove it; **Add to all** adds a new value, and so does Tab on a value being typed, before moving to the next attribute (a value out of the limits of the attribute keeps the focus in its field).
 5. On the right, the **Values** tab lists the values in use (**Apply to selected**, **Select assets**), and the **Preview** tab shows the result asset by asset.
 6. Click **Save**, check the summary in **Confirm changes?**, then confirm.
 
@@ -694,7 +694,7 @@ On macOS, use ⌘ where the table says Ctrl.
 | Esc | Asset viewer | Close the viewer |
 | Space or K | Video | Play / pause |
 | M / F / C | Video | Mute / full screen / subtitles |
-| Tab / Shift+Tab | Batch editor | Next / previous attribute |
+| Tab / Shift+Tab | Batch editor | Next / previous attribute, with the focus in its field |
 | Enter | Discussion | Send the message (Shift+Enter: new line) |
 | Ctrl+B / Ctrl+I | Discussion | Bold / italic |
 | Delete | Annotations | Delete the selected shape |

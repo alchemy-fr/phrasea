@@ -26,6 +26,7 @@ import {
 } from '@/lib/api/assets';
 import {useAttributeDefinitionList} from '@/features/attributes/useAttributeDefinitionList';
 import {useInfiniteScroll} from '@alchemy/ui/hooks/useInfiniteScroll';
+import {useShortcutLabels} from '@alchemy/ui/hooks/useShortcutLabels';
 import {useCloseRoute} from '@/components/modals/RouteDialog';
 import {Button} from '@alchemy/ui/ui/button';
 import {
@@ -72,6 +73,8 @@ import {getAssetDataTemplates} from '@/lib/api/metadata';
 import {AssetDataTemplateCombobox} from '@/features/upload/AssetDataTemplateCombobox';
 import {applyTemplateValues, keyOf, type ValueMap} from './applyTemplate';
 import {getBatchLimitViolations} from './batchLimits';
+import {nextBatchDefinition} from './batchTabbing';
+import {focusableIn} from '@/features/attributes/editor/fieldTabbing';
 import {FieldError, FieldHelp} from '@alchemy/ui/ui/input';
 import {
     enforcesLimits,
@@ -158,6 +161,7 @@ export function AttributeBatchEditorRoute() {
 
 function AttributeBatchEditor() {
     const {t} = useTranslation();
+    const {shortcut} = useShortcutLabels();
     const close = useCloseRoute();
     const {openModal} = useModals();
     const ids = useMemo<string[]>(() => {
@@ -243,6 +247,27 @@ function AttributeBatchEditor() {
         future: [],
     });
     const [initialized, setInitialized] = useState(false);
+    const rootRef = useRef<HTMLDivElement>(null);
+    /**
+     * Set when the field of the current attribute must take the focus once
+     * rendered. Undo and redo also change the current attribute, without
+     * moving the focus.
+     */
+    const focusRequested = useRef(false);
+    const focusField = useCallback(() => {
+        const field =
+            rootRef.current?.querySelector<HTMLElement>('[data-batch-field]');
+        if (field) {
+            focusableIn(field)?.focus();
+        }
+    }, []);
+    useEffect(() => {
+        if (focusRequested.current && rootRef.current) {
+            // Dropped when the attribute has no field to focus
+            focusRequested.current = false;
+            focusField();
+        }
+    });
     const definitionsRef = useRef<HTMLElement>(null);
     const definitionsSentinel = useInfiniteScroll(
         definitionsRef,
@@ -267,6 +292,7 @@ function AttributeBatchEditor() {
                 },
                 future: [],
             });
+            focusRequested.current = true;
             setInitialized(true);
         }
     }, [
@@ -444,10 +470,57 @@ function AttributeBatchEditor() {
     useEffect(() => {
         setSingleRef.current = setSingle;
     });
-    const debouncedSetSingle = useMemo(
-        () => debounce((v: unknown) => setSingleRef.current(v), 500),
-        []
+    /**
+     * Typed value not applied yet. `setSingle` writes to the attribute and
+     * the sub-selection current when it runs: the value has to be applied
+     * before any of them changes.
+     */
+    const pendingSingle = useRef<{value: unknown} | undefined>(undefined);
+    const applyPendingSingle = useCallback(() => {
+        const pending = pendingSingle.current;
+        pendingSingle.current = undefined;
+        if (pending) {
+            setSingleRef.current(pending.value);
+        }
+    }, []);
+    const debouncedApplySingle = useMemo(
+        () => debounce(applyPendingSingle, 500),
+        [applyPendingSingle]
     );
+    const debouncedSetSingle = useCallback(
+        (value: unknown) => {
+            pendingSingle.current = {value};
+            debouncedApplySingle();
+        },
+        [debouncedApplySingle]
+    );
+    const flushSingle = useCallback(() => {
+        debouncedApplySingle.cancel();
+        applyPendingSingle();
+    }, [debouncedApplySingle, applyPendingSingle]);
+
+    const currentDefinitionId = state.currentDefinition;
+    const goToDefinition = useCallback(
+        (id: string) => {
+            flushSingle();
+            if (id === currentDefinitionId) {
+                focusField();
+            } else {
+                focusRequested.current = true;
+                commit({currentDefinition: id});
+            }
+        },
+        [flushSingle, focusField, commit, currentDefinitionId]
+    );
+    // The keyboard moves through attributes the list may not show
+    useEffect(() => {
+        if (initialized && currentDefinitionId) {
+            // No `scrollIntoView` in jsdom
+            definitionsRef.current
+                ?.querySelector('[aria-current="true"]')
+                ?.scrollIntoView?.({block: 'nearest'});
+        }
+    }, [initialized, currentDefinitionId]);
 
     const addToAll = (value: unknown) => {
         if (!currentDef || value === undefined || value === '') {
@@ -739,28 +812,41 @@ function AttributeBatchEditor() {
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (
-                e.key === 'Tab' &&
+                e.key !== 'Tab' ||
+                e.defaultPrevented ||
+                e.isComposing ||
+                e.ctrlKey ||
+                e.altKey ||
+                e.metaKey
+            ) {
+                return;
+            }
+            // Dialogs, popovers and menus are rendered out of the editor:
+            // Tab stays theirs
+            const root = rootRef.current;
+            if (
+                !root ||
                 !(
-                    document.activeElement instanceof HTMLInputElement &&
-                    document.activeElement.type === 'text' &&
-                    document.activeElement.closest('[data-batch-values]')
+                    e.target === document.body ||
+                    (e.target instanceof Node && root.contains(e.target))
                 )
             ) {
-                const list = definitions.filter(d => d.canEdit !== false);
-                const i = list.findIndex(d => d.id === state.currentDefinition);
-                if (i === list.length - 1 && !e.shiftKey && moreDefinitions) {
-                    // The next definitions are not loaded yet
-                    e.preventDefault();
-                    loadMoreDefinitions();
-                } else if (i >= 0) {
-                    e.preventDefault();
-                    const next =
-                        list[
-                            (i + (e.shiftKey ? list.length - 1 : 1)) %
-                                list.length
-                        ];
-                    commit({currentDefinition: next.id});
-                }
+                return;
+            }
+            const move = nextBatchDefinition(
+                definitions,
+                currentDefinitionId,
+                e.shiftKey,
+                moreDefinitions
+            );
+            if (!move) {
+                return;
+            }
+            e.preventDefault();
+            if (move.type === 'load-more') {
+                loadMoreDefinitions();
+            } else {
+                goToDefinition(move.id);
             }
         };
         window.addEventListener('keydown', onKey);
@@ -768,8 +854,8 @@ function AttributeBatchEditor() {
         return () => window.removeEventListener('keydown', onKey);
     }, [
         definitions,
-        state.currentDefinition,
-        commit,
+        currentDefinitionId,
+        goToDefinition,
         moreDefinitions,
         loadMoreDefinitions,
     ]);
@@ -806,6 +892,7 @@ function AttributeBatchEditor() {
 
     return (
         <div
+            ref={rootRef}
             data-testid="batch-editor"
             className={cn(belowTopBar, 'z-50 flex flex-col bg-background')}
         >
@@ -903,16 +990,27 @@ function AttributeBatchEditor() {
                             }
                         )}
                     </span>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={state.subSelection.length === assets.length}
-                        onClick={() =>
-                            commit({subSelection: assets.map(a => a.id)})
-                        }
+                    <Tooltip
+                        content={t(
+                            'list.select_all',
+                            'Select all ({{shortcut}})',
+                            {shortcut: shortcut('A')}
+                        )}
                     >
-                        <CheckCheckIcon /> {t('list.select_all', 'Select all')}
-                    </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={
+                                state.subSelection.length === assets.length
+                            }
+                            onClick={() =>
+                                commit({subSelection: assets.map(a => a.id)})
+                            }
+                        >
+                            <CheckCheckIcon />{' '}
+                            {t('list.select_all_assets', 'Select all')}
+                        </Button>
+                    </Tooltip>
                     <label className="flex items-center gap-2">
                         <ZoomInIcon
                             className="size-4 shrink-0 text-muted-foreground"
@@ -1035,9 +1133,12 @@ function AttributeBatchEditor() {
                                     state.currentDefinition === def.id &&
                                         'bg-primary/10'
                                 )}
-                                onClick={() =>
-                                    commit({currentDefinition: def.id})
+                                aria-current={
+                                    state.currentDefinition === def.id
+                                        ? 'true'
+                                        : undefined
                                 }
+                                onClick={() => goToDefinition(def.id)}
                             >
                                 <span className="flex items-center gap-1.5">
                                     <span className="min-w-0 flex-1 truncate font-medium">
@@ -1096,6 +1197,7 @@ function AttributeBatchEditor() {
                 <section
                     className="min-w-0 flex-1 overflow-y-auto p-4"
                     data-batch-values
+                    onBlur={flushSingle}
                 >
                     <div className="mb-3 flex items-center gap-2">
                         <h2 className="text-base font-semibold">
@@ -1140,6 +1242,7 @@ function AttributeBatchEditor() {
                         </p>
                     ) : currentDef.multiple ? (
                         <MultiValueEditor
+                            key={currentDef.id}
                             definition={currentDef}
                             distinct={distinct}
                             total={eligible.length}
@@ -1359,7 +1462,7 @@ function ResizeHandle({
 
 type Distinct = {key: string; value: unknown; count: number}[];
 
-function SingleValueEditor({
+export function SingleValueEditor({
     definition,
     distinct,
     total,
@@ -1388,29 +1491,31 @@ function SingleValueEditor({
 
     return (
         <div className="space-y-2">
-            <AttributeWidget
-                id={`batch-${definition.id}`}
-                definition={definition}
-                value={local}
-                indeterminate={
-                    indeterminate && (local === '' || local === undefined)
-                }
-                disabled={!definition.canEdit}
-                {...limits.aria}
-                onChange={(v, item) => {
-                    onItem(definition, item);
-                    setLocal(v);
-                    if (
-                        definition.type === AttributeType.Text ||
-                        definition.type === AttributeType.Textarea ||
-                        definition.type === AttributeType.Number
-                    ) {
-                        onChange(v);
-                    } else {
-                        onCommit(v);
+            <div data-batch-field>
+                <AttributeWidget
+                    id={`batch-${definition.id}`}
+                    definition={definition}
+                    value={local}
+                    indeterminate={
+                        indeterminate && (local === '' || local === undefined)
                     }
-                }}
-            />
+                    disabled={!definition.canEdit}
+                    {...limits.aria}
+                    onChange={(v, item) => {
+                        onItem(definition, item);
+                        setLocal(v);
+                        if (
+                            definition.type === AttributeType.Text ||
+                            definition.type === AttributeType.Textarea ||
+                            definition.type === AttributeType.Number
+                        ) {
+                            onChange(v);
+                        } else {
+                            onCommit(v);
+                        }
+                    }}
+                />
+            </div>
             {limits.messages}
             {indeterminate ? (
                 <p className="text-xs text-muted-foreground">
@@ -1424,7 +1529,7 @@ function SingleValueEditor({
     );
 }
 
-function MultiValueEditor({
+export function MultiValueEditor({
     definition,
     distinct,
     total,
@@ -1505,7 +1610,33 @@ function MultiValueEditor({
                 ))}
             </ul>
             <div className="flex items-start gap-2">
-                <div className="flex-1">
+                <div
+                    className="flex-1"
+                    data-batch-field
+                    onKeyDown={e => {
+                        if (
+                            e.key !== 'Tab' ||
+                            e.ctrlKey ||
+                            e.altKey ||
+                            e.metaKey ||
+                            e.nativeEvent.isComposing ||
+                            // React also bubbles the events of the portals
+                            !e.currentTarget.contains(e.target as Node) ||
+                            draft === '' ||
+                            draft === undefined
+                        ) {
+                            return;
+                        }
+                        if (canAdd) {
+                            // The editor then moves to the next attribute
+                            onAdd(draft);
+                            setDraft('');
+                        } else {
+                            // Out of limits: the focus stays in the field
+                            e.preventDefault();
+                        }
+                    }}
+                >
                     <AttributeWidget
                         id={`batch-add-${definition.id}`}
                         definition={definition}
