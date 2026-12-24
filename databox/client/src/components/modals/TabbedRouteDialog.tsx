@@ -6,7 +6,6 @@ import {
     ReactNode,
     useContext,
     useMemo,
-    useRef,
     useState,
 } from 'react';
 import {usePathname} from 'next/navigation';
@@ -64,6 +63,11 @@ export type DialogTab<P extends object> = {
  *
  * Each tab is its own unsaved-changes scope: leaving a tab holding unsaved
  * changes asks first, and a discarded tab is remounted (its edits dropped).
+ *
+ * The tabs are activated manually (click, Enter or Space; the arrow keys only
+ * move the focus): a tab the user refused to switch to keeps the focus — the
+ * discard prompt gives it back when it closes — and the focus alone must not
+ * select it.
  *
  * The URL below the tab (`…/manage/:tab/:item…`) belongs to the tab
  * (`useRoutePath`): it mirrors what the tab shows, e.g. the item edited.
@@ -193,18 +197,10 @@ function DialogTabs<P extends object>({
     const tabHref = (tab: string, path = paths[tab] ?? '') =>
         joinRoutePath(buildTabHref(tab), path ? path.split('/') : []);
 
-    // A mouse selection reaches `onValueChange` twice (Radix focuses the
-    // trigger, then handles the mouse down) before the URL change renders:
-    // keep it to one history entry and one discard prompt per switch.
-    const requested = useRef<string | null>(null);
     const selectTab = (next: string) => {
-        if (next === active || next === requested.current) {
+        if (next === active) {
             return;
         }
-        requested.current = next;
-        queueMicrotask(() => {
-            requested.current = null;
-        });
         const go = () => pushPath(tabHref(next));
         if (!hasUnsavedChanges(tabScope(active))) {
             go();
@@ -218,6 +214,7 @@ function DialogTabs<P extends object>({
         <Tabs
             value={active}
             onValueChange={selectTab}
+            activationMode="manual"
             orientation="vertical"
             className="-mx-6 flex min-h-0 flex-1 border-t px-6"
         >
