@@ -74,7 +74,10 @@ import {AssetDataTemplateCombobox} from '@/features/upload/AssetDataTemplateComb
 import {applyTemplateValues, keyOf, type ValueMap} from './applyTemplate';
 import {getBatchLimitViolations} from './batchLimits';
 import {nextBatchDefinition} from './batchTabbing';
-import {focusableIn} from '@/features/attributes/editor/fieldTabbing';
+import {
+    entryIn,
+    hasFocusableInStop,
+} from '@/features/attributes/editor/fieldTabbing';
 import {FieldError, FieldHelp} from '@alchemy/ui/ui/input';
 import {
     enforcesLimits,
@@ -258,7 +261,7 @@ function AttributeBatchEditor() {
         const field =
             rootRef.current?.querySelector<HTMLElement>('[data-batch-field]');
         if (field) {
-            focusableIn(field)?.focus();
+            entryIn(field)?.focus();
         }
     }, []);
     useEffect(() => {
@@ -830,6 +833,13 @@ function AttributeBatchEditor() {
                     e.target === document.body ||
                     (e.target instanceof Node && root.contains(e.target))
                 )
+            ) {
+                return;
+            }
+            // In a widget made of several controls, Tab reaches the next one
+            if (
+                e.target instanceof Element &&
+                hasFocusableInStop(root, e.target, e.shiftKey)
             ) {
                 return;
             }
@@ -1491,7 +1501,7 @@ export function SingleValueEditor({
 
     return (
         <div className="space-y-2">
-            <div data-batch-field>
+            <div data-batch-field data-attr-stop>
                 <AttributeWidget
                     id={`batch-${definition.id}`}
                     definition={definition}
@@ -1613,6 +1623,7 @@ export function MultiValueEditor({
                 <div
                     className="flex-1"
                     data-batch-field
+                    data-attr-stop
                     onKeyDown={e => {
                         if (
                             e.key !== 'Tab' ||
@@ -1622,6 +1633,12 @@ export function MultiValueEditor({
                             e.nativeEvent.isComposing ||
                             // React also bubbles the events of the portals
                             !e.currentTarget.contains(e.target as Node) ||
+                            // Tab stays in the field
+                            hasFocusableInStop(
+                                e.currentTarget,
+                                e.target as Element,
+                                e.shiftKey
+                            ) ||
                             draft === '' ||
                             draft === undefined
                         ) {

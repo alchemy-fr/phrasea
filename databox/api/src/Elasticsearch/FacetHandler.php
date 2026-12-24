@@ -147,7 +147,7 @@ final readonly class FacetHandler
             try {
                 $f['buckets'] = self::filterBuckets($type->normalizeBuckets($f['buckets']));
             } catch (\Throwable $e) {
-                $this->logNormalizationFailure(sprintf('Error normalizing buckets of the "%s" facet with "%s" type: %s', $k, $type::getName(), $e->getMessage()), (string) $k, $e);
+                $f['buckets'] = $this->recoverBuckets($f['buckets'], sprintf('Error normalizing buckets of the "%s" facet with "%s" type: %s', $k, $type::getName(), $e->getMessage()), (string) $k, $e);
             }
 
             if (ESFacetInterface::TYPE_TEXT !== $widget = $type->getFacetType()) {
@@ -165,9 +165,7 @@ final readonly class FacetHandler
     }
 
     /**
-     * The buckets as the built-in attribute presents them (labels in place of identifiers…). A facet
-     * must not break the search it comes with: when the attribute fails, the buckets stay as
-     * Elasticsearch returned them, with their raw keys.
+     * The buckets as the built-in attribute presents them (labels in place of identifiers…).
      *
      * @param array<array<string, mixed>> $buckets
      *
@@ -179,19 +177,32 @@ final readonly class FacetHandler
             return self::filterBuckets($builtInAttribute->normalizeBuckets($buckets));
         } catch (\Throwable $e) {
             $key = $builtInAttribute::getKey();
-            $this->logNormalizationFailure(sprintf('Error normalizing buckets with "%s" facet: %s', $key, $e->getMessage()), $key, $e);
 
-            return $buckets;
+            return $this->recoverBuckets($buckets, sprintf('Error normalizing buckets with "%s" facet: %s', $key, $e->getMessage()), $key, $e);
         }
     }
 
-    private function logNormalizationFailure(string $message, string $facet, \Throwable $e): void
+    /**
+     * The buckets left to a facet that failed to normalize them: a facet must not break the search
+     * it comes with. Normalizing also removes what the user may not see (ancestors of a collection,
+     * deleted entities), so the buckets are only kept as Elasticsearch returned them when the
+     * identity provider is down, the owners being then listed by their identifier. After any other
+     * failure, the facet has no bucket.
+     *
+     * @param array<array<string, mixed>> $buckets
+     *
+     * @return array<array<string, mixed>>
+     */
+    private function recoverBuckets(array $buckets, string $message, string $facet, \Throwable $e): array
     {
+        $identityUnavailable = $e instanceof IdentityUnavailableException;
         // IdentityLookup has already logged the failure of the identity provider as an error
-        $this->logger->log($e instanceof IdentityUnavailableException ? LogLevel::WARNING : LogLevel::ERROR, $message, [
+        $this->logger->log($identityUnavailable ? LogLevel::WARNING : LogLevel::ERROR, $message, [
             'facet' => $facet,
             'exception' => $e,
         ]);
+
+        return $identityUnavailable ? $buckets : [];
     }
 
     /**

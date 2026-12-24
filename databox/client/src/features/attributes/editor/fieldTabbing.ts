@@ -31,6 +31,18 @@ export function focusableIn(stop: HTMLElement): HTMLElement | undefined {
     return focusablesIn(stop)[0];
 }
 
+const ENTRY = 'input, textarea, select, [role=combobox]';
+
+/**
+ * The element of the stop taking the focus when the keyboard enters it: the
+ * control the value is typed in rather than a button laid before it.
+ */
+export function entryIn(stop: HTMLElement): HTMLElement | undefined {
+    const list = focusablesIn(stop);
+
+    return list.find(el => el.matches(ENTRY)) ?? list[0];
+}
+
 function stopOf(root: HTMLElement, el: Element): HTMLElement | undefined {
     const stop = el.closest<HTMLElement>(`[${FIELD_STOP_ATTR}]`);
 
