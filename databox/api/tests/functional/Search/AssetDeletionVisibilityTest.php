@@ -83,6 +83,9 @@ final class AssetDeletionVisibilityTest extends AbstractSearchTestCase
         $trashed = $this->reloadAsset($trashedId);
         $trashed->setKey('trashed-key');
         self::getEntityManager()->flush();
+        // Indexed now: left pending, this change would be indexed when the request below
+        // terminates, from the database where the asset is not trashed yet
+        $this->indexAssets();
         $workspaceId = $trashed->getWorkspaceId();
         $queue = InterceptedTransports::intercept(self::getContainer(), 'p2');
 
