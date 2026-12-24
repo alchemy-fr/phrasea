@@ -13,6 +13,7 @@ use App\Entity\Integration\WorkspaceIntegration;
 use App\Integration\Phrasea\Uploader\UploaderIntegration;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\Api\Platform\IntegrationTestTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Integrations are set up on a workspace, or on the whole instance (no
@@ -80,6 +81,30 @@ class WorkspaceIntegrationTest extends AbstractDataboxTestCase
         ]);
 
         $this->assertResponseStatusCodeSame(422);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function wronglyTypedFieldProvider(): iterable
+    {
+        yield 'integration as a list' => [['integration' => ['phrasea.expose']]];
+        yield 'integration as an object' => [['integration' => ['id' => 'phrasea.expose']]];
+        yield 'config as a string' => [['config' => 'baseUrl']];
+    }
+
+    /**
+     * @param array<string, mixed> $override
+     */
+    #[DataProvider('wronglyTypedFieldProvider')]
+    public function testAWronglyTypedFieldIsABadRequest(array $override): void
+    {
+        static::createClient()->request('POST', '/integrations', [
+            'headers' => $this->getAuthHeaders(KeycloakClientTestMock::ADMIN_UID),
+            'json' => [...self::EXPOSE, ...$override],
+        ]);
+
+        $this->assertResponseStatusCodeSame(400);
     }
 
     public function testAnUnknownRenditionIsAViolation(): void
