@@ -581,7 +581,7 @@ A basket is a selection of assets, kept temporarily or permanently, to work on t
 
 ### Accessing baskets
 
-The **Baskets** tab of the side panel lists your baskets, with their number of items. Click a basket to open it. **Display archived** also shows the archived baskets.
+The **Baskets** tab of the side panel lists your baskets, with their number of items, the most recently created first. Click a basket to open it. **Display archived** also shows the archived baskets.
 
 ### Creating a basket
 

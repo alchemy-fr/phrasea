@@ -60,6 +60,7 @@ export const useBasketStore = create<State>((set, get) => ({
             const page = await getBaskets({
                 query: query || undefined,
                 includeArchived: includeArchived || undefined,
+                order: 'createdAt',
             });
             const storedId =
                 typeof window !== 'undefined'

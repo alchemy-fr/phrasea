@@ -24,7 +24,29 @@ describe('useBasketStore.load', () => {
             baskets: [],
             loaded: false,
             loading: false,
+            query: '',
+            includeArchived: false,
             error: undefined,
+        });
+    });
+
+    it('asks for the most recently created baskets first', async () => {
+        api.getBaskets.mockResolvedValue({items: [], total: 0});
+        await useBasketStore.getState().load();
+
+        expect(api.getBaskets).toHaveBeenLastCalledWith({
+            query: undefined,
+            includeArchived: undefined,
+            order: 'createdAt',
+        });
+
+        useBasketStore.getState().setIncludeArchived(true);
+        await vi.waitFor(() => expect(api.getBaskets).toHaveBeenCalledTimes(2));
+
+        expect(api.getBaskets).toHaveBeenLastCalledWith({
+            query: undefined,
+            includeArchived: true,
+            order: 'createdAt',
         });
     });
 
@@ -110,7 +132,10 @@ describe('useBasketStore.loadMore', () => {
         await vi.waitFor(() =>
             expect(useBasketStore.getState().loaded).toBe(true)
         );
-        expect(api.getBaskets).toHaveBeenLastCalledWith({query: 'foo'});
+        expect(api.getBaskets).toHaveBeenLastCalledWith({
+            query: 'foo',
+            order: 'createdAt',
+        });
 
         resolvePage({items: [{id: 'b2'}], total: 2});
         await pending;
@@ -121,6 +146,37 @@ describe('useBasketStore.loadMore', () => {
         });
         expect(useBasketStore.getState().baskets.map(b => b.id)).toEqual([
             'f1',
+        ]);
+    });
+});
+
+describe('useBasketStore.upsert', () => {
+    beforeEach(() => {
+        useBasketStore.setState({
+            baskets: [
+                {id: 'b1', title: 'One'} as never,
+                {id: 'b2', title: 'Two'} as never,
+            ],
+            current: undefined,
+        });
+    });
+
+    it('puts an unknown basket first', () => {
+        useBasketStore.getState().upsert({id: 'b3'} as never);
+
+        expect(useBasketStore.getState().baskets.map(b => b.id)).toEqual([
+            'b3',
+            'b1',
+            'b2',
+        ]);
+    });
+
+    it('keeps a known basket at its place', () => {
+        useBasketStore.getState().upsert({id: 'b2', title: 'Renamed'} as never);
+
+        expect(useBasketStore.getState().baskets).toEqual([
+            {id: 'b1', title: 'One'},
+            {id: 'b2', title: 'Renamed'},
         ]);
     });
 });
