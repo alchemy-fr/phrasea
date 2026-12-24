@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Elasticsearch\BuiltInAttribute;
 
-use Alchemy\AuthBundle\Repository\UserRepositoryInterface;
 use Alchemy\AuthBundle\Security\Traits\SecurityAwareTrait;
 use App\Attribute\Type\KeywordAttributeType;
 use App\Entity\Core\Asset;
+use App\Service\User\IdentityLookup;
+use App\Service\User\IdentityUnavailableException;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -19,7 +20,7 @@ final class OwnerBuiltInAttribute extends AbstractBuiltInAttribute
     public const string KEY = '@owner';
 
     public function __construct(
-        private readonly UserRepositoryInterface $userRepository,
+        private readonly IdentityLookup $identityLookup,
         #[Autowire(env: 'API_ASSET_OWNER_PROPERTY_REQUIRED_ROLE')]
         private readonly string $ownerPropertyRequiredRole,
 
@@ -30,11 +31,13 @@ final class OwnerBuiltInAttribute extends AbstractBuiltInAttribute
      * @param array<array<string, mixed>> $buckets
      *
      * @return array<array<string, mixed>|null>
+     *
+     * @throws IdentityUnavailableException
      */
     #[\Override]
     public function normalizeBuckets(array $buckets): array
     {
-        $users = $this->userRepository->getUsersByIds(array_map(fn (array $bucket): string => $bucket['key'], $buckets));
+        $users = $this->identityLookup->getUsersByIds(array_map(fn (array $bucket): string => $bucket['key'], $buckets));
 
         return array_map(function (array $bucket) use ($users): ?array {
             $user = $users[$bucket['key']] ?? null;
@@ -80,7 +83,15 @@ final class OwnerBuiltInAttribute extends AbstractBuiltInAttribute
         if (empty($item)) {
             return null;
         }
-        $users = $this->userRepository->getUsersByIds([$item]);
+
+        try {
+            $users = $this->identityLookup->getUsersByIds([$item]);
+        } catch (IdentityUnavailableException) {
+            return [
+                'id' => $item,
+                'username' => $item,
+            ];
+        }
 
         return [
             'id' => $item,

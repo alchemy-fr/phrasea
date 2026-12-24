@@ -7,10 +7,14 @@ namespace App\Elasticsearch;
 use App\Attribute\AttributeTypeRegistry;
 use App\Attribute\Type\EntityAttributeType;
 use App\Attribute\Type\TextAttributeType;
+use App\Elasticsearch\BuiltInAttribute\BuiltInAttributeInterface;
 use App\Elasticsearch\BuiltInAttribute\BuiltInAttributeRegistry;
 use App\Elasticsearch\Facet\FacetField;
+use App\Service\User\IdentityUnavailableException;
 use Elastica\Aggregation\Missing;
 use Elastica\Query;
+use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 final readonly class FacetHandler
@@ -26,6 +30,7 @@ final readonly class FacetHandler
         private BuiltInAttributeRegistry $builtInAttributeRegistry,
         private AttributeTypeRegistry $attributeTypeRegistry,
         private TranslatorInterface $translator,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -85,7 +90,7 @@ final readonly class FacetHandler
     public function normalizeFoundBuckets(FacetField $facet, array $buckets): array
     {
         if (null !== $facet->builtIn) {
-            $buckets = self::filterBuckets($facet->builtIn->normalizeBuckets($buckets));
+            $buckets = $this->normalizeBuiltInBuckets($facet->builtIn, $buckets);
         }
 
         return self::filterBuckets($facet->type instanceof EntityAttributeType
@@ -135,18 +140,14 @@ final readonly class FacetHandler
 
             $builtInAttribute = $this->builtInAttributeRegistry->getBuiltInAttribute($k);
             if ($builtInAttribute) {
-                try {
-                    $f['buckets'] = self::filterBuckets($builtInAttribute->normalizeBuckets($f['buckets']));
-                } catch (\Throwable $e) {
-                    throw new \Exception(sprintf('Error normalizing buckets with "%s" facet: %s', $builtInAttribute::getKey(), $e->getMessage()), 0, $e);
-                }
+                $f['buckets'] = $this->normalizeBuiltInBuckets($builtInAttribute, $f['buckets']);
             }
 
             $type = $this->attributeTypeRegistry->getStrictType($f['meta']['type'] ?? TextAttributeType::NAME);
             try {
                 $f['buckets'] = self::filterBuckets($type->normalizeBuckets($f['buckets']));
             } catch (\Throwable $e) {
-                throw new \Exception(sprintf('Error normalizing buckets of the "%s" facet with "%s" type: %s', $k, $type::getName(), $e->getMessage()), 0, $e);
+                $this->logNormalizationFailure(sprintf('Error normalizing buckets of the "%s" facet with "%s" type: %s', $k, $type::getName(), $e->getMessage()), (string) $k, $e);
             }
 
             if (ESFacetInterface::TYPE_TEXT !== $widget = $type->getFacetType()) {
@@ -161,6 +162,36 @@ final readonly class FacetHandler
         }
 
         return $mergedFacets;
+    }
+
+    /**
+     * The buckets as the built-in attribute presents them (labels in place of identifiers…). A facet
+     * must not break the search it comes with: when the attribute fails, the buckets stay as
+     * Elasticsearch returned them, with their raw keys.
+     *
+     * @param array<array<string, mixed>> $buckets
+     *
+     * @return array<array<string, mixed>>
+     */
+    private function normalizeBuiltInBuckets(BuiltInAttributeInterface $builtInAttribute, array $buckets): array
+    {
+        try {
+            return self::filterBuckets($builtInAttribute->normalizeBuckets($buckets));
+        } catch (\Throwable $e) {
+            $key = $builtInAttribute::getKey();
+            $this->logNormalizationFailure(sprintf('Error normalizing buckets with "%s" facet: %s', $key, $e->getMessage()), $key, $e);
+
+            return $buckets;
+        }
+    }
+
+    private function logNormalizationFailure(string $message, string $facet, \Throwable $e): void
+    {
+        // IdentityLookup has already logged the failure of the identity provider as an error
+        $this->logger->log($e instanceof IdentityUnavailableException ? LogLevel::WARNING : LogLevel::ERROR, $message, [
+            'facet' => $facet,
+            'exception' => $e,
+        ]);
     }
 
     /**
