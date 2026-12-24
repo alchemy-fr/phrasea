@@ -483,12 +483,46 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         );
 
         // Without filter: the instance-wide integrations and those of every workspace that is not deleted
-        foreach (['admin', 'integration:list'] as $scope) {
+        foreach (['admin', 'integration:list workspace:read', 'integration:list workspace:edit'] as $scope) {
             $this->assertEqualsCanonicalizing(
                 [$private->getId(), $otherIntegration->getId(), $global->getId(), $privateGlobal->getId()],
                 array_values(array_intersect($ids, array_keys($this->listIntegrationsAsClient($scope, ['limit' => 100])))),
             );
         }
+    }
+
+    public function testAnOAuthClientListsWithoutFilterTheIntegrationsOfTheWorkspacesItMayRead(): void
+    {
+        $workspace = $this->createSharedWorkspace();
+        $public = $this->createWorkspace(['ownerId' => self::OWNER, 'name' => 'Public', 'slug' => 'public', 'public' => true]);
+        $deleted = $this->createWorkspace(['ownerId' => self::OWNER, 'name' => 'Deleted', 'slug' => 'deleted', 'public' => true]);
+        $private = $this->createIntegration($workspace, 'remove.bg', public: false);
+        $shared = $this->createIntegration($workspace, 'remove.bg', public: true, name: 'Shared');
+        $ofPublic = $this->createIntegration($public, 'remove.bg', public: false);
+        $ofDeleted = $this->createIntegration($deleted, 'remove.bg', public: true);
+        $global = $this->createIntegration(null, 'phrasea.expose', self::EXPOSE_CONFIG, public: true, ownerId: KeycloakClientTestMock::ADMIN_UID);
+        $privateGlobal = $this->createIntegration(null, 'phrasea.expose', self::EXPOSE_CONFIG, public: false, ownerId: KeycloakClientTestMock::ADMIN_UID);
+        $ids = [$private->getId(), $shared->getId(), $ofPublic->getId(), $ofDeleted->getId(), $global->getId(), $privateGlobal->getId()];
+
+        $em = self::getEntityManager();
+        $em->find(Workspace::class, $deleted->getId())->setDeletedAt(new \DateTimeImmutable());
+        $em->flush();
+
+        $integrations = $this->listIntegrationsAsClient('integration:list', ['limit' => 100]);
+
+        // As with the workspace filter, the list scope alone only reaches the public workspaces
+        $this->assertEqualsCanonicalizing(
+            [$ofPublic->getId(), $global->getId(), $privateGlobal->getId()],
+            array_values(array_intersect($ids, array_keys($integrations))),
+        );
+        $this->assertSame([$public->getId()], array_values(array_unique(array_filter(array_map(
+            fn (array $integration): ?string => $integration['workspace']['id'] ?? null,
+            $integrations,
+        )))));
+        $this->assertArrayHasKey(
+            $ofPublic->getId(),
+            $this->listIntegrationsAsClient('integration:list', ['workspace' => '/workspaces/'.$public->getId()]),
+        );
     }
 
     public function testAnIntegrationNameIsUniqueInItsWorkspaceForItsType(): void
