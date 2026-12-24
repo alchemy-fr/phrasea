@@ -7,12 +7,15 @@ namespace App\Tests\Functional\Api\Asset;
 use Alchemy\AclBundle\Security\PermissionInterface;
 use App\Consumer\Handler\Asset\AssetsDelete;
 use App\Consumer\Handler\Asset\AssetsRestore;
+use App\Doctrine\Delete\AssetDelete;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Entity\Core\CollectionAsset;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Tests\Functional\AbstractDataboxTestCase;
 use App\Tests\Functional\InterceptedTransports;
+use Doctrine\ORM\Event\PostLoadEventArgs;
+use Doctrine\ORM\Events;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Ramsey\Uuid\Uuid;
 
@@ -280,6 +283,74 @@ final class AssetDeleteTest extends AbstractDataboxTestCase
         $this->assertNull($this->reloadAsset($deletedItem->getId()));
         $this->assertNotNull($this->reloadAsset($keptItem->getId()));
         $this->assertCount(0, self::getEntityManager()->getRepository(CollectionAsset::class)->findBy(['asset' => $deletedItem->getId()]));
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function loadedStoryCollectionProvider(): iterable
+    {
+        yield 'relations not loaded' => [false];
+        yield 'relations already loaded' => [true];
+    }
+
+    /**
+     * A story may hold a very large number of items: neither its deletion nor the purge
+     * of its collection loads their relations.
+     */
+    #[DataProvider('loadedStoryCollectionProvider')]
+    public function testHardDeleteAStoryDoesNotLoadTheRelationsToItsItems(bool $alreadyLoaded): void
+    {
+        $workspace = $this->createOwnedWorkspace();
+        $deletedItemId = $this->createAsset(['ownerId' => self::OWNER])->getId();
+        $keptItemIds = [];
+        for ($i = 0; $i < 3; ++$i) {
+            $keptItemIds[] = $this->createAsset(['ownerId' => self::OWNER])->getId();
+        }
+        $story = $this->request('POST', '/assets', self::OWNER, [
+            'workspace' => '/workspaces/'.$workspace->getId(),
+            'isStory' => true,
+        ])->toArray();
+        $this->assertResponseStatusCodeSame(201);
+        $storyCollectionId = $story['storyCollection']['id'];
+        foreach ([$deletedItemId, ...$keptItemIds] as $id) {
+            $this->addAssetToCollection($storyCollectionId, $id);
+        }
+
+        $em = self::getEntityManager();
+        $em->clear();
+        if ($alreadyLoaded) {
+            $this->assertCount(4, $em->find(Collection::class, $storyCollectionId)->getAssets()->toArray());
+        }
+
+        $listener = new class {
+            /** @var list<string> */
+            public array $assetIds = [];
+
+            public function postLoad(PostLoadEventArgs $args): void
+            {
+                $entity = $args->getObject();
+                if ($entity instanceof CollectionAsset) {
+                    $this->assetIds[] = $entity->getAsset()->getId();
+                }
+            }
+        };
+        $em->getEventManager()->addEventListener(Events::postLoad, $listener);
+        try {
+            self::getService(AssetDelete::class)->deleteAssets([$deletedItemId, $story['id']]);
+        } finally {
+            $em->getEventManager()->removeEventListener(Events::postLoad, $listener);
+        }
+
+        $this->assertSame([], array_values(array_intersect($listener->assetIds, $keptItemIds)));
+
+        $this->assertNull($this->reloadAsset($story['id']));
+        $this->assertNull($this->reloadAsset($deletedItemId));
+        foreach ($keptItemIds as $id) {
+            $this->assertNotNull($this->reloadAsset($id));
+        }
+        $this->assertNull(self::getEntityManager()->find(Collection::class, $storyCollectionId), 'The collection is purged by the worker');
+        $this->assertCount(0, self::getEntityManager()->getRepository(CollectionAsset::class)->findBy(['collection' => $storyCollectionId]));
     }
 
     public function testRestoreRequiresTheDeletePermission(): void
