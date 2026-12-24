@@ -409,11 +409,11 @@ Les attributs que vous ne pouvez pas modifier sont marqués « lecture seule �
 ### Modifier par lot
 
 1. Sélectionnez plusieurs assets du même espace de travail.
-2. Cliquez sur **Modifier les attributs**. L'éditeur par lot s'ouvre avec les assets sélectionnés en haut.
-3. Dans la liste des attributs, choisissez un attribut (Tab et Maj+Tab passent au suivant et au précédent).
+2. Cliquez sur **Modifier les attributs**. L'éditeur par lot s'ouvre avec les assets sélectionnés en haut, et le focus dans le champ de l'attribut courant : vous pouvez saisir tout de suite.
+3. Dans la liste des attributs, choisissez un attribut. Tab et Maj+Tab passent au suivant et au précédent et placent le focus dans son champ : vous pouvez ainsi remplir plusieurs attributs à la suite sans la souris.
 4. Saisissez la valeur. Elle s'applique aux assets sélectionnés en haut : cliquez sur une vignette pour travailler sur elle seule, ⌘-clic sur macOS (Ctrl-clic ailleurs) ou Maj-clic pour en sélectionner plusieurs.
     - Pour un attribut à valeur unique, **Indéterminé** signale que les assets ont des valeurs différentes : une valeur saisie s'applique à tous.
-    - Pour un attribut multivalué, chaque valeur indique la part des assets qui l'ont, avec un bouton pour l'ajouter à tous les assets sélectionnés et un bouton pour la retirer ; **Ajouter à tous** ajoute une nouvelle valeur.
+    - Pour un attribut multivalué, chaque valeur indique la part des assets qui l'ont, avec un bouton pour l'ajouter à tous les assets sélectionnés et un bouton pour la retirer ; **Ajouter à tous** ajoute une nouvelle valeur, tout comme Tab sur une valeur en cours de saisie, avant de passer à l'attribut suivant (une valeur hors des limites de l'attribut garde le focus dans son champ).
 5. À droite, l'onglet **Valeurs** liste les valeurs utilisées (**Appliquer à la sélection**, **Sélectionner des assets**), et l'onglet **Aperçu** montre le résultat asset par asset.
 6. Cliquez sur **Enregistrer**, vérifiez le récapitulatif dans **Confirmer les modifications ?**, puis confirmez.
 
@@ -694,7 +694,7 @@ Sur macOS, utilisez ⌘ là où le tableau indique Ctrl.
 | Échap | Visionneuse | Fermer la visionneuse |
 | Espace ou K | Vidéo | Lecture / pause |
 | M / F / C | Vidéo | Muet / plein écran / sous-titres |
-| Tab / Maj+Tab | Éditeur par lot | Attribut suivant / précédent |
+| Tab / Maj+Tab | Éditeur par lot | Attribut suivant / précédent, le focus dans son champ |
 | Entrée | Discussion | Envoyer le message (Maj+Entrée : nouvelle ligne) |
 | Ctrl+B / Ctrl+I | Discussion | Gras / italique |
 | Suppr | Annotations | Supprimer la forme sélectionnée |
