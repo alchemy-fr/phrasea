@@ -6,6 +6,7 @@ namespace App\Tests\Functional\Api\Platform;
 
 use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
+use App\Entity\Core\Workspace;
 use App\Entity\Integration\IntegrationData;
 use App\Entity\Integration\IntegrationToken;
 use App\Entity\Integration\WorkspaceIntegration;
@@ -375,6 +376,179 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         $this->assertSame(0, $response->toArray()['totalItems']);
     }
 
+    public function testAnOAuthClientWithoutTheListScopeListsNothing(): void
+    {
+        $workspace = $this->createSharedWorkspace();
+        $this->createIntegration($workspace, 'remove.bg', public: true);
+        $this->createIntegration(null, 'phrasea.expose', self::EXPOSE_CONFIG, public: true, ownerId: KeycloakClientTestMock::ADMIN_UID);
+
+        foreach (['', 'workspace:read integration:read'] as $scope) {
+            foreach ([[], ['workspace' => '/workspaces/'.$workspace->getId()], ['global' => 1]] as $query) {
+                $response = static::createClient()->request('GET', '/integrations', [
+                    'headers' => $this->clientHeaders($scope),
+                    'query' => $query,
+                ]);
+
+                $this->assertResponseIsSuccessful();
+                $this->assertSame(0, $response->toArray()['totalItems']);
+            }
+        }
+    }
+
+    public function testAnAdminOAuthClientListsEveryIntegrationOfAWorkspace(): void
+    {
+        $workspace = $this->createSharedWorkspace();
+        $other = $this->createOtherWorkspace();
+        $public = $this->createIntegration($workspace, 'remove.bg', ['apiKey' => 'public-key'], public: true, name: 'Public');
+        $private = $this->createIntegration($workspace, 'remove.bg', ['apiKey' => 'private-key'], public: false, name: 'Private');
+        $private->setIf('asset.getSource() != null');
+        self::getEntityManager()->flush();
+        $otherIntegration = $this->createIntegration($other, 'remove.bg', public: true, ownerId: 'someone-else');
+        $global = $this->createIntegration(null, 'phrasea.expose', self::EXPOSE_CONFIG, public: true, ownerId: KeycloakClientTestMock::ADMIN_UID);
+
+        $integrations = $this->listIntegrationsAsClient('admin', ['workspace' => '/workspaces/'.$workspace->getId()]);
+
+        $this->assertArrayHasKey($public->getId(), $integrations);
+        $this->assertArrayHasKey($private->getId(), $integrations);
+        $this->assertArrayNotHasKey($otherIntegration->getId(), $integrations);
+        $this->assertArrayNotHasKey($global->getId(), $integrations);
+        $this->assertSame([$workspace->getId()], array_values(array_unique(array_map(
+            fn (array $integration): string => $integration['workspace']['id'],
+            $integrations,
+        ))));
+        // The private integrations set up with the workspace are listed too
+        $this->assertContains('core.read_metadata', array_column($integrations, 'integration'));
+        $this->assertSame('asset.getSource() != null', $integrations[$private->getId()]['if']);
+        $this->assertSame(['apiKey' => 'private-key'], $integrations[$private->getId()]['configValues']);
+        $this->assertSame(['apiKey' => 'public-key'], $integrations[$public->getId()]['configValues']);
+    }
+
+    public function testAnOAuthClientListsTheIntegrationsOfAWorkspaceWithTheListScope(): void
+    {
+        $workspace = $this->createSharedWorkspace();
+        $public = $this->createIntegration($workspace, 'remove.bg', ['apiKey' => 'public-key'], public: true, name: 'Public');
+        $private = $this->createIntegration($workspace, 'remove.bg', ['apiKey' => 'private-key'], public: false, name: 'Private');
+        $query = ['workspace' => '/workspaces/'.$workspace->getId()];
+
+        $integrations = $this->listIntegrationsAsClient('integration:list workspace:read', $query);
+
+        $this->assertEqualsCanonicalizing(
+            array_keys($this->listIntegrationsAsClient('admin', $query)),
+            array_keys($integrations),
+        );
+        $this->assertArrayHasKey($public->getId(), $integrations);
+        $this->assertArrayHasKey($private->getId(), $integrations);
+        // The stored configuration is for who may edit the integration
+        foreach ($integrations as $integration) {
+            $this->assertArrayNotHasKey('configValues', $integration);
+            $this->assertArrayNotHasKey('configYaml', $integration);
+        }
+
+        $this->assertSame(
+            ['apiKey' => 'private-key'],
+            $this->listIntegrationsAsClient('integration:list integration:edit workspace:read', $query)[$private->getId()]['configValues'],
+        );
+
+        // Listing does not give access to the workspace
+        static::createClient()->request('GET', '/integrations', [
+            'headers' => $this->clientHeaders('integration:list'),
+            'query' => $query,
+        ]);
+        $this->assertResponseStatusCodeSame(403);
+    }
+
+    public function testAnAdminOAuthClientListsTheInstanceWideAndTheUnfilteredIntegrations(): void
+    {
+        $workspace = $this->createSharedWorkspace();
+        $other = $this->createOtherWorkspace();
+        $deleted = $this->createWorkspace(['ownerId' => self::OWNER, 'name' => 'Deleted', 'slug' => 'deleted']);
+        $private = $this->createIntegration($workspace, 'remove.bg', public: false);
+        $otherIntegration = $this->createIntegration($other, 'remove.bg', public: false, ownerId: 'someone-else');
+        $deletedIntegration = $this->createIntegration($deleted, 'remove.bg', public: true);
+        $global = $this->createIntegration(null, 'phrasea.expose', self::EXPOSE_CONFIG, public: true, ownerId: KeycloakClientTestMock::ADMIN_UID);
+        $privateGlobal = $this->createIntegration(null, 'phrasea.expose', self::EXPOSE_CONFIG, public: false, ownerId: KeycloakClientTestMock::ADMIN_UID);
+        $ids = [$private->getId(), $otherIntegration->getId(), $deletedIntegration->getId(), $global->getId(), $privateGlobal->getId()];
+
+        $em = self::getEntityManager();
+        $em->find(Workspace::class, $deleted->getId())->setDeletedAt(new \DateTimeImmutable());
+        $em->flush();
+
+        $this->assertEqualsCanonicalizing(
+            [$global->getId(), $privateGlobal->getId()],
+            array_keys($this->listIntegrationsAsClient('admin', ['global' => 1])),
+        );
+        $this->assertEqualsCanonicalizing(
+            [$global->getId(), $privateGlobal->getId()],
+            array_keys($this->listIntegrationsAsClient('integration:list', ['global' => 1])),
+        );
+
+        // Without filter: the instance-wide integrations and those of every workspace that is not deleted
+        foreach (['admin', 'integration:list'] as $scope) {
+            $this->assertEqualsCanonicalizing(
+                [$private->getId(), $otherIntegration->getId(), $global->getId(), $privateGlobal->getId()],
+                array_values(array_intersect($ids, array_keys($this->listIntegrationsAsClient($scope, ['limit' => 100])))),
+            );
+        }
+    }
+
+    public function testAnIntegrationNameIsUniqueInItsWorkspaceForItsType(): void
+    {
+        $workspace = $this->createSharedWorkspace();
+        $other = $this->createWorkspace(['ownerId' => self::OWNER, 'name' => 'Second', 'slug' => 'second']);
+        $payload = [
+            'integration' => 'remove.bg',
+            'name' => 'Background remover',
+            'workspace' => '/workspaces/'.$workspace->getId(),
+            'public' => false,
+        ];
+        $post = fn (array $json) => static::createClient()->request('POST', '/integrations', [
+            'headers' => $this->headers(self::OWNER),
+            'json' => $json,
+        ]);
+
+        $post($payload);
+        $this->assertResponseStatusCodeSame(201);
+
+        $response = $post($payload);
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertSame(['name'], array_column($response->toArray(false)['violations'], 'propertyPath'));
+
+        // The same name is free for another type, in another workspace and for the unnamed integrations
+        $post(['integration' => 'tui.photo-editor'] + $payload);
+        $this->assertResponseStatusCodeSame(201);
+        $post(['workspace' => '/workspaces/'.$other->getId()] + $payload);
+        $this->assertResponseStatusCodeSame(201);
+        unset($payload['name']);
+        $post($payload);
+        $this->assertResponseStatusCodeSame(201);
+        $post($payload);
+        $this->assertResponseStatusCodeSame(201);
+    }
+
+    public function testAnIntegrationCannotBeRenamedToATakenName(): void
+    {
+        $workspace = $this->createSharedWorkspace();
+        $this->createIntegration($workspace, 'remove.bg', name: 'Taken');
+        $integration = $this->createIntegration($workspace, 'remove.bg', name: 'Mine');
+        $id = $integration->getId();
+        $patch = fn (string $name) => static::createClient()->request('PATCH', '/integrations/'.$id, [
+            'headers' => ['Content-Type' => 'application/merge-patch+json'] + $this->headers(self::OWNER),
+            'json' => ['integration' => 'remove.bg', 'name' => $name],
+        ]);
+
+        $response = $patch('Taken');
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertSame(['name'], array_column($response->toArray(false)['violations'], 'propertyPath'));
+        $this->assertSame('Mine', $this->findIntegration($id)->getName());
+
+        // Its own name is not a duplicate
+        $patch('Mine');
+        $this->assertResponseIsSuccessful();
+        $patch('Free');
+        $this->assertResponseIsSuccessful();
+        $this->assertSame('Free', $this->findIntegration($id)->getName());
+    }
+
     public function testIntegrationsAreFilteredByContextAndState(): void
     {
         $workspace = $this->createSharedWorkspace();
@@ -688,6 +862,32 @@ final class IntegrationApiTest extends AbstractDataboxTestCase
         $this->assertResponseIsSuccessful();
 
         return array_column($response->toArray()['member'], 'integration');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function clientHeaders(string $scope): array
+    {
+        return ['Authorization' => 'Bearer '.KeycloakClientTestMock::getClientCredentialJwt($scope)];
+    }
+
+    /**
+     * The integrations listed to an OAuth client having the given scopes, by id.
+     *
+     * @param array<string, mixed> $query
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function listIntegrationsAsClient(string $scope, array $query = []): array
+    {
+        $response = static::createClient()->request('GET', '/integrations', [
+            'headers' => $this->clientHeaders($scope),
+            'query' => $query,
+        ]);
+        $this->assertResponseIsSuccessful();
+
+        return array_column($response->toArray()['member'], null, 'id');
     }
 
     private function findIntegration(string $id): ?WorkspaceIntegration

@@ -32,6 +32,15 @@ An integration is run in one or more of these ways:
 - **Contexts** (`IntegrationContext`, `getSupportedContexts()`): where the client offers the integration. `asset-view`: a tab of the asset side panel, run on the displayed file (AWS Rekognition, Face Recognition, Remove BG, Toast UI Photo Editor); `basket` and `automation`: Expose.
 - **Incoming requests**: a few integrations expose their own endpoint, called by another service (Uploader, Asset import, Phraseanet Renditions, AWS Transcribe).
 
+### Listing and naming
+
+`GET /integrations` (`WorkspaceIntegrationCollectionProvider`) lists the integrations of a workspace (`workspace`, which requires `READ` on it), the instance-wide ones (`global`) or, without either, both; `enabled` and `context` narrow the list.
+
+- A **user** gets the integrations they may read: the public ones, their own and the ones an ACE grants them, plus every private one of the workspace they ask for when they may edit it. An administrator gets every integration of the workspace they ask for and every instance-wide one; without filter, the list is limited to the workspaces they belong to.
+- An **OAuth client** (`client_credentials`) lists with the `admin` or the `integration:list` scope. Having no account nor group, it has no ACE: it gets every integration the filters select, private ones included (those of the workspaces that are not deleted and the instance-wide ones without filter). The `workspace` filter still requires `READ` on the workspace (`admin` or `workspace:read`, 403 otherwise). Without the list scope, the list is empty. As for a user, `configYaml` and `configValues` are only given to who may edit the integration (`admin` or `integration:edit`).
+
+The name of an integration is unique for its type in its workspace: creating or renaming an integration to the name of another one of the same workspace and type answers a 422 on `name`. Unnamed and instance-wide integrations are not compared.
+
 ### Errors and automatic disabling
 
 When a job of an integration fails with an `InvalidArgumentException`, a `RateLimitExceededException` (budget limit reached) or a `UserNotifyableException`, `AbstractIntegrationAction` notifies the owner of the workspace integration and appends the error to it (`ErrorDisableHandler`). After 3 errors, the integration is disabled; enabling it again clears its errors. The other exceptions only fail the job.
