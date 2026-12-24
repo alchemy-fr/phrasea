@@ -250,6 +250,38 @@ final class AssetDeleteTest extends AbstractDataboxTestCase
         $this->assertNull($this->reloadAsset($story['id'])->getDeletedAt());
     }
 
+    /**
+     * The collection of a deleted story is only trashed, to be purged later: the
+     * items deleted along with the story must still leave it.
+     */
+    public function testHardDeleteAStoryAlongWithItsItems(): void
+    {
+        $workspace = $this->createOwnedWorkspace();
+        $deletedItem = $this->createAsset(['ownerId' => self::OWNER]);
+        $keptItem = $this->createAsset(['ownerId' => self::OWNER]);
+        $story = $this->request('POST', '/assets', self::OWNER, [
+            'workspace' => '/workspaces/'.$workspace->getId(),
+            'isStory' => true,
+        ])->toArray();
+        $this->assertResponseStatusCodeSame(201);
+        $storyCollectionId = $story['storyCollection']['id'];
+        $this->addAssetToCollection($storyCollectionId, $deletedItem->getId());
+        $this->addAssetToCollection($storyCollectionId, $keptItem->getId());
+        self::getEntityManager()->clear();
+
+        $this->request('POST', '/assets/delete-multiple', self::OWNER, [
+            'ids' => [$deletedItem->getId(), $story['id']],
+            'hardDelete' => true,
+        ]);
+        $this->assertResponseStatusCodeSame(204);
+
+        self::getEntityManager()->clear();
+        $this->assertNull($this->reloadAsset($story['id']));
+        $this->assertNull($this->reloadAsset($deletedItem->getId()));
+        $this->assertNotNull($this->reloadAsset($keptItem->getId()));
+        $this->assertCount(0, self::getEntityManager()->getRepository(CollectionAsset::class)->findBy(['asset' => $deletedItem->getId()]));
+    }
+
     public function testRestoreRequiresTheDeletePermission(): void
     {
         $workspace = $this->createOwnedWorkspace();
