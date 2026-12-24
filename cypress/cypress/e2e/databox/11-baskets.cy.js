@@ -99,7 +99,8 @@ describe('Baskets', () => {
     });
 
     it('closes the basket view back to the assets', () => {
-        const other = `${basketName} bis`;
+        // Must not contain basketName: the rows of a basket are found by the text they hold
+        const other = `E2E other basket ${Date.now()}`;
         apiRequest({method: 'POST', path: '/baskets', body: {name: other}});
         waitForBasketListed(other);
 
