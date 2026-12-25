@@ -8,7 +8,6 @@ use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Alchemy\MessengerBundle\Transport\TestTransport;
 use App\Consumer\Handler\Workspace\DeleteWorkspace;
-use App\Doctrine\Delete\WorkspaceDelete;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetAttachment;
 use App\Entity\Core\AttributeDefinition;
@@ -429,7 +428,7 @@ final class WorkspaceWriteTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(201);
     }
 
-    public function testDeletePurgesAssetsAcrossSeveralBatches(): void
+    public function testDeletePurgesAssetsAndTheirAttachments(): void
     {
         $ws = $this->createWs('many-assets', ['ownerId' => self::USER]);
         $id = $ws->getId();
@@ -437,12 +436,12 @@ final class WorkspaceWriteTest extends AbstractDataboxTestCase
 
         $em = self::getEntityManager();
         $assets = [];
-        for ($i = 0; $i < WorkspaceDelete::ASSET_BATCH_SIZE * 2 + 1; ++$i) {
+        for ($i = 0; $i < 5; ++$i) {
             $assets[] = $this->createAsset(['workspace' => $ws, 'no_flush' => true]);
         }
         $kept = $this->createAsset(['workspace' => $other]);
 
-        // Links between the assets purged in the first and in the last batch
+        // Attachments in both directions between two assets
         usort($assets, static fn (Asset $a, Asset $b): int => strcmp($a->getId(), $b->getId()));
         $first = $assets[0];
         $last = end($assets);

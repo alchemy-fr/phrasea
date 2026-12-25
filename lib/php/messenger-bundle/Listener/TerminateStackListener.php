@@ -72,13 +72,13 @@ final class TerminateStackListener
 
             $callbacks = $this->callbacks;
             $this->callbacks = [];
-            while ($callback = array_shift($callbacks)) {
+            foreach ($callbacks as $callback) {
                 $callback();
             }
 
             $messages = $this->messages;
             $this->messages = [];
-            while ($message = array_shift($messages)) {
+            foreach ($messages as $message) {
                 $this->bus->dispatch($message);
             }
         }

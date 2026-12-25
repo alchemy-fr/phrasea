@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Doctrine\Delete;
 
 use Alchemy\ESBundle\Listener\DeferredIndexListener;
-use App\Doctrine\Listener\CollectionListener;
+use App\Doctrine\Listener\AttributeEntityListener;
 use App\Doctrine\SoftDeleteToggler;
 use App\Elasticsearch\IndexCleaner;
 use App\Entity\Core\AlternateUrl;
@@ -18,7 +18,6 @@ use App\Entity\Core\AttributeFilterRule;
 use App\Entity\Core\AttributePolicy;
 use App\Entity\Core\Collection;
 use App\Entity\Core\EntityList;
-use App\Entity\Core\File;
 use App\Entity\Core\ImageSet;
 use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\RenditionPolicy;
@@ -37,24 +36,23 @@ use Psr\Log\LoggerInterface;
 
 final readonly class WorkspaceDelete
 {
-    /**
-     * Each asset cascades to its attributes, renditions, file versions and links:
-     * loading a whole workspace at once exhausts the worker memory.
-     */
-    public const int ASSET_BATCH_SIZE = 50;
-
     public function __construct(
         private EntityManagerInterface $em,
-        private CollectionDelete $collectionDelete,
+        private WorkspaceContentPurger $contentPurger,
         private IndexCleaner $indexCleaner,
         private SoftDeleteToggler $softDeleteToggler,
-        private CollectionListener $collectionListener,
+        private AttributeEntityListener $attributeEntityListener,
         private AssetImportManager $assetImportManager,
         private LoggerInterface $logger,
         private AuditLogManager $auditLogManager,
     ) {
     }
 
+    /**
+     * The workspace is purged step by step, each one committed on its own: the workspace is
+     * already hidden (soft-deleted), and a run that fails or stops is resumed by the next one,
+     * which only finds what is left.
+     */
     public function deleteWorkspace(string $workspaceId): void
     {
         $workspace = $this->em->find(Workspace::class, $workspaceId);
@@ -70,70 +68,77 @@ final readonly class WorkspaceDelete
         }
 
         $workspaceName = $workspace->getName();
+        // Read before the definitions are deleted: a face document only holds its definition
+        $definitionIds = $this->em->getConnection()->fetchFirstColumn(
+            'SELECT id FROM attribute_definition WHERE workspace_id = :ws',
+            ['ws' => $workspaceId],
+        );
 
         $this->logger->debug('Cleaning index.');
-        $this->indexCleaner->removeWorkspaceFromIndex($workspaceId);
+        $this->cleanIndexes($workspaceId, $definitionIds);
 
         DeferredIndexListener::disable();
         $this->softDeleteToggler->disable();
-        $this->collectionListener->softDeleteEnabled = false;
-
-        $this->em->beginTransaction();
+        // The values and the documents an entity is removed from are purged as a whole
+        $attributeEntityListenerDisabled = $this->attributeEntityListener->disabled;
+        $this->attributeEntityListener->disabled = true;
 
         try {
+            $sqlPurged = [];
             // A single audit entry for the whole workspace
-            $purged = $this->auditLogManager->mute(fn () => $this->doDelete($workspaceId));
-            $purged['workspace'] = ($purged['workspace'] ?? 1) - 1;
-            $this->auditLogManager->logRaw(AuditLogActionEnum::ObjectDeleted, Workspace::class, $workspaceId, $workspaceName, $workspaceId, array_filter([
-                'purged' => array_filter($purged),
-            ]));
-            $this->em->flush();
-            $this->em->commit();
-        } catch (\Throwable $e) {
-            $this->em->rollback();
-            throw $e;
+            $purged = $this->auditLogManager->mute(function () use ($workspaceId, &$sqlPurged): void {
+                $sqlPurged = $this->purgeContent($workspaceId);
+            });
+            foreach ($sqlPurged as $key => $count) {
+                $purged[$key] = ($purged[$key] ?? 0) + $count;
+            }
+            ksort($purged);
+
+            $this->em->wrapInTransaction(function () use ($workspaceId, $workspaceName, $purged): void {
+                $this->logger->debug('Deleting workspace.');
+                $this->auditLogManager->mute(function () use ($workspaceId): void {
+                    $this->em->remove($this->em->find(Workspace::class, $workspaceId));
+                    $this->em->flush();
+                });
+                $this->auditLogManager->logRaw(AuditLogActionEnum::ObjectDeleted, Workspace::class, $workspaceId, $workspaceName, $workspaceId, array_filter([
+                    'purged' => array_filter($purged),
+                ]));
+            });
         } finally {
             DeferredIndexListener::enable();
             $this->softDeleteToggler->enable();
-            $this->collectionListener->softDeleteEnabled = true;
+            $this->attributeEntityListener->disabled = $attributeEntityListenerDisabled;
         }
+
+        // What was indexed while the purge was running (a job that was still in a queue)
+        $this->cleanIndexes($workspaceId, $definitionIds);
     }
 
-    private function doDelete(string $workspaceId): void
+    /**
+     * @param string[] $definitionIds
+     */
+    private function cleanIndexes(string $workspaceId, array $definitionIds): void
     {
-        // first, delete story collections to avoid "collection not found" later
-        $storyCollections = $this->em->getRepository(Collection::class)
-            ->createQueryBuilder('c')
-            ->select('c.id')
-            ->andWhere('c.workspace = :ws')
-            ->andWhere('c.storyAsset IS NOT NULL')
-            ->setParameter('ws', $workspaceId)
-            ->getQuery()
-            ->toIterable();
+        $this->indexCleaner->removeWorkspaceFromIndex($workspaceId);
+        $this->indexCleaner->removeFacesFromIndex($definitionIds);
+    }
 
-        foreach ($storyCollections as $c) {
-            $this->logger->debug(sprintf('Deleting story collection (%s).', $c['id']));
-            $this->collectionDelete->deleteCollection((string) $c['id'], true);
-        }
+    /**
+     * @return array<string, int> the number of auditable objects deleted in SQL, by object type key
+     */
+    private function purgeContent(string $workspaceId): array
+    {
+        $this->logger->debug('Deleting Asset(s)');
+        $assets = $this->contentPurger->purgeAssets($workspaceId);
+        $this->em->clear();
 
-        $collections = $this->em->getRepository(Collection::class)
-            ->createQueryBuilder('t')
-            ->select('t.id, t.name')
-            ->andWhere('t.parent IS NULL')
-            ->andWhere('t.workspace = :ws')
-            ->setParameter('ws', $workspaceId)
-            ->getQuery()
-            ->toIterable();
-
-        foreach ($collections as $c) {
-            $this->logger->debug(sprintf('Deleting collection "%s" (%s).', $c['name'] ?: '', $c['id']));
-            $this->collectionDelete->deleteCollection((string) $c['id'], true);
-        }
-
-        $this->deleteAssets($workspaceId);
         $this->deleteDependencies(RenditionDefinition::class, $workspaceId);
         $this->deleteDependencies(RenditionPolicy::class, $workspaceId);
         $this->deleteDependencies(AssetDataTemplate::class, $workspaceId);
+
+        $this->logger->debug('Deleting Collection(s)');
+        $collections = $this->contentPurger->purgeCollections($workspaceId);
+
         $this->deleteDependencies(AssetPolicy::class, $workspaceId);
         $this->deleteDependencies(AttributeDefinition::class, $workspaceId);
         $this->deleteDependencies(AttributePolicy::class, $workspaceId);
@@ -148,70 +153,13 @@ final readonly class WorkspaceDelete
         $this->deleteDependencies(ImageSet::class, $workspaceId);
         $this->deleteDependencies(AttributeFilterRule::class, $workspaceId);
 
-        $nFiles = $this->em->getRepository(File::class)
-            ->createQueryBuilder('t')
-            ->select('COUNT(t.id)')
-            ->andWhere('t.workspace = :ws')
-            ->setParameter('ws', $workspaceId)
-            ->getQuery()
-            ->getSingleScalarResult();
+        $this->logger->debug('Deleting File(s)');
+        $this->contentPurger->purgeFiles($workspaceId);
 
-        $files = $this->em->getRepository(File::class)
-            ->createQueryBuilder('t')
-            ->select('t.id')
-            ->andWhere('t.workspace = :ws')
-            ->setParameter('ws', $workspaceId)
-            ->getQuery()
-            ->toIterable();
-
-        $this->logger->debug(sprintf('Deleting %d Files', $nFiles));
-        foreach ($files as $file) {
-            $f = $this->em->find(File::class, $file['id']);
-            $this->em->remove($f);
-            $this->em->flush();
-        }
-
-        $workspace = $this->em->find(Workspace::class, $workspaceId);
-        $this->logger->debug('Deleting workspace.');
-        $this->em->remove($workspace);
-        $this->em->flush();
-    }
-
-    private function deleteAssets(string $workspaceId): void
-    {
-        $this->logger->debug('Deleting Asset(s)');
-
-        $lastId = null;
-        do {
-            $queryBuilder = $this->em->getRepository(Asset::class)
-                ->createQueryBuilder('t')
-                ->select('t.id')
-                ->andWhere('t.workspace = :ws')
-                ->setParameter('ws', $workspaceId)
-                ->orderBy('t.id', 'ASC')
-                ->setMaxResults(self::ASSET_BATCH_SIZE);
-            if (null !== $lastId) {
-                // Keyset pagination: never loops on a row that a batch did not remove
-                $queryBuilder
-                    ->andWhere('t.id > :lastId')
-                    ->setParameter('lastId', $lastId);
-            }
-            $ids = array_map(
-                static fn (array $row): string => (string) $row['id'],
-                $queryBuilder->getQuery()->getArrayResult(),
-            );
-
-            foreach ($ids as $id) {
-                $asset = $this->em->find(Asset::class, $id);
-                if ($asset instanceof Asset) {
-                    $this->em->remove($asset);
-                }
-            }
-            $this->em->flush();
-            $this->em->clear();
-
-            $lastId = end($ids) ?: null;
-        } while (self::ASSET_BATCH_SIZE === count($ids));
+        return [
+            AuditLogManager::getObjectTypeKey(Asset::class) => $assets,
+            AuditLogManager::getObjectTypeKey(Collection::class) => $collections,
+        ];
     }
 
     private function deleteAssetImports(string $workspaceId): void

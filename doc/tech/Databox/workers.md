@@ -119,6 +119,34 @@ Nothing of this origin is persisted: a workflow started once the message is hand
 callback deferred to its end (`PostFlushStack` defers its callbacks to `TerminateStackListener`
 when the flush happens inside a transaction), runs on the interactive queues.
 
+### Workspace deletion
+
+`DeleteWorkspace`, on `task`, purges a workspace already moved to the trash. Its assets, their
+files and its collections are deleted in SQL by `WorkspaceContentPurger`, 1000 assets per
+transaction, without loading an entity: neither the memory nor the length of a transaction grows
+with the workspace. Nothing wraps the whole deletion in a transaction: a run that stops (a worker
+restarted, a delivery timeout, a broker that stays down) leaves a workspace still in the trash,
+partly emptied, and the next run (the redelivered message, or `app:workspace:delete`) only
+deletes what is left.
+
+The messages of a batch leave once it is committed:
+
+- the objects of the storage are deleted by `DeleteFileFromStorage` messages of up to 1000 paths
+  each, sent to `bulk` rather than `p2`, where the deletions of the files removed one by one go:
+  a large workspace sends thousands of them, and each one may last longer than the delivery
+  timeout of `p2`;
+- `asset:delete` and `collection:delete` reach the webhooks listening to them, one message per
+  object; the deletion of the attributes and of the renditions of these assets is not notified.
+
+The documents of the workspace are removed from the search indexes by query, before and after
+the purge, 50 000 documents per request: a request only answers once its documents are deleted,
+and the client gives up after 30 seconds.
+
+The foreign key checks of PostgreSQL make most of the time: count about 1000 assets per second
+(16 minutes for the million assets of a [performance dataset](./perf-dataset.md), with their 4
+million files and 27 million attribute values, plus a minute for the search indexes), well
+within the timeout of `task`.
+
 ## Priorities
 
 A `messenger:consume` process given several receivers goes back to the first one after each
