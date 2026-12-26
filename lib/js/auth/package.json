@@ -27,7 +27,7 @@
     "devDependencies": {
         "@types/js-cookie": "^3.0.6",
         "@types/node": "^10.17.60",
-        "axios": "^1.21.0",
+        "axios": "^1.22.0",
         "axios-mock-adapter": "^2.1.0",
         "ts-node": "^10.9.2",
         "typescript": "^5.9.3",
