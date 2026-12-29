@@ -181,7 +181,9 @@ logged as `automation_triggered` (with `runId` and `dryRun`) by the user who ask
 [Audit log](./audit-log.md)).
 
 Changing the owner of a saved search disables its automations
-(`SavedSearchOwnerChangeListener`): the new owner must enable them again.
+(`SavedSearchAutomationGuardListener`): the new owner must enable them again. So does a change of
+its criteria by another user than its owner (a user granted `EDIT` on the saved search): the
+automations would otherwise apply the rights of the owner to results this user chose.
 
 The options of the actions are validated when the automation is written, with the rights of the
 user writing it (a collection must accept the assets of this user…), and checked again at each run
