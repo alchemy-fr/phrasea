@@ -7,11 +7,17 @@ function policy(env: Record<string, string | undefined>): string {
 }
 
 describe('contentSecuritySources', () => {
-    it('only allows the same origin by default, and any embedding site', () => {
+    it('only allows the same origin by default, to embed the pages too', () => {
         const p = policy({});
 
         expect(p).toContain("connect-src 'self';");
-        expect(p).not.toContain('frame-ancestors');
+        expect(p).toMatch(/; frame-ancestors 'self'$/);
+    });
+
+    it('lets the sites of ALLOWED_FRAME_ANCESTORS embed the pages', () => {
+        expect(
+            policy({ALLOWED_FRAME_ANCESTORS: 'https://www.example.com'})
+        ).toMatch(/; frame-ancestors 'self' https:\/\/www\.example\.com$/);
     });
 
     it('lets the pages talk to Keycloak, the API and the buckets', () => {
@@ -32,6 +38,6 @@ describe('contentSecuritySources', () => {
         expect(p).toContain(
             "frame-src 'self' https://keycloak.test https://dashboard.test;"
         );
-        expect(p).toMatch(/; form-action 'self' https:\/\/keycloak\.test$/);
+        expect(p).toContain("; form-action 'self' https://keycloak.test;");
     });
 });

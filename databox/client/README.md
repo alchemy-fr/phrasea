@@ -41,6 +41,7 @@ baked at build time.
 |---|---|
 | `DATABOX_API_URL` | Databox API base URL |
 | `DATABOX_CLIENT_URL` | Public URL of this client |
+| `ALLOWED_FRAME_ANCESTORS` | Other sites allowed to embed the pages (CSP `frame-ancestors`, space separated), set by `src/proxy.ts`; the share pages are embeddable anywhere |
 | `ALLOW_INDEXING` | Whether the search engines may index the client, in `robots.txt` and the robots meta tag (default `false`, `DATABOX_CLIENT_ALLOW_INDEXING` in `.env`) |
 | `KEYCLOAK_URL`, `KEYCLOAK_REALM_NAME`, `CLIENT_ID` | OpenID Connect settings |
 | `AUTO_CONNECT_IDP` | Optional IdP hint |
@@ -135,7 +136,10 @@ header. The other sources come from the environment
 pages, fonts and stylesheets included). Styles stay allowed inline, and as `data:` (the theme of the photo editor).
 
 The policy is only reported (`Content-Security-Policy-Report-Only`) unless
-`CSP_REPORT_ONLY` is false. Any site may embed the pages (share pages). The violations show in the browser
+`CSP_REPORT_ONLY` is false; `frame-ancestors` stays enforced meanwhile, along with a `script-src`
+allowing any source that carries the nonce: only the client itself and the sites of
+`ALLOWED_FRAME_ANCESTORS` (space separated, `DATABOX_ALLOWED_FRAME_ANCESTORS` in `.env`) may embed
+the pages, the share pages (`/s/…`) excepted, which any site may embed. The violations show in the browser
 console and, when `SENTRY_DSN` is set, are relayed to its project by the same
 origin route `/api/relay/csp` (same rate limits as `/api/relay`; the DSN
 never reaches the browser). `/silent-check-sso.html` has no policy: a static
