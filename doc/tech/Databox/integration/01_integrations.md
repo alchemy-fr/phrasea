@@ -373,6 +373,7 @@ Operational notes:
 
 - Set the Webhook URL as is in Phraseanet, and keep it private: whoever holds it can replace the renditions of the assets being processed.
 - 401 without the `token` or with a wrong one, and for an integration without `webhookSecret` (add one to its configuration, e.g. `openssl rand -hex 32`, then copy the new Webhook URL into Phraseanet); 404 for an unknown integration.
+- An event only applies to an asset of the workspace of the integration: any other one is ignored.
 - The API checks the `webhookSecret` itself: it is written in full (or refers to a variable), never to a secret (see [Keys read by the API](#keys-read-by-the-api)).
 - Only the Phraseanet of the instance (`PHRASEANET_URL`) and the origins listed in `DATABOX_INTEGRATION_PRIVATE_ORIGINS` may be reached on the private network: any other base URL must be public.
 - Only permalinks on the host and port of `baseUrl` are downloaded. The type and size given by the event are ignored: they come from the downloaded file, whose content is checked like any imported file.

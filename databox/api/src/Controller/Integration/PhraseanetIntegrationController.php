@@ -136,6 +136,7 @@ class PhraseanetIntegrationController extends AbstractController
         WorkflowOrchestrator $workflowOrchestrator,
         StateRepositoryInterface $workflowStateRepository,
         IntegrationManager $integrationManager,
+        EntityManagerInterface $em,
     ): Response {
         $token = (string) $request->query->get('token', '');
         if ('' === $token) {
@@ -177,6 +178,14 @@ class PhraseanetIntegrationController extends AbstractController
                         break;
                     }
                     $assetId = $inputs['assetId'];
+
+                    // The secret is the one of this integration: it tells nothing of the assets
+                    // of another workspace
+                    $asset = $em->find(Asset::class, $assetId);
+                    if (!$asset instanceof Asset || $asset->getWorkspaceId() !== $integration->getWorkspace()?->getId()) {
+                        $logger->warning(sprintf('Phraseanet webhook ignored: the asset "%s" is not in the workspace of the integration "%s"', $assetId, $integrationId));
+                        break;
+                    }
 
                     // Temporary hack
                     $url = preg_replace('#^http://localhost/#', 'https://'.$json['url'].'/', (string) $data['permalink']);
