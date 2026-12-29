@@ -74,8 +74,10 @@ they were initialised with. The file is backed up (`.env.backup-<date>.local`) b
 
 Outside a development stack (`APP_ENV=dev`, or `docker-compose.dev.yml` in `COMPOSE_FILE`),
 `bin/setup.sh` and `bin/migrate.sh` refuse to run, before any action, while a variable still starts
-with `__CHANGE_ME_` or `ADMIN_BASIC_AUTH_USER` still has the value of `.env`, and list the
-variables to change. For a demonstration only, `PHRASEA_ALLOW_DEFAULT_SECRETS=1` skips that check
+with `__CHANGE_ME_`, or `ADMIN_BASIC_AUTH_USER`, `DATABOX_SECRETS_PUBLIC_KEY` or
+`DATABOX_SECRETS_SECRET_KEY` still has the value of `.env`, and list the variables to change (the
+workspace secrets saved with the default key pair must be saved again with the new one, see
+[Secrets](./Databox/secrets.md)). For a demonstration only, `PHRASEA_ALLOW_DEFAULT_SECRETS=1` skips that check
 (the CI sets it).
 
 In every environment, development included, both scripts also refuse a secret shorter than the
