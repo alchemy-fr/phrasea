@@ -1,7 +1,10 @@
+{# The value never goes into the script itself: it is not a trusted identifier everywhere (tracking ID of an asset…). #}
 {% set t = field.value|substring(0, 7) %}
 <span style="cursor:pointer"
       title="{{ field.value }}"
-      onClick="navigator.clipboard.writeText('{{ field.value }}');var a=this;a.innerHTML = 'Copied!';setTimeout(function(){a.innerHTML='{{ t }}'}, 1000)"
+      data-value="{{ field.value }}"
+      data-label="{{ t }}"
+      onclick="var a=this;navigator.clipboard.writeText(a.dataset.value);a.textContent='Copied!';setTimeout(function(){a.textContent=a.dataset.label}, 1000)"
 >
     {{ t }}
 </span>
