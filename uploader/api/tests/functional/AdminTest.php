@@ -171,6 +171,53 @@ class AdminTest extends AbstractAdminTestCase
         $this->assertSame('moved-key', $getKey());
     }
 
+    public function testATargetIsNotSavedWithoutTheTokenOfItsForm(): void
+    {
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $target = new Target();
+        $target->setName('Target');
+        $target->setTargetUrl('https://example.com/upload');
+        $em->persist($target);
+        $em->flush();
+        $id = $target->getId();
+
+        $this->client->loginUser($this->getAuthAdminUser(), 'admin');
+        $editUrl = static::getContainer()->get('router')->generate('easyadmin_target_edit', ['entityId' => $id]);
+        $getTargetUrl = function () use ($id): ?string {
+            $em = static::getContainer()->get(EntityManagerInterface::class);
+            $em->clear();
+
+            return $em->find(Target::class, $id)->getTargetUrl();
+        };
+
+        $crawler = $this->client->request('GET', $editUrl);
+        $this->assertResponseIsSuccessful();
+        $this->assertNotSame('', (string) $crawler->filter('input[name="Target[_token]"]')->attr('value'));
+        $form = $crawler->selectButton('Save changes')->form();
+
+        // What a page of another site would post with the session of the admin
+        $this->client->submit($form, [
+            'Target[targetUrl]' => 'https://attacker.example.com/upload',
+            'Target[_token]' => 'forged',
+        ]);
+        $this->assertFalse($this->client->getResponse()->isRedirection());
+        $this->assertSame('https://example.com/upload', $getTargetUrl());
+
+        $values = $form->getPhpValues();
+        unset($values['Target']['_token']);
+        $values['Target']['targetUrl'] = 'https://attacker.example.com/upload';
+        $this->client->request('POST', $editUrl, $values);
+        $this->assertFalse($this->client->getResponse()->isRedirection());
+        $this->assertSame('https://example.com/upload', $getTargetUrl());
+
+        $crawler = $this->client->request('GET', $editUrl);
+        $this->client->submit($crawler->selectButton('Save changes')->form(), [
+            'Target[targetUrl]' => 'https://example.com/other',
+        ]);
+        $this->assertResponseRedirects();
+        $this->assertSame('https://example.com/other', $getTargetUrl());
+    }
+
     public function testTriggerCommitAgain(): void
     {
         $em = static::getContainer()->get(EntityManagerInterface::class);
