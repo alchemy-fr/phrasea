@@ -9,6 +9,9 @@ on:
         required: true
         type: string
 
+# Only the AWS credentials are used
+permissions: {}
+
 jobs:
   cleanup-ecr:
     runs-on: ubuntu-latest
@@ -49,7 +52,7 @@ jobs:
 
       - name: Configure AWS credentials
         if: env.AWS_ECR_ACCESS_KEY_ID != null
-        uses: aws-actions/configure-aws-credentials@v6
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           aws-access-key-id: ${{ secrets.AWS_ECR_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_ECR_ACCESS_KEY_SECRET }}
@@ -58,7 +61,7 @@ jobs:
       - name: Login to Amazon ECR Public
         id: login-ecr-public
         if: env.AWS_ECR_ACCESS_KEY_ID != null
-        uses: aws-actions/amazon-ecr-login@v2
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
         with:
           registry-type: public
 

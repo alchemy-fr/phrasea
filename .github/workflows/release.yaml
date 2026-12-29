@@ -17,6 +17,11 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+# The token of the jobs is read-only on the repository: a job that needs more
+# (the registry, the pull requests…) declares it itself.
+permissions:
+  contents: read
+
 jobs:
   # The nightly is skipped when main has not moved since the last successful
   # release run on it (nightly or workflow_dispatch). A failed run does not
@@ -54,6 +59,11 @@ jobs:
     # `changes` only runs on schedule; `!cancelled()` lets its skip through.
     if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.changes.outputs.run != 'false') }}
     uses: ./.github/workflows/ci.yaml
+    # What the jobs of ci.yaml declare: a called workflow gets no more than its caller
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: read
     with:
       tier: release
     secrets: inherit
@@ -66,6 +76,9 @@ jobs:
     if: ${{ !cancelled() && !failure() && startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
     env:
       COMPOSE_PROJECT_NAME: build
       REGISTRY_NAMESPACE: ghcr.io/${{ github.repository_owner }}/ps-
@@ -74,10 +87,9 @@ jobs:
       COMPOSE_PROFILES: databox,expose,uploader,db,rabbitmq,redis,minio,report,mailpit,elasticsearch,dashboard,configurator,indexer
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
-
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - name: Log in to the Container registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.IMAGE_REGISTRY }}
           username: ${{ github.actor }}
@@ -133,7 +145,7 @@ jobs:
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
         if: env.DOCKERHUB_USERNAME != null
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -174,7 +186,7 @@ jobs:
 
       - name: Generate GitHub App token for documentation dispatch
         id: documentation-builder-app-token
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
         with:
           app-id: ${{ secrets.DOCUMENTATION_BUILDER_APP_ID }}
           private-key: ${{ secrets.DOCUMENTATION_BUILDER_APP_PRIVATE_KEY }}

@@ -34,6 +34,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.workflow == 'CI' }}
 
+# The token of the jobs is read-only on the repository: a job that needs more
+# (the registry, the pull requests…) declares it itself.
+permissions:
+  contents: read
+
 env:
   COMPOSE_PROJECT_NAME: build
   PS_SUBNET: 172.34.0.0/16
@@ -88,12 +93,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     if: ${{ github.repository_owner == 'alchemy-fr' }}
+    permissions:
+      contents: read
+      packages: write
     strategy:
       matrix:
         group: [php, node]
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 200
 
@@ -102,12 +110,12 @@ jobs:
         run: bin/git-log.sh
 
       # The runner is discarded with the builder: no need to remove it.
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           cleanup: false
 
       - name: Log in to the Container registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.IMAGE_REGISTRY }}
           username: ${{ github.actor }}
@@ -120,7 +128,7 @@ jobs:
             | jq -e --arg ns "$REGISTRY_NAMESPACE" '[.target[].tags[]] | length > 0 and all(startswith($ns))'
 
       - name: Build and push the base images
-        uses: docker/bake-action@v7
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         env:
           CACHE_TAG: build-cache-1
         with:
@@ -149,7 +157,7 @@ jobs:
           echo "PHRASEA_COMMIT=$COMMIT" >> "$GITHUB_ENV"
 
       - name: Build and push
-        uses: docker/bake-action@v7
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         env:
           CACHE_TAG: build-cache-1
           SENTRY_RELEASE: ${{ github.sha }}
@@ -165,6 +173,9 @@ jobs:
     name: 'Setup stack'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
     env:
       TIER: ${{ inputs.tier || 'standard' }}
     needs:
@@ -181,10 +192,9 @@ jobs:
           mkcert -install
 
       - name: Checkout code
-        uses: actions/checkout@v6
-
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - name: Log in to the Container registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.IMAGE_REGISTRY }}
           username: ${{ github.actor }}
@@ -195,7 +205,7 @@ jobs:
       # the shared GitHub runners. Logged in, the pulls are counted against the
       # AWS account.
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v6
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           aws-access-key-id: ${{ secrets.AWS_ECR_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_ECR_ACCESS_KEY_SECRET }}
@@ -203,7 +213,7 @@ jobs:
 
       - name: Login to Amazon ECR Public
         id: login-ecr-public
-        uses: aws-actions/amazon-ecr-login@v2
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
         with:
           registry-type: public
 
@@ -329,7 +339,7 @@ jobs:
 
       - name: Upload output
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: phrasea-output
           path: |
@@ -435,13 +445,15 @@ jobs:
     if: needs.documentation_requested.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Only the token of the GitHub App is used
+    permissions: {}
     needs:
       - documentation_requested
       - setup
     steps:
       - name: Generate GitHub App token for documentation dispatch
         id: documentation-builder-app-token
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
         with:
           app-id: ${{ secrets.DOCUMENTATION_BUILDER_APP_ID }}
           private-key: ${{ secrets.DOCUMENTATION_BUILDER_APP_PRIVATE_KEY }}
