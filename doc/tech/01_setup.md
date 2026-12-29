@@ -195,7 +195,10 @@ with:
 | `egress` | bridge     | php, workers, schedulers, Matomo php, the configurator, `dev`, k6: Internet and the host          |
 
 `internal` networks have no Internet access and no route to the host: a data service never joins
-`proxy`, a client never joins `data`. Traefik routes the services that are not on `proxy` through
+`proxy`, a client never joins `data`. PHP-FPM, which runs whatever a FastCGI client asks for, only
+listens on `app`: `PHP_FPM_LISTEN_HOST` names the php containers by an alias that only `app`
+knows (`php-fpm`), and the image binds FPM to the address it gives; without the variable FPM
+listens on every interface of its container. Traefik routes the services that are not on `proxy` through
 `data` (label `traefik.docker.network=${COMPOSE_PROJECT_NAME}_data`). The services that publish a
 port in development (`db`, `elasticsearch`…) also join `host-ports`, a bridge without NAT: Docker
 publishes no port of a container that is only on internal networks.

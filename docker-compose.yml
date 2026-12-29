@@ -192,11 +192,16 @@ services:
       entitlements:
         - network.host
     networks:
-      - app
-      - data
-      - egress
+      app:
+        aliases:
+          # Known on this network only: PHP-FPM finds there the address to listen on (PHP_FPM_LISTEN_HOST)
+          - php-fpm
+      data:
+      egress:
     environment:
       - APP_ENV
+      # PHP-FPM only listens on the network of its nginx (app), see infra/docker/php-fpm-base
+      - PHP_FPM_LISTEN_HOST=php-fpm
       - LOG_ACTION_LEVEL
       - WORKER_VERBOSITY
       - DEBUG_STACK_CONFIG
