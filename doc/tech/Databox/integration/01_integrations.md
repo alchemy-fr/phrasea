@@ -184,7 +184,7 @@ Operational notes:
 - Security key must match on both Phrasea and uploader configurations. The API checks it itself: it is written in full (or refers to a variable), never to a secret (see [Keys read by the API](#keys-read-by-the-api)).
 - The target endpoint answers 404 when the integration is disabled.
 - Only the Uploader of the instance (`UPLOADER_API_URL`) and its storage (`S3_ENDPOINT`) may be reached on the private network: any other base URL, and the file URLs it answers, must be public.
-- The user sent with a commit (the uploading user) becomes the owner of the assets, and must be allowed to create assets in the destination collection or workspace (and to edit the asset for a rendition substitution); otherwise the ingestion fails.
+- The user sent with a commit (the uploading user) becomes the owner of the assets, and must be allowed to create assets in the destination collection or workspace (and to edit the asset for a rendition substitution); otherwise the ingestion fails. Only the Uploader of the instance (`UPLOADER_API_URL`) tells who uploads: the commits of any other `baseUrl`, which whoever edits the integration chooses, are uploaded as the owner of the integration.
 
 Values of the entity lists, for the forms filled through an upload link (no user to call Databox on behalf of):
 
