@@ -60,7 +60,8 @@ Each asset is copied by a worker (`AssetCopy`, `App\Service\Asset\AssetCopier`):
 - **by reference** (the user may edit the asset and the destination is in its workspace): the
   same asset is added to the destination collection;
 - **duplicate in the same workspace**: a new asset owned by the user, sharing the source file,
-  with the renditions the user may read, and the attributes if asked;
+  with the renditions the user may read, and the attributes if asked; the renditions and
+  attributes an [asset policy](./asset-policies.md) hides from the user on the asset are left out;
 - **duplicate in another workspace**: the source file is copied and ingested again, without
   the attributes nor the renditions; an asset without file is copied bare.
 

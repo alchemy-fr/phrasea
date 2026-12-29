@@ -20,6 +20,7 @@ use App\Security\Voter\AbstractVoter;
 use App\Security\Voter\CollectionVoter;
 use App\Security\Voter\FileVoter;
 use App\Service\Asset\AssetCopier;
+use App\Service\Asset\AssetPolicy\AssetPolicyManager;
 use App\Service\Storage\RenditionManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -39,6 +40,7 @@ class CopyAssetProcessor implements ProcessorInterface
         private readonly IriConverterInterface $iriConverter,
         private readonly RenditionManager $renditionManager,
         private readonly AssetAttributeFilterChecker $attributeFilterChecker,
+        private readonly AssetPolicyManager $assetPolicyManager,
     ) {
     }
 
@@ -79,10 +81,20 @@ class CopyAssetProcessor implements ProcessorInterface
                 $this->denyAccessUnlessGranted(FileVoter::READ_CONTENT, $source);
             }
 
-            $allowedRenditions = array_map(fn (RenditionDefinition $def): string => $def->getId(), array_filter(
+            // The asset policies hide renditions and attributes of an asset by its reference collection,
+            // which the copy does not share: what they hide from the user is left out of the copy.
+            $policyFilter = $this->assetPolicyManager->getPolicyApplicationFilter($asset);
+            $hiddenRenditions = $policyFilter->getFilteredRenditions();
+            $allowedRenditions = array_values(array_map(fn (RenditionDefinition $def): string => $def->getId(), array_filter(
                 $this->renditionManager->getRenditionDefinitions($asset->getWorkspaceId()),
-                fn (RenditionDefinition $definition): bool => $this->isGranted(AbstractVoter::READ, $definition)
-            ));
+                fn (RenditionDefinition $definition): bool => !in_array($definition->getId(), $hiddenRenditions, true)
+                    && $this->isGranted(AbstractVoter::READ, $definition)
+            )));
+
+            $assetOptions = $options;
+            if ($data->withAttributes && !empty($hiddenAttributes = $policyFilter->getFilteredAttributes())) {
+                $assetOptions[AssetCopier::OPT_EXCLUDED_ATTRIBUTE_DEFINITIONS] = array_values($hiddenAttributes);
+            }
 
             $messages[] = new AssetCopy(
                 $userId,
@@ -91,7 +103,7 @@ class CopyAssetProcessor implements ProcessorInterface
                 $data->destination,
                 $allowedRenditions,
                 $symlink,
-                $options,
+                $assetOptions,
                 $data->getExtraMetadata()
             );
         }

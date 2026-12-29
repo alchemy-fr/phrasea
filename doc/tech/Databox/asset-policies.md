@@ -71,7 +71,8 @@ add up.
   (rendition delivery and URLs), and `AssetRenditionVoter` (`READ`, for the user of the
   voted token): so a hidden rendition is also denied by `GET /renditions/{id}`, on its file
   (`FileVoter`) and in the **exports**, which the worker checks for the user who requested
-  them (`Security::isGrantedForUser()`, which leaves the current user unchanged). The
+  them (`Security::isGrantedForUser()`, which leaves the current user unchanged). A
+  [copy](./asset-lifecycle.md#copy) leaves out what is hidden from the user who copies. The
   policies are cached for the request, per workspace and user.
 - `getHiddenAttributeScopes()` gives, per hidden attribute definition, the scopes it is
   hidden in: a workspace and the collection paths of the conditions.
