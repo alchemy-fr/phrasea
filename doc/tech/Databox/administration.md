@@ -203,7 +203,9 @@ YAML configuration reference.
   state of the Sockudo server (status, app id, occupied channels, subscriptions), the
   **Connected users** with their number of connections, and the **Channels by type**. See
   [Realtime](./realtime.md).
-- **PHP Info** (in **Dev**): the `phpinfo()` of the API container.
+- **PHP Info** (in **Dev**, `/admin/php-info`, `ROLE_TECH`): the PHP build, configuration and
+  modules of the API container, without its environment nor the request variables, which hold
+  the credentials of the application.
 
 ## Read-only screens
 

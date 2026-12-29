@@ -104,6 +104,11 @@ class AdminTest extends AbstractDataboxAdminTestCase
         $this->doTestRealtimePage();
     }
 
+    public function testPhpInfoPage(): void
+    {
+        $this->doTestPhpInfoPage();
+    }
+
     public function testQueuesPage(): void
     {
         $this->doTestQueuesPage();

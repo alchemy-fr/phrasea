@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alchemy\AdminBundle\Tests;
 
+use Alchemy\AdminBundle\Controller\PhpInfoController;
 use Alchemy\AdminBundle\Controller\QueuesListController;
 use Alchemy\AdminBundle\Controller\RealtimeStatusController;
 use Alchemy\AuthBundle\Security\JwtUser;
@@ -158,6 +159,28 @@ abstract class AbstractAdminTestCase extends WebTestCase
         $crawler = $this->loadPage($path);
         $this->assertStringContainsString('Realtime (Sockudo)', $crawler->filter('title')->text());
         $this->assertStringContainsString('Disabled', (string) $this->client->getResponse()->getContent());
+    }
+
+    /**
+     * The page is served under /admin only, and prints no credential of the application:
+     * neither its environment nor the request variables.
+     */
+    protected function doTestPhpInfoPage(): void
+    {
+        $path = static::getContainer()->get('router')->generate(PhpInfoController::ROUTE_NAME);
+        $this->assertSame('/admin/php-info', $path);
+
+        // Outside /admin, the stateless API firewall would serve it to a bearer token
+        $this->client->request('GET', '/php-info');
+        $this->assertResponseStatusCodeSame(404);
+
+        $this->client->loginUser($this->getAuthAdminUser(), 'admin');
+        $this->client->request('GET', $path);
+        $this->assertResponseIsSuccessful();
+        $content = (string) $this->client->getResponse()->getContent();
+        $this->assertStringContainsString('PHP Version', $content);
+        $this->assertStringNotContainsString('APP_SECRET', $content);
+        $this->assertStringNotContainsString('ADMIN_CLIENT_SECRET', $content);
     }
 
     protected function doTestQueuesPage(): void
