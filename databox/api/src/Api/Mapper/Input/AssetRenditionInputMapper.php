@@ -14,6 +14,7 @@ use App\Entity\Core\AssetRendition;
 use App\Entity\Core\RenditionDefinition;
 use App\Repository\Core\AssetRenditionRepository;
 use App\Security\Voter\AbstractVoter;
+use App\Security\Voter\FileVoter;
 use App\Service\Asset\FileProcessingGuard;
 use App\Service\Asset\RenditionBuild\Exception\RenditionBuildException;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
@@ -153,6 +154,8 @@ class AssetRenditionInputMapper extends AbstractFileInputMapper implements Input
             if (null === $source) {
                 throw new BadRequestHttpException(sprintf('Asset "%s" has no source file', $asset->getId()));
             }
+            // The build definition is the user's: it may as well output the source file as it is.
+            $this->denyAccessUnlessGranted(FileVoter::READ_CONTENT, $source);
         }
 
         $rendition = $this->assetRenditionRepository->findDynamicRenditionByName($asset->getId(), $data->name);

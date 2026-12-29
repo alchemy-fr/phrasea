@@ -232,6 +232,9 @@ Reading an asset is not enough either to reuse its source file, which takes the 
 - `POST /assets/copy` makes a new asset of the user holding the same source file. Only a copy by
   reference (`byReference`, for an editor of the asset, in its workspace) is free of it: the
   asset itself is added to the collection.
+- `POST /renditions` with a `buildDefinition` builds a rendition from the source file with a
+  definition written by the user, unless `sourceRenditionId` names a rendition they read to
+  build it from.
 
 API: `/rendition-policies`, with the same rights as the attribute policies.
 
