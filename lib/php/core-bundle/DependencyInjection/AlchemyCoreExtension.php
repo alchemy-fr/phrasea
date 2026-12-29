@@ -278,15 +278,16 @@ class AlchemyCoreExtension extends Extension implements PrependExtensionInterfac
                 'path_segment_name_generator' => 'api_platform.path_segment_name_generator.dash',
                 'swagger' => [
                     'versions' => [3],
+                    'api_keys' => [
+                        'bearer' => [
+                            'name' => 'Authorization',
+                            'type' => 'header',
+                        ],
+                    ],
                 ],
                 'enable_swagger_ui' => false,
-                'oauth' => [
-                    'clientId' => '%env(ADMIN_CLIENT_ID)%',
-                    'clientSecret' => '%env(ADMIN_CLIENT_SECRET)%',
-                    'tokenUrl' => '%env(KEYCLOAK_URL)%/realms/%env(KEYCLOAK_REALM_NAME)%/protocol/openid-connect/token',
-                    'authorizationUrl' => '%env(KEYCLOAK_URL)%/realms/%env(KEYCLOAK_REALM_NAME)%/protocol/openid-connect/auth',
-                    'flow' => 'authorizationCode',
-                ],
+                // Never configure `oauth` with a client secret: API Platform embeds
+                // the whole block, in clear text, in the public documentation page.
                 'collection' => [
                     'pagination' => [
                         'items_per_page_parameter_name' => 'limit',
