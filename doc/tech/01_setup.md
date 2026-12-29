@@ -270,6 +270,33 @@ its data, `dc up -d` recreates it and the API containers with the new URL.
 
 With an external Redis, leave the `redis` profile out and set `REDIS_URL` to its own URL.
 
+### RabbitMQ users
+
+Each application reaches RabbitMQ with a user of its own, which only has access to its vhost: whoever
+steals the credentials of one container (they are in its environment) reads and writes the queues of
+that application only, and gets no access to the management API.
+
+| User                      | Password                      | Vhost                     | Used by                                 |
+| ------------------------- | ----------------------------- | ------------------------- | --------------------------------------- |
+| `DATABOX_RABBITMQ_USER`   | `DATABOX_RABBITMQ_PASSWORD`   | `DATABOX_RABBITMQ_VHOST`  | the Databox API, workers and scheduler  |
+| `EXPOSE_RABBITMQ_USER`    | `EXPOSE_RABBITMQ_PASSWORD`    | `EXPOSE_RABBITMQ_VHOST`   | the Expose API, workers and scheduler   |
+| `UPLOADER_RABBITMQ_USER`  | `UPLOADER_RABBITMQ_PASSWORD`  | `UPLOADER_RABBITMQ_VHOST` | the Uploader API, workers and scheduler |
+| `S3_EVENTS_RABBITMQ_USER` | `S3_EVENTS_RABBITMQ_PASSWORD` | `s3events`                | MinIO (publishes) and the indexer       |
+
+The four passwords are `@change-me`. `RABBITMQ_USER` / `RABBITMQ_PASSWORD` is the administrator: only
+the configurator and the RabbitMQ console use it (and the `dev` container of a development stack). At
+every run (`bin/setup.sh`, `bin/migrate.sh`, or
+`bin/console configure --filter rabbitmq` in `configurator`), the `rabbitmq` step of the configurator
+creates each user or resets its password, and gives it its vhost. It fails when a user or a password
+is empty, when a user is the administrator, or when two vhosts name the same user.
+
+On a stack where every application still uses the administrator, set the four passwords in
+`.env.local` then run `bin/migrate.sh`: it creates the users while the running containers still use
+the administrator, then recreates the containers with their own user.
+
+With `CONFIGURATOR_CONFIGURE_RABBITMQ` disabled (a RabbitMQ managed elsewhere), create the vhosts and
+the users there and set the same variables.
+
 ### Database roles
 
 By default every application connects to PostgreSQL with the superuser `POSTGRES_USER`: whoever

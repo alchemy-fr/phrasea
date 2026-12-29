@@ -107,7 +107,7 @@ Keycloak migrations are not replayed on a new installation: they are marked as
 executed with the others.
 
 `configure` provisions every enabled service (`CONFIGURATOR_CONFIGURE_<NAME>`):
-databases, RabbitMQ vhosts, S3 buckets, Minio notifications, then the Keycloak
+databases, RabbitMQ vhosts and users, S3 buckets, Minio notifications, then the Keycloak
 realm, roles, scopes and clients. It runs in both cases, so a resource added by
 a new version is created on upgrade. Only `--install` creates the default admin
 user (`DEFAULT_ADMIN_USERNAME`): on an upgrade, an admin deleted by the

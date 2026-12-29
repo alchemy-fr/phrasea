@@ -31,6 +31,7 @@ The API, the worker (`uploader-worker`) and the scheduler (`uploader-scheduler`)
 | `ADMIN_CLIENT_ID`, `ADMIN_CLIENT_SECRET` | `UPLOADER_ADMIN_CLIENT_ID`, `UPLOADER_ADMIN_CLIENT_SECRET` | `uploader-admin` | Keycloak client of the admin and of the API |
 | `APP_SECRET` | `UPLOADER_APP_SECRET` | | Signs the temporary URLs of the API: at least 32 characters (256 bits, HMAC SHA-256) |
 | `RABBITMQ_VHOST` | `UPLOADER_RABBITMQ_VHOST` | `uploader` | RabbitMQ virtual host of the queues |
+| `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | `UPLOADER_RABBITMQ_USER`, `UPLOADER_RABBITMQ_PASSWORD` | `uploader`, to set | RabbitMQ user of the Uploader, with access to its vhost only; the configurator creates it |
 | `DB_NAME`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | `UPLOADER_DB_NAME`, `UPLOADER_POSTGRES_USER`, `UPLOADER_POSTGRES_PASSWORD` | `uploader`, the global user | Database |
 | `NOTIFICATIONS_ENABLED` | `NOTIFICATIONS_ENABLED` | `1` | Sends the notifications of the senders (see [Notifications](#notifications)) |
 | `MAILER_DSN`, `MAIL_FROM`, `MAIL_FROM_DISPLAY_NAME` | same | | Email transport and sender |
