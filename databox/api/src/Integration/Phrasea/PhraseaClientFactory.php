@@ -41,16 +41,40 @@ final readonly class PhraseaClientFactory
      */
     public function createTokenRenewer(string $baseUrl, string $clientId): \Closure
     {
-        $client = $this->privateOrigins->getClient($this->client, $baseUrl)->withOptions([
-            'base_uri' => $baseUrl,
+        return fn (string $refreshToken): array => $this->requestToken($baseUrl, [
+            'grant_type' => 'refresh_token',
+            'client_id' => $clientId,
+            'refresh_token' => $refreshToken,
         ]);
+    }
 
-        return fn (string $refreshToken): array => $client->request('POST', '/oauth/v2/token', [
-            'body' => [
-                'grant_type' => 'refresh_token',
-                'client_id' => $clientId,
-                'refresh_token' => $refreshToken,
-            ],
+    /**
+     * Exchanges the code of an authorization for the token set of the user.
+     *
+     * @return array<string, mixed>
+     */
+    public function exchangeAuthorizationCode(string $baseUrl, string $clientId, string $code, string $redirectUri): array
+    {
+        return $this->requestToken($baseUrl, [
+            'grant_type' => 'authorization_code',
+            'client_id' => $clientId,
+            'code' => $code,
+            'redirect_uri' => $redirectUri,
+        ]);
+    }
+
+    /**
+     * @param array<string, string> $body
+     *
+     * @return array<string, mixed>
+     */
+    private function requestToken(string $baseUrl, array $body): array
+    {
+        return $this->privateOrigins->getClient($this->client, $baseUrl)->request('POST', rtrim($baseUrl, '/').'/oauth/v2/token', [
+            'body' => $body,
+            // A token endpoint answers by itself: the base URL is set by a workspace editor,
+            // who must not send this request anywhere else
+            'max_redirects' => 0,
         ])->toArray();
     }
 }

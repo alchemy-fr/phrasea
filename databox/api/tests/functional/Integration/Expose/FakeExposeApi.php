@@ -58,6 +58,13 @@ final class FakeExposeApi
     public array $uploads = [];
 
     /**
+     * The form of the last request to the token endpoint.
+     *
+     * @var array<array-key, mixed>
+     */
+    public array $tokenRequest = [];
+
+    /**
      * @var (callable(string, ?string): ?string)|null
      */
     private $uploadRefuser;
@@ -170,6 +177,17 @@ final class FakeExposeApi
         $failure = $this->failures[$request] ?? $this->failures['*'] ?? null;
         if (null !== $failure) {
             return self::json(['detail' => 'Failure'], $failure);
+        }
+
+        if ('POST /oauth/v2/token' === $request) {
+            parse_str(is_string($options['body'] ?? null) ? $options['body'] : '', $this->tokenRequest);
+
+            return self::json([
+                'access_token' => 'expose-access-token',
+                'expires_in' => 300,
+                'refresh_token' => 'expose-refresh-token',
+                'refresh_expires_in' => 1800,
+            ]);
         }
 
         $body = isset($options['body']) && is_string($options['body']) && '' !== $options['body']
