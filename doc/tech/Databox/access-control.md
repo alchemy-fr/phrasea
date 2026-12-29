@@ -227,6 +227,12 @@ included (`App\Api\Mapper\Output\AssetOutputMapper`). A reader who cannot read i
 `alternateUrls`) to whoever can read a rendition of the asset used as source
 (`FileVoter::READ_CONTENT`).
 
+Reading an asset is not enough either to reuse its source file, which takes the same right:
+
+- `POST /assets/copy` makes a new asset of the user holding the same source file. Only a copy by
+  reference (`byReference`, for an editor of the asset, in its workspace) is free of it: the
+  asset itself is added to the collection.
+
 API: `/rendition-policies`, with the same rights as the attribute policies.
 
 ## Owners
