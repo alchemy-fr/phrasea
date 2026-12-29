@@ -98,6 +98,28 @@ refresh the token).
   must then authorize the integration again, for a token with the new audience.
 - **Scripts** with client credentials: the scope applies to the service account tokens as well.
 
+## Rotating the secrets of the admin clients
+
+:::warning
+The public API documentation page of Databox, Expose and Uploader used to contain the secret of their admin
+client. On an instance installed with version 5.1.1 or older, consider `DATABOX_ADMIN_CLIENT_SECRET`,
+`EXPOSE_ADMIN_CLIENT_SECRET` and `UPLOADER_ADMIN_CLIENT_SECRET` as disclosed, and rotate them **after** the
+upgrade: an older version would publish the new secrets as well.
+:::
+
+1. Give each of the three variables a new random value (e.g. `openssl rand -hex 32`), in `.env.local` or in the
+   values of the Helm chart.
+2. Run `bin/migrate.sh` (Docker Compose) or upgrade the release (Helm): the configurator writes the new secrets
+   to the Keycloak clients, then the containers restart with them. In between, the running APIs still use the
+   old secrets, and their calls to Keycloak (admin sign-in, service accounts) are refused.
+
+   With `CONFIGURATOR_CONFIGURE_KEYCLOAK=false`, the configurator does not touch Keycloak: regenerate each secret
+   there instead (Clients › `<client>` › Credentials › Regenerate), copy it to its variable, then restart the
+   containers.
+
+The old secrets stop working as soon as the Keycloak clients have the new ones. The access tokens already
+obtained with them stay valid until they expire.
+
 ## Tests
 
 `KeycloakClientTestMock::getJwtFor()`, `getClientCredentialJwt()` and `createJwt()` forge access tokens
