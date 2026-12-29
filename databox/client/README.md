@@ -221,7 +221,10 @@ a screen opens over another).
 never indexed): the name of its asset (or of the first one, `(+N)`) and its
 first image, read anonymously from the API by the server
 (`src/lib/seo/shareMetadata.ts`); the image is served under a stable URL,
-`/api/og/share/:id/:token`, the API giving URLs signed for a while only.
+`/api/og/share/:id/:token`, the API giving URLs signed for a while only. That route fetches the
+image from the storage of the stack (`CONFIGURATOR_S3_ENDPOINT`, `CLOUD_FRONT_URL`, the API); a file
+stored as a URL of another host is only fetched from the public Internet, never from a private
+address.
 
 ## Feature coverage (vs. `databox/features.md`)
 

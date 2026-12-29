@@ -114,7 +114,10 @@ its assets and of a share link (`/s/:token`) carry its title, description and
 image, read anonymously from the API by the server
 (`src/lib/seo/publicationMetadata.ts`); the image is served under a stable URL,
 `/api/og/publication/:publication[/asset/:asset]`, the API giving URLs signed
-for a while only. A publication that is not readable anonymously (nor publicly
+for a while only. That route fetches the image from the storage of the stack
+(`CONFIGURATOR_S3_ENDPOINT`, `CLOUD_FRONT_URL`, the API); a URL of another host
+is only fetched from the public Internet, never from a private address. A
+publication that is not readable anonymously (nor publicly
 listed) gets the metadata of the app.
 
 ## Behaviour worth knowing

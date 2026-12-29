@@ -1,12 +1,19 @@
 import 'server-only';
 import http from 'node:http';
+import {isIP} from 'node:net';
 import https from 'node:https';
+import {isPrivateAddress, publicLookup} from './privateNetwork';
 
 export type HttpGetOptions = {
     headers: Record<string, string>;
     rejectUnauthorized: boolean;
     /** In milliseconds, 10 seconds by default */
     timeout?: number;
+    /**
+     * Fails when the host is not on the public Internet: for a URL that does
+     * not come from the stack itself
+     */
+    publicOnly?: boolean;
 };
 
 export type HttpGet = (
@@ -36,13 +43,27 @@ export type HttpGetBuffer = (
  */
 export const httpGetBuffer: HttpGetBuffer = (
     url,
-    {headers, rejectUnauthorized, timeout = 10_000, maxBytes}
+    {headers, rejectUnauthorized, timeout = 10_000, maxBytes, publicOnly}
 ) =>
     new Promise((resolve, reject) => {
         const client = url.startsWith('http://') ? http : https;
+        // No lookup for a host written as an address: checked here
+        const host = publicOnly
+            ? new URL(url).hostname.replace(/^\[|\]$/g, '')
+            : undefined;
+        if (host !== undefined && isIP(host) && isPrivateAddress(host)) {
+            reject(new Error(`${host} is not on the public network`));
+
+            return;
+        }
         const req = client.get(
             url,
-            {headers, rejectUnauthorized, timeout},
+            {
+                headers,
+                rejectUnauthorized,
+                timeout,
+                ...(publicOnly ? {lookup: publicLookup} : {}),
+            },
             res => {
                 const chunks: Buffer[] = [];
                 let size = 0;
