@@ -236,7 +236,6 @@ final readonly class KeycloakConfigurator implements ConfiguratorInterface
                 ],
                 redirectUris: [
                     $baseUri.'/admin/*',
-                    $baseUri.'/bundles/apiplatform/swagger-ui/oauth2-redirect.html',
                 ]
             );
 
