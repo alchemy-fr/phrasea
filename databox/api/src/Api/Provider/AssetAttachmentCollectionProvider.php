@@ -6,6 +6,7 @@ namespace App\Api\Provider;
 
 use ApiPlatform\Metadata\Operation;
 use App\Entity\Core\AssetAttachment;
+use App\Security\Voter\AbstractVoter;
 
 /**
  * Attachments of one asset (`?assetId=`), which must be readable.
@@ -19,7 +20,7 @@ final class AssetAttachmentCollectionProvider extends AbstractAssetFilteredColle
     {
         $asset = $this->getAsset($operation);
 
-        return $this->em->getRepository(AssetAttachment::class)
+        $attachments = $this->em->getRepository(AssetAttachment::class)
             ->createQueryBuilder('t')
             ->andWhere('t.asset = :a')
             ->setParameter('a', $asset->getId())
@@ -27,5 +28,11 @@ final class AssetAttachmentCollectionProvider extends AbstractAssetFilteredColle
             ->addOrderBy('t.createdAt', 'ASC')
             ->getQuery()
             ->getResult();
+
+        // The attached assets in the trash or in quarantine are left out (see AssetAttachmentVoter)
+        return array_values(array_filter(
+            $attachments,
+            fn (AssetAttachment $attachment): bool => $this->security->isGranted(AbstractVoter::READ, $attachment),
+        ));
     }
 }

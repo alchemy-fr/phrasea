@@ -127,6 +127,10 @@ workspace, with a `name` and a `priority`.
 | `POST /attachments`             | `EDIT` on the host, `READ` on the attached asset  |
 | `PATCH`, `DELETE /attachments/{id}` | `EDIT` on the host                            |
 
+Attaching exposes the attached asset: who reads the host sees it among the attachments, whatever
+their rights on it. An attached asset in the trash or in [quarantine](./quarantine.md) is the
+exception, shown only to who may read it there.
+
 Attachments go along in [exports](./export.md) and [shares](./shares.md).
 
 Client: asset side panel → **Attachments**: "Add attachment" uploads a file or a URL as a new
