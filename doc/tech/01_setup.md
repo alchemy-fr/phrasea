@@ -260,6 +260,16 @@ With an external cluster, leave the `elasticsearch` profile out and set `ELASTIC
 `ELASTICSEARCH_USERNAME` and `ELASTICSEARCH_PASSWORD` (both empty for a cluster without
 authentication).
 
+### Redis authentication
+
+The bundled Redis (profile `redis`) requires `REDIS_PASSWORD` (`@change-me`): it holds the sessions
+of the admins and the caches and locks of the APIs, which they unserialize, and every container of
+the `data` network reaches it. The APIs get it through `REDIS_URL`
+(`redis://:${REDIS_PASSWORD}@redis:6379`). The password may be set on a running stack: Redis keeps
+its data, `dc up -d` recreates it and the API containers with the new URL.
+
+With an external Redis, leave the `redis` profile out and set `REDIS_URL` to its own URL.
+
 ### Database roles
 
 By default every application connects to PostgreSQL with the superuser `POSTGRES_USER`: whoever

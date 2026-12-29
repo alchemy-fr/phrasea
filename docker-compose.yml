@@ -221,6 +221,7 @@ services:
       - RABBITMQ_USER
       - RABBITMQ_PASSWORD
       - RABBITMQ_SSL
+      - REDIS_URL
       - REPORT_API_URL
       - DISPLAY_SERVICES_MENU
       - DASHBOARD_CLIENT_URL
@@ -588,6 +589,18 @@ services:
     image: ${REDIS_IMAGE}
     networks:
       - data
+    environment:
+      - REDIS_PASSWORD
+    # Redis holds the admin sessions and the caches the APIs unserialize: every container of the
+    # data network reaches it, only those given the password use it. The password is read from the
+    # standard input, not to show among the arguments of the process.
+    command:
+      - sh
+      - -c
+      - |
+        exec docker-entrypoint.sh redis-server - <<EOF
+        requirepass "$$REDIS_PASSWORD"
+        EOF
     volumes:
       - redis:/data
 
