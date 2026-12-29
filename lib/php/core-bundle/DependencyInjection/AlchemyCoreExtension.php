@@ -292,16 +292,16 @@ class AlchemyCoreExtension extends Extension implements PrependExtensionInterfac
                 'path_segment_name_generator' => 'api_platform.path_segment_name_generator.dash',
                 'swagger' => [
                     'versions' => [3],
+                    'http_auth' => [
+                        'bearer' => [
+                            'scheme' => 'bearer',
+                            'bearerFormat' => 'JWT',
+                        ],
+                    ],
                 ],
                 'enable_swagger_ui' => false,
-                // No `oauth` block: the documentation page is rendered
-                // server-side and API Platform embeds the whole oauth config,
-                // in clear text, in the HTML served to the browser. It carried
-                // the admin client secret, which leaked publicly (PS-1524).
-                // The docs are kept as a read-only reference (no "Authorize"):
-                // the admin client is confidential, so an in-browser token
-                // exchange could not work without that secret anyway. Nothing
-                // sensitive (secret, client id, Keycloak URL, realm) is sent.
+                // Never configure `oauth` with a client secret: API Platform embeds
+                // the whole block, in clear text, in the public documentation page.
                 'collection' => [
                     'pagination' => [
                         'items_per_page_parameter_name' => 'limit',

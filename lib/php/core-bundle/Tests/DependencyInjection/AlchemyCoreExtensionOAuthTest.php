@@ -37,6 +37,18 @@ class AlchemyCoreExtensionOAuthTest extends TestCase
         self::assertArrayNotHasKey('oauth', $config, 'No OAuth config (client secret, client id, Keycloak URL, realm) must be embedded in the API docs.');
     }
 
+    public function testTheDocsDeclareABearerScheme(): void
+    {
+        $config = $this->getPrependedApiPlatformConfig('prod');
+
+        self::assertSame([
+            'bearer' => [
+                'scheme' => 'bearer',
+                'bearerFormat' => 'JWT',
+            ],
+        ], $config['swagger']['http_auth'] ?? null);
+    }
+
     /**
      * @return array<string, mixed>
      */
