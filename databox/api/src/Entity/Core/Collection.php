@@ -105,7 +105,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                     ),
                 ],
             ),
-            security: 'is_granted("EDIT", object)',
+            security: 'is_granted("DELETE", object)',
             deserialize: false,
             name: 'put_move',
             processor: MoveCollectionProcessor::class

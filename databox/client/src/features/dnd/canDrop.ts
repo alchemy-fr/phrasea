@@ -222,7 +222,7 @@ function canDropCollection(
                 return {ok: false, reason: 'already'};
             }
             if (
-                !source.capabilities.edit ||
+                !source.capabilities.delete ||
                 !collection.capabilities.createCollection
             ) {
                 return {ok: false, reason: 'capability'};
@@ -239,7 +239,7 @@ function canDropCollection(
                 return {ok: false, reason: 'already'};
             }
             if (
-                !source.capabilities.edit ||
+                !source.capabilities.delete ||
                 !workspace.capabilities.createCollection
             ) {
                 return {ok: false, reason: 'capability'};

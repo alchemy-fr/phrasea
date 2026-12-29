@@ -86,6 +86,10 @@ parent collection**, recursively.
 - `ASSET_VIEW` (its assets are visible): owner, privacy high enough, `VIEW`, `CHILD_VIEW`,
   `CHILD_OWNER` or `OWNER`, or `ASSET_VIEW` on the parent.
 - `EDIT`, `DELETE`, `OWNER`: the matching bit or `OWNER`.
+- Moving a collection (`PUT /collections/{id}/move/{dest}`) puts it, and the assets it holds, under
+  the rights of its new parent: it takes `DELETE` on the collection and the right to create a
+  collection at the destination (`CREATE` on the parent, `CREATE_COLLECTION` on the workspace for
+  `root`). `EDIT` is not enough.
 - Asset rights: `ASSET_CREATE` (`CHILD_CREATE`), `ASSET_EDIT_ATTRIBUTES` (`CHILD_EDIT`),
   `ASSET_EDIT` (`CHILD_OPERATOR`), `ASSET_DELETE` (`DELETE`, `CHILD_DELETE`), `ASSET_SHARE`
   (`CHILD_SHARE`), `ASSET_OWNER` (`CHILD_OWNER`), quarantine metadata 3 and 4, discussion

@@ -148,12 +148,14 @@ final class CollectionMoveTest extends AbstractDataboxTestCase
         $this->assertResponseStatusCodeSame(404);
     }
 
-    public function testMoveRequiresEditOnSource(): void
+    public function testMoveRequiresDeleteOnSource(): void
     {
         $workspace = $this->createTestWorkspace(['members' => [self::USER]]);
         $collection = $this->createCollection(['workspace' => $workspace, 'name' => 'C']);
         $destination = $this->createCollection(['workspace' => $workspace, 'name' => 'D', 'ownerId' => self::USER]);
-        $this->grantUserOnObject(self::USER, $collection, PermissionInterface::VIEW);
+        $this->grantUserOnObject(self::USER, $workspace, PermissionInterface::VIEW | PermissionInterface::CREATE);
+        // Renaming a collection is not enough to take it under the rights of another one
+        $this->grantUserOnObject(self::USER, $collection, PermissionInterface::VIEW | PermissionInterface::EDIT);
 
         $this->request('PUT', '/collections/'.$collection->getId().'/move/'.$destination->getId(), self::USER, [
             'json' => [],
@@ -170,9 +172,19 @@ final class CollectionMoveTest extends AbstractDataboxTestCase
             'json' => [],
         ]);
         $this->assertResponseStatusCodeSame(401);
+
+        $this->request('DELETE', '/collections/'.$collection->getId(), self::USER);
+        $this->assertResponseStatusCodeSame(403);
+
+        $this->grantUserOnObject(self::USER, $collection, PermissionInterface::VIEW | PermissionInterface::EDIT | PermissionInterface::DELETE);
+        $this->request('PUT', '/collections/'.$collection->getId().'/move/'.$destination->getId(), self::USER, [
+            'json' => [],
+        ]);
+        $this->assertResponseStatusCodeSame(204);
+        $this->assertSame($destination->getId(), $this->findCollection($collection->getId())->getParent()->getId());
     }
 
-    public function testMoveRequiresEditOnDestination(): void
+    public function testMoveRequiresCreateOnDestination(): void
     {
         $workspace = $this->createTestWorkspace(['members' => [self::USER]]);
         $collection = $this->createCollection(['workspace' => $workspace, 'name' => 'C', 'ownerId' => self::USER]);
@@ -183,9 +195,15 @@ final class CollectionMoveTest extends AbstractDataboxTestCase
             'json' => [],
         ]);
         $this->assertResponseStatusCodeSame(403);
-        $this->assertNull($this->findCollection($collection->getId())->getParent());
 
         $this->grantUserOnObject(self::USER, $destination, PermissionInterface::EDIT);
+        $this->request('PUT', '/collections/'.$collection->getId().'/move/'.$destination->getId(), self::USER, [
+            'json' => [],
+        ]);
+        $this->assertResponseStatusCodeSame(403);
+        $this->assertNull($this->findCollection($collection->getId())->getParent());
+
+        $this->grantUserOnObject(self::USER, $destination, PermissionInterface::CREATE);
         $this->request('PUT', '/collections/'.$collection->getId().'/move/'.$destination->getId(), self::USER, [
             'json' => [],
         ]);
@@ -193,13 +211,34 @@ final class CollectionMoveTest extends AbstractDataboxTestCase
         $this->assertSame($destination->getId(), $this->findCollection($collection->getId())->getParent()->getId());
     }
 
-    public function testMoveOutOfBranchWithEditInheritedFromParent(): void
+    public function testMoveToRootRequiresToCreateCollectionsInTheWorkspace(): void
     {
-        // EDIT on a parent is inherited by the children; so is the right to move them
+        $workspace = $this->createTestWorkspace(['members' => [self::USER]]);
+        $parent = $this->createCollection(['workspace' => $workspace, 'name' => 'P']);
+        $child = $this->createCollection(['workspace' => $workspace, 'name' => 'C', 'parent' => $parent, 'ownerId' => self::USER]);
+
+        $this->request('PUT', '/collections/'.$child->getId().'/move/root', self::USER, [
+            'json' => [],
+        ]);
+        $this->assertResponseStatusCodeSame(403);
+        $this->assertSame($parent->getId(), $this->findCollection($child->getId())->getParent()->getId());
+
+        $this->grantUserOnObject(self::USER, $workspace, PermissionInterface::VIEW | PermissionInterface::CREATE);
+        $this->request('PUT', '/collections/'.$child->getId().'/move/root', self::USER, [
+            'json' => [],
+        ]);
+        $this->assertResponseStatusCodeSame(204);
+        $this->assertNull($this->findCollection($child->getId())->getParent());
+    }
+
+    public function testMoveOutOfBranchWithDeleteInheritedFromParent(): void
+    {
+        // DELETE on a parent is inherited by the children; so is the right to move them
         $workspace = $this->createTestWorkspace(['members' => [self::USER]]);
         $parent = $this->createCollection(['workspace' => $workspace, 'name' => 'P']);
         $child = $this->createCollection(['workspace' => $workspace, 'name' => 'C', 'parent' => $parent]);
-        $this->grantUserOnObject(self::USER, $parent, PermissionInterface::VIEW | PermissionInterface::EDIT);
+        $this->grantUserOnObject(self::USER, $workspace, PermissionInterface::VIEW | PermissionInterface::CREATE);
+        $this->grantUserOnObject(self::USER, $parent, PermissionInterface::VIEW | PermissionInterface::DELETE);
 
         $this->request('PUT', '/collections/'.$child->getId().'/move/root', self::USER, [
             'json' => [],

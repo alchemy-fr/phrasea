@@ -363,13 +363,14 @@ describe('canDrop collection', () => {
         ).toEqual({ok: false, reason: 'workspace'});
     });
 
-    it('needs edit on the source and create on the target', () => {
+    it('needs delete on the source and create on the target', () => {
         const locked = col('locked', 'ws1', {
             parentId: 'root',
             capabilities: {
                 createAsset: true,
                 createCollection: true,
-                edit: false,
+                edit: true,
+                delete: false,
             } as any,
         });
         expect(
