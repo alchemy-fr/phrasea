@@ -24,6 +24,41 @@ class PublicationReferencesTest extends AbstractExposeTestCase
         $this->assertNull(self::getEntityManager()->find(Publication::class, $own->getId())->getParent());
     }
 
+    public function testAParentCannotBeWrittenThroughItsChild(): void
+    {
+        $parent = $this->createPublication(['ownerId' => KeycloakClientTestMock::ADMIN_UID, 'title' => 'Parent', 'password' => 's3cr3t']);
+        $child = $this->createPublication(['ownerId' => KeycloakClientTestMock::USER_UID, 'parent_id' => $parent->getId()]);
+        $victim = $this->createPublication(['ownerId' => KeycloakClientTestMock::ADMIN_UID, 'title' => 'Victim']);
+        $this->clearEmBeforeApiCall();
+
+        $jwt = KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::USER_UID);
+        foreach ([
+            ['title' => 'Defaced', 'config' => ['securityMethod' => null]],
+            ['parent' => '/publications/'.$victim->getId()],
+            ['parent' => ['title' => 'Defaced']],
+        ] as $nestedParent) {
+            $response = $this->request($jwt, 'PATCH', '/publications/'.$child->getId(), [
+                'parent' => $nestedParent,
+            ]);
+            $this->assertSame(400, $response->getStatusCode());
+        }
+
+        $this->clearEmBeforeApiCall();
+        $em = self::getEntityManager();
+        $parent = $em->find(Publication::class, $parent->getId());
+        $this->assertSame('Parent', $parent->getTitle());
+        $this->assertSame(Publication::SECURITY_METHOD_PASSWORD, $parent->getSecurityMethod());
+        $this->assertNull($parent->getParent());
+        $this->assertSame('Victim', $em->find(Publication::class, $victim->getId())->getTitle());
+        $this->assertSame($parent->getId(), $em->find(Publication::class, $child->getId())->getParent()->getId());
+
+        $response = $this->request($jwt, 'PATCH', '/publications/'.$child->getId(), [
+            'parent' => '/publications/'.$parent->getId(),
+            'title' => 'Renamed',
+        ]);
+        $this->assertSame(200, $response->getStatusCode());
+    }
+
     public function testAProfileOfAnotherUserCannotBeAssignedOnUpdate(): void
     {
         $ownProfileId = $this->createProfile(['ownerId' => KeycloakClientTestMock::USER_UID, 'name' => 'own']);
