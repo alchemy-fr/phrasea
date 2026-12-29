@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Automation\Export;
 
+use Aws\CommandInterface;
 use Aws\S3\S3Client;
 use League\Flysystem\AwsS3V3\AwsS3V3Adapter;
 use League\Flysystem\Filesystem;
@@ -13,12 +14,17 @@ use League\Flysystem\Ftp\FtpAdapter;
 use League\Flysystem\Ftp\FtpConnectionOptions;
 use League\Flysystem\PhpseclibV3\SftpAdapter;
 use League\Flysystem\PhpseclibV3\SftpConnectionProvider;
+use Psr\Http\Message\RequestInterface;
 
 /**
  * Builds the filesystem of a remote server (export destination, remote inbox) from its (decrypted)
  * configuration (see RemoteDestinationConfig).
  *
  * The connections are lazy: nothing is reached before the first operation.
+ *
+ * The host is set by a user: every connection goes to an address RemoteHostGuard allows, and
+ * nowhere else afterwards (no HTTP redirect, no address given by the FTP server for its data
+ * connections).
  */
 class RemoteFilesystemFactory
 {
@@ -33,6 +39,11 @@ class RemoteFilesystemFactory
     ];
 
     private const int TIMEOUT = 30;
+
+    public function __construct(
+        private readonly RemoteHostGuard $hostGuard = new RemoteHostGuard(),
+    ) {
+    }
 
     /**
      * @param array<string, mixed> $config
@@ -76,13 +87,46 @@ class RemoteFilesystemFactory
             'use_path_style_endpoint' => (bool) ($options['pathStyle'] ?? false),
             'http' => [
                 'connect_timeout' => self::TIMEOUT,
+                'allow_redirects' => false,
             ],
         ];
         if (!empty($options['endpoint'])) {
             $clientOptions['endpoint'] = $options['endpoint'];
         }
 
-        return new AwsS3V3Adapter(new S3Client($clientOptions), $options['bucket']);
+        $client = new S3Client($clientOptions);
+        $this->guardS3Requests($client);
+
+        return new AwsS3V3Adapter($client, $options['bucket']);
+    }
+
+    /**
+     * Checks the host of each request once it is built, whatever it is made of (endpoint, region,
+     * bucket as a subdomain), and has the request sent to the address that was checked.
+     */
+    private function guardS3Requests(S3Client $client): void
+    {
+        $hostGuard = $this->hostGuard;
+        // Shared by the commands of the client, each of which builds its own handler
+        $addresses = [];
+
+        $client->getHandlerList()->appendSign(static function (callable $handler) use ($hostGuard, &$addresses): \Closure {
+            return static function (CommandInterface $command, ?RequestInterface $request = null) use ($handler, $hostGuard, &$addresses) {
+                if (null !== $request) {
+                    $uri = $request->getUri();
+                    $host = $uri->getHost();
+                    $address = $addresses[$host] ??= $hostGuard->resolve($host);
+
+                    if ($address !== $host && false !== filter_var($address, FILTER_VALIDATE_IP)) {
+                        $http = $command['@http'] ?? [];
+                        $http['curl'][CURLOPT_RESOLVE] = [sprintf('%s:%d:%s', $host, $uri->getPort() ?? ('http' === $uri->getScheme() ? 80 : 443), $address)];
+                        $command['@http'] = $http;
+                    }
+                }
+
+                return $handler($command, $request);
+            };
+        }, 'remote_host_guard');
     }
 
     /**
@@ -96,8 +140,8 @@ class RemoteFilesystemFactory
             throw new \InvalidArgumentException('The SFTP private key must be the content of the key');
         }
 
-        $provider = new SftpConnectionProvider(
-            host: $options['host'],
+        $provider = new GuardedSftpConnectionProvider($this->hostGuard, $options['host'], static fn (string $address): SftpConnectionProvider => new SftpConnectionProvider(
+            host: $address,
             username: $options['username'],
             password: $options['password'] ?? null,
             privateKey: $privateKey,
@@ -106,7 +150,7 @@ class RemoteFilesystemFactory
             timeout: self::TIMEOUT,
             maxTries: 1,
             hostFingerprint: $options['hostFingerprint'] ?? null,
-        );
+        ));
 
         return new SftpAdapter($provider, $options['root'] ?? '', disconnectOnDestruct: true);
     }
@@ -124,7 +168,8 @@ class RemoteFilesystemFactory
             'root' => $options['root'] ?? '',
             'ssl' => (bool) ($options['ssl'] ?? false),
             'passive' => (bool) ($options['passive'] ?? true),
+            'ignorePassiveAddress' => true,
             'timeout' => self::TIMEOUT,
-        ]));
+        ]), new GuardedFtpConnectionProvider($this->hostGuard));
     }
 }

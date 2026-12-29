@@ -239,6 +239,7 @@ Operational notes:
 
 - Each file is tracked (`RemoteInboxFile`: path, size and modification time seen, status, import, attempts): a file whose import failed or never ended (24 hours) is taken again, 3 times at most, then refused.
 - A transfer cut by the server (connection, timeout, S3 5xx) fails the `ImportAssetEntry` message, retried by Messenger (3 times); after that, the entry fails.
+- The server is out of the private network, as a [remote export destination](../automations.md#export-to-s3-sftp-or-ftp-remote_export): an internal one must be listed in `DATABOX_REMOTE_SERVER_PRIVATE_HOSTS`.
 - A server which cannot be reached (connection, authentication, host key, bucket) is notified to the owner of the integration (`user:exception`), and the integration is disabled after 3 errors. The integration information shows the last poll, the last error and the link to the Imports tab.
 - `processedDir` and `failedDir` cannot be (nor contain) `incomingDir`; inside it, they are left out of the walk.
 - A moved or deleted file leaves no trace in the incoming folder: delivering a file again at the same path imports it again (and skips it when its key exists).

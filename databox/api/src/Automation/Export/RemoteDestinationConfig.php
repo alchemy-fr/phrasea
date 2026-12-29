@@ -78,7 +78,8 @@ final class RemoteDestinationConfig
     public static function getDestinationError(\Throwable $e): ?string
     {
         for ($cause = $e; null !== $cause; $cause = $cause->getPrevious()) {
-            if ($cause instanceof FtpConnectionException
+            if ($cause instanceof RemoteHostNotAllowedException
+                || $cause instanceof FtpConnectionException
                 || $cause instanceof UnableToConnectToSftpHost
                 || $cause instanceof SftpUnableToAuthenticate
                 || $cause instanceof UnableToEstablishAuthenticityOfHost

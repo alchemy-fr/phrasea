@@ -15,6 +15,7 @@ use App\Automation\AutomationBatch;
 use App\Automation\AutomationRunContext;
 use App\Automation\Export\ExportPathVariables;
 use App\Automation\Export\RemoteFilesystemFactory;
+use App\Automation\Export\RemoteHostGuard;
 use App\Automation\UserContextSwitcher;
 use App\Entity\Automation\SavedSearchAutomation;
 use App\Entity\Core\Asset;
@@ -377,12 +378,33 @@ final class RemoteExportActionTest extends AbstractDataboxTestCase
         $second = $this->createAssetWithSource('Second', $this->createFile('files/second'));
         $third = $this->createAssetWithSource('Third', $this->createFile('files/third'));
 
-        $state = $this->process($this->createAction(new RemoteFilesystemFactory()), $config, [[$first, $second], [$third]]);
+        // The loopback is allowed here: the connection itself must fail
+        $factory = new RemoteFilesystemFactory(new RemoteHostGuard(privateHosts: '127.0.0.1'));
+        $state = $this->process($this->createAction($factory), $config, [[$first, $second], [$third]]);
 
         $this->assertSame(0, $state->getProcessed());
         $this->assertSame(3, $state->getFailed());
         foreach ($state->getErrors() as $error) {
             $this->assertStringStartsWith('Remote server unavailable: ', $error['message']);
+            $this->assertStringNotContainsString('private network', $error['message']);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    #[DataProvider('unreachableDestinations')]
+    public function testADestinationOfThePrivateNetworkFailsTheAssetsWithoutBeingReached(array $config): void
+    {
+        $first = $this->createAssetWithSource('First', $this->createFile('files/first'));
+        $second = $this->createAssetWithSource('Second', $this->createFile('files/second'));
+
+        $state = $this->process($this->createAction(new RemoteFilesystemFactory()), $config, [[$first, $second]]);
+
+        $this->assertSame(0, $state->getProcessed());
+        $this->assertSame(2, $state->getFailed());
+        foreach ($state->getErrors() as $error) {
+            $this->assertSame('Remote server unavailable: The host "127.0.0.1" is unknown or belongs to a private network', $error['message']);
         }
     }
 
