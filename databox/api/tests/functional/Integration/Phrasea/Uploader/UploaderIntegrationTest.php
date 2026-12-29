@@ -40,6 +40,10 @@ class UploaderIntegrationTest extends ApiTestCase
     use WithoutSecretKeyTrait;
 
     private const string SECURITY_KEY = 'test-token';
+    /**
+     * The Uploader of the instance in the test environment (services_test.yaml).
+     */
+    private const string UPLOADER_API_URL = 'https://api-uploader.phrasea.test';
 
     protected static ?bool $alwaysBootKernel = true;
 
@@ -112,6 +116,38 @@ class UploaderIntegrationTest extends ApiTestCase
         $this->getService(EntityManagerInterface::class)->clear();
         $this->assertSame($assetCount, $assetRepo->count([]));
         $this->assertCount(0, $uploadClient->getAcknowledgedAssets());
+    }
+
+    /**
+     * The Uploader set on an integration is the choice of who edits it: only the one of the
+     * instance tells who uploads.
+     */
+    public function testAnotherUploaderUploadsAsTheOwnerOfTheIntegration(): void
+    {
+        self::enableFixtures();
+        $apiClient = static::createClient();
+        $assetRepo = $this->getService(AssetRepository::class);
+        /** @var UploaderClientMock $uploadClient */
+        $uploadClient = $this->getService(UploaderClient::class);
+        // Allowed to create assets in the test workspace, as its owner
+        $uploadClient->userId = KeycloakClientTestMock::ADMIN_UID;
+
+        // The owner is only allowed to view the test workspace
+        $integration = $this->createIntegration(config: ['baseUrl' => 'https://foo.bar'], ownerId: KeycloakClientTestMock::OTHER_USER_UID);
+        $assetCount = $assetRepo->count([]);
+        $this->postCommit($apiClient, $integration, self::SECURITY_KEY);
+        $this->getService(EntityManagerInterface::class)->clear();
+        $this->assertSame($assetCount, $assetRepo->count([]));
+        $this->assertCount(0, $uploadClient->getAcknowledgedAssets());
+
+        $uploadClient->userId = KeycloakClientTestMock::OTHER_USER_UID;
+        $integration = $this->createIntegration(name: 'Remote Uploader', config: ['baseUrl' => 'https://foo.bar'], ownerId: KeycloakClientTestMock::ADMIN_UID);
+        $response = $this->postCommit($apiClient, $integration, self::SECURITY_KEY);
+        $this->assertEquals(200, $response->getStatusCode());
+        $this->getService(EntityManagerInterface::class)->clear();
+        $asset = $assetRepo->findOneBy([], ['createdAt' => 'DESC']);
+        $this->assertSame($assetCount + 1, $assetRepo->count([]));
+        $this->assertSame(KeycloakClientTestMock::ADMIN_UID, $asset->getOwnerId());
     }
 
     #[DataProvider('provideRenditionSubstitution')]
@@ -580,7 +616,7 @@ class UploaderIntegrationTest extends ApiTestCase
         $integration->setName($name);
         $integration->setIntegration($type);
         $integration->setConfig([
-            'baseUrl' => 'https://foo.bar',
+            'baseUrl' => self::UPLOADER_API_URL,
             'securityKey' => $securityKey,
             ...$config,
         ]);

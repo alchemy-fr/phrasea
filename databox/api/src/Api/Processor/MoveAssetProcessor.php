@@ -56,9 +56,11 @@ class MoveAssetProcessor implements ProcessorInterface
             default => throw new BadRequestHttpException('The destination must be a collection or a workspace'),
         };
 
-        // Validate every asset before moving any: the move is asynchronous
+        // Validate every asset before moving any: the move is asynchronous.
+        // The rights on an asset come from its reference collection: changing it takes the asset out
+        // of that collection as a deletion does, and puts it under the rights of the destination.
         foreach ($assets as $asset) {
-            $this->denyAccessUnlessGranted(AbstractVoter::EDIT, $asset);
+            $this->denyAccessUnlessGranted(AbstractVoter::DELETE, $asset);
 
             if ($asset->getWorkspaceId() !== $workspaceId) {
                 throw new BadRequestHttpException(sprintf('Asset "%s" cannot be moved to another workspace', $asset->getId()));

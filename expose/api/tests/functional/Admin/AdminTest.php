@@ -146,6 +146,16 @@ class AdminTest extends AbstractAdminTestCase
         $this->doTestRealtimePage();
     }
 
+    public function testOAuthLogin(): void
+    {
+        $this->doTestOAuthLogin();
+    }
+
+    public function testPhpInfoPage(): void
+    {
+        $this->doTestPhpInfoPage();
+    }
+
     public function testQueuesPage(): void
     {
         $this->doTestQueuesPage();

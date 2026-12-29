@@ -132,4 +132,4 @@ ENTRYPOINT ["/docker/entrypoint.sh"]
 CMD ["php-fpm"]
 
 HEALTHCHECK --start-interval=2s --start-period=30s --retries=50 --interval=60s --timeout=3s \
-    CMD php-fpm-healthcheck || exit 1
+    CMD FCGI_CONNECT=$(cat /docker/fpm-listen 2>/dev/null) php-fpm-healthcheck || exit 1

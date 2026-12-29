@@ -13,15 +13,29 @@ const MAPBOX_SOURCES = [
 ];
 
 /**
+ * Stays enforced while the whole policy is only reported (`CSP_REPORT_ONLY`):
+ * a signed-in page framed by another site takes the clicks that site leads
+ * the user to.
+ */
+export const ENFORCED_DIRECTIVES = ['frame-ancestors'];
+
+/** The share pages, the only ones made to be embedded: by any site */
+export function isEmbeddablePath(pathname: string): boolean {
+    return /^\/s\//.test(pathname);
+}
+
+/**
  * The sources of the Content Security Policy of the pages: the services of
  * the stack, the API (and the files it serves), the realtime server
- * (`SOCKUDO_HOST`), Mapbox when a token is set, and the dashboard framed as
- * the services menu. Any site may embed the pages (the share pages are made
- * to be). The photo editor (Toast UI) writes its theme into a
+ * (`SOCKUDO_HOST`), Mapbox when a token is set, the dashboard framed as the
+ * services menu, and the sites that may embed the pages: the same origin and
+ * `ALLOWED_FRAME_ANCESTORS` (space separated), or any site for an
+ * `embeddable` page. The photo editor (Toast UI) writes its theme into a
  * `<link rel="stylesheet" href="data:…">`, hence `data:` styles.
  */
 export function contentSecuritySources(
-    env: Record<string, string | undefined>
+    env: Record<string, string | undefined>,
+    {embeddable = false}: {embeddable?: boolean} = {}
 ): CspSources {
     const api = originOf(env.DATABOX_API_URL);
     const mapbox =
@@ -38,5 +52,6 @@ export function contentSecuritySources(
         imgSrc: [api],
         mediaSrc: [api],
         frameSrc: [originOf(env.DASHBOARD_CLIENT_URL)],
+        frameAncestors: embeddable ? undefined : [env.ALLOWED_FRAME_ANCESTORS],
     });
 }

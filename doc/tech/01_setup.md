@@ -74,8 +74,10 @@ they were initialised with. The file is backed up (`.env.backup-<date>.local`) b
 
 Outside a development stack (`APP_ENV=dev`, or `docker-compose.dev.yml` in `COMPOSE_FILE`),
 `bin/setup.sh` and `bin/migrate.sh` refuse to run, before any action, while a variable still starts
-with `__CHANGE_ME_` or `ADMIN_BASIC_AUTH_USER` still has the value of `.env`, and list the
-variables to change. For a demonstration only, `PHRASEA_ALLOW_DEFAULT_SECRETS=1` skips that check
+with `__CHANGE_ME_`, or `ADMIN_BASIC_AUTH_USER`, `DATABOX_SECRETS_PUBLIC_KEY` or
+`DATABOX_SECRETS_SECRET_KEY` still has the value of `.env`, and list the variables to change (the
+workspace secrets saved with the default key pair must be saved again with the new one, see
+[Secrets](./Databox/secrets.md)). For a demonstration only, `PHRASEA_ALLOW_DEFAULT_SECRETS=1` skips that check
 (the CI sets it).
 
 In every environment, development included, both scripts also refuse a secret shorter than the
@@ -193,7 +195,10 @@ with:
 | `egress` | bridge     | php, workers, schedulers, Matomo php, the configurator, `dev`, k6: Internet and the host          |
 
 `internal` networks have no Internet access and no route to the host: a data service never joins
-`proxy`, a client never joins `data`. Traefik routes the services that are not on `proxy` through
+`proxy`, a client never joins `data`. PHP-FPM, which runs whatever a FastCGI client asks for, only
+listens on `app`: `PHP_FPM_LISTEN_HOST` names the php containers by an alias that only `app`
+knows (`php-fpm`), and the image binds FPM to the address it gives; without the variable FPM
+listens on every interface of its container. Traefik routes the services that are not on `proxy` through
 `data` (label `traefik.docker.network=${COMPOSE_PROJECT_NAME}_data`). The services that publish a
 port in development (`db`, `elasticsearch`…) also join `host-ports`, a bridge without NAT: Docker
 publishes no port of a container that is only on internal networks.
@@ -254,6 +259,43 @@ Elasticsearch. HTTP is not encrypted: Elasticsearch is only reachable from the i
 With an external cluster, leave the `elasticsearch` profile out and set `ELASTICSEARCH_URL`,
 `ELASTICSEARCH_USERNAME` and `ELASTICSEARCH_PASSWORD` (both empty for a cluster without
 authentication).
+
+### Redis authentication
+
+The bundled Redis (profile `redis`) requires `REDIS_PASSWORD` (`@change-me`): it holds the sessions
+of the admins and the caches and locks of the APIs, which they unserialize, and every container of
+the `data` network reaches it. The APIs get it through `REDIS_URL`
+(`redis://:${REDIS_PASSWORD}@redis:6379`). The password may be set on a running stack: Redis keeps
+its data, `dc up -d` recreates it and the API containers with the new URL.
+
+With an external Redis, leave the `redis` profile out and set `REDIS_URL` to its own URL.
+
+### RabbitMQ users
+
+Each application reaches RabbitMQ with a user of its own, which only has access to its vhost: whoever
+steals the credentials of one container (they are in its environment) reads and writes the queues of
+that application only, and gets no access to the management API.
+
+| User                      | Password                      | Vhost                     | Used by                                 |
+| ------------------------- | ----------------------------- | ------------------------- | --------------------------------------- |
+| `DATABOX_RABBITMQ_USER`   | `DATABOX_RABBITMQ_PASSWORD`   | `DATABOX_RABBITMQ_VHOST`  | the Databox API, workers and scheduler  |
+| `EXPOSE_RABBITMQ_USER`    | `EXPOSE_RABBITMQ_PASSWORD`    | `EXPOSE_RABBITMQ_VHOST`   | the Expose API, workers and scheduler   |
+| `UPLOADER_RABBITMQ_USER`  | `UPLOADER_RABBITMQ_PASSWORD`  | `UPLOADER_RABBITMQ_VHOST` | the Uploader API, workers and scheduler |
+| `S3_EVENTS_RABBITMQ_USER` | `S3_EVENTS_RABBITMQ_PASSWORD` | `s3events`                | MinIO (publishes) and the indexer       |
+
+The four passwords are `@change-me`. `RABBITMQ_USER` / `RABBITMQ_PASSWORD` is the administrator: only
+the configurator and the RabbitMQ console use it (and the `dev` container of a development stack). At
+every run (`bin/setup.sh`, `bin/migrate.sh`, or
+`bin/console configure --filter rabbitmq` in `configurator`), the `rabbitmq` step of the configurator
+creates each user or resets its password, and gives it its vhost. It fails when a user or a password
+is empty, when a user is the administrator, or when two vhosts name the same user.
+
+On a stack where every application still uses the administrator, set the four passwords in
+`.env.local` then run `bin/migrate.sh`: it creates the users while the running containers still use
+the administrator, then recreates the containers with their own user.
+
+With `CONFIGURATOR_CONFIGURE_RABBITMQ` disabled (a RabbitMQ managed elsewhere), create the vhosts and
+the users there and set the same variables.
 
 ### Database roles
 

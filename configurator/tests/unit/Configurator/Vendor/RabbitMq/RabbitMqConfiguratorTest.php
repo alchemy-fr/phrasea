@@ -8,6 +8,7 @@ use App\Configurator\ConfigureContext;
 use App\Configurator\Vendor\RabbitMq\RabbitMqConfigurator;
 use App\Configurator\Vendor\RabbitMq\RabbitMqManager;
 use App\Service\ServiceWaiter;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\NullOutput;
@@ -26,8 +27,16 @@ final class RabbitMqConfiguratorTest extends TestCase
         'RABBITMQ_USER' => 'rabbit',
         'RABBITMQ_CONSUMER_TIMEOUTS' => null,
         'DATABOX_RABBITMQ_VHOST' => 'databox-vhost',
+        'DATABOX_RABBITMQ_USER' => 'databox-user',
+        'DATABOX_RABBITMQ_PASSWORD' => 'databox-pass',
         'EXPOSE_RABBITMQ_VHOST' => 'expose',
+        'EXPOSE_RABBITMQ_USER' => 'expose-user',
+        'EXPOSE_RABBITMQ_PASSWORD' => 'expose-pass',
         'UPLOADER_RABBITMQ_VHOST' => 'uploader',
+        'UPLOADER_RABBITMQ_USER' => 'uploader-user',
+        'UPLOADER_RABBITMQ_PASSWORD' => 'uploader-pass',
+        'S3_EVENTS_RABBITMQ_USER' => 's3events-user',
+        'S3_EVENTS_RABBITMQ_PASSWORD' => 's3events-pass',
     ];
 
     /**
@@ -57,6 +66,13 @@ final class RabbitMqConfiguratorTest extends TestCase
      * @var list<string>
      */
     private array $otherCalls = [];
+
+    /**
+     * Users created by the configurator, as "<name> <body>".
+     *
+     * @var list<string>
+     */
+    private array $userCalls = [];
 
     /**
      * Stands for RabbitMQ, whose ports the configurator waits for.
@@ -162,6 +178,87 @@ final class RabbitMqConfiguratorTest extends TestCase
         $this->assertNotSame([], $this->policyCalls);
     }
 
+    public function testEachVhostGetsAUserOfItsOwn(): void
+    {
+        $this->createConfigurator()->configure(new NullOutput(), new ConfigureContext());
+
+        $this->assertSame([
+            'databox-user {"password":"databox-pass","tags":""}',
+            'expose-user {"password":"expose-pass","tags":""}',
+            'uploader-user {"password":"uploader-pass","tags":""}',
+            's3events-user {"password":"s3events-pass","tags":""}',
+        ], $this->userCalls);
+
+        $permissions = array_values(array_filter($this->otherCalls, static fn (string $call): bool => str_starts_with($call, 'PUT permissions/')));
+        $this->assertSame([
+            'PUT permissions/databox-vhost/rabbit',
+            'PUT permissions/databox-vhost/databox-user',
+            'PUT permissions/expose/rabbit',
+            'PUT permissions/expose/expose-user',
+            'PUT permissions/uploader/rabbit',
+            'PUT permissions/uploader/uploader-user',
+            'PUT permissions/s3events/rabbit',
+            'PUT permissions/s3events/s3events-user',
+        ], $permissions);
+    }
+
+    public function testAnApplicationMayNotUseTheAdministrator(): void
+    {
+        $this->setEnv('EXPOSE_RABBITMQ_USER', 'rabbit');
+
+        try {
+            $this->createConfigurator()->configure(new NullOutput(), new ConfigureContext());
+            $this->fail('The administrator was accepted as the user of an application.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('EXPOSE_RABBITMQ_USER is the RabbitMQ administrator (RABBITMQ_USER): give it a user of its own.', $e->getMessage());
+        }
+
+        $this->assertSame([], $this->userCalls);
+        $this->assertSame([], $this->otherCalls);
+    }
+
+    public function testTwoVhostsMayNotShareAUser(): void
+    {
+        $this->setEnv('S3_EVENTS_RABBITMQ_USER', 'databox-user');
+
+        try {
+            $this->createConfigurator()->configure(new NullOutput(), new ConfigureContext());
+            $this->fail('The same user was accepted for two vhosts.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('DATABOX_RABBITMQ_USER and S3_EVENTS_RABBITMQ_USER name the same RabbitMQ user: each vhost has a user of its own.', $e->getMessage());
+        }
+
+        $this->assertSame([], $this->userCalls);
+    }
+
+    #[DataProvider('provideRequiredAccountVariables')]
+    public function testTheUserAndPasswordOfEachVhostAreRequired(string $variable): void
+    {
+        $this->setEnv($variable, '');
+
+        try {
+            $this->createConfigurator()->configure(new NullOutput(), new ConfigureContext());
+            $this->fail(sprintf('An empty %s was accepted.', $variable));
+        } catch (\RuntimeException $e) {
+            $this->assertSame(sprintf('Environment variable %s is empty.', $variable), $e->getMessage());
+        }
+
+        $this->assertSame([], $this->userCalls);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideRequiredAccountVariables(): iterable
+    {
+        foreach (['DATABOX', 'EXPOSE', 'UPLOADER', 'S3_EVENTS'] as $prefix) {
+            foreach (['USER', 'PASSWORD'] as $suffix) {
+                $variable = sprintf('%s_RABBITMQ_%s', $prefix, $suffix);
+                yield $variable => [$variable];
+            }
+        }
+    }
+
     private function createConfigurator(): RabbitMqConfigurator
     {
         $client = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
@@ -170,6 +267,12 @@ final class RabbitMqConfiguratorTest extends TestCase
                 return new MockResponse(json_encode(['rabbitmq_version' => $this->rabbitMqVersion]), [
                     'response_headers' => ['content-type' => 'application/json'],
                 ]);
+            }
+
+            if ('PUT' === $method && str_starts_with($path, 'users/')) {
+                $this->userCalls[] = sprintf('%s %s', substr($path, strlen('users/')), $options['body'] ?? '');
+
+                return new MockResponse('', ['http_code' => 201]);
             }
 
             if (!str_starts_with($path, 'policies/')) {

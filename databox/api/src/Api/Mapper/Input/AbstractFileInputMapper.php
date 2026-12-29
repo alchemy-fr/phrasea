@@ -13,7 +13,7 @@ use App\Api\Model\Input\FileSourceInput;
 use App\Entity\Core\File;
 use App\Entity\Core\Workspace;
 use App\Http\FileUploadManager;
-use App\Security\Voter\AbstractVoter;
+use App\Security\Voter\FileVoter;
 use App\Service\Storage\RenditionManager;
 use App\Util\Checksum;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -42,9 +42,10 @@ abstract class AbstractFileInputMapper extends AbstractInputMapper
             throw new BadRequestHttpException(sprintf('Copy error: File "%s" does not belong to workspace "%s"', $fileId, $workspace->getId()));
         }
 
-        // The user must be able to read the file where it is used (see FileVoter):
-        // a file used nowhere readable (message attachment, asset relationship…) cannot be referenced.
-        if (!$this->isGranted(AbstractVoter::READ, $file)) {
+        // The file becomes the user's to use: they must be able to get its content where it is used
+        // (see FileVoter), which the source of a readable asset does not grant by itself.
+        // A file used nowhere readable (message attachment, asset relationship…) cannot be referenced.
+        if (!$this->isGranted(FileVoter::READ_CONTENT, $file)) {
             throw new AccessDeniedHttpException(sprintf('Copy error: Cannot read file "%s"', $fileId));
         }
 

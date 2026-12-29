@@ -15,7 +15,7 @@ export function useCollectionDrag(collection: CollectionNode) {
             collection,
         } satisfies CollectionDragSource,
         disabled:
-            !enabled || !collection.capabilities.edit || !!collection.deleted,
+            !enabled || !collection.capabilities.delete || !!collection.deleted,
     });
 
     return {setNodeRef, listeners, isDragging};

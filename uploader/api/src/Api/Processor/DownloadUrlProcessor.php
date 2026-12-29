@@ -58,14 +58,13 @@ final class DownloadUrlProcessor implements ProcessorInterface
         $this->denyAccessUnlessGranted(TargetVoter::UPLOAD, $target);
 
         $request = $this->requestStack->getCurrentRequest();
-        $formData = $data->formData;
-        if (null !== $formData) {
-            $formData = $this->formValidator->prepareData($formData, $target);
-            $errors = $this->formValidator->validateForm($formData, $target);
-            if (!empty($errors)) {
-                return new JsonResponse(['errors' => $errors]);
-            }
+        // The form of the target applies whether data is sent or not: its required fields and the values it imposes
+        $formData = $this->formValidator->prepareData($data->formData ?? [], $target);
+        $errors = $this->formValidator->validateForm($formData, $target);
+        if (!empty($errors)) {
+            return new JsonResponse(['errors' => $errors]);
         }
+        $formData = FormValidator::cleanExtraFields($formData);
 
         $userId = $this->getStrictUserOrOAuthClient()->getUserIdentifier();
         $limit = $this->rateLimiter->create($userId)->consume();

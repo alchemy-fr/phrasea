@@ -7,6 +7,7 @@ namespace App\Tests\Functional\Api\Social;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use App\Entity\Core\Asset;
 use App\Entity\Core\AssetAttachment;
+use App\Entity\Core\AssetStatusEnum;
 use App\Entity\Core\Workspace;
 use App\Entity\Core\WorkspaceItemPrivacyInterface;
 use App\Tests\Functional\AbstractDataboxTestCase;
@@ -226,6 +227,42 @@ final class AssetAttachmentApiTest extends AbstractDataboxTestCase
         self::getEntityManager()->clear();
         $this->assertNull(self::getEntityManager()->find(AssetAttachment::class, $attachment->getId()));
         $this->assertNotNull(self::getEntityManager()->find(Asset::class, $this->document->getId()), 'The attached asset itself is kept');
+    }
+
+    public function testAnAttachedAssetIsShownToTheReadersOfTheHostOutOfTheTrashAndTheQuarantine(): void
+    {
+        $client = static::createClient();
+        $this->setUpWorkspace();
+        $attachment = $this->createAssetAttachment($this->host, $this->secret, 'attached');
+
+        $listed = function (?string $userId) use ($client, $attachment): array {
+            $host = $client->request('GET', '/assets/'.$this->host->getId(), self::auth($userId))->toArray();
+            $list = $client->request('GET', '/attachments?assetId='.$this->host->getId(), self::auth($userId))->toArray();
+            $item = $client->request('GET', '/attachments/'.$attachment->getId(), self::auth($userId))->getStatusCode();
+
+            return [array_column($host['attachments'], 'id'), array_column($list['member'], 'id'), $item];
+        };
+        $shown = [[$attachment->getId()], [$attachment->getId()], 200];
+        $hidden = [[], [], 403];
+
+        // Attaching exposes the attached asset: OTHER cannot read it otherwise
+        $client->request('GET', '/assets/'.$this->secret->getId(), self::auth(self::OTHER));
+        $this->assertResponseStatusCodeSame(403);
+        $this->assertSame($shown, $listed(self::OTHER));
+
+        $em = self::getEntityManager();
+        $em->find(Asset::class, $this->secret->getId())->setStatus(AssetStatusEnum::Quarantined);
+        $em->flush();
+        $this->assertSame($hidden, $listed(self::OTHER));
+        $this->assertSame($shown, $listed(self::USER));
+
+        $em = self::getEntityManager();
+        $secret = $em->find(Asset::class, $this->secret->getId());
+        $secret->setStatus(AssetStatusEnum::Accepted);
+        $secret->setDeletedAt(new \DateTimeImmutable());
+        $em->flush();
+        $this->assertSame($hidden, $listed(self::OTHER));
+        $this->assertSame($shown, $listed(self::USER));
     }
 
     public function testListDoesNotLeakAttachmentsOfUnreadableAssets(): void

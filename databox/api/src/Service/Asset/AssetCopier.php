@@ -19,6 +19,10 @@ use Doctrine\ORM\EntityManagerInterface;
 class AssetCopier
 {
     final public const string OPT_WITH_ATTRIBUTES = 'withAttributes';
+    /**
+     * The IDs of the attribute definitions whose values are left out of the copy.
+     */
+    final public const string OPT_EXCLUDED_ATTRIBUTE_DEFINITIONS = 'excludedAttributeDefinitions';
 
     /**
      * The copies of the files by source file ID and destination workspace ID.
@@ -130,8 +134,11 @@ class AssetCopier
                 $attributeRepository = $this->em->getRepository(Attribute::class);
                 $attributes = $attributeRepository->getCachedAssetAttributes($asset->getId());
 
+                $excludedDefinitions = $options[self::OPT_EXCLUDED_ATTRIBUTE_DEFINITIONS] ?? [];
                 foreach ($attributes as $attr) {
-                    $this->copyAttribute($attr, $copy);
+                    if (!in_array($attr->getDefinitionId(), $excludedDefinitions, true)) {
+                        $this->copyAttribute($attr, $copy);
+                    }
                 }
             }
         }

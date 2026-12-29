@@ -64,6 +64,7 @@ Run `bin/setup.sh` (or `bin/migrate.sh`) again when the variable is also read by
 | Variable                 | Default   | Container variable     | Effect                                                                                                                                                              |
 | ------------------------ | --------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABOX_RABBITMQ_VHOST` | `databox` | `RABBITMQ_VHOST` (API) | RabbitMQ vhost of the Messenger transports of Databox (DSN built by `messenger-bundle`) and of the RabbitMQ screen of the admin; the configurator creates it. |
+| `DATABOX_RABBITMQ_USER`, `DATABOX_RABBITMQ_PASSWORD` | `databox`, to set | `RABBITMQ_USER`, `RABBITMQ_PASSWORD` (API) | RabbitMQ user of Databox, with access to its vhost only; the configurator creates it (see [RabbitMQ users](../01_setup.md#rabbitmq-users)). |
 
 With `APP_ENV=dev`, `DEV_MESSENGER_TRANSPORT_DSN` (`sync://` by default) handles the messages in
 the dispatching process: the workers then stay idle.

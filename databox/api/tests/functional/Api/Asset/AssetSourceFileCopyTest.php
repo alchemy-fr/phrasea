@@ -26,9 +26,10 @@ use App\Tests\Functional\AbstractDataboxTestCase;
 
 /**
  * A new asset may copy an existing file ("sourceFileId") only when the user
- * can read that file where it is used: the source or a previous source of a
- * readable asset, a rendition the rendition policy lets the user read, an
- * integration output of a readable file… (see FileVoter). Any other file is refused.
+ * gets the content of that file where it is used (FileVoter::READ_CONTENT): a rendition
+ * the rendition policy lets the user read, the source or a previous source of an asset
+ * whose rendition used as source the user reads, an integration output of a readable
+ * file… Any other file is refused.
  */
 class AssetSourceFileCopyTest extends AbstractDataboxTestCase
 {
@@ -47,10 +48,45 @@ class AssetSourceFileCopyTest extends AbstractDataboxTestCase
         $mineFile = $this->createSourceFile($workspace);
         $mine = $this->createAsset(['ownerId' => self::USER, 'no_flush' => true]);
         $mine->setSource($mineFile);
+        $policy = $this->createRenditionPolicy($workspace, true);
+        $this->createRendition($secret, $policy, $secretFile, useAsSource: true);
+        $this->createRendition($mine, $policy, $mineFile, useAsSource: true);
         $em->flush();
 
         $this->assertCopyStatus(403, $workspace, $secretFile);
         $this->assertCopyStatus(201, $workspace, $mineFile);
+    }
+
+    /**
+     * Reading an asset, or owning it, does not give its source file: the policy of the rendition
+     * used as source does.
+     */
+    public function testTheSourceOfAnAssetIsCopiedOnlyByTheReadersOfItsSourceRendition(): void
+    {
+        $em = self::getEntityManager();
+        $workspace = $this->createMemberWorkspace(PermissionInterface::CHILD_CREATE);
+
+        // No rendition used as source
+        $bare = $this->createAsset(['ownerId' => self::USER, 'no_flush' => true]);
+        $bare->setSource($this->createSourceFile($workspace));
+        $bareVersion = $this->createVersion($bare, $workspace);
+
+        $asset = $this->createAsset(['ownerId' => self::USER, 'no_flush' => true]);
+        $asset->setSource($this->createSourceFile($workspace));
+        $version = $this->createVersion($asset, $workspace);
+        $policy = $this->createRenditionPolicy($workspace, false);
+        $this->createRendition($asset, $policy, $asset->getSource(), useAsSource: true);
+        $em->flush();
+
+        foreach ([$bare->getSource(), $bareVersion->getFile(), $asset->getSource(), $version->getFile()] as $file) {
+            $this->assertCopyStatus(403, $workspace, $file);
+        }
+
+        $this->grantUserOnObject(self::USER, $policy, PermissionInterface::CHILD_VIEW);
+        $this->assertCopyStatus(201, $workspace, $asset->getSource());
+        $this->assertCopyStatus(201, $workspace, $version->getFile());
+        $this->assertCopyStatus(403, $workspace, $bare->getSource());
+        $this->assertCopyStatus(403, $workspace, $bareVersion->getFile());
     }
 
     public function testARenditionIsCopiedOnlyIfItsPolicyLetsTheUserReadIt(): void
@@ -90,9 +126,14 @@ class AssetSourceFileCopyTest extends AbstractDataboxTestCase
         $em = self::getEntityManager();
         $workspace = $this->createMemberWorkspace(PermissionInterface::CHILD_CREATE);
 
+        $policy = $this->createRenditionPolicy($workspace, true);
         $mine = $this->createAsset(['ownerId' => self::USER, 'no_flush' => true]);
+        $mine->setSource($this->createSourceFile($workspace));
+        $this->createRendition($mine, $policy, $mine->getSource(), useAsSource: true);
         $mineVersion = $this->createVersion($mine, $workspace);
         $secret = $this->createAsset(['ownerId' => self::ADMIN, 'no_flush' => true]);
+        $secret->setSource($this->createSourceFile($workspace));
+        $this->createRendition($secret, $policy, $secret->getSource(), useAsSource: true);
         $secretVersion = $this->createVersion($secret, $workspace);
         $em->flush();
 
@@ -226,7 +267,7 @@ class AssetSourceFileCopyTest extends AbstractDataboxTestCase
         return $policy;
     }
 
-    private function createRendition(Asset $asset, RenditionPolicy $policy, File $file): AssetRendition
+    private function createRendition(Asset $asset, RenditionPolicy $policy, File $file, bool $useAsSource = false): AssetRendition
     {
         $em = self::getEntityManager();
 
@@ -236,6 +277,7 @@ class AssetSourceFileCopyTest extends AbstractDataboxTestCase
         $definition->setName('hd-'.uniqid());
         $definition->setTarget(AssetTypeEnum::Both);
         $definition->setBuildMode(RenditionDefinition::BUILD_MODE_PICK_SOURCE);
+        $definition->setUseAsSource($useAsSource);
         $em->persist($definition);
 
         $rendition = new AssetRendition();

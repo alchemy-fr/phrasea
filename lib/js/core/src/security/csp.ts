@@ -187,6 +187,23 @@ export function cspReportFromEnv(env: Env): CspOptions['report'] {
 }
 
 /**
+ * Where the files of the stack are served from: the buckets
+ * (`CONFIGURATOR_S3_ENDPOINT`, its virtual-hosted buckets unless
+ * `CONFIGURATOR_S3_USE_PATH_STYLE_ENDPOINT`) and `CLOUD_FRONT_URL`.
+ */
+export function stackFileSources(env: Env): string[] {
+    const s3 = originOf(env.CONFIGURATOR_S3_ENDPOINT);
+    const pathStyle = ['1', 'true', 'on', 'y', 'yes'].includes(
+        (env.CONFIGURATOR_S3_USE_PATH_STYLE_ENDPOINT ?? '').toLowerCase()
+    );
+    const buckets = s3 && !pathStyle ? s3.replace('://', '://*.') : undefined;
+
+    return [s3, buckets, originOf(env.CLOUD_FRONT_URL)].filter(
+        (source): source is string => source !== undefined
+    );
+}
+
+/**
  * The sources of the services every client of the stack talks to: Keycloak
  * (session iframe, token requests, sign-in forms), the buckets serving the
  * files (`CONFIGURATOR_S3_ENDPOINT`, its virtual-hosted buckets unless
@@ -198,12 +215,7 @@ export function cspReportFromEnv(env: Env): CspOptions['report'] {
 export function stackCspSources(env: Env): CspSources {
     const keycloak = originOf(env.KEYCLOAK_URL);
     const matomo = originOf(env.MATOMO_URL);
-    const s3 = originOf(env.CONFIGURATOR_S3_ENDPOINT);
-    const pathStyle = ['1', 'true', 'on', 'y', 'yes'].includes(
-        (env.CONFIGURATOR_S3_USE_PATH_STYLE_ENDPOINT ?? '').toLowerCase()
-    );
-    const buckets = s3 && !pathStyle ? s3.replace('://', '://*.') : undefined;
-    const files = [s3, buckets, originOf(env.CLOUD_FRONT_URL)];
+    const files = stackFileSources(env);
     const extra = env.CSP_EXTRA_SOURCES;
 
     return {

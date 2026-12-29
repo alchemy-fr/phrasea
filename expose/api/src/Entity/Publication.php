@@ -233,6 +233,9 @@ class Publication implements AclObjectInterface, \Stringable
     #[Groups(['_', self::GROUP_INDEX, Asset::GROUP_READ])]
     private ?string $authorizationError = null;
 
+    // Written as an IRI only: a nested document would be denormalized into the parent itself,
+    // which the security of the operation never votes on (it sees the publication of the request).
+    #[ApiProperty(writableLink: false)]
     #[Groups([self::GROUP_READ, self::GROUP_WRITE])]
     #[MaxDepth(1)]
     #[ORM\ManyToOne(targetEntity: Publication::class, inversedBy: 'children')]

@@ -53,7 +53,7 @@ export function CollectionOperationsTab({
 
     return (
         <div className="max-w-2xl space-y-6">
-            {collection.capabilities.edit ? (
+            {collection.capabilities.delete ? (
                 <section className="space-y-2">
                     <h3 className="text-sm font-semibold">
                         {t('collection.move.title', 'Move collection')}

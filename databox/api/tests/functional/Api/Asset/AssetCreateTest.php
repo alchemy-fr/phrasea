@@ -229,6 +229,7 @@ final class AssetCreateTest extends AbstractDataboxTestCase
         $asset = $this->createAsset(['ownerId' => self::OWNER, 'no_flush' => true]);
         $asset->setSource($file);
         self::getEntityManager()->flush();
+        $this->createSourceRendition($asset);
 
         $data = $this->request('POST', '/assets', self::OWNER, [
             'workspace' => '/workspaces/'.$workspace->getId(),

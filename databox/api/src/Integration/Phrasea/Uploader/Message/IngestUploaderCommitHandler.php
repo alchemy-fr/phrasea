@@ -9,6 +9,7 @@ use Alchemy\Workflow\WorkflowOrchestrator;
 use App\Attribute\AttributeDataImporter;
 use App\Automation\UserContextSwitcher;
 use App\Border\UploaderClient;
+use App\Border\UploaderOrigins;
 use App\Entity\Core\Asset;
 use App\Entity\Core\Collection;
 use App\Entity\Core\Workspace;
@@ -27,6 +28,7 @@ final readonly class IngestUploaderCommitHandler
 {
     public function __construct(
         private UploaderClient $uploaderClient,
+        private UploaderOrigins $uploaderOrigins,
         private IntegrationManager $integrationManager,
         private WorkflowOrchestrator $workflowOrchestrator,
         private AssetManager $assetManager,
@@ -48,10 +50,18 @@ final readonly class IngestUploaderCommitHandler
             $message->token,
         );
 
-        // The uploading user, as told by the Uploader: it acts only within its own permissions
-        $userId = $commit['userId'] ?? null;
-        if (!is_string($userId) || '' === $userId) {
-            throw new \InvalidArgumentException(sprintf('Missing user of the Uploader commit "%s"', $message->commitId));
+        if ($this->uploaderOrigins->isUploaderApi((string) $config['baseUrl'])) {
+            // The uploading user, as told by the Uploader of this instance, which shares its
+            // identity provider: it acts only within its own permissions
+            $userId = $commit['userId'] ?? null;
+            if (!is_string($userId) || '' === $userId) {
+                throw new \InvalidArgumentException(sprintf('Missing user of the Uploader commit "%s"', $message->commitId));
+            }
+        } else {
+            // Another Uploader is the choice of whoever edits the integration and could name any
+            // user: what it sends is uploaded by the owner of the integration
+            $userId = $workspaceIntegration->getOwnerId()
+                ?? throw new \InvalidArgumentException(sprintf('The integration "%s" has no owner to upload as', $workspaceIntegration->getId()));
         }
 
         $formData = $commit['formData'] ?? [];

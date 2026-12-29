@@ -32,7 +32,7 @@ The **allowed groups** restrict the target to some Keycloak groups; empty, every
 3. In the Uploader, create the target with this URL, the `ApiKey` scheme (the default) and the security key as authorization key. The default destination can be the ID of a collection of the workspace.
 4. In the Form tab of the target, pick the workspace in the form builder to offer its attributes (see [Form Configuration](./form_config.md)).
 
-Databox reads the commit and its files with the token of the notification, creates the assets on behalf of the uploading user (within their rights), then acknowledges each file. The collections and assets named by the data must belong to the workspace of the integration; a file whose `data` holds `targetAsset` and `targetRendition` replaces that rendition of an existing asset instead of creating one.
+Databox reads the commit and its files with the token of the notification, creates the assets on behalf of the uploading user (within their rights; as the owner of the integration when its `baseUrl` is not the Uploader of the Databox instance), then acknowledges each file. The collections and assets named by the data must belong to the workspace of the integration; a file whose `data` holds `targetAsset` and `targetRendition` replaces that rendition of an existing asset instead of creating one.
 
 The upload links read the entity values of their form through this integration: their target must use its URL and its key (see [Upload Links](./upload_links.md#attribution)).
 

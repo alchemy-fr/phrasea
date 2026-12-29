@@ -212,6 +212,30 @@ class PhraseanetRenditionEnqueueMethodTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(200);
         $this->assertCount(0, $heavyTransport->get());
 
+        // Nor the event of the integration of another workspace, which knows its own secret only
+        $otherWorkspace = new Workspace();
+        $otherWorkspace->setName('Other workspace');
+        $otherWorkspace->setSlug('other-workspace');
+        $otherWorkspace->setOwnerId('custom_owner');
+        $em->persist($otherWorkspace);
+        $otherIntegration = new WorkspaceIntegration();
+        $otherIntegration->setPublic(true);
+        $otherIntegration->setWorkspace($otherWorkspace);
+        $otherIntegration->setName('Renditions');
+        $otherIntegration->setIntegration(PhraseanetRenditionIntegration::getName());
+        $otherIntegration->setConfig([
+            ...$integration->getConfig(),
+            'webhookSecret' => 'other-secret',
+        ]);
+        $otherIntegration->setOwnerId('custom_owner');
+        $em->persist($otherIntegration);
+        $em->flush();
+        $apiClient->request('POST', sprintf('/integrations/phraseanet/%s/events?token=other-secret', $otherIntegration->getId()), [
+            'json' => $subdefEvent($thumbnailRemoteUrl),
+        ]);
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertCount(0, $heavyTransport->get());
+
         $apiClient->request('POST', $webhookUrl, [
             'json' => $subdefEvent($thumbnailRemoteUrl),
         ]);

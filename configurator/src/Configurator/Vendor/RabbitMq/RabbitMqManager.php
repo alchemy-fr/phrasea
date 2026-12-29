@@ -19,6 +19,19 @@ final readonly class RabbitMqManager
         $this->rabbitmqClient->request('PUT', 'vhosts/'.urlencode($name));
     }
 
+    /**
+     * Creates the user or resets its password; it gets no tag, hence no access to the management API.
+     */
+    public function setUser(string $name, #[\SensitiveParameter] string $password): void
+    {
+        $this->rabbitmqClient->request('PUT', 'users/'.urlencode($name), [
+            'json' => [
+                'password' => $password,
+                'tags' => '',
+            ],
+        ]);
+    }
+
     public function setPermissions(string $vhost, string $user): void
     {
         $this->rabbitmqClient->request('PUT', sprintf('permissions/%s/%s', urlencode($vhost), urlencode($user)), [

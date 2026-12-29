@@ -181,7 +181,9 @@ logged as `automation_triggered` (with `runId` and `dryRun`) by the user who ask
 [Audit log](./audit-log.md)).
 
 Changing the owner of a saved search disables its automations
-(`SavedSearchOwnerChangeListener`): the new owner must enable them again.
+(`SavedSearchAutomationGuardListener`): the new owner must enable them again. So does a change of
+its criteria by another user than its owner (a user granted `EDIT` on the saved search): the
+automations would otherwise apply the rights of the owner to results this user chose.
 
 The options of the actions are validated when the automation is written, with the rights of the
 user writing it (a collection must accept the assets of this user…), and checked again at each run
@@ -406,6 +408,15 @@ goes to the same place). Each value is reduced to one path segment.
 
 `host` is a host name or an IP address, without scheme nor port. Connections time out after 30
 seconds and are opened at the first upload of the run.
+
+The destination is set by a user, so it is kept away from the private network: a host (the
+`host` of SFTP and FTP, the one of each S3 request: `endpoint`, with the bucket as a subdomain
+unless `pathStyle`) which is unknown, or one of whose addresses is private (loopback, RFC 1918,
+link-local, unique local…), is refused as an unreachable destination. The connection goes to the
+address that was checked, S3 redirects are not followed, and the address an FTP server gives for
+its data connections is ignored. An internal server (a NAS, the object storage of the platform)
+must be listed in `DATABOX_REMOTE_SERVER_PRIVATE_HOSTS` (comma separated, as written in the
+configuration); every host is allowed in the dev environment (`APP_ENV=dev`).
 
 At run: an asset the owner may not read, or without any file to export (a rendition missing, not
 built, not fetchable or not readable is left out), is skipped. An unreachable destination

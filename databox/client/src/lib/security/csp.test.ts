@@ -1,19 +1,42 @@
 import {describe, expect, it} from 'vitest';
 import {buildCsp} from '@alchemy/core/security/csp';
-import {contentSecuritySources} from './csp';
+import {contentSecuritySources, isEmbeddablePath} from './csp';
 
-function policy(env: Record<string, string | undefined>): string {
-    return buildCsp({nonce: 'n', ...contentSecuritySources(env)});
+function policy(
+    env: Record<string, string | undefined>,
+    options?: {embeddable?: boolean}
+): string {
+    return buildCsp({nonce: 'n', ...contentSecuritySources(env, options)});
 }
 
 describe('contentSecuritySources', () => {
-    it('only allows the same origin by default, and any embedding site', () => {
+    it('only allows the same origin by default, to embed the pages too', () => {
         const p = policy({});
 
         expect(p).toContain("connect-src 'self';");
         expect(p).toContain("style-src 'self' 'unsafe-inline' data:;");
         expect(p).toContain("frame-src 'self';");
-        expect(p).not.toContain('frame-ancestors');
+        expect(p).toMatch(/; frame-ancestors 'self'$/);
+    });
+
+    it('lets the sites of ALLOWED_FRAME_ANCESTORS embed the pages', () => {
+        expect(
+            policy({
+                ALLOWED_FRAME_ANCESTORS:
+                    'https://www.example.com https://*.example.org',
+            })
+        ).toMatch(
+            /; frame-ancestors 'self' https:\/\/www\.example\.com https:\/\/\*\.example\.org$/
+        );
+    });
+
+    it('lets any site embed a share page', () => {
+        expect(
+            policy(
+                {ALLOWED_FRAME_ANCESTORS: 'https://www.example.com'},
+                {embeddable: true}
+            )
+        ).not.toContain('frame-ancestors');
     });
 
     it('lets the pages talk to the API, the realtime server and the buckets', () => {
@@ -36,6 +59,15 @@ describe('contentSecuritySources', () => {
         expect(p).toContain(
             "frame-src 'self' https://keycloak.test https://dashboard.test;"
         );
+    });
+
+    it('only takes the share pages as embeddable', () => {
+        expect(isEmbeddablePath('/s/1b2c/token')).toBe(true);
+        expect(isEmbeddablePath('/s/1b2c/token/asset')).toBe(true);
+        expect(isEmbeddablePath('/')).toBe(false);
+        expect(isEmbeddablePath('/search')).toBe(false);
+        expect(isEmbeddablePath('/shares')).toBe(false);
+        expect(isEmbeddablePath('/api/og/share/1b2c/token')).toBe(false);
     });
 
     it('allows Mapbox only when a token is set', () => {

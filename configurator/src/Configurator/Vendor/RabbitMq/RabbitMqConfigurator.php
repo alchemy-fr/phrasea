@@ -17,6 +17,11 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
     public const string S3_EVENTS_VHOST = 's3events';
 
     /**
+     * Prefix of the variables naming the user of the S3 events vhost (S3_EVENTS_RABBITMQ_USER).
+     */
+    private const string S3_EVENTS_ACCOUNT = 's3_events';
+
+    /**
      * Prefix of the consumer timeout policies managed here: the others are left untouched.
      */
     public const string CONSUMER_TIMEOUT_POLICY = 'phrasea-consumer-timeout';
@@ -46,6 +51,8 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
     public function synchronize(OutputInterface $output): void
     {
         $consumerTimeouts = ConsumerTimeouts::fromEnv();
+        $administrator = EnvHelper::getEnvOrThrow('RABBITMQ_USER');
+        $accounts = $this->getAccounts($administrator);
 
         $this->rabbitMqManager->awaitService($output);
         $managementUrl = EnvHelper::getEnv('RABBITMQ_MANAGEMENT_URL') ?: EnvHelper::getEnvOrThrow('RABBITMQ_CONSOLE_URL');
@@ -60,8 +67,9 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
         foreach ($this->symfonyApplications as $symfonyApplication) {
             $vhost = EnvHelper::getEnvOrThrow(sprintf('%s_RABBITMQ_VHOST', strtoupper($symfonyApplication)));
             $this->rabbitMqManager->addVhost($vhost);
-            $this->rabbitMqManager->setPermissions($vhost, EnvHelper::getEnvOrThrow('RABBITMQ_USER'));
+            $this->rabbitMqManager->setPermissions($vhost, $administrator);
             $output->writeln(sprintf('RabbitMQ vhost created for %s application: %s', $symfonyApplication, $vhost));
+            $this->synchronizeAccount($output, $vhost, $accounts[$symfonyApplication]);
 
             if ($supportsConsumerTimeouts) {
                 $this->synchronizeConsumerTimeouts($output, $vhost, $consumerTimeouts->forApplication($symfonyApplication));
@@ -70,8 +78,9 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
 
         $s3EventVhostName = self::S3_EVENTS_VHOST;
         $this->rabbitMqManager->addVhost($s3EventVhostName);
-        $this->rabbitMqManager->setPermissions($s3EventVhostName, EnvHelper::getEnvOrThrow('RABBITMQ_USER'));
+        $this->rabbitMqManager->setPermissions($s3EventVhostName, $administrator);
         $output->writeln(sprintf('RabbitMQ vhost created for S3 events: %s', $s3EventVhostName));
+        $this->synchronizeAccount($output, $s3EventVhostName, $accounts[self::S3_EVENTS_ACCOUNT]);
 
         $this->rabbitMqManager->createExchange(
             $s3EventVhostName,
@@ -94,6 +103,47 @@ final readonly class RabbitMqConfigurator implements ConfiguratorInterface
             $s3EventVhostName,
         );
         $output->writeln('RabbitMQ binding created for S3 events');
+    }
+
+    /**
+     * The user of each application and the one of the S3 events, read from `<PREFIX>_RABBITMQ_USER` and
+     * `<PREFIX>_RABBITMQ_PASSWORD`. Each one only gets its own vhost: none may be the administrator, nor
+     * the user of another vhost.
+     *
+     * @return array<string, array{user: string, password: string}>
+     */
+    private function getAccounts(string $administrator): array
+    {
+        $accounts = [];
+        $variables = [];
+        foreach ([...$this->symfonyApplications, self::S3_EVENTS_ACCOUNT] as $name) {
+            $variable = sprintf('%s_RABBITMQ_USER', strtoupper($name));
+            $user = EnvHelper::getEnvOrThrow($variable);
+            if ($user === $administrator) {
+                throw new \RuntimeException(sprintf('%s is the RabbitMQ administrator (RABBITMQ_USER): give it a user of its own.', $variable));
+            }
+            if (isset($variables[$user])) {
+                throw new \RuntimeException(sprintf('%s and %s name the same RabbitMQ user: each vhost has a user of its own.', $variables[$user], $variable));
+            }
+            $variables[$user] = $variable;
+
+            $accounts[$name] = [
+                'user' => $user,
+                'password' => EnvHelper::getEnvOrThrow(sprintf('%s_RABBITMQ_PASSWORD', strtoupper($name))),
+            ];
+        }
+
+        return $accounts;
+    }
+
+    /**
+     * @param array{user: string, password: string} $account
+     */
+    private function synchronizeAccount(OutputInterface $output, string $vhost, array $account): void
+    {
+        $this->rabbitMqManager->setUser($account['user'], $account['password']);
+        $this->rabbitMqManager->setPermissions($vhost, $account['user']);
+        $output->writeln(sprintf('RabbitMQ user "%s" ready (vhost: %s)', $account['user'], $vhost));
     }
 
     /**

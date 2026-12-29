@@ -20,6 +20,11 @@ class KeycloakClientTestMock implements HttpClientInterface
     final public const string USER_TOKEN = '__VALID_USER_TOKEN__';
     final public const string ADMIN_TOKEN = '__VALID_ADMIN_TOKEN__';
 
+    /**
+     * Authorization code of the admin user, exchanged for its tokens.
+     */
+    final public const string ADMIN_AUTHORIZATION_CODE = '__VALID_ADMIN_CODE__';
+
     final public const string USER_UID = '12345678-fc1a-492b-9e76-c2e8e6979786';
     final public const string OTHER_USER_UID = '99999999-fc1a-492b-9e76-c2e8e6979786';
     final public const string ADMIN_UID = '42424242-fc1a-492b-9e76-c2e8e6979786';
@@ -296,6 +301,13 @@ class KeycloakClientTestMock implements HttpClientInterface
             if ('client_credentials' === $options['body']['grant_type']) {
                 return $this->createResponse($args, 200, [
                     'access_token' => self::ADMIN_TOKEN,
+                    'expires_in' => time() + 3600,
+                ]);
+            }
+            if ('authorization_code' === $options['body']['grant_type'] && self::ADMIN_AUTHORIZATION_CODE === $options['body']['code']) {
+                return $this->createResponse($args, 200, [
+                    'access_token' => self::getJwtFor(self::ADMIN_UID),
+                    'refresh_token' => '__REFRESH_TOKEN__',
                     'expires_in' => time() + 3600,
                 ]);
             }

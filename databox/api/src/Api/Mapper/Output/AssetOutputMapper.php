@@ -211,7 +211,7 @@ class AssetOutputMapper implements OutputMapperInterface
             }
 
             $output->thread = $readDiscussion ? $this->discussionManager->getThreadOfObject($data) : null;
-            $output->attachments = array_filter($data->getAttachments()->getValues(), fn (AssetAttachment $attachment): bool => !$attachment->getAsset()->isDeleted() && $this->isGranted(AbstractVoter::READ, $attachment->getAsset()));
+            $output->attachments = array_values(array_filter($data->getAttachments()->getValues(), fn (AssetAttachment $attachment): bool => $this->isGranted(AbstractVoter::READ, $attachment)));
         }
 
         return $output;

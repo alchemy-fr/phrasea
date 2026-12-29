@@ -36,6 +36,29 @@ afterAll(() => {
 });
 
 describe('httpGetBuffer', () => {
+    it('never reaches the private network when it must stay on the public one', async () => {
+        const options = {headers: {}, rejectUnauthorized: true};
+
+        // The same requests are answered otherwise
+        expect((await httpGetBuffer(`${base}/`, options)).status).toBe(201);
+
+        await expect(
+            httpGetBuffer(`${base}/`, {...options, publicOnly: true})
+        ).rejects.toThrow('not on the public network');
+        await expect(
+            httpGetBuffer(base.replace('127.0.0.1', 'localhost'), {
+                ...options,
+                publicOnly: true,
+            })
+        ).rejects.toThrow('not on the public network');
+        await expect(
+            httpGetBuffer(base.replace('127.0.0.1', '[::ffff:127.0.0.1]'), {
+                ...options,
+                publicOnly: true,
+            })
+        ).rejects.toThrow('not on the public network');
+    });
+
     it('returns the status, the headers and the raw body', async () => {
         const res = await httpGetBuffer(`${base}/`, {
             headers: {'X-Test': 'yes'},

@@ -1,14 +1,17 @@
 import type {NextRequest} from 'next/server';
 import {cspResponse} from '@alchemy/core/security/cspProxy';
-import {contentSecuritySources} from '@/lib/security/csp';
+import {contentSecuritySources, ENFORCED_DIRECTIVES} from '@/lib/security/csp';
 
 /**
  * Sets the Content Security Policy of the pages at request time, with a nonce
- * of its own: the sources (API, buckets, Keycloak…) come from the container
+ * of its own: the sources (API, buckets, Keycloak…) and the sites allowed to
+ * embed the pages (`ALLOWED_FRAME_ANCESTORS`) come from the container
  * environment, not from the build.
  */
 export function proxy(request: NextRequest) {
-    return cspResponse(request, contentSecuritySources(process.env));
+    return cspResponse(request, contentSecuritySources(process.env), {
+        enforced: ENFORCED_DIRECTIVES,
+    });
 }
 
 export const config = {

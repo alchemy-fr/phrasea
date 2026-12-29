@@ -86,6 +86,10 @@ parent collection**, recursively.
 - `ASSET_VIEW` (its assets are visible): owner, privacy high enough, `VIEW`, `CHILD_VIEW`,
   `CHILD_OWNER` or `OWNER`, or `ASSET_VIEW` on the parent.
 - `EDIT`, `DELETE`, `OWNER`: the matching bit or `OWNER`.
+- Moving a collection (`PUT /collections/{id}/move/{dest}`) puts it, and the assets it holds, under
+  the rights of its new parent: it takes `DELETE` on the collection and the right to create a
+  collection at the destination (`CREATE` on the parent, `CREATE_COLLECTION` on the workspace for
+  `root`). `EDIT` is not enough.
 - Asset rights: `ASSET_CREATE` (`CHILD_CREATE`), `ASSET_EDIT_ATTRIBUTES` (`CHILD_EDIT`),
   `ASSET_EDIT` (`CHILD_OPERATOR`), `ASSET_DELETE` (`DELETE`, `CHILD_DELETE`), `ASSET_SHARE`
   (`CHILD_SHARE`), `ASSET_OWNER` (`CHILD_OWNER`), quarantine metadata 3 and 4, discussion
@@ -103,9 +107,10 @@ container `ASSET_SHARE` grants.
   collection holding the asset, `READ` on the story holding it.
 - `EDIT_ATTRIBUTES`: `EDIT`/`OWNER`, or `ASSET_EDIT_ATTRIBUTES` on the workspace or the
   reference collection.
-- `EDIT` (rename, move, copy, replace the source, manage renditions): `OPERATOR`/`OWNER`, or
+- `EDIT` (rename, copy, replace the source, manage renditions): `OPERATOR`/`OWNER`, or
   `ASSET_EDIT` on a container.
-- `DELETE`, `OWNER`: the matching bit or the container right.
+- `DELETE`, `OWNER`: the matching bit or the container right. Moving an asset to another reference
+  collection takes `DELETE`: its rights then come from the destination.
 - `EDIT_PERMISSIONS`: workspace owner, or `OWNER` plus metadata 1 (on the asset or a
   container).
 - `CREATE`: `ASSET_CREATE` on the reference collection, or on the workspace for an asset at
@@ -226,6 +231,17 @@ included (`App\Api\Mapper\Output\AssetOutputMapper`). A reader who cannot read i
 (current or previous) to every reader of the asset, but only give its URLs (`url`,
 `alternateUrls`) to whoever can read a rendition of the asset used as source
 (`FileVoter::READ_CONTENT`).
+
+Reading an asset is not enough either to reuse its source file, which takes the same right:
+
+- `POST /assets/copy` makes a new asset of the user holding the same source file. Only a copy by
+  reference (`byReference`, for an editor of the asset, in its workspace) is free of it: the
+  asset itself is added to the collection.
+- `POST /renditions` with a `buildDefinition` builds a rendition from the source file with a
+  definition written by the user, unless `sourceRenditionId` names a rendition they read to
+  build it from.
+- `sourceFileId` (source of a new asset, replaced source, file of a rendition) refers to a
+  source file, current or previous, of an asset.
 
 API: `/rendition-policies`, with the same rights as the attribute policies.
 

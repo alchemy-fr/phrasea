@@ -73,6 +73,50 @@ class PhraseaClientFactoryTest extends TestCase
         ], $requests);
     }
 
+    public function testTheCodeExchangeOfARemoteExposeCannotReachThePrivateNetwork(): void
+    {
+        $requests = 0;
+        $mock = new MockHttpClient(function () use (&$requests): JsonMockResponse {
+            ++$requests;
+
+            return new JsonMockResponse([]);
+        });
+
+        try {
+            $this->createFactory($mock)->exchangeAuthorizationCode('http://10.0.0.1', 'client', 'code', 'https://api-databox.test/code');
+            $this->fail('The request to the private network must be refused');
+        } catch (TransportException) {
+        }
+        $this->assertSame(0, $requests);
+    }
+
+    public function testATokenRequestFollowsNoRedirection(): void
+    {
+        $requests = [];
+        $mock = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests): JsonMockResponse {
+            $requests[] = [$method.' '.$url, $options['max_redirects'], $options['body']];
+
+            return new JsonMockResponse(['access_token' => 'new']);
+        });
+        $factory = $this->createFactory($mock);
+
+        $this->assertSame(['access_token' => 'new'], $factory->exchangeAuthorizationCode(self::EXPOSE_API_URL.'/', 'client', 'the code', 'https://api-databox.test/code'));
+        $factory->createTokenRenewer(self::EXPOSE_API_URL, 'client')('refresh');
+
+        $this->assertSame([
+            [
+                'POST '.self::EXPOSE_API_URL.'/oauth/v2/token',
+                0,
+                'grant_type=authorization_code&client_id=client&code=the+code&redirect_uri=https%3A%2F%2Fapi-databox.test%2Fcode',
+            ],
+            [
+                'POST '.self::EXPOSE_API_URL.'/oauth/v2/token',
+                0,
+                'grant_type=refresh_token&client_id=client&refresh_token=refresh',
+            ],
+        ], $requests);
+    }
+
     private function createFactory(MockHttpClient $mock): PhraseaClientFactory
     {
         return new PhraseaClientFactory(

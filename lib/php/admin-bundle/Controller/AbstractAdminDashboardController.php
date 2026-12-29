@@ -348,7 +348,7 @@ abstract class AbstractAdminDashboardController extends AbstractDashboardControl
     protected function createDevMenu(): SubMenuItem
     {
         return MenuItem::subMenu('Dev', 'fa-solid fa-code')->setSubItems([
-            MenuItem::linkToRoute('PHP Info', 'fa-solid fa-circle-info', 'alchemy_admin_phpinfo')->setPermission(JwtUser::ROLE_TECH),
+            MenuItem::linkToRoute('PHP Info', 'fa-solid fa-circle-info', PhpInfoController::ROUTE_NAME)->setPermission(JwtUser::ROLE_TECH),
         ])->setPermission(JwtUser::ROLE_TECH);
     }
 

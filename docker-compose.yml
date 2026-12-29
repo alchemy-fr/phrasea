@@ -192,11 +192,16 @@ services:
       entitlements:
         - network.host
     networks:
-      - app
-      - data
-      - egress
+      app:
+        aliases:
+          # Known on this network only: PHP-FPM finds there the address to listen on (PHP_FPM_LISTEN_HOST)
+          - php-fpm
+      data:
+      egress:
     environment:
       - APP_ENV
+      # PHP-FPM only listens on the network of its nginx (app), see infra/docker/php-fpm-base
+      - PHP_FPM_LISTEN_HOST=php-fpm
       - LOG_ACTION_LEVEL
       - WORKER_VERBOSITY
       - DEBUG_STACK_CONFIG
@@ -213,9 +218,8 @@ services:
       - POSTGRES_HOST
       - RABBITMQ_HOST
       - RABBITMQ_PORT
-      - RABBITMQ_USER
-      - RABBITMQ_PASSWORD
       - RABBITMQ_SSL
+      - REDIS_URL
       - REPORT_API_URL
       - DISPLAY_SERVICES_MENU
       - DASHBOARD_CLIENT_URL
@@ -283,6 +287,8 @@ services:
       - ASSET_CONSUMER_COMMIT_URI
       - ASSET_CONSUMER_ACCESS_TOKEN
       - RABBITMQ_VHOST=${UPLOADER_RABBITMQ_VHOST}
+      - RABBITMQ_USER=${UPLOADER_RABBITMQ_USER}
+      - RABBITMQ_PASSWORD=${UPLOADER_RABBITMQ_PASSWORD}
       - UPLOADER_API_URL
       - UPLOADER_CLIENT_URL
       - DATABOX_API_URL
@@ -387,6 +393,7 @@ services:
       - DATABOX_CLIENT_URL
       - ALLOW_INDEXING=${DATABOX_CLIENT_ALLOW_INDEXING}
       - CLIENT_ID=${DATABOX_CLIENT_ID}
+      - ALLOWED_FRAME_ANCESTORS=${DATABOX_ALLOWED_FRAME_ANCESTORS}
       - DATABOX_DESKTOP_APP_URL
       - ALLOWED_FILE_TYPES=${DATABOX_ALLOWED_FILE_TYPES:-${ALLOWED_FILE_TYPES}}
       - MAX_UPLOAD_FILE_SIZE=${DATABOX_MAX_UPLOAD_FILE_SIZE}
@@ -460,6 +467,7 @@ services:
       - UPLOADER_CLIENT_URL
       - ALLOW_INDEXING=${UPLOADER_CLIENT_ALLOW_INDEXING}
       - CLIENT_ID=${UPLOADER_CLIENT_ID}
+      - ALLOWED_FRAME_ANCESTORS=${UPLOADER_ALLOWED_FRAME_ANCESTORS}
       - ALLOWED_FILE_TYPES=${UPLOADER_ALLOWED_FILE_TYPES:-${ALLOWED_FILE_TYPES}}
       - MATOMO_DISABLE_COOKIES
       - MATOMO_COOKIE_CONSENT
@@ -482,6 +490,8 @@ services:
     environment:
       - DEV_MODE
       - RABBITMQ_VHOST=${EXPOSE_RABBITMQ_VHOST}
+      - RABBITMQ_USER=${EXPOSE_RABBITMQ_USER}
+      - RABBITMQ_PASSWORD=${EXPOSE_RABBITMQ_PASSWORD}
       - ADMIN_CLIENT_ID=${EXPOSE_ADMIN_CLIENT_ID}
       - ADMIN_CLIENT_SECRET=${EXPOSE_ADMIN_CLIENT_SECRET}
       - APP_SECRET=${EXPOSE_APP_SECRET}
@@ -581,6 +591,18 @@ services:
     image: ${REDIS_IMAGE}
     networks:
       - data
+    environment:
+      - REDIS_PASSWORD
+    # Redis holds the admin sessions and the caches the APIs unserialize: every container of the
+    # data network reaches it, only those given the password use it. The password is read from the
+    # standard input, not to show among the arguments of the process.
+    command:
+      - sh
+      - -c
+      - |
+        exec docker-entrypoint.sh redis-server - <<EOF
+        requirepass "$$REDIS_PASSWORD"
+        EOF
     volumes:
       - redis:/data
 
@@ -636,7 +658,7 @@ services:
       - MINIO_ROOT_PASSWORD=${S3_SECRET_KEY}
       - MINIO_BROWSER_REDIRECT_URL=${MINIO_CONSOLE_URL}
       - MINIO_NOTIFY_AMQP_ENABLE_PRIMARY=on
-      - MINIO_NOTIFY_AMQP_URL_PRIMARY=amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@${RABBITMQ_HOST}:${RABBITMQ_PORT}/s3events
+      - MINIO_NOTIFY_AMQP_URL_PRIMARY=amqp://${S3_EVENTS_RABBITMQ_USER}:${S3_EVENTS_RABBITMQ_PASSWORD}@${RABBITMQ_HOST}:${RABBITMQ_PORT}/s3events
       - MINIO_NOTIFY_AMQP_EXCHANGE_PRIMARY=s3events
       - MINIO_NOTIFY_AMQP_EXCHANGE_TYPE_PRIMARY=direct
       - MINIO_NOTIFY_AMQP_DURABLE_PRIMARY=on
@@ -887,6 +909,8 @@ services:
       - DATABOX_API_URL
       - DATABOX_CLIENT_URL
       - RABBITMQ_VHOST=${DATABOX_RABBITMQ_VHOST}
+      - RABBITMQ_USER=${DATABOX_RABBITMQ_USER}
+      - RABBITMQ_PASSWORD=${DATABOX_RABBITMQ_PASSWORD}
       - ADMIN_CLIENT_ID=${DATABOX_ADMIN_CLIENT_ID}
       - ADMIN_CLIENT_SECRET=${DATABOX_ADMIN_CLIENT_SECRET}
       - APP_SECRET=${DATABOX_APP_SECRET}
@@ -898,6 +922,7 @@ services:
       # Other origins allowed on the private network (see .env)
       - INTEGRATION_PRIVATE_ORIGINS=${DATABOX_INTEGRATION_PRIVATE_ORIGINS}
       - WEBHOOK_PRIVATE_ORIGINS=${DATABOX_WEBHOOK_PRIVATE_ORIGINS}
+      - REMOTE_SERVER_PRIVATE_HOSTS=${DATABOX_REMOTE_SERVER_PRIVATE_HOSTS}
       - ELASTICSEARCH_URL
       - ELASTICSEARCH_USERNAME
       - ELASTICSEARCH_PASSWORD
@@ -1055,7 +1080,7 @@ services:
       - proxy
       - data
     environment:
-      - AMQP_DSN=amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/s3events
+      - AMQP_DSN=amqp://${S3_EVENTS_RABBITMQ_USER}:${S3_EVENTS_RABBITMQ_PASSWORD}@rabbitmq:5672/s3events
       - IMPORT_FILES=${INDEXER_IMPORT_FILES}
       - CONFIG_FILE=${INDEXER_CONFIG_FILE}
       - INDEXER_LOCK_DIR=${INDEXER_LOCK_DIR}
@@ -1434,8 +1459,16 @@ services:
       - RABBITMQ_PORT
       - RABBITMQ_PASSWORD
       - DATABOX_RABBITMQ_VHOST
+      - DATABOX_RABBITMQ_USER
+      - DATABOX_RABBITMQ_PASSWORD
       - EXPOSE_RABBITMQ_VHOST
+      - EXPOSE_RABBITMQ_USER
+      - EXPOSE_RABBITMQ_PASSWORD
       - UPLOADER_RABBITMQ_VHOST
+      - UPLOADER_RABBITMQ_USER
+      - UPLOADER_RABBITMQ_PASSWORD
+      - S3_EVENTS_RABBITMQ_USER
+      - S3_EVENTS_RABBITMQ_PASSWORD
       - CONFIGURATOR_S3_BUCKET_NAME
       - DATABOX_S3_BUCKET_NAME
       - EXPOSE_S3_BUCKET_NAME

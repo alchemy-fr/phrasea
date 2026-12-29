@@ -60,7 +60,8 @@ Each asset is copied by a worker (`AssetCopy`, `App\Service\Asset\AssetCopier`):
 - **by reference** (the user may edit the asset and the destination is in its workspace): the
   same asset is added to the destination collection;
 - **duplicate in the same workspace**: a new asset owned by the user, sharing the source file,
-  with the renditions the user may read, and the attributes if asked;
+  with the renditions the user may read, and the attributes if asked; the renditions and
+  attributes an [asset policy](./asset-policies.md) hides from the user on the asset are left out;
 - **duplicate in another workspace**: the source file is copied and ingested again, without
   the attributes nor the renditions; an asset without file is copied bare.
 
@@ -71,7 +72,7 @@ they will be duplicated."
 ## Move
 
 `POST /assets/move` with `{ids, destination}` (`App\Api\Processor\MoveAssetProcessor`):
-`EDIT` on each asset, creation right on the destination. The assets never leave their
+`DELETE` on each asset, creation right on the destination. The assets never leave their
 workspace (400 otherwise). A worker (`AssetMove`) changes their reference collection (or puts
 them at the workspace root); the other collections holding them are kept.
 
@@ -125,6 +126,10 @@ workspace, with a `name` and a `priority`.
 | `GET /attachments?assetId=…`    | `READ` on the host asset                          |
 | `POST /attachments`             | `EDIT` on the host, `READ` on the attached asset  |
 | `PATCH`, `DELETE /attachments/{id}` | `EDIT` on the host                            |
+
+Attaching exposes the attached asset: who reads the host sees it among the attachments, whatever
+their rights on it. An attached asset in the trash or in [quarantine](./quarantine.md) is the
+exception, shown only to who may read it there.
 
 Attachments go along in [exports](./export.md) and [shares](./shares.md).
 

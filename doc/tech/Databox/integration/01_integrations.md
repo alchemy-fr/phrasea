@@ -184,7 +184,7 @@ Operational notes:
 - Security key must match on both Phrasea and uploader configurations. The API checks it itself: it is written in full (or refers to a variable), never to a secret (see [Keys read by the API](#keys-read-by-the-api)).
 - The target endpoint answers 404 when the integration is disabled.
 - Only the Uploader of the instance (`UPLOADER_API_URL`) and its storage (`S3_ENDPOINT`) may be reached on the private network: any other base URL, and the file URLs it answers, must be public.
-- The user sent with a commit (the uploading user) becomes the owner of the assets, and must be allowed to create assets in the destination collection or workspace (and to edit the asset for a rendition substitution); otherwise the ingestion fails.
+- The user sent with a commit (the uploading user) becomes the owner of the assets, and must be allowed to create assets in the destination collection or workspace (and to edit the asset for a rendition substitution); otherwise the ingestion fails. Only the Uploader of the instance (`UPLOADER_API_URL`) tells who uploads: the commits of any other `baseUrl`, which whoever edits the integration chooses, are uploaded as the owner of the integration.
 
 Values of the entity lists, for the forms filled through an upload link (no user to call Databox on behalf of):
 
@@ -239,6 +239,7 @@ Operational notes:
 
 - Each file is tracked (`RemoteInboxFile`: path, size and modification time seen, status, import, attempts): a file whose import failed or never ended (24 hours) is taken again, 3 times at most, then refused.
 - A transfer cut by the server (connection, timeout, S3 5xx) fails the `ImportAssetEntry` message, retried by Messenger (3 times); after that, the entry fails.
+- The server is out of the private network, as a [remote export destination](../automations.md#export-to-s3-sftp-or-ftp-remote_export): an internal one must be listed in `DATABOX_REMOTE_SERVER_PRIVATE_HOSTS`.
 - A server which cannot be reached (connection, authentication, host key, bucket) is notified to the owner of the integration (`user:exception`), and the integration is disabled after 3 errors. The integration information shows the last poll, the last error and the link to the Imports tab.
 - `processedDir` and `failedDir` cannot be (nor contain) `incomingDir`; inside it, they are left out of the walk.
 - A moved or deleted file leaves no trace in the incoming folder: delivering a file again at the same path imports it again (and skips it when its key exists).
@@ -372,6 +373,7 @@ Operational notes:
 
 - Set the Webhook URL as is in Phraseanet, and keep it private: whoever holds it can replace the renditions of the assets being processed.
 - 401 without the `token` or with a wrong one, and for an integration without `webhookSecret` (add one to its configuration, e.g. `openssl rand -hex 32`, then copy the new Webhook URL into Phraseanet); 404 for an unknown integration.
+- An event only applies to an asset of the workspace of the integration: any other one is ignored.
 - The API checks the `webhookSecret` itself: it is written in full (or refers to a variable), never to a secret (see [Keys read by the API](#keys-read-by-the-api)).
 - Only the Phraseanet of the instance (`PHRASEANET_URL`) and the origins listed in `DATABOX_INTEGRATION_PRIVATE_ORIGINS` may be reached on the private network: any other base URL must be public.
 - Only permalinks on the host and port of `baseUrl` are downloaded. The type and size given by the event are ignored: they come from the downloaded file, whose content is checked like any imported file.
@@ -948,8 +950,10 @@ An integration calling another Phrasea API on behalf of a user (Expose, for the 
 Authorization, from the client (`useIntegrationAuth`):
 
 1. The client gets a one-time token of the signed-in user (`POST /ott`, always as the real user: the popup cannot carry the impersonation header), then opens a popup on `GET /integrations/{integrationId}/auth?token=<one-time token>`.
-2. The API redirects the popup to `<baseUrl>/oauth/v2/authorize` with the `clientId` of the integration, the redirect URI `<Databox API URL>/integrations/{integrationId}/code`, and the one-time token as `state`.
-3. On `/integrations/{integrationId}/code`, the API exchanges the code (`authorization_code` grant on `<baseUrl>/oauth/v2/token`, public client), consumes the one-time token to identify the user, and stores the token set (`IntegrationTokenManager::persistToken()`); the popup closes itself.
+2. The API consumes the one-time token, which identifies the user (who must read the workspace of the integration), and redirects the popup to `<baseUrl>/oauth/v2/authorize` with the `clientId` of the integration, the redirect URI `<Databox API URL>/integrations/{integrationId}/code` and a `state` of its own (`App\Integration\Auth\IntegrationAuthStateStore`): a random value kept 10 minutes for this user and this integration, whose secret half stays in the browser (cookie `integration_auth_state`, sent to `/code` only). The one-time token never reaches `baseUrl`, which a workspace editor sets.
+3. On `/integrations/{integrationId}/code`, the API consumes the state (refused when it is unknown, already used, made for another integration or for another browser), then exchanges the code (`authorization_code` grant on `<baseUrl>/oauth/v2/token`, public client, no redirection followed, kept off the private network unless `baseUrl` is the Expose of the instance) and stores the token set (`IntegrationTokenManager::persistToken()`); the popup closes itself.
+
+Only the Expose integrations are authorized this way.
 
 Lifetime and renewal (`App\Integration\Auth\IntegrationTokenManager`):
 

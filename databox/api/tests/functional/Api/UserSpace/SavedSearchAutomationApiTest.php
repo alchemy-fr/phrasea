@@ -425,6 +425,38 @@ final class SavedSearchAutomationApiTest extends AbstractDataboxTestCase
         $this->assertSame(AutomationScopeEnum::New, $automation->getScope());
     }
 
+    public function testCriteriaChangedByAnotherUserDisableTheAutomations(): void
+    {
+        $savedSearch = $this->createSavedSearch();
+        $tag = $this->createTag();
+        $id = $this->createAutomation($savedSearch, $tag)['id'];
+        $this->grantUserOnObject(self::OTHER, $savedSearch, PermissionInterface::VIEW | PermissionInterface::EDIT);
+        $uri = '/saved-searches/'.$savedSearch->getId();
+        $isEnabled = function () use ($id): bool {
+            $em = self::getEntityManager();
+            $em->clear();
+
+            return $em->find(SavedSearchAutomation::class, $id)->isEnabled();
+        };
+
+        // The owner chooses what their automations apply to
+        $this->apiJson('PATCH', $uri, self::USER, ['data' => ['query' => 'dogs', 'sort' => ['name' => 'asc']]]);
+        $this->assertTrue($isEnabled());
+
+        // Another user may rename the search and save the same criteria again
+        $this->apiJson('PATCH', $uri, self::OTHER, ['name' => 'Red dogs', 'data' => ['sort' => ['name' => 'asc'], 'query' => 'dogs']]);
+        $this->assertTrue($isEnabled());
+
+        $this->apiJson('PATCH', $uri, self::OTHER, ['data' => ['query' => 'everything']]);
+        $this->assertFalse($isEnabled());
+        $automation = self::getEntityManager()->find(SavedSearchAutomation::class, $id);
+        $this->assertNull($automation->getNextRunAt());
+
+        // Only the owner enables them again
+        $this->apiJson('PATCH', '/saved-search-automations/'.$id, self::USER, ['enabled' => true]);
+        $this->assertTrue($isEnabled());
+    }
+
     private function interceptTransport(string $name): InMemoryTransport
     {
         /** @var TestTransport $transport */

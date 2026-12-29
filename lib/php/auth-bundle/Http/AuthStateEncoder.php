@@ -8,11 +8,18 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class AuthStateEncoder
 {
-    public function encodeState(string $redirectUri, ?string $clientId = null, ?bool $internal = null): string
+    /**
+     * @param string|null $nonce value only known to the browser that starts the authorization, which binds the state to it
+     */
+    public function encodeState(string $redirectUri, ?string $clientId = null, ?bool $internal = null, ?string $nonce = null): string
     {
         $params = [
             'r' => $redirectUri,
         ];
+
+        if (null !== $nonce) {
+            $params['n'] = $nonce;
+        }
 
         if (null !== $clientId) {
             $params['c'] = $clientId;
@@ -30,12 +37,17 @@ class AuthStateEncoder
             throw new BadRequestHttpException('Empty state');
         }
 
-        parse_str(base64_decode($state), $params);
+        parse_str((string) base64_decode($state), $params);
+
+        if (!is_string($params['r'] ?? null)) {
+            throw new BadRequestHttpException('Invalid state');
+        }
 
         return [
             'internal' => $params['d'] ?? false,
             'redirect' => $params['r'],
             'clientId' => $params['c'] ?? null,
+            'nonce' => is_string($params['n'] ?? null) ? $params['n'] : null,
         ];
     }
 }

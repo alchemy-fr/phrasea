@@ -49,22 +49,29 @@ function is_dev_env {
   return 1
 }
 
-# The ADMIN_BASIC_AUTH_USER value versioned in the repository's .env. Read from
-# git first, so that a .env edited in place is still compared to the public one.
-function versioned_admin_basic_auth_user {
+# The variables whose value versioned in .env is a working secret, without the
+# __CHANGE_ME_ prefix: the published password of ADMIN_BASIC_AUTH_USER, and the
+# key pair that encrypts the secrets of Databox, whose secret half is public.
+VERSIONED_SECRETS="ADMIN_BASIC_AUTH_USER DATABOX_SECRETS_PUBLIC_KEY DATABOX_SECRETS_SECRET_KEY"
+
+# The value of a variable versioned in the repository's .env. Read from git
+# first, so that a .env edited in place is still compared to the public one.
+# Usage: versioned_env_value <name>
+function versioned_env_value {
+  local name="$1"
   local content line
   content=$(git show HEAD:.env 2>/dev/null) || content=$(cat .env)
-  line=$(grep -m1 '^ADMIN_BASIC_AUTH_USER=' <<< "${content}") || return 0
+  line=$(grep -m1 "^${name}=" <<< "${content}") || return 0
   (
-    unset ADMIN_BASIC_AUTH_USER
+    unset "${name}"
     eval "${line}"
-    printf '%s' "${ADMIN_BASIC_AUTH_USER}"
+    printf '%s' "${!name}"
   )
 }
 
 # Refuse to deploy a non-development stack with the public default secrets of
-# .env: values still starting with __CHANGE_ME_, and the versioned
-# ADMIN_BASIC_AUTH_USER, whose password is published in .env.
+# .env: values still starting with __CHANGE_ME_, and the VERSIONED_SECRETS
+# left to their versioned value.
 # PHRASEA_ALLOW_DEFAULT_SECRETS=1 skips the check (demonstrations, CI).
 # Usage (after load-env): check_default_secrets
 function check_default_secrets {
@@ -76,7 +83,7 @@ function check_default_secrets {
     return 0
   fi
 
-  local name default_admin
+  local name versioned
   local defaults=()
   for name in $(compgen -e | sort); do
     if [[ "${!name}" == __CHANGE_ME_* ]]; then
@@ -84,10 +91,12 @@ function check_default_secrets {
     fi
   done
 
-  default_admin=$(versioned_admin_basic_auth_user)
-  if [ -n "${default_admin}" ] && [ "${ADMIN_BASIC_AUTH_USER}" = "${default_admin}" ]; then
-    defaults+=("ADMIN_BASIC_AUTH_USER")
-  fi
+  for name in ${VERSIONED_SECRETS}; do
+    versioned=$(versioned_env_value "${name}")
+    if [ -n "${versioned}" ] && [ "${!name}" = "${versioned}" ]; then
+      defaults+=("${name}")
+    fi
+  done
 
   if [ ${#defaults[@]} -eq 0 ]; then
     return 0
@@ -99,6 +108,7 @@ function check_default_secrets {
     >&2 echo "  - ${name}"
   done
   >&2 echo "Generate ADMIN_BASIC_AUTH_USER with: htpasswd -nb admin 'my-secret-password'"
+  >&2 echo "Generate the DATABOX_SECRETS_* key pair with: bin/console app:secrets:generate-key-pair (the secrets saved with another pair must be saved again)"
   >&2 echo "Set PHRASEA_ALLOW_DEFAULT_SECRETS=1 to deploy anyway (demonstration only)."
   exit 1
 }

@@ -260,6 +260,20 @@ images and reproduces the CI run in an isolated compose project.
   and are wired in `bin/test.sh release` and in the release steps of
   `ci.yaml`.
 
+## Actions and token of the workflows
+
+The jobs that publish the images hold the registry credentials, so a workflow runs nothing it has
+not been given:
+
+- an action is pinned by the SHA of its commit, with its version in a comment
+  (`uses: actions/checkout@d23441a… # v6.1.0`): a tag can be moved to another commit, a SHA cannot.
+  Upgrading an action means changing both;
+- each workflow declares `permissions: contents: read` (none at all when it never reads the
+  repository), and a job that needs more from its `GITHUB_TOKEN` declares it itself (`packages:
+  write` to push the images to GHCR, `packages: read` to pull them, `pull-requests: read`…). The
+  `pipeline` job of `release.yaml` repeats what the jobs of `ci.yaml` declare, since a called
+  workflow gets no more than its caller.
+
 ## Commit markers (push events only)
 
 `[skip test]` skips setup, PHP tests and Cypress; `[skip php-test]` and

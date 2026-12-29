@@ -1,5 +1,5 @@
 import type {NextRequest} from 'next/server';
-import {proxyImage} from '@alchemy/core/server/imageProxy';
+import {proxyImage, stackImageOrigins} from '@alchemy/core/server/imageProxy';
 import {verifySslFromEnv} from '@alchemy/core/server/http';
 import {
     decodeSegment,
@@ -25,5 +25,11 @@ export async function GET(
         return new Response(null, {status: 404});
     }
 
-    return proxyImage(url, {verifySsl: verifySslFromEnv(process.env)});
+    return proxyImage(url, {
+        verifySsl: verifySslFromEnv(process.env),
+        trustedOrigins: stackImageOrigins(
+            process.env,
+            process.env.EXPOSE_API_URL
+        ),
+    });
 }
