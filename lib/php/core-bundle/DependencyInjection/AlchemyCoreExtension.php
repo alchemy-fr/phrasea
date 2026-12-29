@@ -294,13 +294,14 @@ class AlchemyCoreExtension extends Extension implements PrependExtensionInterfac
                     'versions' => [3],
                 ],
                 'enable_swagger_ui' => false,
-                'oauth' => [
-                    'clientId' => '%env(ADMIN_CLIENT_ID)%',
-                    'clientSecret' => '%env(ADMIN_CLIENT_SECRET)%',
-                    'tokenUrl' => '%env(KEYCLOAK_URL)%/realms/%env(KEYCLOAK_REALM_NAME)%/protocol/openid-connect/token',
-                    'authorizationUrl' => '%env(KEYCLOAK_URL)%/realms/%env(KEYCLOAK_REALM_NAME)%/protocol/openid-connect/auth',
-                    'flow' => 'authorizationCode',
-                ],
+                // No `oauth` block: the documentation page is rendered
+                // server-side and API Platform embeds the whole oauth config,
+                // in clear text, in the HTML served to the browser. It carried
+                // the admin client secret, which leaked publicly (PS-1524).
+                // The docs are kept as a read-only reference (no "Authorize"):
+                // the admin client is confidential, so an in-browser token
+                // exchange could not work without that secret anyway. Nothing
+                // sensitive (secret, client id, Keycloak URL, realm) is sent.
                 'collection' => [
                     'pagination' => [
                         'items_per_page_parameter_name' => 'limit',
