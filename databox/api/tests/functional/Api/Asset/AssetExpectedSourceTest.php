@@ -7,7 +7,9 @@ namespace App\Tests\Functional\Api\Asset;
 use Alchemy\AclBundle\Security\PermissionInterface;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use App\Entity\Core\Asset;
+use App\Entity\Core\AssetRendition;
 use App\Entity\Core\File;
+use App\Entity\Core\RenditionDefinition;
 use App\Entity\Core\Workspace;
 use App\Tests\Functional\AbstractDataboxTestCase;
 
@@ -66,10 +68,18 @@ class AssetExpectedSourceTest extends AbstractDataboxTestCase
             $asset->setSource($current);
         }
 
-        // Readable by the user as the source of another of their assets
+        // Given to the user as the source of another of their assets, through its source rendition
         $replacement = $this->createSourceFile($workspace);
         $holder = $this->createAsset(['ownerId' => self::USER, 'no_flush' => true]);
         $holder->setSource($replacement);
+        $rendition = new AssetRendition();
+        $rendition->setAsset($holder);
+        $rendition->setDefinition($em->getRepository(RenditionDefinition::class)->findOneBy([
+            'workspace' => $workspace,
+            'key' => 'source',
+        ]));
+        $rendition->setFile($replacement);
+        $em->persist($rendition);
         $em->flush();
 
         return [$asset, $current, $replacement];

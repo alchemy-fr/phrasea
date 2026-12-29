@@ -235,6 +235,8 @@ Reading an asset is not enough either to reuse its source file, which takes the 
 - `POST /renditions` with a `buildDefinition` builds a rendition from the source file with a
   definition written by the user, unless `sourceRenditionId` names a rendition they read to
   build it from.
+- `sourceFileId` (source of a new asset, replaced source, file of a rendition) refers to a
+  source file, current or previous, of an asset.
 
 API: `/rendition-policies`, with the same rights as the attribute policies.
 
