@@ -101,6 +101,44 @@ class AssetStoryCollectionPathsTest extends AbstractSearchTestCase
         $this->assertSearch([], ['Member', 'Story'], KeycloakClientTestMock::USER_UID);
     }
 
+    public function testAStoryGroupsItsMembersForWhoReadsItOnly(): void
+    {
+        $workspace = $this->createWorkspace([
+            'no_flush' => true,
+        ]);
+        $this->grantUserOnObject(
+            KeycloakClientTestMock::USER_UID,
+            $workspace,
+            PermissionInterface::VIEW
+        );
+        $collection = $this->createCollection([
+            'workspace' => $workspace,
+            'name' => 'C',
+            'ownerId' => 'another_owner',
+        ]);
+
+        $story = $this->createStoryAsset($workspace, $collection, 'Private story', false);
+        $member = $this->createStoryMember($workspace, $story, 'Member', true);
+
+        self::releaseIndex();
+
+        $search = fn (string $userId): string => self::createClient()->request('GET', '/assets', [
+            'query' => ['ids' => [$member->getId()], 'group' => ['@story']],
+            'headers' => ['Authorization' => 'Bearer '.KeycloakClientTestMock::getJwtFor($userId)],
+        ])->getContent();
+
+        // The member is public, the story holding it is not
+        $content = $search(KeycloakClientTestMock::USER_UID);
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString($member->getId(), $content);
+        $this->assertStringNotContainsString($story->getId(), $content);
+        $this->assertStringNotContainsString('Private story', $content);
+
+        $content = $search(KeycloakClientTestMock::ADMIN_UID);
+        $this->assertStringContainsString($story->getId(), $content);
+        $this->assertStringContainsString('Private story', $content);
+    }
+
     private function createStoryAsset(Workspace $workspace, Collection $collection, string $name, bool $public): Asset
     {
         $story = $this->createAsset([
