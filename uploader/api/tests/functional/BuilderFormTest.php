@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
+use Alchemy\MessengerBundle\Transport\TestTransport;
+use App\Api\Processor\DownloadUrlProcessor;
+use App\Consumer\Handler\Download;
 use App\Entity\Asset;
 use App\Entity\Commit;
 use App\Entity\Target;
 use App\Tests\Functional\Databox\FakeDataboxClient;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 class BuilderFormTest extends AbstractUploaderTestCase
 {
@@ -147,6 +151,70 @@ class BuilderFormTest extends AbstractUploaderTestCase
             'count' => 2,
             'origin' => 'web',
         ], $commit->getFormData());
+    }
+
+    public function testADownloadGoesThroughTheFormOfItsTarget(): void
+    {
+        $target = $this->createForm();
+        /** @var RateLimiterFactoryInterface $limiter */
+        $limiter = self::getService('limiter.'.DownloadUrlProcessor::RATE_LIMITER);
+        // Its state outlives the test
+        $limiter->create(KeycloakClientTestMock::ADMIN_UID)->reset();
+
+        // Sending no data at all is not a way around the required fields
+        [$body, $downloads] = $this->download($target, null);
+        $this->assertSame(['errors' => ['title' => ['This value should not be blank.']]], $body);
+        $this->assertSame([], $downloads);
+
+        [$body, $downloads] = $this->download($target, [
+            'title' => ' A title ',
+            'origin' => 'forged',
+            'secret_attribute' => 'injected',
+            '__notify' => true,
+        ]);
+        $this->assertTrue($body);
+        $this->assertCount(1, $downloads);
+        $formData = $downloads[0]->formData;
+        $this->assertSame('A title', $formData['title']);
+        $this->assertSame('web', $formData['origin'], 'The hidden value is the one of the form');
+        $this->assertArrayNotHasKey('secret_attribute', $formData);
+        $this->assertArrayNotHasKey('__notify', $formData);
+    }
+
+    /**
+     * The download is queued, not run.
+     *
+     * @param array<string, mixed>|null $formData
+     *
+     * @return array{mixed, Download[]} the answer and the queued downloads
+     */
+    private function download(Target $target, ?array $formData): array
+    {
+        $client = $this->createClientWithDatabox();
+        /** @var TestTransport $transport */
+        $transport = static::getContainer()->get('messenger.transport.p2');
+        $queue = $transport->intercept();
+
+        $response = $client->request('POST', '/downloads', [
+            'headers' => [
+                'Authorization' => 'Bearer '.KeycloakClientTestMock::getJwtFor(KeycloakClientTestMock::ADMIN_UID),
+            ],
+            'json' => array_filter([
+                'url' => 'https://example.com/a.jpg',
+                'target' => '/targets/'.$target->getId(),
+                'formData' => $formData,
+            ], static fn (mixed $value): bool => null !== $value),
+        ]);
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
+
+        $downloads = [];
+        foreach ($queue->getSent() as $envelope) {
+            if ($envelope->getMessage() instanceof Download) {
+                $downloads[] = $envelope->getMessage();
+            }
+        }
+
+        return [json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR), $downloads];
     }
 
     public function testFieldOptions(): void
