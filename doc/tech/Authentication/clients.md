@@ -97,8 +97,12 @@ upgrade: an older version would publish the new secrets as well.
    to the Keycloak clients, then the containers restart with them. In between, the running APIs still use the
    old secrets, and their calls to Keycloak (admin sign-in, service accounts) are refused.
 
-The old secrets stop working as soon as the configurator has run. The access tokens already obtained with them
-stay valid until they expire.
+   With `CONFIGURATOR_CONFIGURE_KEYCLOAK=false`, the configurator does not touch Keycloak: regenerate each secret
+   there instead (Clients › `<client>` › Credentials › Regenerate), copy it to its variable, then restart the
+   containers.
+
+The old secrets stop working as soon as the Keycloak clients have the new ones. The access tokens already
+obtained with them stay valid until they expire.
 
 ## Tests
 
