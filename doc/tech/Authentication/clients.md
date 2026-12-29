@@ -57,24 +57,6 @@ These do not go through the access tokens, and are not affected: upload links of
 `scope`, `nonce` and the PKCE parameters as well, for a native client only knowing the API such as the
 desktop app).
 
-## Rotating the secrets of the admin clients
-
-:::warning
-The public API documentation page of Databox, Expose and Uploader used to contain the secret of their admin
-client. On an instance installed with version 5.1.1 or older, consider `DATABOX_ADMIN_CLIENT_SECRET`,
-`EXPOSE_ADMIN_CLIENT_SECRET` and `UPLOADER_ADMIN_CLIENT_SECRET` as disclosed, and rotate them **after** the
-upgrade: an older version would publish the new secrets as well.
-:::
-
-1. Give each of the three variables a new random value (e.g. `openssl rand -hex 32`), in `.env.local` or in the
-   values of the Helm chart.
-2. Run `bin/migrate.sh` (Docker Compose) or upgrade the release (Helm): the configurator writes the new secrets
-   to the Keycloak clients, then the containers restart with them. In between, the running APIs still use the
-   old secrets, and their calls to Keycloak (admin sign-in, service accounts) are refused.
-
-The old secrets stop working as soon as the configurator has run. The access tokens already obtained with them
-stay valid until they expire.
-
 ## Allowing a new client
 
 A refused token answers `401 Invalid token.`, and the API logs a warning naming the client and the scope it
@@ -99,6 +81,24 @@ refresh the token).
   refusal of Expose with a message naming the client and the scope instead of `401 Invalid token.`. The users
   must then authorize the integration again, for a token with the new audience.
 - **Scripts** with client credentials: the scope applies to the service account tokens as well.
+
+## Rotating the secrets of the admin clients
+
+:::warning
+The public API documentation page of Databox, Expose and Uploader used to contain the secret of their admin
+client. On an instance installed with version 5.1.1 or older, consider `DATABOX_ADMIN_CLIENT_SECRET`,
+`EXPOSE_ADMIN_CLIENT_SECRET` and `UPLOADER_ADMIN_CLIENT_SECRET` as disclosed, and rotate them **after** the
+upgrade: an older version would publish the new secrets as well.
+:::
+
+1. Give each of the three variables a new random value (e.g. `openssl rand -hex 32`), in `.env.local` or in the
+   values of the Helm chart.
+2. Run `bin/migrate.sh` (Docker Compose) or upgrade the release (Helm): the configurator writes the new secrets
+   to the Keycloak clients, then the containers restart with them. In between, the running APIs still use the
+   old secrets, and their calls to Keycloak (admin sign-in, service accounts) are refused.
+
+The old secrets stop working as soon as the configurator has run. The access tokens already obtained with them
+stay valid until they expire.
 
 ## Tests
 
