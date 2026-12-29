@@ -949,8 +949,10 @@ An integration calling another Phrasea API on behalf of a user (Expose, for the 
 Authorization, from the client (`useIntegrationAuth`):
 
 1. The client gets a one-time token of the signed-in user (`POST /ott`, always as the real user: the popup cannot carry the impersonation header), then opens a popup on `GET /integrations/{integrationId}/auth?token=<one-time token>`.
-2. The API redirects the popup to `<baseUrl>/oauth/v2/authorize` with the `clientId` of the integration, the redirect URI `<Databox API URL>/integrations/{integrationId}/code`, and the one-time token as `state`.
-3. On `/integrations/{integrationId}/code`, the API exchanges the code (`authorization_code` grant on `<baseUrl>/oauth/v2/token`, public client), consumes the one-time token to identify the user, and stores the token set (`IntegrationTokenManager::persistToken()`); the popup closes itself.
+2. The API consumes the one-time token, which identifies the user (who must read the workspace of the integration), and redirects the popup to `<baseUrl>/oauth/v2/authorize` with the `clientId` of the integration, the redirect URI `<Databox API URL>/integrations/{integrationId}/code` and a `state` of its own (`App\Integration\Auth\IntegrationAuthStateStore`): a random value kept 10 minutes for this user and this integration, whose secret half stays in the browser (cookie `integration_auth_state`, sent to `/code` only). The one-time token never reaches `baseUrl`, which a workspace editor sets.
+3. On `/integrations/{integrationId}/code`, the API consumes the state (refused when it is unknown, already used, made for another integration or for another browser), then exchanges the code (`authorization_code` grant on `<baseUrl>/oauth/v2/token`, public client, no redirection followed, kept off the private network unless `baseUrl` is the Expose of the instance) and stores the token set (`IntegrationTokenManager::persistToken()`); the popup closes itself.
+
+Only the Expose integrations are authorized this way.
 
 Lifetime and renewal (`App\Integration\Auth\IntegrationTokenManager`):
 

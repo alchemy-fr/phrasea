@@ -10,6 +10,7 @@ use App\Entity\Integration\IntegrationToken;
 use App\Entity\Integration\WorkspaceIntegration;
 use App\Integration\Core\Watermark\WatermarkIntegration;
 use App\Tests\Functional\AbstractDataboxTestCase;
+use Symfony\Component\BrowserKit\Cookie;
 
 /**
  * The popup that authorizes an Expose integration: /auth redirects to Expose, which redirects
@@ -59,10 +60,26 @@ final class ExposeIntegrationAuthTest extends AbstractDataboxTestCase
         return $em->getRepository(IntegrationToken::class)->findBy(['integration' => $integration->getId()]);
     }
 
+    /**
+     * Asks for the authorization as the popup of the client does.
+     *
+     * @return string the state sent to Expose
+     */
+    private function authorize(WorkspaceIntegration $integration, string $userId): string
+    {
+        $response = $this->client->request('GET', '/integrations/'.$integration->getId().'/auth?token='.$this->createOneTimeToken($userId));
+        $this->assertResponseStatusCodeSame(302);
+        $location = $response->getHeaders(false)['location'][0];
+        $this->assertStringStartsWith(FakeExposeApi::BASE_URL.'/oauth/v2/authorize?client_id=expose-app&', $location);
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+
+        return (string) $query['state'];
+    }
+
     public function testTheCodeIsExchangedForTheTokensOfTheUser(): void
     {
         $integration = $this->createExposeIntegration(null, self::OWNER);
-        $state = $this->createOneTimeToken(self::OWNER);
+        $state = $this->authorize($integration, self::OWNER);
 
         $this->client->request('GET', '/integrations/'.$integration->getId().'/code?code=the-code&state='.$state);
         $this->assertResponseIsSuccessful();
@@ -76,6 +93,70 @@ final class ExposeIntegrationAuthTest extends AbstractDataboxTestCase
         $tokens = $this->findTokens($integration);
         $this->assertCount(1, $tokens);
         $this->assertSame(self::OWNER, $tokens[0]->getUserId());
+
+        // Once only
+        $this->client->request('GET', '/integrations/'.$integration->getId().'/code?code=the-code&state='.$state);
+        $this->assertResponseStatusCodeSame(403);
+        $this->assertCount(1, $this->findTokens($integration));
+    }
+
+    public function testTheStateSentToTheIntegrationIsNotTheOneTimeToken(): void
+    {
+        $integration = $this->createExposeIntegration(null, self::OWNER);
+        $token = $this->createOneTimeToken(self::OWNER);
+
+        $response = $this->client->request('GET', '/integrations/'.$integration->getId().'/auth?token='.$token);
+        $this->assertResponseStatusCodeSame(302);
+        $this->assertStringNotContainsString($token, $response->getHeaders(false)['location'][0]);
+
+        // The one-time token is consumed: it neither authorizes again nor stands for a state
+        $this->client->request('GET', '/integrations/'.$integration->getId().'/code?code=the-code&state='.$token);
+        $this->assertResponseStatusCodeSame(403);
+        $this->client->request('GET', '/integrations/'.$integration->getId().'/auth?token='.$token);
+        $this->assertResponseStatusCodeSame(401);
+        $this->assertSame([], $this->api->requests);
+    }
+
+    public function testAStateIsOnlyWorthForItsIntegration(): void
+    {
+        $integration = $this->createExposeIntegration(null, self::OWNER);
+        $other = $this->createExposeIntegration(null, self::OWNER);
+        $state = $this->authorize($other, self::OWNER);
+        // The secret of the browser, made for the other integration, sent along anyway
+        $nonce = $this->client->getCookieJar()->get('integration_auth_state', '/integrations/'.$other->getId().'/code')?->getValue();
+        $this->assertNotNull($nonce);
+        $this->client->getCookieJar()->set(new Cookie('integration_auth_state', $nonce, null, '/integrations/'.$integration->getId().'/code'));
+
+        $this->client->request('GET', '/integrations/'.$integration->getId().'/code?code=the-code&state='.$state);
+        $this->assertResponseStatusCodeSame(403);
+
+        $this->assertSame([], $this->api->requests);
+        $this->assertCount(0, $this->findTokens($integration));
+        $this->assertCount(0, $this->findTokens($other));
+    }
+
+    public function testAStateIsOnlyWorthInTheBrowserThatAskedForIt(): void
+    {
+        $integration = $this->createExposeIntegration(null, self::OWNER);
+        $state = $this->authorize($integration, self::OWNER);
+        $this->client->getCookieJar()->clear();
+
+        $this->client->request('GET', '/integrations/'.$integration->getId().'/code?code=the-code&state='.$state);
+        $this->assertResponseStatusCodeSame(403);
+
+        $this->assertSame([], $this->api->requests);
+        $this->assertCount(0, $this->findTokens($integration));
+    }
+
+    public function testAnIntegrationIsAuthorizedByWhoReadsItsWorkspace(): void
+    {
+        $workspace = $this->createWorkspace(['name' => 'Private', 'slug' => 'private', 'ownerId' => self::OWNER]);
+        $integration = $this->createExposeIntegration($workspace, self::OWNER);
+
+        $this->client->request('GET', '/integrations/'.$integration->getId().'/auth?token='.$this->createOneTimeToken(KeycloakClientTestMock::OTHER_USER_UID));
+        $this->assertResponseStatusCodeSame(403);
+
+        $this->authorize($integration, self::OWNER);
     }
 
     public function testNothingIsAskedToTheIntegrationWithoutAValidState(): void
@@ -83,8 +164,12 @@ final class ExposeIntegrationAuthTest extends AbstractDataboxTestCase
         $integration = $this->createExposeIntegration(null, self::OWNER);
 
         $this->client->request('GET', '/integrations/'.$integration->getId().'/code?code=the-code&state=unknown');
-        $this->assertResponseStatusCodeSame(401);
+        $this->assertResponseStatusCodeSame(403);
+        $this->client->request('GET', '/integrations/'.$integration->getId().'/code?code=the-code&state='.str_repeat('a', 64));
+        $this->assertResponseStatusCodeSame(403);
         $this->client->request('GET', '/integrations/'.$integration->getId().'/code?code=the-code');
+        $this->assertResponseStatusCodeSame(403);
+        $this->client->request('GET', '/integrations/'.$integration->getId().'/code?state='.str_repeat('a', 64));
         $this->assertResponseStatusCodeSame(400);
 
         $this->assertSame([], $this->api->requests);
@@ -94,9 +179,10 @@ final class ExposeIntegrationAuthTest extends AbstractDataboxTestCase
     public function testACodeRefusedByExposeGivesNoToken(): void
     {
         $integration = $this->createExposeIntegration(null, self::OWNER);
+        $state = $this->authorize($integration, self::OWNER);
         $this->api->failures['POST /oauth/v2/token'] = 400;
 
-        $this->client->request('GET', '/integrations/'.$integration->getId().'/code?code=the-code&state='.$this->createOneTimeToken(self::OWNER));
+        $this->client->request('GET', '/integrations/'.$integration->getId().'/code?code=the-code&state='.$state);
         $this->assertResponseStatusCodeSame(400);
         $this->assertCount(0, $this->findTokens($integration));
     }
