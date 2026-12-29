@@ -8,9 +8,11 @@ use Alchemy\AdminBundle\Controller\PhpInfoController;
 use Alchemy\AdminBundle\Controller\QueuesListController;
 use Alchemy\AdminBundle\Controller\RealtimeStatusController;
 use Alchemy\AuthBundle\Security\JwtUser;
+use Alchemy\AuthBundle\Security\OAuthAuthorizationAuthenticator;
 use Alchemy\AuthBundle\Tests\Client\KeycloakClientTestMock;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\Security\Core\User\UserInterface;
 
@@ -33,12 +35,11 @@ abstract class AbstractAdminTestCase extends WebTestCase
         }
 
         $this->assertEquals(302, $response->getStatusCode());
-        $this->assertEquals(sprintf(
-            '%s/realms/phrasea/protocol/openid-connect/auth?client_id=%s&response_type=code&redirect_uri=%s&state=%s',
+        $this->assertStringStartsWith(sprintf(
+            '%s/realms/phrasea/protocol/openid-connect/auth?client_id=%s&response_type=code&redirect_uri=%s&state=',
             getenv('KEYCLOAK_URL'),
             getenv('ADMIN_CLIENT_ID'),
             urlencode('http://localhost/admin/oauth/check'),
-            'cj1odHRwJTNBJTJGJTJGbG9jYWxob3N0JTJGYWRtaW4%3D',
         ), $response->getTargetUrl());
 
         $this->logIn($this->client);
@@ -159,6 +160,71 @@ abstract class AbstractAdminTestCase extends WebTestCase
         $crawler = $this->loadPage($path);
         $this->assertStringContainsString('Realtime (Sockudo)', $crawler->filter('title')->text());
         $this->assertStringContainsString('Disabled', (string) $this->client->getResponse()->getContent());
+    }
+
+    /**
+     * The authorization response is accepted from the browser that asked for it only (the nonce
+     * of the state is the one of its cookie), and always leads to a path of the application.
+     */
+    protected function doTestOAuthLogin(): void
+    {
+        $checkUri = static fn (string $state, string $code = KeycloakClientTestMock::ADMIN_AUTHORIZATION_CODE): string => '/admin/oauth/check?'.http_build_query(['code' => $code, 'state' => $state]);
+        $encode = static fn (array $params): string => base64_encode(http_build_query($params));
+
+        $this->client->request('GET', '/admin?a=1&b=2');
+        $this->assertResponseStatusCodeSame(302);
+        parse_str((string) parse_url((string) $this->client->getResponse()->headers->get('Location'), PHP_URL_QUERY), $query);
+        parse_str((string) base64_decode($query['state']), $state);
+        $this->assertSame('/admin?a=1&b=2', $state['r']);
+
+        $cookie = $this->client->getCookieJar()->get(OAuthAuthorizationAuthenticator::STATE_COOKIE);
+        $this->assertNotNull($cookie, 'No state cookie set with the authorization request');
+        $this->assertTrue($cookie->isHttpOnly());
+        $this->assertSame('lax', $cookie->getSameSite());
+        $nonce = $cookie->getValue();
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{32}$/', $nonce);
+        $this->assertSame($nonce, $state['n']);
+
+        // The nonce is kept while other tabs may be waiting for their response
+        $this->client->request('GET', '/admin');
+        parse_str((string) parse_url((string) $this->client->getResponse()->headers->get('Location'), PHP_URL_QUERY), $otherQuery);
+        parse_str((string) base64_decode($otherQuery['state']), $otherState);
+        $this->assertSame($nonce, $otherState['n']);
+
+        foreach ([
+            'no state' => '',
+            'no nonce' => $encode(['r' => '/admin']),
+            'nonce of another browser' => $encode(['r' => '/admin', 'n' => str_repeat('0', 32)]),
+            'not a state' => '%%%',
+        ] as $case => $forged) {
+            $this->client->request('GET', $checkUri($forged));
+            $this->assertResponseStatusCodeSame(401, $case);
+        }
+
+        // A response to a state the browser holds no cookie for
+        $this->client->getCookieJar()->expire(OAuthAuthorizationAuthenticator::STATE_COOKIE);
+        $this->client->request('GET', $checkUri($query['state']));
+        $this->assertResponseStatusCodeSame(401);
+        $this->client->request('GET', '/admin');
+        $this->assertResponseStatusCodeSame(302, 'Logged in without the state cookie');
+
+        // That request started another authorization, with a nonce of its own
+        $this->client->getCookieJar()->expire(OAuthAuthorizationAuthenticator::STATE_COOKIE);
+        $this->client->getCookieJar()->set(new Cookie(OAuthAuthorizationAuthenticator::STATE_COOKIE, $nonce, null, '/', 'localhost'));
+        $this->client->request('GET', $checkUri($query['state']), server: ['HTTP_SEC_FETCH_SITE' => 'cross-site']);
+        $this->assertResponseIsSuccessful();
+        $content = (string) $this->client->getResponse()->getContent();
+        $this->assertStringContainsString('<a href="/admin?a=1&amp;b=2">', $content);
+        $this->assertStringNotContainsString('a=1&b=2', $content);
+        $this->client->request('GET', '/admin');
+        $this->assertResponseIsSuccessful();
+
+        foreach (['https://evil.example/', '//evil.example/', '/\\evil.example/', "/\t/evil.example/"] as $target) {
+            $this->client->request('GET', $checkUri($encode(['r' => $target, 'n' => $nonce])));
+            $this->assertResponseRedirects('/', 302, $target);
+        }
+        $this->client->request('GET', $checkUri($query['state']));
+        $this->assertResponseRedirects('/admin?a=1&b=2', 302);
     }
 
     /**
