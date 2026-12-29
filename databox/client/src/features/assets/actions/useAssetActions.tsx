@@ -427,7 +427,7 @@ export function useAssetActions(
                 manage.push({
                     id: 'move',
                     bulk: true,
-                    disabled: !can('edit'),
+                    disabled: !can('delete'),
                     label: t('asset.actions.move', 'Move'),
                     icon: <FolderInputIcon />,
                     run: () =>

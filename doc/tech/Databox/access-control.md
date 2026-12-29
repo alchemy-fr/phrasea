@@ -107,9 +107,10 @@ container `ASSET_SHARE` grants.
   collection holding the asset, `READ` on the story holding it.
 - `EDIT_ATTRIBUTES`: `EDIT`/`OWNER`, or `ASSET_EDIT_ATTRIBUTES` on the workspace or the
   reference collection.
-- `EDIT` (rename, move, copy, replace the source, manage renditions): `OPERATOR`/`OWNER`, or
+- `EDIT` (rename, copy, replace the source, manage renditions): `OPERATOR`/`OWNER`, or
   `ASSET_EDIT` on a container.
-- `DELETE`, `OWNER`: the matching bit or the container right.
+- `DELETE`, `OWNER`: the matching bit or the container right. Moving an asset to another reference
+  collection takes `DELETE`: its rights then come from the destination.
 - `EDIT_PERMISSIONS`: workspace owner, or `OWNER` plus metadata 1 (on the asset or a
   container).
 - `CREATE`: `ASSET_CREATE` on the reference collection, or on the workspace for an asset at

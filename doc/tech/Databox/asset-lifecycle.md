@@ -71,7 +71,7 @@ they will be duplicated."
 ## Move
 
 `POST /assets/move` with `{ids, destination}` (`App\Api\Processor\MoveAssetProcessor`):
-`EDIT` on each asset, creation right on the destination. The assets never leave their
+`DELETE` on each asset, creation right on the destination. The assets never leave their
 workspace (400 otherwise). A worker (`AssetMove`) changes their reference collection (or puts
 them at the workspace root); the other collections holding them are kept.
 

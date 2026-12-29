@@ -174,7 +174,9 @@ describe('useAssetActions', () => {
     it('greys out an action one selected asset does not allow', () => {
         const actions = actionsOf([asset('a'), asset('b', {delete: false})]);
         expect(actions.delete.disabled).toBe(true);
-        expect(actions.move.disabled).toBeFalsy();
+        // Moving an asset takes the right to delete it
+        expect(actions.move.disabled).toBe(true);
+        expect(actions.copy.disabled).toBeFalsy();
     });
 
     it('greys out the export when no selected asset has a file', () => {
